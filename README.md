@@ -1,11 +1,37 @@
-项目介绍:
-该项目为脚手架工程,用来快速开发,统一逻辑,同步依赖,方便后续开发维护
+# 项目介绍
 
-开发流程:
-1.下载该项目后,修改当前项目根目录的名称为你要开发项目的自定义英文名,同时修改settings.gradle.kts的rootProject.name 二者相同
-2.app目录下的build.gradle.kts文件修改namespace applicationId以及src/main/java目录下的包名,三者需要一致,包名产品会给你分配,val appName by extra { "万能遥控器" },换成自己app的名称
-3.app目录下的build.gradle.kts文件对manifestPlaceholders预留的属性值,进行全部替换,替换值由产品给你
-4.app目录下的build.gradle.kts文件对依赖进行更新到最新版本,如不清楚最新版本,联系billy.
-5.将当前项目的脚手架git地址改成billy给你分配的地址
-6.脚手架一些代码主要用来做一些简单的演示,并非真实的接口,同时提供了底部导航模块,可以根据自己的项目按需取用,脚手架里的代码可以全部删除,但建议先熟悉下,有一些是通用的
+本项目为通用 Android 脚手架工程，旨在帮助开发者快速搭建项目基础框架，实现逻辑统一、依赖同步，提升后续开发与维护效率。
+
+---
+
+## 脚手架初始化流程
+
+1. **重命名项目**
+   - 下载本项目后，将项目根目录重命名为你要开发的项目英文名。
+   - 同时修改 `settings.gradle.kts` 文件中的 `rootProject.name`，保持与根目录名称一致。
+
+2. **配置包名与应用名**
+   - 修改 `app/build.gradle.kts` 文件中的 `namespace` 和 `applicationId`，以及 `src/main/java` 目录下的包名，三者需保持一致。
+   - 包名由产品分配。
+   - 修改 `val appName by extra { "万能遥控器" }` 为你的 App 名称。
+
+3. **替换 Manifest 占位属性**
+   - 在 `app/build.gradle.kts` 文件中，将 `manifestPlaceholders` 预留的属性值全部替换为产品提供的实际值。
+
+4. **更新依赖版本**
+   - 在 `app/build.gradle.kts` 文件中，将依赖项更新为最新版本。如不确定，请联系 Billy 获取帮助。
+
+5. **配置 Git 仓库地址**
+   - 将当前项目的 Git 地址更换为 Billy 分配的新仓库地址。
+
+6. **代码说明**
+   - 脚手架中的部分代码仅用于演示，并非真实接口。
+   - 项目内已集成底部导航模块，可按需取用。
+   - 脚手架代码可全部删除，但建议先熟悉，部分代码为通用实现。
+
+---
+
+## 联系方式
+
+如有疑问或需协助，请联系产品或 Billy。
 
