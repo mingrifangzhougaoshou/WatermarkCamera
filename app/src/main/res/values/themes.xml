@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+
+
+    <style name="Theme.Scaffold" parent="Theme.AppCompat.Light.NoActionBar" >
+        <!--这三种颜色目前没用上,保留,后期可能会统一,主要用来做主题色,但需要前期统一样式,定下来哪些
+        view哪些布局使用-->
+        <!-- 应用的主要色调,actionBar默认使用该颜色，Toolbar导航栏的底色 -->
+        <item name="colorPrimary">@color/purple_500</item>
+        <!-- 应用的主要暗色调,statusBarColor 默认使用该颜色 -->
+        <item name="colorPrimaryDark">@color/purple_700</item>
+        <!-- 一般控件的选中效果默认采用该颜色,如 CheckBox,RadioButton,SwitchCompat，ProcessBar等-->
+        <item name="colorAccent">@color/teal_200</item>
+
+        <!--禁止删除,除非有特别需求-->
+        <item name="android:windowBackground">@null</item>
+    </style>
+    <!--第一个启动的页面必须使用这个样式-->
+    <style name="SplashTheme" parent="Theme.Scaffold">
+        <!--windowBackground换成自己的启动页图片-->
+        <item name="android:windowBackground">@drawable/background_icon</item>
+        <item name="android:windowFullscreen">true</item>
+        <item name="android:windowContentOverlay">@null</item>
+    </style>
+</resources>

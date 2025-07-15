@@ -1,0 +1,102 @@
+package com.dream.scaffold.splash.ui
+
+import androidx.lifecycle.lifecycleScope
+import com.dream.baselib.base.BaseActivity
+import com.dream.baselib.ext.startActivityExt
+import com.dream.baselib.utils.MMKVUtils
+import com.dream.common.adn.AdConstant
+import com.dream.common.adn.AdManager
+import com.dream.common.adn.SplashAdCallback
+import com.dream.common.adn.enums.SplashAdCloseEnum
+import com.dream.common.privacy.PrivacyManager
+import com.dream.scaffold.databinding.ActivitySplashBinding
+import com.dream.scaffold.splash.HomeActivity
+import kotlinx.coroutines.CoroutineStart
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
+
+/**
+ * @author    许鹏飞
+ * 创建时间   2025/7/7 20:50
+ * 描述
+ *
+ * 更新者     $
+ * 更新时间   $
+ * 更新描述
+ */
+class SplashActivity : BaseActivity<ActivitySplashBinding>() {
+    lateinit var progressJob: Job
+    override fun initData() {
+    }
+
+    override fun initView() {
+        // 使用协程每秒增加一次进度，执行10次，可取消
+        progressJob = lifecycleScope.launch(start= CoroutineStart.LAZY) {
+            repeat(10) {
+                binding.progressBar.progress += 1
+                delay(1000)
+            }
+            intoHome()
+        }
+        PrivacyManager.showPrivacyDialogWithLinks(this) {
+            progressJob.start()
+
+            //todo 这里自己去获取变量,是否第一次启动app拉去了配置
+            val boolean = MMKVUtils.getBoolean("FirstLaunch", true)
+//            val boolean = ControlConfig.getFirstLaunch()
+            if(boolean){
+                lifecycleScope.launch {
+                    //todo 第一次启动可能拉不到数据,直接进入主页,后面优化,临时过度记录,延迟2-3秒
+                    delay(3000)
+                    showFullScreenAd()
+                    //todo 这里自己去记录变量,是否第一次启动app拉去了配置
+                    MMKVUtils.put("FirstLaunch", false)
+//                    ControlConfig.saveFirstLaunch(false)
+                }
+            }else{
+                showFullScreenAd()
+            }
+
+        }
+    }
+    private fun showFullScreenAd(){
+
+        if (!AdManager.showFullScreenAd(AdConstant.SPLASH_AD, this, object : SplashAdCallback {
+                override fun adShowState(adShowState: Boolean) {
+                    if (!adShowState)
+                        intoHome()
+                    else
+                        progressJob.cancel()
+                }
+
+                override fun adClose(enum: SplashAdCloseEnum) {
+                    intoHome()
+                }
+
+                override fun task() {
+//                    intoHome()
+                }
+
+            })
+        ) {
+            intoHome()
+        }
+    }
+    override fun observeData() {
+    }
+
+    override fun setListeners() {
+    }
+
+    override fun showLoading() {
+    }
+    fun intoHome() {
+        progressJob.cancel()
+        val stringExtra = intent.getStringExtra("type")
+        if (stringExtra != "Foreground"){
+            startActivityExt<HomeActivity>()
+        }
+        finish()
+    }
+}

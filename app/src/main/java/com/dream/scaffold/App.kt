@@ -1,0 +1,43 @@
+package com.dream.scaffold
+
+import com.dream.baselib.base.BaseApplication
+import com.dream.baselib.ext.startActivityTaskExt
+import com.dream.baselib.utils.AppBackgroundUtils
+import com.dream.common.ConfigInit
+import com.dream.common.adn.AdConstant
+import com.dream.common.adn.AdManager
+import com.dream.common.privacy.PrivacyManager
+import com.dream.scaffold.splash.ui.SplashActivity
+
+
+/**
+ * @author    许鹏飞
+ * 创建时间   2025/7/7 20:55
+ * 描述
+ *
+ * 更新者     $
+ * 更新时间   $
+ * 更新描述
+ */
+class App : BaseApplication() {
+    override fun onCreate() {
+        super.onCreate()
+        val isDebug = resources.getBoolean(R.bool.is_debug)
+        ConfigInit.preInit(this, isDebug)
+        PrivacyManager.showPrivacyDialogWithLinks {
+
+        }
+        AppBackgroundUtils.observeAppState(
+            onForeground = {
+                if (PrivacyManager.isPrivacyAgreed() && AdManager.queryKeyState(AdConstant.BG_SPLASH_AD)) {
+                    //跳转全屏广告
+                    startActivityTaskExt<SplashActivity>()
+                }
+            },
+            onBackground = {
+
+            }
+        )
+    }
+
+}

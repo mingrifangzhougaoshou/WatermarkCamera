@@ -1,0 +1,63 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools">
+
+    <application
+        android:name=".App"
+        android:allowBackup="true"
+        android:dataExtractionRules="@xml/data_extraction_rules"
+        android:fullBackupContent="@xml/backup_rules"
+        android:icon="@mipmap/ic_launcher"
+        android:label="@string/app_name"
+        android:roundIcon="@mipmap/ic_launcher_round"
+        android:supportsRtl="true"
+        android:theme="@style/Theme.Scaffold"
+        tools:replace="android:allowBackup"
+        tools:targetApi="31">
+        <activity
+            android:name=".splash.HomeActivity"
+            android:exported="false" />
+        <activity
+            android:name=".splash.ui.SplashActivity"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity>
+        <activity android:name=".splash.ui.MainActivity" />
+        <!-- 友盟 -->
+        <meta-data
+            android:name="UMENG_CHANNEL"
+            android:value="${UMENG_CHANNEL}" /> <!-- 友盟渠道 -->
+        <meta-data
+            android:name="UMENG_KEY"
+            android:value="${UMENG_KEY}" /> <!-- 友盟key -->
+        <meta-data
+            android:name="APP_ID"
+            android:value="${APP_ID}" /> <!-- 内部app唯一标识 -->
+        <meta-data
+            android:name="AD_APP_ID"
+            android:value="${AD_APP_ID}" /> <!-- ad_app唯一标识名称 -->
+        <meta-data
+            android:name="AD_APP_NAME"
+            android:value="${AD_APP_NAME}" />
+        <meta-data
+            android:name="AD_FULL_SCREEN"
+            android:value="${AD_FULL_SCREEN}" />
+        <meta-data
+            android:name="AD_MOTIVATIONAL_VIDEO"
+            android:value="${AD_MOTIVATIONAL_VIDEO}" />
+        <meta-data
+            android:name="AD_HALF_SCREEN"
+            android:value="${AD_HALF_SCREEN}" />
+        <meta-data
+            android:name="AD_BANNER"
+            android:value="${AD_BANNER}" />
+        <meta-data
+            android:name="AD_INFOR_STREAM"
+            android:value="${AD_INFOR_STREAM}" />
+    </application>
+
+</manifest>
