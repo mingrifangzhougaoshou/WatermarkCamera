@@ -63,7 +63,10 @@ android {
 
     buildTypes {
         release {
-            isMinifyEnabled = false
+            isMinifyEnabled = true
+            isJniDebuggable=true
+            isShrinkResources=true
+            isDebuggable=false
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"),
                 "proguard-rules.pro")
             signingConfig = signingConfigs.getByName("releaseConfig")
@@ -71,12 +74,10 @@ android {
         }
         // 调试版本
         debug {
-           /* isDebuggable=true
-            isJniDebuggable=true
-            isZipAlignEnabled=true
-            isShrinkResources=false
             isMinifyEnabled=false
-            signingConfig = signingConfigs.getByName("releaseConfig")*/
+            isDebuggable=true
+            isJniDebuggable=true
+            signingConfig = signingConfigs.getByName("releaseConfig")
             resValue("bool", "is_debug", "true")
         }
     }
