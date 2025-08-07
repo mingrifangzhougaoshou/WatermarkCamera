@@ -18,6 +18,7 @@ class HomeActivity : BaseActivity<ActivityHomeBinding>() {
 //        val navController = findNavController(R.id.fragment_navi) 需要改成fragment
         val bottomNav = binding.bottomNavigation
         bottomNav.setupWithNavController(navController)
+        bottomNav.itemIconTintList = null
     }
 
     override fun observeData() {

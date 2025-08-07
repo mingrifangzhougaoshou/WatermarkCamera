@@ -4,17 +4,23 @@
     <!-- todo  start:如果你的应用不涉及到定位权限,就不用管,否则要删除remove -->
     <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" tools:node="remove"/>
     <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION"  tools:node="remove"/>
-    <!-- todo  end:如果你的应用不涉及到定位权限,就不用管,否则要删除remove -->
+    <!-- todo  end:如果你的应用不涉及定位权限,就不用管,否则要删除remove -->
 
+    <!-- todo  start:如果你的应用不涉及到后台定位权限,就不用管,否则要删除remove -->
+    <uses-permission android:name="android.permission.ACCESS_BACKGROUND_LOCATION" tools:node="remove"/>
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" tools:node="remove"/>
+    <!-- todo  end: 如果你的应用不涉及到后台定位权限,就不用管,否则要删除remove -->
 
     <!-- todo  start:如果你的应用不涉及到读取应用安装,就不用管,否则要删除remove -->
     <uses-permission android:name="android.permission.QUERY_ALL_PACKAGES" tools:node="remove"
         tools:ignore="QueryAllPackagesPermission" />
     <!-- todo  end:如果你的应用不涉及到定位权限,就不用管,否则要删除remove -->
 
+    <!-- todo android:requestLegacyExternalStorage="true"分区存储权限要加上,如果不涉及文件读取权限可以删除-->
     <application
         android:name=".App"
         android:allowBackup="true"
+        android:requestLegacyExternalStorage="true"
         android:dataExtractionRules="@xml/data_extraction_rules"
         android:fullBackupContent="@xml/backup_rules"
         android:icon="@mipmap/ic_launcher"
@@ -68,6 +74,10 @@
         <meta-data
             android:name="AD_INFOR_STREAM"
             android:value="${AD_INFOR_STREAM}" />
+        <meta-data
+            android:name="ScopedStorage"
+            android:value="true" />
+
     </application>
 
 </manifest>

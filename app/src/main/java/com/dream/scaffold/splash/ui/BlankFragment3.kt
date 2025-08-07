@@ -26,10 +26,10 @@ class BlankFragment3 : BaseFragment<FragmentBlankBinding>() {
     override fun showLoading() {
     }
 
-    //以下时在我的页面点击对应的条目的方法,在onclick点击监听直接调用即可
+    //以下是在我的页面点击对应的条目的方法,在onclick点击监听直接调用即可
     //联系我们
     private fun openContactUs() {
-        // 复制邮箱到剪贴板并弹出提示,又想要确认是否都一样,还是每个主题或app不一样
+        // 复制邮箱到剪贴板并弹出提示,邮箱要确认,不同app不一样
         val email = "sengmengzhitou@163.com"
         PrivacyManager.copyEmail(email)
     }
