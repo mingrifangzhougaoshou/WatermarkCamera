@@ -1,6 +1,8 @@
 import com.android.build.gradle.internal.api.BaseVariantOutputImpl
 import java.text.SimpleDateFormat
 import java.util.Date
+import java.util.Locale
+import org.gradle.api.tasks.bundling.Zip
 
 plugins {
     alias(libs.plugins.android.application)
@@ -171,7 +173,46 @@ android {
     }
 }
 
+val excludedFlavor = "dev"
+val nonDevFlavorNames = android.productFlavors.names.filter { it != excludedFlavor }
+
+tasks.register<Copy>("releaseNonDevApks") {
+    group = "package_config"
+    description = "对dev渠道以外进行打包并将apk移动到一个目录下并压缩"
+
+    val assembleTasks = nonDevFlavorNames.map { flavor ->
+        "assemble${flavor.replaceFirstChar { if (it.isLowerCase()) it.titlecase(Locale.getDefault()) else it.toString() }}Release"
+    }
+    dependsOn(assembleTasks)
+
+    // 拷贝输出 APK 到统一目录
+    val outputDir = File(rootProject.projectDir, "release-apks")
+    into(outputDir)
+
+    nonDevFlavorNames.forEach { flavor ->
+        from(File(buildDir, "outputs/apk/${flavor}/release")) {
+            include("*.apk")
+        }
+    }
+
+    doFirst {
+        outputDir.mkdirs()
+    }
+
+    // 完成后自动压缩 release-apks 目录
+    finalizedBy("zipReleaseApks")
+}
+
+// 压缩 release-apks 目录
+tasks.register<Zip>("zipReleaseApks") {
+    group = "package_config"
+    description = "压缩apks到zip"
+    from(File(rootProject.projectDir, "release-apks"))
+    destinationDirectory.set(rootProject.layout.projectDirectory.asFile)
+    archiveFileName.set("release-apks-${buildTime}.zip")
+}
+
 dependencies {
-    implementation("com.dream:commonlib:1.0.1.9")
+    implementation("com.dream:commonlib:1.0.1.41.1")
     ksp("androidx.room:room-compiler:2.6.1")
 }

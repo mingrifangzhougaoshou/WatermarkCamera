@@ -25,12 +25,12 @@ class App : BaseApplication() {
         super.onCreate()
 
         var isDebug = resources.getBoolean(R.bool.is_debug)
-        isDebug=false//开发模式下切换到线上环境,打包上架时需要注释掉这一行
+        isDebug=false//todo 开发模式下切换到线上环境,打包上架时需要注释掉这一行
         ConfigInit.preInit(this, isDebug)
         PrivacyManager.showPrivacyDialogWithLinks {
 
         }
-        LogUtil.init(true)//isDebug=false后,log不打印,这里调用log继续打印,打包上架时需要注释掉这一行
+        LogUtil.init(true)//todo isDebug=false后,log不打印,这里调用log继续打印,打包上架时需要注释掉这一行
         AppBackgroundUtils.observeAppState(
             onForeground = {
                 if (PrivacyManager.isPrivacyAgreed() && AdManager.queryKeyState(AdConstant.BG_SPLASH_AD)) {
