@@ -17,7 +17,11 @@ val appName by extra { "万能遥控器" }
 android {
     namespace = "com.dream.scaffold"
     compileSdk = 34
-
+//    packaging {
+//        jniLibs {
+//            excludes += setOf("**/libAMapSDK_MAP_v10_1_300.so") 引入navigation-amap-all库,如果没用到地图解开这里,打包排除这个so库
+//        }
+//    }
     defaultConfig {
         applicationId = "com.dream.scaffold"
         minSdk = 24
