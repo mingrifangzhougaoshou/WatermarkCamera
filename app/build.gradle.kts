@@ -8,7 +8,7 @@ plugins {
     alias(libs.plugins.android.application)
     alias(libs.plugins.kotlin.android)
     alias(libs.plugins.kotlin.room)
-    id("com.google.devtools.ksp") version "2.0.21-1.0.28"
+    id("com.google.devtools.ksp") version "2.2.0-2.0.2"
 }
 // 根项目下定义全局时间戳（避免每个变体重复生成）
 val buildTime by extra { SimpleDateFormat("yyyyMMdd_HHmm").format(Date()) }
@@ -218,5 +218,5 @@ tasks.register<Zip>("zipReleaseApks") {
 
 dependencies {
     implementation("com.dream:commonlib:1.0.1.41.1")
-    ksp("androidx.room:room-compiler:2.6.1")
+    ksp("androidx.room:room-compiler:2.7.2")
 }

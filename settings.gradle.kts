@@ -29,7 +29,7 @@ dependencyResolutionManagement {
                 password = "888888"
             }
         }
-        google()
+//        google()
     }
 }
 
