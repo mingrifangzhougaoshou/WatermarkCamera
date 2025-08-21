@@ -1,6 +1,7 @@
 package com.dream.scaffold.splash
 
 import androidx.navigation.fragment.NavHostFragment
+import androidx.navigation.ui.NavigationUI
 import androidx.navigation.ui.setupWithNavController
 import com.dream.baselib.base.BaseActivity
 import com.dream.scaffold.R

@@ -56,6 +56,8 @@ android {
         manifestPlaceholders["AD_BANNER"] = "103520563"
         /*信息流广告*/
         manifestPlaceholders["AD_INFOR_STREAM"] = "103519736"
+        /*adspark 根据业务需要添加,如无特定需求,保留空字符*/
+        manifestPlaceholders["AD_SPARK"] = ""
         /**************************************** end **********************************************************/
         signingConfigs {
             create("releaseConfig") {
