@@ -28,7 +28,7 @@ class App : BaseApplication() {
         isDebug=false//todo 开发模式下切换到线上环境,打包上架时需要注释掉这一行
         ConfigInit.preInit(this, isDebug)
         PrivacyManager.showPrivacyDialogWithLinks {
-
+            //todo 用户同意隐私权限后,每次启动这里会执行
         }
         LogUtil.init(true)//todo isDebug=false后,log不打印,这里调用log继续打印,打包上架时需要注释掉这一行
         AppBackgroundUtils.observeAppState(

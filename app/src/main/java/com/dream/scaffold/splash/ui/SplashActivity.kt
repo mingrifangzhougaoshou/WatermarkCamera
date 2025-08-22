@@ -40,6 +40,10 @@ class SplashActivity : BaseActivity<ActivitySplashBinding>() {
             intoHome()
         }
         PrivacyManager.showPrivacyDialogWithLinks(this) {
+            //todo 第一次下载app,这里会弹窗,用户同意隐私权限后,每次启动这里会执行
+            //todo 隐私权限同意后,下次启动app,这里要注意application中的这个回调和这里的回调都会执行,执行一些初始化或任务要注意不要重复执行了
+
+
             progressJob.start()
 
             //todo 这里自己去获取变量,是否第一次启动app拉去了配置
