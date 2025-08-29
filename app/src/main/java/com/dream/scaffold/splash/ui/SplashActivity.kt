@@ -1,13 +1,16 @@
 package com.dream.scaffold.splash.ui
 
+import android.content.Intent
 import androidx.lifecycle.lifecycleScope
 import com.dream.baselib.base.BaseActivity
 import com.dream.baselib.ext.startActivityExt
+import com.dream.baselib.utils.LogUtil
 import com.dream.baselib.utils.MMKVUtils
 import com.dream.common.adn.AdConstant
 import com.dream.common.adn.AdManager
 import com.dream.common.adn.SplashAdCallback
 import com.dream.common.adn.enums.SplashAdCloseEnum
+import com.dream.common.manager.UninstallRetainManager
 import com.dream.common.privacy.PrivacyManager
 import com.dream.scaffold.databinding.ActivitySplashBinding
 import com.dream.scaffold.splash.HomeActivity
@@ -26,17 +29,26 @@ import kotlinx.coroutines.launch
  * 更新描述
  */
 class SplashActivity : BaseActivity<ActivitySplashBinding>() {
+    val totalDuration = 15000L // 总时长15秒
+    val updateInterval = 10L   // 每10毫秒更新一次
+    val totalSteps = totalDuration / updateInterval//总步数
     lateinit var progressJob: Job
     override fun initData() {
     }
 
     override fun initView() {
-        // 使用协程每秒增加一次进度，执行10次，可取消
+        binding.progressBar.max= totalSteps.toInt()
+        //todo 把null换成你主页Activity(一般是启动页后的第一个activity)
+        UninstallRetainManager.registerHomeIntentResolver(intent) { ctx -> Intent(ctx, null::class.java) }
+        // 使用协程实现匀速进度条，每10毫秒更新一次，总共持续15秒
         progressJob = lifecycleScope.launch(start= CoroutineStart.LAZY) {
-            repeat(10) {
-                binding.progressBar.progress += 1
-                delay(1000)
+
+            repeat(totalSteps.toInt()) {
+                    binding.progressBar.progress = it
+                delay(updateInterval)
             }
+            // 确保进度条到达最大值
+            binding.progressBar.progress = totalSteps.toInt()
             intoHome()
         }
         PrivacyManager.showPrivacyDialogWithLinks(this) {
@@ -98,7 +110,10 @@ class SplashActivity : BaseActivity<ActivitySplashBinding>() {
     fun intoHome() {
         progressJob.cancel()
         val stringExtra = intent.getStringExtra("type")
-        if (stringExtra != "Foreground"){
+        LogUtil.d(TAG, "intoHome: $stringExtra ")
+        if (UninstallRetainManager.shouldNavigateToRetain()) {
+            UninstallRetainManager.navigateToRetain(this)
+        }else if (stringExtra != "Foreground"){
             startActivityExt<HomeActivity>()
         }
         finish()

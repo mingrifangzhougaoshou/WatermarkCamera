@@ -35,7 +35,9 @@ class App : BaseApplication() {
             onForeground = {
                 if (PrivacyManager.isPrivacyAgreed() && AdManager.queryKeyState(AdConstant.BG_SPLASH_AD)) {
                     //跳转全屏广告
-                    startActivityTaskExt<SplashActivity>()
+                    startActivityTaskExt<SplashActivity>{
+                        putString("type","Foreground")
+                    }
                 }
             },
             onBackground = {

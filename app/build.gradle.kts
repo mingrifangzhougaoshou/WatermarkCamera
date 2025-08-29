@@ -219,6 +219,6 @@ tasks.register<Zip>("zipReleaseApks") {
 }
 
 dependencies {
-    implementation("com.dream:commonlib:1.0.1.41.1")
+    implementation("com.dream:commonlib:1.0.1.49")
     ksp("androidx.room:room-compiler:2.7.2")
 }
