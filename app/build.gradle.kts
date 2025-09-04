@@ -72,7 +72,7 @@ android {
     buildTypes {
         release {
             isMinifyEnabled = true
-            isJniDebuggable=true
+            isJniDebuggable=false
             isShrinkResources=true
             isDebuggable=false
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"),
