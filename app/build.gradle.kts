@@ -185,14 +185,17 @@ val nonDevFlavorNames = android.productFlavors.names.filter { it != excludedFlav
 tasks.register<Copy>("releaseNonDevApks") {
     group = "package_config"
     description = "对dev渠道以外进行打包并将apk移动到一个目录下并压缩"
-
+// 拷贝输出 APK 到统一目录
+    val outputDir = File(rootProject.projectDir, "release-apks")
+    if(outputDir.exists()){
+        outputDir.deleteRecursively()
+    }
     val assembleTasks = nonDevFlavorNames.map { flavor ->
         "assemble${flavor.replaceFirstChar { if (it.isLowerCase()) it.titlecase(Locale.getDefault()) else it.toString() }}Release"
     }
     dependsOn(assembleTasks)
 
-    // 拷贝输出 APK 到统一目录
-    val outputDir = File(rootProject.projectDir, "release-apks")
+
     into(outputDir)
 
     nonDevFlavorNames.forEach { flavor ->
