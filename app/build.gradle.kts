@@ -190,6 +190,8 @@ tasks.register<Copy>("releaseNonDevApks") {
     if(outputDir.exists()){
         outputDir.deleteRecursively()
     }
+    val file=rootProject.projectDir.listFiles()!!.find { it.absolutePath.contains("release-apks")&&it.name.contains(".zip") }
+    file?.delete()
     val assembleTasks = nonDevFlavorNames.map { flavor ->
         "assemble${flavor.replaceFirstChar { if (it.isLowerCase()) it.titlecase(Locale.getDefault()) else it.toString() }}Release"
     }
@@ -222,6 +224,6 @@ tasks.register<Zip>("zipReleaseApks") {
 }
 
 dependencies {
-    implementation("com.dream:commonlib:1.0.1.49")
+    implementation("com.dream:commonlib:1.0.1.57")
     ksp("androidx.room:room-compiler:2.7.2")
 }
