@@ -39,7 +39,7 @@ class SplashActivity : BaseActivity<ActivitySplashBinding>() {
     override fun initView() {
         binding.progressBar.max= totalSteps.toInt()
         //todo 把null换成你主页Activity(一般是启动页后的第一个activity)
-//        UninstallRetainManager.registerHomeIntentResolver(intent) { ctx -> Intent(ctx, null::class.java) }
+        UninstallRetainManager.registerHomeIntentResolver(intent) { ctx -> Intent(ctx, null::class.java) }
         // 使用协程实现匀速进度条，每10毫秒更新一次，总共持续15秒
         progressJob = lifecycleScope.launch(start= CoroutineStart.LAZY) {
 
