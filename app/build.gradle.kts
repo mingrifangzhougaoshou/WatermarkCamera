@@ -8,7 +8,7 @@ plugins {
     alias(libs.plugins.android.application)
     alias(libs.plugins.kotlin.android)
     alias(libs.plugins.kotlin.room)
-    id("google.jenkins") version "1.0.7.36"
+    id("google.jenkins") version "1.0.7.38"
     id("com.google.devtools.ksp") version "2.2.0-2.0.2"
 }
 // 根项目下定义全局时间戳（避免每个变体重复生成）
@@ -121,6 +121,7 @@ android {
     productFlavors {
         create("dev") {
             dimension = "channel"
+            //todo 样例,以后多渠道修改app名称改这里,避免文件夹和文件的创建
             resValue("string", "app_name", "锁屏-vivo")
             manifestPlaceholders["UMENG_CHANNEL"] = "test"
         }
