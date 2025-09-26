@@ -4,6 +4,8 @@ import android.widget.Toast
 import androidx.core.content.ContentProviderCompat.requireContext
 import com.dream.baselib.base.BaseFragment
 import com.dream.baselib.ext.toast
+import com.dream.common.adn.AdConstant
+import com.dream.common.adn.AdManager
 import com.dream.common.manager.FeedbackManager
 import com.dream.common.privacy.PrivacyManager
 import com.dream.common.utils.AndroidIdHelper
@@ -13,6 +15,7 @@ import com.dream.scaffold.databinding.FragmentBlankBinding
 
 class BlankFragment3 : BaseFragment<FragmentBlankBinding>() {
     override fun initView() {
+        AdManager.showHalfScreenAd(AdConstant.HALFSCREEN_AD_ON_TAB_3,requireActivity())
     }
 
     override fun initData() {

@@ -7,19 +7,19 @@
 ## 脚手架初始化流程
 
 1. **重命名项目**
-   - 下载本项目后，将项目根目录重命名为你要开发的项目英文名。
+   - 下载本项目后，将项目根目录重命名为你要开发的项目英文名,并发给billy。
    - 同时修改 `settings.gradle.kts` 文件中的 `rootProject.name`，保持与根目录名称一致。
 
 2. **配置包名与应用名**
    - 修改 `app/build.gradle.kts` 文件中的 `namespace` 和 `applicationId`，以及 `src/main/java` 目录下的包名，三者需保持一致。
    - 包名由产品分配。
-   - 修改 `val appName by extra { "万能遥控器" }` 为你的 App 名称。
+   - 修改 `val defaultAppName by extra { "万能遥控器" }` 为你的 App 名称。
 
 3. **替换 Manifest 占位属性**
    - 在 `app/build.gradle.kts` 文件中，将 `manifestPlaceholders` 预留的属性值全部替换为产品提供的实际值。
 
 4. **更新依赖版本**
-   - 在 `app/build.gradle.kts` 文件中，将依赖项更新为最新版本。如不确定，请联系 Billy 获取帮助。
+   - 在 `app/build.gradle.kts` 文件中，将依赖项更新为最新版本,详见群消息。如不确定，请联系 Billy 获取帮助。
 
 5. **配置 Git 仓库地址**
    - 将当前项目的 Git 地址更换为 Billy 分配的新仓库地址。

@@ -1,15 +1,13 @@
 import com.android.build.gradle.internal.api.BaseVariantOutputImpl
 import java.text.SimpleDateFormat
 import java.util.Date
-import java.util.Locale
-import org.gradle.api.tasks.bundling.Zip
 
 plugins {
     alias(libs.plugins.android.application)
     alias(libs.plugins.kotlin.android)
     alias(libs.plugins.kotlin.room)
-    id("google.jenkins") version "1.0.7.38"
-    id("com.google.devtools.ksp") version "2.2.0-2.0.2"
+    alias(libs.plugins.google.jenkins)
+    alias(libs.plugins.ksp)
 }
 // 根项目下定义全局时间戳（避免每个变体重复生成）
 val buildTime by extra { SimpleDateFormat("yyyyMMdd_HHmm").format(Date()) }
@@ -209,6 +207,6 @@ androidComponents {
     }
 }
 dependencies {
-    implementation("com.dream:commonlib:1.0.1.59")
+    implementation("com.dream:commonlib:1.0.1.60")
     ksp("androidx.room:room-compiler:2.7.2")
 }
