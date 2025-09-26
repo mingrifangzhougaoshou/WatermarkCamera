@@ -75,6 +75,10 @@ android {
                 keyPassword = project.property("signingKeyPassword") as String
             }
         }
+        ndk {
+            abiFilters+= "arm64-v8a"
+            abiFilters+= "x86_64"
+        }
     }
 
     buildTypes {
