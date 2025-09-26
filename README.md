@@ -16,7 +16,7 @@
    - 修改 `val defaultAppName by extra { "万能遥控器" }` 为你的 App 名称。
 
 3. **替换 Manifest 占位属性**
-   - 在 `app/build.gradle.kts` 文件中，将 `manifestPlaceholders` 预留的属性值全部替换为产品提供的实际值。
+   - 在 `app/build.gradle.kts` 文件中，将 `manifestPlaceholders` 预留的属性值全部替换为产品提供的实际值,AD_FULL_SCREEN使用热启开屏,AD_HALF_SCREEN使用子页面插屏。
 
 4. **更新依赖版本**
    - 在 `app/build.gradle.kts` 文件中，将依赖项更新为最新版本,详见群消息。如不确定，请联系 Billy 获取帮助。
