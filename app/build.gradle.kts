@@ -1,7 +1,7 @@
 import com.android.build.gradle.internal.api.BaseVariantOutputImpl
 import java.text.SimpleDateFormat
 import java.util.Date
-
+import groovy.json.JsonSlurper
 plugins {
     alias(libs.plugins.android.application)
     alias(libs.plugins.kotlin.android)
@@ -9,8 +9,25 @@ plugins {
     alias(libs.plugins.google.jenkins)
     alias(libs.plugins.ksp)
 }
+
 // 根项目下定义全局时间戳（避免每个变体重复生成）
 val buildTime by extra { SimpleDateFormat("yyyyMMdd_HHmm").format(Date()) }
+data class ChannelTriple(val appName: String?, val versionName: String?, val versionCode: Int?)
+fun Any?.asChannelTriple(): ChannelTriple {
+    val map = this as? Map<*, *> ?: return ChannelTriple(null, null, null)
+    val n = (map["appName"] as? String)
+    val vn = (map["versionName"] as? String)
+    val vc = when (val v = map["versionCode"]) {
+        is Number -> v.toInt()
+        is String -> v.toIntOrNull()
+        else -> null
+    }
+    return ChannelTriple(n, vn, vc)
+}
+val channelJson by extra {
+    val f = file("channel-config.json")
+    if (f.exists()) JsonSlurper().parse(f) as Map<String, Any?> else emptyMap()
+}
 // 项目默认值（可统一配置）
 val defaultAppName by extra { "万能遥控器" }
 val defaultVersionName by extra { "1.0.0" }
@@ -20,9 +37,10 @@ val envAppName = (project.findProperty("APP_NAME") as? String)?.takeIf { it.isNo
 val envVersionName =
     (project.findProperty("APP_VERSION_NAME") as? String)?.takeIf { it.isNotBlank() }
 val envVersionCode = (project.findProperty("APP_VERSION_CODE") as? String)?.toIntOrNull()
+val envAppChannelRaw = (project.findProperty("APP_CHANNEL") as? String)?.trim()?.lowercase()
 
 // 最终生效值
-val appName by extra { envAppName ?: defaultAppName }
+var appName by extra { envAppName ?: defaultAppName }
 val appVersionName by extra { envVersionName ?: defaultVersionName }
 val appVersionCode by extra { envVersionCode ?: defaultVersionCode }
 android {
@@ -104,9 +122,6 @@ android {
     room {
         schemaDirectory("$projectDir/schemas")
     }
-    buildTypes.configureEach {
-        envAppName?.let { name -> resValue("string", "app_name", name) }
-    }
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_11
         targetCompatibility = JavaVersion.VERSION_11
@@ -123,8 +138,8 @@ android {
     productFlavors {
         create("dev") {
             dimension = "channel"
-            //todo 样例,以后多渠道修改app名称改这里,避免文件夹和文件的创建
-            resValue("string", "app_name", "锁屏-vivo")
+            //todo 为适配打包机,禁止这里再写appname了
+            //resValue("string", "app_name", "锁屏-vivo")
             manifestPlaceholders["UMENG_CHANNEL"] = "test"
         }
         create("huawei") {
@@ -161,47 +176,99 @@ android {
         }
         // 可根据需要继续添加其他渠道
     }
+    productFlavors.all {
+        val lower = name.lowercase()
+        val channelIncludedByEnv = isChannelIncludedByEnv(lower, envAppChannelRaw)
+        val channelTriple = (channelJson as Map<*, *>)[lower].asChannelTriple()
+        val persistedName = channelTriple.appName
+        val finalName = when {
+            channelIncludedByEnv && envAppName != null -> envAppName
+            persistedName != null -> persistedName
+            else -> defaultAppName
+        }
+        resValue("string", "app_name", finalName)
+    }
     applicationVariants.all {
         val variant = this
         val flavorName = variant.flavorName // 格式: dimensionAChannelHuawei
         val buildType = variant.buildType.name
         val version = variant.versionName.replace(".", "_") // 替换版本号中的点
 
+        // 动态获取当前渠道的应用名称
+        val currentAppName = try {
+            val lowerFlavor = flavorName.lowercase()
+            val channelTriple = (channelJson as Map<*, *>)[lowerFlavor].asChannelTriple()
+            val channelIncludedByEnv = isChannelIncludedByEnv(lowerFlavor, envAppChannelRaw)
+            when {
+                envAppName != null && channelIncludedByEnv -> envAppName
+                channelTriple.appName != null -> channelTriple.appName
+                else -> defaultAppName
+            }
+        } catch (e: Exception) {
+            defaultAppName
+        }
+
         // 处理 APK 输出
         variant.outputs.all {
             val output = this as BaseVariantOutputImpl
-            val apkName =
-                "${appName}_${flavorName}_${buildType}_apk_${buildTime}_v${version}_${versionCode}.apk"
+            val apkName = "${currentAppName}_${flavorName}_${buildType}_apk_${buildTime}_v${version}_${versionCode}.apk"
             output.outputFileName = apkName
         }
         // 处理 App Bundle 输出（推荐用下面方式）
-        tasks.matching { it.name == "bundle${flavorName.capitalize()}${buildType.capitalize()}" }
-            .configureEach {
-                doLast {
-                    val bundleDir =
-                        "${buildDir}/outputs/bundle/${flavorName}${buildType.capitalize()}/"
-                    val bundleFiles =
-                        file(bundleDir).listFiles { _, name -> name.endsWith(".aab") }
-                    bundleFiles?.forEach { file ->
-                        val bundleName =
-                            "${appName}_${flavorName}_${buildType}_bundle_${buildTime}_v$version.aab"
-                        file.renameTo(File(file.parent, bundleName))
-                    }
+        tasks.matching { it.name == "bundle${flavorName.capitalize()}${buildType.capitalize()}" }.configureEach {
+            doLast {
+                val bundleDir = "${buildDir}/outputs/bundle/${flavorName}${buildType.capitalize()}/"
+                val bundleFiles = file(bundleDir).listFiles { _, name -> name.endsWith(".aab") }
+                bundleFiles?.forEach { file ->
+                    val bundleName = "${currentAppName}_${flavorName}_${buildType}_bundle_${buildTime}_v$version.aab"
+                    file.renameTo(File(file.parent, bundleName))
                 }
             }
-    }
-}
-androidComponents {
-    onVariants { variant ->
-        envVersionCode?.let { code ->
-            variant.outputs.forEach { it.versionCode.set(code) }
-        }
-        envVersionName?.let { name ->
-            variant.outputs.forEach { it.versionName.set(name) }
         }
     }
 }
+
 dependencies {
     implementation("com.dream:commonlib:1.0.1.60")
     ksp("androidx.room:room-compiler:2.7.2")
+}
+
+androidComponents {
+    onVariants { variant ->
+        val flavor = variant.flavorName?.lowercase()
+        val channelIncludedByEnv = when {
+            envAppChannelRaw.isNullOrBlank() -> false
+            envAppChannelRaw == "nondevapks" -> flavor != "dev"
+            else -> envAppChannelRaw.split(',', ';').map { it.trim() }.any { it == flavor }
+        }
+        val channelTriple = (channelJson as Map<*, *>)[flavor].asChannelTriple()
+        val persistedVersionName = channelTriple.versionName
+        val persistedVersionCode = channelTriple.versionCode
+
+        val finalVersionName = when {
+            channelIncludedByEnv && envVersionName != null -> envVersionName
+            persistedVersionName != null -> persistedVersionName
+            else -> variant.outputs.first().versionName.get()
+        }
+        val finalVersionCode = when {
+            channelIncludedByEnv && envVersionCode != null -> envVersionCode
+            persistedVersionCode != null -> persistedVersionCode
+            else -> variant.outputs.first().versionCode.get()
+        }
+        variant.outputs.forEach {
+            it.versionName.set(finalVersionName)
+            it.versionCode.set(finalVersionCode)
+        }
+    }
+}
+fun isChannelIncludedByEnv(flavorName: String, envAppChannelRaw: String?): Boolean {
+    if (envAppChannelRaw.isNullOrBlank()) {
+        return false
+    }
+    val lowerFlavor = flavorName.lowercase()
+    return if (envAppChannelRaw == "nondevapks") {
+        lowerFlavor != "dev"
+    } else {
+        envAppChannelRaw.split(',', ';').map { it.trim().lowercase() }.any { it == lowerFlavor }
+    }
 }
