@@ -292,7 +292,7 @@ fun isChannelIncludedByEnv(flavorName: String, envAppChannelRaw: String?): Boole
 
 // 签名管理相关函数
 fun getRemoteSigningConfig(signingIdentifier: String): Map<String, String> {
-    val SIGNING_PROPERTIES_PATH = "/home/x/pub/signing.properties"
+    val SIGNING_PROPERTIES_PATH = "/home/x/pub/global-signing-config.properties"
     println("start------")
     try {
         val propertiesFile = File(SIGNING_PROPERTIES_PATH)
