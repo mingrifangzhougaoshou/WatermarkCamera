@@ -301,7 +301,7 @@ fun getRemoteSigningConfig(signingIdentifier: String): Map<String, String> {
         }
 
         val properties = Properties()
-        propertiesFile.inputStream().use { properties.load(it) }
+        propertiesFile.reader(Charsets.UTF_8).use{ properties.load(it) }
 
         val folderPath = properties.getProperty(signingIdentifier)
         if (folderPath.isNullOrBlank()) {
