@@ -2,6 +2,7 @@ import com.android.build.gradle.internal.api.BaseVariantOutputImpl
 import java.text.SimpleDateFormat
 import java.util.Date
 import groovy.json.JsonSlurper
+import java.util.Properties
 plugins {
     alias(libs.plugins.android.application)
     alias(libs.plugins.kotlin.android)
@@ -32,6 +33,8 @@ val channelJson by extra {
 val defaultAppName by extra { "万能遥控器" }
 val defaultVersionName by extra { "1.0.0" }
 val defaultVersionCode by extra { 1 }
+//公司主体,修改这个值即可切换项目对应的签名,值参考根目录gradle.properties文件
+val defaultCompanyMain by extra { "gqzl" }
 
 val envAppName = (project.findProperty("APP_NAME") as? String)?.takeIf { it.isNotBlank() }
 val envVersionName =
@@ -86,12 +89,23 @@ android {
         /**************************************** end **********************************************************/
         resValue("string", "app_name", defaultAppName)
         signingConfigs {
+            println("signingConfigs")
             create("releaseConfig") {
                 storeFile = file(project.property("signingStoreFile") as String)
                 storePassword = project.property("signingStorePassword") as String
                 keyAlias = project.property("signingKeyAlias") as String
                 keyPassword = project.property("signingKeyPassword") as String
             }
+            if(!windows()){
+                create("releaseRemote") {
+                    val signingMap=getRemoteSigningConfig(defaultCompanyMain)
+                    storeFile = file(signingMap["signingStoreFile"]!!)
+                    storePassword = signingMap["signingStorePassword"]
+                    keyAlias = signingMap["signingKeyAlias"]
+                    keyPassword = signingMap["signingKeyPassword"]
+                }
+            }
+
         }
         ndk {
             abiFilters+= "arm64-v8a"
@@ -106,7 +120,9 @@ android {
             isDebuggable = false
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"),
                 "proguard-rules.pro")
-            signingConfig = signingConfigs.getByName("releaseConfig")
+            if(!windows()){
+                signingConfig = signingConfigs.getByName("releaseRemote")
+            }
             resValue("bool", "is_debug", "false")
         }
         // 调试版本
@@ -271,3 +287,79 @@ fun isChannelIncludedByEnv(flavorName: String, envAppChannelRaw: String?): Boole
         envAppChannelRaw.split(',', ';').map { it.trim().lowercase() }.any { it == lowerFlavor }
     }
 }
+
+
+
+// 签名管理相关函数
+fun getRemoteSigningConfig(signingIdentifier: String): Map<String, String> {
+    val SIGNING_PROPERTIES_PATH = "/home/x/pub/signing.properties"
+    println("start------")
+    try {
+        val propertiesFile = File(SIGNING_PROPERTIES_PATH)
+        if (!propertiesFile.exists()) {
+            throw GradleException("远程签名配置文件不存在")
+        }
+
+        val properties = Properties()
+        propertiesFile.inputStream().use { properties.load(it) }
+
+        val folderPath = properties.getProperty(signingIdentifier)
+        if (folderPath.isNullOrBlank()) {
+            throw GradleException("未找到签名标识 '$signingIdentifier' 对应的文件夹路径")
+        }
+
+        val folder = File(folderPath)
+        if (!folder.exists() || !folder.isDirectory) {
+            throw GradleException("签名文件夹不存在: $folderPath")
+        }
+
+        // 查找jks文件
+        val jksFiles = folder.listFiles { file ->
+            file.isFile && file.name.endsWith(".jks", ignoreCase = true)
+        } ?: emptyArray()
+
+        if (jksFiles.isEmpty()) {
+            throw GradleException("在文件夹 $folderPath 中未找到jks文件")
+        }
+
+        val jksFile = jksFiles[0]
+        println("📁 找到jks文件: ${jksFile.name}")
+
+        // 查找txt文件
+        val txtFiles = folder.listFiles { file ->
+            file.isFile && file.name.endsWith(".txt", ignoreCase = true)
+        } ?: emptyArray()
+
+        if (txtFiles.isEmpty()) {
+            throw GradleException("在文件夹 $folderPath 中未找到txt文件")
+        }
+
+        val txtFile = txtFiles[0]
+        val lines = txtFile.readLines().map { it.trim() }.filter { it.isNotBlank() }
+
+        if (lines.size < 2) {
+            throw GradleException("txt文件内容格式错误")
+        }
+
+        val keyAlias = lines[0]
+        val keyPassword = lines[1]
+        // 假设storePassword和keyPassword相同
+        val storePassword = if (lines.size >= 3) lines[2] else keyPassword
+        println("keyAlias $keyAlias")
+        return mapOf(
+            "signingStoreFile" to jksFile.absolutePath,
+            "signingStorePassword" to storePassword,
+            "signingKeyAlias" to keyAlias,
+            "signingKeyPassword" to keyPassword
+        )
+    } catch (e: Exception) {
+        throw GradleException(" 获取签名配置失败 ($signingIdentifier): ${e.message}")
+    }
+}
+fun windows(): Boolean {
+    val osName = System.getProperty("os.name").lowercase()
+    println(osName)
+    return "windows" in osName
+}
+
+
