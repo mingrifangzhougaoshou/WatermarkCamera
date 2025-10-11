@@ -120,8 +120,10 @@ android {
             isDebuggable = false
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"),
                 "proguard-rules.pro")
-            if(!windows()){
-                signingConfig = signingConfigs.getByName("releaseRemote")
+            signingConfig = if(!windows()){
+                 signingConfigs.getByName("releaseRemote")
+            }else{
+                 signingConfigs.getByName("releaseConfig")
             }
             resValue("bool", "is_debug", "false")
         }
@@ -323,7 +325,7 @@ fun getRemoteSigningConfig(signingIdentifier: String): Map<String, String> {
         }
 
         val jksFile = jksFiles[0]
-        println("📁 找到jks文件: ${jksFile.name}")
+        println("📁 找到jks文件: ${jksFile.name} ")
 
         // 查找txt文件
         val txtFiles = folder.listFiles { file ->
