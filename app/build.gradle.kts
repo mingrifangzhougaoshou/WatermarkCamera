@@ -88,6 +88,7 @@ android {
         manifestPlaceholders["AD_SPARK"] = ""
         /**************************************** end **********************************************************/
         resValue("string", "app_name", defaultAppName)
+        resValue("string","email",email())
         signingConfigs {
             println("signingConfigs")
             create("releaseConfig") {
@@ -96,9 +97,9 @@ android {
                 keyAlias = project.property("signingKeyAlias") as String
                 keyPassword = project.property("signingKeyPassword") as String
             }
-            if(!windows()){
+            if (!windows()) {
                 create("releaseRemote") {
-                    val signingMap=getRemoteSigningConfig(defaultCompanyMain)
+                    val signingMap = getRemoteSigningConfig(defaultCompanyMain)
                     storeFile = file(signingMap["signingStoreFile"]!!)
                     storePassword = signingMap["signingStorePassword"]
                     keyAlias = signingMap["signingKeyAlias"]
@@ -108,7 +109,7 @@ android {
 
         }
         ndk {
-            abiFilters+= "arm64-v8a"
+            abiFilters += "arm64-v8a"
         }
     }
 
@@ -120,10 +121,10 @@ android {
             isDebuggable = false
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"),
                 "proguard-rules.pro")
-            signingConfig = if(!windows()){
-                 signingConfigs.getByName("releaseRemote")
-            }else{
-                 signingConfigs.getByName("releaseConfig")
+            signingConfig = if (!windows()) {
+                signingConfigs.getByName("releaseRemote")
+            } else {
+                signingConfigs.getByName("releaseConfig")
             }
             resValue("bool", "is_debug", "false")
         }
@@ -228,20 +229,24 @@ android {
         // 处理 APK 输出
         variant.outputs.all {
             val output = this as BaseVariantOutputImpl
-            val apkName = "${currentAppName}_${flavorName}_${buildType}_apk_${buildTime}_v${version}_${versionCode}.apk"
+            val apkName =
+                "${currentAppName}_${flavorName}_${buildType}_apk_${buildTime}_v${version}_${versionCode}.apk"
             output.outputFileName = apkName
         }
         // 处理 App Bundle 输出（推荐用下面方式）
-        tasks.matching { it.name == "bundle${flavorName.capitalize()}${buildType.capitalize()}" }.configureEach {
-            doLast {
-                val bundleDir = "${buildDir}/outputs/bundle/${flavorName}${buildType.capitalize()}/"
-                val bundleFiles = file(bundleDir).listFiles { _, name -> name.endsWith(".aab") }
-                bundleFiles?.forEach { file ->
-                    val bundleName = "${currentAppName}_${flavorName}_${buildType}_bundle_${buildTime}_v$version.aab"
-                    file.renameTo(File(file.parent, bundleName))
+        tasks.matching { it.name == "bundle${flavorName.capitalize()}${buildType.capitalize()}" }
+            .configureEach {
+                doLast {
+                    val bundleDir =
+                        "${buildDir}/outputs/bundle/${flavorName}${buildType.capitalize()}/"
+                    val bundleFiles = file(bundleDir).listFiles { _, name -> name.endsWith(".aab") }
+                    bundleFiles?.forEach { file ->
+                        val bundleName =
+                            "${currentAppName}_${flavorName}_${buildType}_bundle_${buildTime}_v$version.aab"
+                        file.renameTo(File(file.parent, bundleName))
+                    }
                 }
             }
-        }
     }
 }
 
@@ -291,7 +296,6 @@ fun isChannelIncludedByEnv(flavorName: String, envAppChannelRaw: String?): Boole
 }
 
 
-
 // 签名管理相关函数
 fun getRemoteSigningConfig(signingIdentifier: String): Map<String, String> {
     val SIGNING_PROPERTIES_PATH = "/home/x/pub/global-signing-config.properties"
@@ -303,7 +307,7 @@ fun getRemoteSigningConfig(signingIdentifier: String): Map<String, String> {
         }
 
         val properties = Properties()
-        propertiesFile.reader(Charsets.UTF_8).use{ properties.load(it) }
+        propertiesFile.reader(Charsets.UTF_8).use { properties.load(it) }
 
         val folderPath = properties.getProperty(signingIdentifier)
         if (folderPath.isNullOrBlank()) {
@@ -358,10 +362,25 @@ fun getRemoteSigningConfig(signingIdentifier: String): Map<String, String> {
         throw GradleException(" 获取签名配置失败 ($signingIdentifier): ${e.message}")
     }
 }
+
 fun windows(): Boolean {
     val osName = System.getProperty("os.name").lowercase()
     println(osName)
     return "windows" in osName
+}
+
+fun email(): String {
+    return when (defaultCompanyMain) {
+        "jzyh" -> "jieziyinhua@163.com"
+        "gqzl" -> "guangqizhilian@163.com"
+        "fywh" -> "hefeifenyiwenhua@163.com"
+        "zhwx" -> "hefeizhihuikeji@163.com"
+        "smzt" -> "senmengzhitou@163.com"
+        "sdkj" -> "hefeishangdongkeji@163.com"
+        "xykj" -> "hubeixingyaokeji@163.com"
+        //  星遥第一分公司
+        else -> "hubeixingyaokeji01@163.com"
+    }
 }
 
 
