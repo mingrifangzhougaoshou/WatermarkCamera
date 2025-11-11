@@ -378,6 +378,13 @@ fun email(): String {
         "smzt" -> "senmengzhitou@163.com"
         "sdkj" -> "hefeishangdongkeji@163.com"
         "xykj" -> "hubeixingyaokeji@163.com"
+        "hzyyg" -> "yingyuegekeji@163.com"
+        "hfcmmw" -> "chengmengwuxian@163.com"
+        "hfczc" -> "chizichengkeji@163.com"
+        "hbgYY" -> "guangyiyunkeji@163.com"
+        "ncsf" -> "nanchangsangkui@163.com"
+        "njxr" -> "nanjingxuran@163.com"
+        "shsyy" -> "shuyiyunkeji@163.com"
         //  星遥第一分公司
         else -> "hubeixingyaokeji01@163.com"
     }

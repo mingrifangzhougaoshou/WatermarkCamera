@@ -72,7 +72,12 @@
         <meta-data
             android:name="ScopedStorage"
             android:value="true" />
-        <!--todo 如果你的项目用到了登录请把下面的注释解开1112458728替换成你的qq appid,前面的tencent不可删除-->
+        <!--todo =================start==================
+        todo 如果你的项目用到了登录请把下面的注释解开1112458728替换成你的qq appid,前面的tencent不可删除
+        todo WXEntryActivity和WXPayEntryActivity必须放在包目录下的wxapi下,比如放到com.hbxy.hcgtpdp.wxapi下
+        todo taskAffinity需要填写自己的包名
+
+        -->
 <!--        <activity
             android:name="com.tencent.tauth.AuthActivity"
             android:exported="true"
@@ -84,7 +89,20 @@
                 <category android:name="android.intent.category.BROWSABLE" />
                 <data android:scheme="tencent1112458728" />
             </intent-filter>
+        </activity>
+        <activity
+            android:name=".wxapi.WXEntryActivity"
+            android:exported="true"
+            android:taskAffinity="写你的包名"
+            android:launchMode="singleTop" />
+        <activity
+            android:name=".wxapi.WXPayEntryActivity"
+            android:theme="@android:style/Theme.Translucent.NoTitleBar"
+            android:exported="true"
+            android:taskAffinity="写你的包名"
+            android:launchMode="singleTop">
         </activity>-->
+        <!--todo ==================end====================-->
     </application>
 
 </manifest>
