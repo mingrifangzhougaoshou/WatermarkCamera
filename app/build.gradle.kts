@@ -251,7 +251,8 @@ android {
 }
 
 dependencies {
-    implementation("com.dream:commonlib:1.0.1.60")
+    implementation("com.dream:commonlib:1.0.1.71.1")
+    implementation("com.adlib:gromore:1.0.3.1")
     ksp("androidx.room:room-compiler:2.7.2")
 }
 
