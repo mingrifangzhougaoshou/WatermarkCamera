@@ -39,11 +39,14 @@ class BlankFragment3 : BaseFragment<FragmentBlankBinding>() {
         LogUtil.d(TAG, "openContactUs: $email ")
         PrivacyManager.copyEmail(email)
     }
-    //意见反馈
+    //投诉反馈
     private fun openFeedback() {
-        FeedbackManager.intoFeedback(requireContext())
+        FeedbackManager.intoNewFeedback(requireContext())
     }
-
+    //关于我们
+    private fun openAbout() {
+        FeedbackManager.intoAbout(requireContext())
+    }
     private fun openPrivacyPolicy() {
         // 跳转到隐私清单页面
         PrivacyManager.intoPrivacyList(requireActivity())
