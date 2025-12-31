@@ -75,6 +75,7 @@
         <!--todo =================start==================
         todo 如果你的项目用到了登录请把下面的注释解开1112458728替换成你的qq appid,前面的tencent不可删除
         todo WXEntryActivity和WXPayEntryActivity必须放在包目录下的wxapi下,比如放到com.hbxy.hcgtpdp.wxapi下
+        todo 这两个Activity必须继承BaseWXPayEntryActivity和BaseWXEntryActivity(继承即可,不需要任何其他代码)
         todo taskAffinity需要填写自己的包名
 
         -->
