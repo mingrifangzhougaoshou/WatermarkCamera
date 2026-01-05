@@ -33,7 +33,7 @@ val channelJson by extra {
 val defaultAppName by extra { "万能遥控器" }
 val defaultVersionName by extra { "1.0.0" }
 val defaultVersionCode by extra { 1 }
-//公司主体,修改这个值即可切换项目对应的签名,值参考根目录gradle.properties文件
+//公司主体,修改这个值即可切换项目对应的签名,值参考根目录settings.gradle.kts文件
 val defaultCompanyMain by extra { "gqzl" }
 
 val envAppName = (project.findProperty("APP_NAME") as? String)?.takeIf { it.isNotBlank() }
