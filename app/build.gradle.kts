@@ -382,7 +382,7 @@ fun email(): String {
         "hzyyg" -> "yingyuegekeji@163.com"
         "hfcmmw" -> "chengmengwuxian@163.com"
         "hfczc" -> "chizichengkeji@163.com"
-        "hbgYY" -> "guangyiyunkeji@163.com"
+        "hbgyy" -> "guangyiyunkeji@163.com"
         "ncsf" -> "nanchangsangkui@163.com"
         "njxr" -> "nanjingxuran@163.com"
         "shsyy" -> "shuyiyunkeji@163.com"
