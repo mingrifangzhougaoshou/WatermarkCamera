@@ -250,11 +250,7 @@ android {
     }
 }
 
-dependencies {
-    implementation("com.dream:commonlib:2.0.0")
-    implementation("com.adlib:gromore:2.0.0")
-    ksp("androidx.room:room-compiler:2.7.2")
-}
+
 
 androidComponents {
     onVariants { variant ->
@@ -389,6 +385,12 @@ fun email(): String {
         //  星遥第一分公司
         else -> "hubeixingyaokeji01@163.com"
     }
+}
+
+dependencies {
+    implementation("com.dream:commonlib:2.0.0")
+    implementation("com.adlib:gromore:2.0.0")
+//    ksp("androidx.room:room-compiler:2.7.2")//根据需要解开注释
 }
 
 
