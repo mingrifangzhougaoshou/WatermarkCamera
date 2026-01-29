@@ -1,0 +1,2485 @@
+package com.hfgqzl.jrmfsyxjdk
+
+import android.Manifest
+import android.app.Activity
+import android.content.ContentValues
+import android.content.Context.CAMERA_SERVICE
+import android.content.Context.LOCATION_SERVICE
+import android.content.pm.PackageManager
+import android.graphics.Bitmap
+import android.graphics.Canvas
+import android.graphics.ImageFormat
+import android.graphics.Matrix
+import android.graphics.RectF
+import android.graphics.SurfaceTexture
+import android.media.Image
+import android.media.ImageReader
+import android.media.MediaRecorder
+import android.media.MediaScannerConnection
+import android.os.Build
+import android.os.Environment
+import android.os.Handler
+import android.os.Looper
+import android.provider.MediaStore
+import android.util.Size
+import android.util.SparseIntArray
+import android.view.Surface
+import android.view.TextureView
+import android.view.MotionEvent
+import android.view.Gravity
+import android.view.View
+import android.widget.Toast
+import android.widget.FrameLayout
+import android.widget.LinearLayout
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.core.app.ActivityCompat
+import androidx.core.content.ContextCompat
+import com.dream.baselib.base.BaseActivity
+import com.dream.baselib.utils.LogUtil
+import com.hfgqzl.jrmfsyxjdk.databinding.ActivtyMainBinding
+import android.hardware.camera2.CameraAccessException
+import android.hardware.camera2.CameraCaptureSession
+import android.hardware.camera2.CameraCharacteristics
+import android.hardware.camera2.CameraDevice
+import android.hardware.camera2.CameraManager
+import android.hardware.camera2.CaptureRequest
+import android.hardware.camera2.params.MeteringRectangle
+import android.graphics.Color
+import android.graphics.Rect
+import android.graphics.drawable.GradientDrawable
+import android.location.Geocoder
+import android.location.Location
+import android.location.LocationManager
+import com.arthenica.mobileffmpeg.Config
+import com.arthenica.mobileffmpeg.FFmpeg
+import com.lxj.xpopup.XPopup
+import java.util.Locale
+import kotlin.math.abs
+import kotlin.math.hypot
+import kotlin.math.max
+import kotlin.math.sqrt
+
+class MainActivity : BaseActivity<ActivtyMainBinding>() {
+
+    /**
+     * 拍摄模式
+     */
+    private enum class ShootMode {
+        VIDEO,
+        PHOTO,
+        STITCH
+    }
+
+    /**
+     * 预览比例
+     */
+    private enum class PreviewRatio(val label: String) {
+        RATIO_1_1("1:1"),
+        RATIO_3_4("3:4"),
+        RATIO_9_16("9:16")
+    }
+
+    /**
+     * 边拍边拼排版样式
+     */
+    private enum class StitchLayoutPattern {
+        SINGLE,
+        DOUBLE,
+        TRIPLE,
+        QUAD
+    }
+
+    /**
+     * 当前选中的拍摄模式
+     */
+    private var currentMode: ShootMode = ShootMode.PHOTO
+    /**
+     * 最近一次触发拍摄时使用的模式（用于区分普通拍照与边拍边拼）
+     */
+    private var lastCaptureMode: ShootMode = ShootMode.PHOTO
+
+    /**
+     * 是否已经获取相机权限
+     */
+    private var hasCameraPermission: Boolean = false
+
+    /**
+     * 相机是否初始化完成
+     */
+    private var cameraReady: Boolean = false
+
+    /**
+     * Camera2 相关对象
+     */
+    private lateinit var cameraManager: CameraManager
+    private var cameraId: String = "0"
+    private var cameraDevice: CameraDevice? = null
+    private var cameraCaptureSession: CameraCaptureSession? = null
+    private lateinit var imageReader: ImageReader
+    private var previewSize: Size? = null
+    private var sensorOrientation: Int = 0
+    private var textureViewWidth: Int = 0
+    private var textureViewHeight: Int = 0
+    private var isFrontCamera: Boolean = false
+    private var isFlashOn: Boolean = false
+    private var hasFlashUnit: Boolean = false
+    private var previewRequestBuilder: CaptureRequest.Builder? = null
+    private var cameraViewInitialized: Boolean = false
+    private var currentPreviewRatio: PreviewRatio = PreviewRatio.RATIO_3_4
+
+    /**
+     * 变焦相关
+     */
+    private var cameraActiveArrayRect: Rect? = null
+    private var maxDigitalZoom: Float = 1f
+    private var currentZoom: Float = 1f
+    private var isScrollZooming: Boolean = false
+    private var scrollZoomStartY: Float = 0f
+    private var scrollZoomStartZoom: Float = 1f
+    private var isPinchZooming: Boolean = false
+    private var pinchStartDistance: Float = 0f
+    private var pinchStartZoom: Float = 1f
+
+    /**
+     * 对焦相关
+     */
+    private var touchDownX: Float = 0f
+    private var touchDownY: Float = 0f
+    private var lastTouchDownTime: Long = 0L
+
+    /**
+     * 定位相关
+     */
+    private var hasLocationPermission: Boolean = false
+    private var currentLocation: Location? = null
+
+    /**
+     * 视频录制状态
+     */
+    private var isVideoRecording: Boolean = false
+    private var isVideoPaused: Boolean = false
+    private var mediaRecorder: MediaRecorder? = null
+    private var videoFilePath: String? = null
+    private var videoElapsedSeconds: Int = 0
+
+    /**
+     * 视频录制计时
+     */
+    private val videoTimerHandler = Handler(Looper.getMainLooper())
+    private val videoTimerRunnable = object : Runnable {
+        override fun run() {
+            if (!isVideoRecording || isVideoPaused) {
+                LogUtil.d(TAG, "videoTimerRunnable stop, recording=$isVideoRecording paused=$isVideoPaused")
+                return
+            }
+            videoElapsedSeconds++
+            updateVideoDurationText()
+            videoTimerHandler.postDelayed(this, 1000L)
+        }
+    }
+
+    /**
+     * 预览旋转角度
+     */
+    private val fixedPreviewRotationDegrees: Int = 0
+
+    /**
+     * 拍照方向映射
+     */
+    private val orientations = SparseIntArray().apply {
+        append(Surface.ROTATION_0, 90)
+        append(Surface.ROTATION_90, 0)
+        append(Surface.ROTATION_180, 270)
+        append(Surface.ROTATION_270, 180)
+    }
+
+    /**
+     * 水印定时刷新
+     */
+    private val watermarkHandler = Handler(Looper.getMainLooper())
+    private val watermarkUpdateRunnable = object : Runnable {
+        override fun run() {
+            LogUtil.d(TAG, "watermarkUpdateRunnable refreshWatermarkTexts")
+            refreshWatermarkTexts()
+            watermarkHandler.postDelayed(this, 60_000L)
+        }
+    }
+
+    /**
+     * 延时拍照相关
+     */
+    private var currentTimerSeconds: Int = 0
+    private var timerCounting: Boolean = false
+    private var timerRemainSeconds: Int = 0
+
+    /**
+     * 相机权限申请 launcher
+     */
+    private val cameraPermissionLauncher =
+        registerForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { result ->
+            val granted = result[Manifest.permission.CAMERA] == true
+            LogUtil.d(TAG, "cameraPermissionLauncher result granted=$granted")
+            hasCameraPermission = granted
+            updateCameraPermissionUi()
+            if (hasCameraPermission) {
+                initCameraView()
+            }
+        }
+
+    /**
+     * 定位权限申请 launcher
+     */
+    private val locationPermissionLauncher =
+        registerForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { result ->
+            val fine = result[Manifest.permission.ACCESS_FINE_LOCATION] == true
+            val coarse = result[Manifest.permission.ACCESS_COARSE_LOCATION] == true
+            hasLocationPermission = fine || coarse
+            LogUtil.d(TAG, "locationPermissionLauncher hasLocationPermission=$hasLocationPermission")
+            updateLocationUi()
+            if (hasLocationPermission) {
+                requestLocationOnce()
+            }
+        }
+
+    /**
+     * 相册选图 launcher
+     */
+    private val pickAlbumImageLauncher =
+        registerForActivityResult(ActivityResultContracts.GetContent()) { uri ->
+            if (uri == null) {
+                LogUtil.d(TAG, "pickAlbumImageLauncher uri is null")
+                return@registerForActivityResult
+            }
+            LogUtil.d(TAG, "pickAlbumImageLauncher uri=$uri")
+            try {
+                val inputStream = contentResolver.openInputStream(uri)
+                if (inputStream == null) {
+                    Toast.makeText(this, "无法读取图片", Toast.LENGTH_SHORT).show()
+                    return@registerForActivityResult
+                }
+                val bitmap = android.graphics.BitmapFactory.decodeStream(inputStream)
+                inputStream.close()
+                if (bitmap == null) {
+                    Toast.makeText(this, "图片解码失败", Toast.LENGTH_SHORT).show()
+                    return@registerForActivityResult
+                }
+                refreshWatermarkTexts()
+                val resultBitmap = addViewsToPhoto(bitmap)
+                saveBitmapToGallery(resultBitmap)
+                Toast.makeText(this, "已保存带水印图片", Toast.LENGTH_SHORT).show()
+            } catch (e: Exception) {
+                LogUtil.e(TAG, "pickAlbumImageLauncher exception=${e.message}")
+                e.printStackTrace()
+                Toast.makeText(this, "处理相册图片失败", Toast.LENGTH_SHORT).show()
+            }
+        }
+
+    /**
+     * 初始化数据
+     */
+    override fun initData() {
+        LogUtil.d(TAG, "initData")
+        cameraManager = getSystemService(CAMERA_SERVICE) as CameraManager
+        refreshWatermarkTexts()
+        updateLocationUi()
+    }
+
+    override fun outNavigationBars(): View? {
+        return binding.root
+    }
+
+    /**
+     * 初始化页面视图
+     */
+    override fun initView() {
+        LogUtil.d(TAG, "initView")
+        initModeTabs()
+        setupFocusView()
+        checkCameraPermission()
+        binding.flPreviewContainer.post {
+            applyPreviewRatio()
+        }
+    }
+
+    /**
+     * 订阅数据变更
+     */
+    override fun observeData() {
+        LogUtil.d(TAG, "observeData")
+    }
+
+    /**
+     * 设置界面点击事件
+     */
+    override fun setListeners() {
+        LogUtil.d(TAG, "setListeners")
+
+        binding.btnRequestCameraPermission.setOnClickListener {
+            LogUtil.d(TAG, "click btnRequestCameraPermission")
+            requestCameraPermission()
+        }
+
+        binding.tvPhotoAlbum.setOnClickListener {
+            LogUtil.d(TAG, "click tvPhotoAlbum currentMode=$currentMode stitchShotCount=$stitchShotCount")
+            if (currentMode == ShootMode.STITCH) {
+                if (stitchShotCount <= 0) {
+                    LogUtil.d(TAG, "click tvPhotoAlbum in STITCH mode with no shot, ignore undo")
+                    return@setOnClickListener
+                }
+                undoLastStitchShot()
+                return@setOnClickListener
+            }
+            if (!hasCameraPermission) {
+                requestCameraPermission()
+                return@setOnClickListener
+            }
+            openAlbumForWatermark()
+        }
+
+        binding.vShutter.setOnClickListener {
+            LogUtil.d(
+                TAG,
+                "click vShutter hasCameraPermission=$hasCameraPermission cameraReady=$cameraReady currentMode=$currentMode timer=$currentTimerSeconds"
+            )
+            if (!hasCameraPermission) {
+                requestCameraPermission()
+            } else if (!cameraReady || cameraDevice == null) {
+                Toast.makeText(this, "相机未初始化", Toast.LENGTH_SHORT).show()
+            } else {
+                when (currentMode) {
+                    ShootMode.PHOTO -> {
+                        LogUtil.d(TAG, "拍照模式点击快门")
+                        handlePhotoShutterClick()
+                    }
+                    ShootMode.VIDEO -> {
+                        LogUtil.d(TAG, "视频模式点击快门 isVideoRecording=$isVideoRecording")
+                        if (!isVideoRecording) {
+                            startVideoRecording()
+                        } else {
+                            stopVideoRecording()
+                        }
+                    }
+                    ShootMode.STITCH -> {
+                        LogUtil.d(TAG, "边拍边拼模式点击快门")
+                        handleStitchShutterClick()
+                    }
+                }
+            }
+        }
+
+        binding.tvModePhoto.setOnClickListener {
+            LogUtil.d(TAG, "switch mode PHOTO")
+            if (isVideoRecording) {
+                LogUtil.d(TAG, "switch mode PHOTO while recording, stop video first")
+                stopVideoRecording()
+            }
+            currentMode = ShootMode.PHOTO
+            updateModeUi()
+        }
+
+        binding.tvModeVideo.setOnClickListener {
+            LogUtil.d(TAG, "switch mode VIDEO")
+            currentMode = ShootMode.VIDEO
+            updateModeUi()
+        }
+
+        binding.tvModeStitch.setOnClickListener {
+            LogUtil.d(TAG, "switch mode STITCH")
+            if (isVideoRecording) {
+                LogUtil.d(TAG, "switch mode STITCH while recording, stop video first")
+                stopVideoRecording()
+            }
+            currentMode = ShootMode.STITCH
+            updateModeUi()
+        }
+
+        binding.tvPhotoFlip.setOnClickListener {
+            LogUtil.d(TAG, "click tvPhotoFlip isFrontCamera=$isFrontCamera")
+            switchCamera()
+        }
+
+        binding.llVideoRecord.setOnClickListener {
+            LogUtil.d(TAG, "click llVideoRecord isVideoRecording=$isVideoRecording")
+            if (isVideoRecording) {
+                stopVideoRecording()
+            }
+        }
+
+        binding.llVideoPause.setOnClickListener {
+            LogUtil.d(TAG, "click llVideoPause isVideoRecording=$isVideoRecording")
+            pauseOrResumeVideoRecording()
+        }
+
+        binding.tvOpenLocation.setOnClickListener {
+            LogUtil.d(TAG, "click tvOpenLocation")
+            requestLocationPermission()
+        }
+
+        binding.ivMoban.setOnClickListener {
+            LogUtil.d(TAG, "click ivMoban currentMode=$currentMode hasCameraPermission=$hasCameraPermission")
+            if (currentMode == ShootMode.STITCH && hasCameraPermission) {
+                binding.clStitchLayoutPanel.visibility = View.VISIBLE
+            }
+        }
+
+        binding.ivFlash.setOnClickListener {
+            LogUtil.d(TAG, "click ivFlash isFlashOn=$isFlashOn")
+            toggleFlash()
+        }
+
+        binding.tvZoomRatio.setOnClickListener {
+            LogUtil.d(TAG, "click tvZoomRatio")
+            switchQuickZoomLevel()
+        }
+
+        binding.tvRatio11.setOnClickListener {
+            LogUtil.d(TAG, "click tv_ratio_11 currentPreviewRatio=$currentPreviewRatio")
+            switchPreviewRatio()
+        }
+
+        binding.tvPhotoTimer.setOnClickListener {
+            LogUtil.d(TAG, "click tvPhotoTimer currentMode=$currentMode currentTimerSeconds=$currentTimerSeconds")
+            if (currentMode == ShootMode.STITCH) {
+                completeStitchManually()
+            } else {
+                switchTimerSeconds()
+            }
+        }
+
+        binding.tvStitchLayoutClose.setOnClickListener {
+            LogUtil.d(TAG, "click tvStitchLayoutClose")
+            binding.clStitchLayoutPanel.visibility = View.GONE
+        }
+
+        binding.llStitchPatternSingle.setOnClickListener {
+            LogUtil.d(TAG, "click llStitchPatternSingle")
+            updateStitchLayoutPatternSelection(StitchLayoutPattern.SINGLE)
+        }
+
+        binding.llStitchPatternDouble.setOnClickListener {
+            LogUtil.d(TAG, "click llStitchPatternDouble")
+            updateStitchLayoutPatternSelection(StitchLayoutPattern.DOUBLE)
+        }
+
+        binding.llStitchPatternTriple.setOnClickListener {
+            LogUtil.d(TAG, "click llStitchPatternTriple")
+            updateStitchLayoutPatternSelection(StitchLayoutPattern.TRIPLE)
+        }
+
+        binding.llStitchPatternQuad.setOnClickListener {
+            LogUtil.d(TAG, "click llStitchPatternQuad")
+            updateStitchLayoutPatternSelection(StitchLayoutPattern.QUAD)
+        }
+
+        binding.tvStitchExit.setOnClickListener {
+            LogUtil.d(TAG, "click tvStitchExit")
+            showStitchExitConfirm()
+        }
+
+        binding.tvStitchAutoMinus.setOnClickListener {
+            LogUtil.d(TAG, "click tvStitchAutoMinus stitchMaxCount=$stitchMaxCount")
+            if (stitchMaxCount > 2) {
+                stitchMaxCount -= 1
+                updateStitchAutoCount()
+                updateStitchStatus()
+            }
+        }
+
+        binding.tvStitchAutoPlus.setOnClickListener {
+            LogUtil.d(TAG, "click tvStitchAutoPlus stitchMaxCount=$stitchMaxCount")
+            if (stitchMaxCount < 20) {
+                stitchMaxCount += 1
+                updateStitchAutoCount()
+                updateStitchStatus()
+            }
+        }
+
+        binding.textureView.setOnTouchListener { _, event ->
+            handleTextureTouch(event)
+            true
+        }
+    }
+
+    /**
+     * 拍照模式下快门点击处理，支持延时拍照
+     */
+    private fun handlePhotoShutterClick() {
+        if (timerCounting) {
+            LogUtil.d(TAG, "handlePhotoShutterClick timerCounting, ignore click")
+            return
+        }
+        if (currentTimerSeconds <= 0) {
+            binding.tvTimerCountdown.visibility = View.GONE
+            lastCaptureMode = ShootMode.PHOTO
+            takePicture()
+            return
+        }
+        timerCounting = true
+        timerRemainSeconds = currentTimerSeconds
+        LogUtil.d(TAG, "handlePhotoShutterClick start timer second=$timerRemainSeconds")
+        updateTimerCountdownText()
+        watermarkHandler.postDelayed(timerCountDownRunnable, 1000L)
+    }
+
+    /**
+     * 边拍边拼模式下快门点击处理
+     */
+    private fun handleStitchShutterClick() {
+        if (!hasCameraPermission || !cameraReady || cameraDevice == null) {
+            LogUtil.d(
+                TAG,
+                "handleStitchShutterClick skip, permission=$hasCameraPermission ready=$cameraReady device=$cameraDevice"
+            )
+            Toast.makeText(this, "相机未准备好", Toast.LENGTH_SHORT).show()
+            return
+        }
+        lastCaptureMode = ShootMode.STITCH
+        LogUtil.d(TAG, "handleStitchShutterClick takePicture for stitch")
+        takePicture()
+    }
+
+    /**
+     * 开始视频录制，仅处理 UI 和状态，后续补充真正录制逻辑
+     */
+    private fun startVideoRecording() {
+        if (isVideoRecording) {
+            LogUtil.d(TAG, "startVideoRecording already recording")
+            return
+        }
+        if (!hasCameraPermission || !cameraReady || cameraDevice == null) {
+            LogUtil.d(TAG, "startVideoRecording skip, camera not ready permission=$hasCameraPermission ready=$cameraReady device=$cameraDevice")
+            Toast.makeText(this, "相机未准备好", Toast.LENGTH_SHORT).show()
+            return
+        }
+        try {
+            LogUtil.d(TAG, "startVideoRecording prepare MediaRecorder")
+            prepareMediaRecorder()
+            val texture = binding.textureView.surfaceTexture
+            val currentPreviewSize = previewSize
+            if (texture == null || currentPreviewSize == null) {
+                LogUtil.d(TAG, "startVideoRecording texture or previewSize null")
+                Toast.makeText(this, "预览未准备好", Toast.LENGTH_SHORT).show()
+                return
+            }
+            texture.setDefaultBufferSize(currentPreviewSize.width, currentPreviewSize.height)
+            val previewSurface = Surface(texture)
+            val recorderSurface = mediaRecorder?.surface
+            if (recorderSurface == null) {
+                LogUtil.e(TAG, "startVideoRecording recorderSurface is null")
+                Toast.makeText(this, "视频录制初始化失败", Toast.LENGTH_SHORT).show()
+                return
+            }
+
+            val recordRequestBuilder = cameraDevice?.createCaptureRequest(
+                android.hardware.camera2.CameraDevice.TEMPLATE_RECORD
+            ) ?: return
+            recordRequestBuilder.addTarget(previewSurface)
+            recordRequestBuilder.addTarget(recorderSurface)
+            recordRequestBuilder.set(
+                android.hardware.camera2.CaptureRequest.CONTROL_AF_MODE,
+                android.hardware.camera2.CaptureRequest.CONTROL_AF_MODE_CONTINUOUS_VIDEO
+            )
+            recordRequestBuilder.set(
+                android.hardware.camera2.CaptureRequest.CONTROL_AE_MODE,
+                android.hardware.camera2.CaptureRequest.CONTROL_AE_MODE_ON
+            )
+
+            cameraDevice?.createCaptureSession(
+                listOf(previewSurface, recorderSurface),
+                object : android.hardware.camera2.CameraCaptureSession.StateCallback() {
+                    override fun onConfigured(session: android.hardware.camera2.CameraCaptureSession) {
+                        cameraCaptureSession = session
+                        try {
+                            LogUtil.d(TAG, "startVideoRecording onConfigured, start repeating and recorder")
+                            session.setRepeatingRequest(recordRequestBuilder.build(), null, null)
+                            mediaRecorder?.start()
+                            isVideoRecording = true
+                            isVideoPaused = false
+                            videoElapsedSeconds = 0
+                            binding.tvVideoDuration.text = "00:00"
+                            binding.tvVideoPauseLabel.text = "暂停"
+                            updateModeUi()
+                            updateVideoDurationText()
+                            videoTimerHandler.removeCallbacks(videoTimerRunnable)
+                            videoTimerHandler.postDelayed(videoTimerRunnable, 1000L)
+                        } catch (e: Exception) {
+                            LogUtil.e(TAG, "startVideoRecording onConfigured exception=${e.message}")
+                            e.printStackTrace()
+                            Toast.makeText(this@MainActivity, "开始录制失败", Toast.LENGTH_SHORT).show()
+                            releaseMediaRecorder()
+                        }
+                    }
+
+                    override fun onConfigureFailed(session: android.hardware.camera2.CameraCaptureSession) {
+                        LogUtil.e(TAG, "startVideoRecording onConfigureFailed")
+                        Toast.makeText(this@MainActivity, "视频配置失败", Toast.LENGTH_SHORT).show()
+                        releaseMediaRecorder()
+                    }
+                },
+                null
+            )
+        } catch (e: Exception) {
+            LogUtil.e(TAG, "startVideoRecording exception=${e.message}")
+            e.printStackTrace()
+            Toast.makeText(this, "开始录制失败", Toast.LENGTH_SHORT).show()
+            releaseMediaRecorder()
+        }
+    }
+
+    /**
+     * 停止视频录制，仅处理 UI 和状态，后续补充真正录制逻辑
+     */
+    private fun stopVideoRecording() {
+        if (!isVideoRecording) {
+            LogUtil.d(TAG, "stopVideoRecording not recording")
+            return
+        }
+        LogUtil.d(TAG, "stopVideoRecording stop recorder")
+        val inputPath = videoFilePath
+        try {
+            videoTimerHandler.removeCallbacks(videoTimerRunnable)
+            try {
+                mediaRecorder?.stop()
+            } catch (e: Exception) {
+                LogUtil.e(TAG, "stopVideoRecording mediaRecorder stop exception=${e.message}")
+                e.printStackTrace()
+            }
+            LogUtil.d(TAG, "stopVideoRecording recorder stopped, path=$inputPath")
+        } finally {
+            releaseMediaRecorder()
+            isVideoRecording = false
+            isVideoPaused = false
+            videoElapsedSeconds = 0
+            binding.tvVideoDuration.text = "00:00"
+            binding.tvVideoPauseLabel.text = "暂停"
+            updateModeUi()
+            createCameraPreviewSession()
+            if (!inputPath.isNullOrEmpty()) {
+                LogUtil.d(TAG, "stopVideoRecording start watermark process input=$inputPath")
+                Toast.makeText(this, "正在生成带水印视频，请稍候", Toast.LENGTH_SHORT).show()
+                startVideoWatermarkTask(inputPath)
+            } else {
+                LogUtil.d(TAG, "stopVideoRecording inputPath is null, skip watermark")
+            }
+        }
+    }
+
+    /**
+     * 暂停或继续视频录制
+     */
+    private fun pauseOrResumeVideoRecording() {
+        if (!isVideoRecording || mediaRecorder == null) {
+            LogUtil.d(TAG, "pauseOrResumeVideoRecording skip, recording=$isVideoRecording mediaRecorder=$mediaRecorder")
+            return
+        }
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.N) {
+            LogUtil.d(TAG, "pauseOrResumeVideoRecording not support pause on sdk=${Build.VERSION.SDK_INT}")
+            Toast.makeText(this, "当前系统不支持暂停录制", Toast.LENGTH_SHORT).show()
+            return
+        }
+        try {
+            if (!isVideoPaused) {
+                LogUtil.d(TAG, "pauseOrResumeVideoRecording pause video")
+                mediaRecorder?.pause()
+                isVideoPaused = true
+                binding.tvVideoPauseLabel.text = "继续"
+            } else {
+                LogUtil.d(TAG, "pauseOrResumeVideoRecording resume video")
+                mediaRecorder?.resume()
+                isVideoPaused = false
+                binding.tvVideoPauseLabel.text = "暂停"
+                videoTimerHandler.removeCallbacks(videoTimerRunnable)
+                videoTimerHandler.postDelayed(videoTimerRunnable, 1000L)
+            }
+        } catch (e: Exception) {
+            LogUtil.e(TAG, "pauseOrResumeVideoRecording exception=${e.message}")
+            e.printStackTrace()
+            Toast.makeText(this, "操作失败", Toast.LENGTH_SHORT).show()
+        }
+    }
+
+    /**
+     * 准备 MediaRecorder
+     */
+    private fun prepareMediaRecorder() {
+        releaseMediaRecorder()
+        val recorder = MediaRecorder()
+        mediaRecorder = recorder
+
+        val outputFile = createVideoOutputFile()
+        if (outputFile == null) {
+            LogUtil.e(TAG, "prepareMediaRecorder outputFile is null")
+            throw IllegalStateException("outputFile is null")
+        }
+        videoFilePath = outputFile.absolutePath
+
+        recorder.setVideoSource(MediaRecorder.VideoSource.SURFACE)
+        recorder.setOutputFormat(MediaRecorder.OutputFormat.MPEG_4)
+        recorder.setOutputFile(videoFilePath)
+        recorder.setVideoEncoder(MediaRecorder.VideoEncoder.H264)
+
+        val currentPreviewSize = previewSize
+        if (currentPreviewSize != null) {
+            recorder.setVideoSize(currentPreviewSize.width, currentPreviewSize.height)
+        }
+        recorder.setVideoEncodingBitRate(5_000_000)
+        recorder.setVideoFrameRate(30)
+
+        recorder.setOrientationHint(90)
+
+        recorder.prepare()
+        LogUtil.d(TAG, "prepareMediaRecorder success output=$videoFilePath")
+    }
+
+    /**
+     * 视频输出文件
+     */
+    private fun createVideoOutputFile(): java.io.File? {
+        val dir = getExternalFilesDir(Environment.DIRECTORY_MOVIES)
+        if (dir == null) {
+            LogUtil.e(TAG, "createVideoOutputFile dir is null")
+            return null
+        }
+        if (!dir.exists()) {
+            dir.mkdirs()
+        }
+        val fileName = "Watermark_${System.currentTimeMillis()}.mp4"
+        return java.io.File(dir, fileName)
+    }
+
+    /**
+     * 释放 MediaRecorder
+     */
+    private fun releaseMediaRecorder() {
+        try {
+            mediaRecorder?.reset()
+            mediaRecorder?.release()
+        } catch (e: Exception) {
+            LogUtil.e(TAG, "releaseMediaRecorder exception=${e.message}")
+            e.printStackTrace()
+        }
+        mediaRecorder = null
+    }
+
+    /**
+     * 更新视频录制计时文本
+     */
+    private fun updateVideoDurationText() {
+        val minutes = videoElapsedSeconds / 60
+        val seconds = videoElapsedSeconds % 60
+        val text = String.format(java.util.Locale.getDefault(), "%02d:%02d", minutes, seconds)
+        binding.tvVideoDuration.text = text
+    }
+
+    /**
+     * 启动视频离线加水印任务
+     */
+    private fun startVideoWatermarkTask(inputPath: String) {
+        LogUtil.d(TAG, "startVideoWatermarkTask inputPath=$inputPath")
+        val preview = previewSize
+        if (preview == null) {
+            LogUtil.d(TAG, "startVideoWatermarkTask previewSize is null")
+            Toast.makeText(this, "视频尺寸未知，无法加水印", Toast.LENGTH_SHORT).show()
+            return
+        }
+        if (!java.io.File(inputPath).exists()) {
+            LogUtil.d(TAG, "startVideoWatermarkTask input file not exist")
+            Toast.makeText(this, "原始视频不存在，无法加水印", Toast.LENGTH_SHORT).show()
+            return
+        }
+
+        // 更新一次水印文本，使用录制完成时的时间日期
+        refreshWatermarkTexts()
+        val watermarkFile = generateWatermarkImageFile()
+        if (watermarkFile == null || !watermarkFile.exists()) {
+            LogUtil.d(TAG, "startVideoWatermarkTask watermark file create failed")
+            Toast.makeText(this, "生成水印失败，已保留原始视频", Toast.LENGTH_SHORT).show()
+            MediaScannerConnection.scanFile(
+                this,
+                arrayOf(inputPath),
+                arrayOf("video/mp4"),
+                null
+            )
+            return
+        }
+
+        val outputFile = createWatermarkedVideoOutputFile()
+        if (outputFile == null) {
+            LogUtil.d(TAG, "startVideoWatermarkTask outputFile is null")
+            Toast.makeText(this, "创建水印视频失败，已保留原始视频", Toast.LENGTH_SHORT).show()
+            watermarkFile.delete()
+            MediaScannerConnection.scanFile(
+                this,
+                arrayOf(inputPath),
+                arrayOf("video/mp4"),
+                null
+            )
+            return
+        }
+
+        val input = inputPath
+        val watermark = watermarkFile.absolutePath
+        val output = outputFile.absolutePath
+
+        Thread {
+            LogUtil.d(TAG, "startVideoWatermarkTask thread run, input=$input watermark=$watermark output=$output")
+            val cmd = arrayOf(
+                "-y",
+                "-i", input,
+                "-i", watermark,
+                "-filter_complex",
+                "[1:v]scale=iw*1.0:ih*1.0[wm];[0:v][wm]overlay=main_w*0.05:main_h*0.95-overlay_h",
+                "-c:a", "copy",
+                output
+            )
+            LogUtil.d(TAG, "startVideoWatermarkTask ffmpeg command=${cmd.joinToString(" ")}")
+            val rc = FFmpeg.execute(cmd)
+            LogUtil.d(TAG, "startVideoWatermarkTask ffmpeg returnCode=$rc")
+            watermarkFile.delete()
+            if (rc == Config.RETURN_CODE_SUCCESS) {
+                LogUtil.d(TAG, "startVideoWatermarkTask success, output=$output start save to gallery")
+                java.io.File(input).delete()
+                val savedPathOrUri = saveVideoToGallery(output)
+                if (!savedPathOrUri.isNullOrEmpty()) {
+                    LogUtil.d(TAG, "startVideoWatermarkTask saveVideoToGallery success pathOrUri=$savedPathOrUri")
+                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                        val outputFile = java.io.File(output)
+                        if (outputFile.exists()) {
+                            val deleted = outputFile.delete()
+                            LogUtil.d(TAG, "startVideoWatermarkTask delete temp output=$deleted")
+                        }
+                    }
+                } else {
+                    LogUtil.d(TAG, "startVideoWatermarkTask saveVideoToGallery failed, fallback scanFile")
+                    MediaScannerConnection.scanFile(
+                        this,
+                        arrayOf(output),
+                        arrayOf("video/mp4")
+                    ) { path, _ ->
+                        LogUtil.d(TAG, "startVideoWatermarkTask fallback scan output path=$path")
+                    }
+                }
+                runOnUiThread {
+                    Toast.makeText(this, "已生成带水印视频", Toast.LENGTH_SHORT).show()
+                }
+            } else {
+                LogUtil.d(TAG, "startVideoWatermarkTask ffmpeg failed, keep input video")
+                MediaScannerConnection.scanFile(
+                    this,
+                    arrayOf(input),
+                    arrayOf("video/mp4"),
+                    null
+                )
+                runOnUiThread {
+                    Toast.makeText(this, "生成带水印视频失败，已保留原始视频", Toast.LENGTH_SHORT).show()
+                }
+            }
+        }.start()
+    }
+
+    /**
+     * 生成当前水印视图对应的 PNG 图片
+     */
+    private fun generateWatermarkImageFile(): java.io.File? {
+        return try {
+            val watermarkView = binding.llWatermarkContent
+            if (watermarkView.width == 0 || watermarkView.height == 0) {
+                watermarkView.measure(
+                    View.MeasureSpec.makeMeasureSpec(binding.flWatermark.width, View.MeasureSpec.AT_MOST),
+                    View.MeasureSpec.makeMeasureSpec(binding.flWatermark.height, View.MeasureSpec.AT_MOST)
+                )
+                watermarkView.layout(
+                    0,
+                    0,
+                    watermarkView.measuredWidth,
+                    watermarkView.measuredHeight
+                )
+            }
+            if (watermarkView.width == 0 || watermarkView.height == 0) {
+                LogUtil.d(TAG, "generateWatermarkImageFile watermarkView size is zero")
+                return null
+            }
+            val bmp = Bitmap.createBitmap(
+                watermarkView.width,
+                watermarkView.height,
+                Bitmap.Config.ARGB_8888
+            )
+            val canvas = Canvas(bmp)
+            watermarkView.draw(canvas)
+
+            val dir = java.io.File(cacheDir, "video_watermark")
+            if (!dir.exists()) {
+                dir.mkdirs()
+            }
+            val file = java.io.File(dir, "wm_${System.currentTimeMillis()}.png")
+            java.io.FileOutputStream(file).use { output ->
+                bmp.compress(Bitmap.CompressFormat.PNG, 100, output)
+            }
+            bmp.recycle()
+            LogUtil.d(TAG, "generateWatermarkImageFile success path=${file.absolutePath}")
+            file
+        } catch (e: Exception) {
+            LogUtil.e(TAG, "generateWatermarkImageFile exception=${e.message}")
+            e.printStackTrace()
+            null
+        }
+    }
+
+    /**
+     * 创建带水印视频输出文件
+     */
+    private fun createWatermarkedVideoOutputFile(): java.io.File? {
+        val dir = getExternalFilesDir(Environment.DIRECTORY_MOVIES)
+        if (dir == null) {
+            LogUtil.e(TAG, "createWatermarkedVideoOutputFile dir is null")
+            return null
+        }
+        if (!dir.exists()) {
+            dir.mkdirs()
+        }
+        val fileName = "Watermark_${System.currentTimeMillis()}_wm.mp4"
+        val file = java.io.File(dir, fileName)
+        LogUtil.d(TAG, "createWatermarkedVideoOutputFile path=${file.absolutePath}")
+        return file
+    }
+
+    /**
+     * 延时拍照倒计时 runnable
+     */
+    private val timerCountDownRunnable = object : Runnable {
+        override fun run() {
+            timerRemainSeconds--
+            LogUtil.d(TAG, "timerCountDownRunnable remain=$timerRemainSeconds")
+            if (timerRemainSeconds > 0) {
+                updateTimerCountdownText()
+                watermarkHandler.postDelayed(this, 1000L)
+            } else {
+                binding.tvTimerCountdown.visibility = View.GONE
+                timerCounting = false
+                lastCaptureMode = ShootMode.PHOTO
+                takePicture()
+            }
+        }
+    }
+
+    /**
+     * 更新倒计时在水印额外信息区域
+     */
+    private fun updateTimerCountdownText() {
+        val text = timerRemainSeconds.toString()
+        binding.tvTimerCountdown.text = text
+        binding.tvTimerCountdown.visibility = View.VISIBLE
+    }
+
+    /**
+     * 切换延时秒数 0 / 5 / 10 / 15 / 20
+     */
+    private fun switchTimerSeconds() {
+        currentTimerSeconds = when (currentTimerSeconds) {
+            0 -> 5
+            5 -> 10
+            10 -> 15
+            15 -> 20
+            20 -> 0
+            else -> 0
+        }
+        val label = if (currentTimerSeconds <= 0) {
+            "延时关"
+        } else {
+            "延时${currentTimerSeconds}s"
+        }
+        binding.tvPhotoTimerLabel.text = label
+        LogUtil.d(TAG, "switchTimerSeconds currentTimerSeconds=$currentTimerSeconds label=$label")
+    }
+
+    /**
+     * 打开系统相册选择图片
+     */
+    private fun openAlbumForWatermark() {
+        try {
+            pickAlbumImageLauncher.launch("image/*")
+        } catch (e: Exception) {
+            LogUtil.e(TAG, "openAlbumForWatermark exception=${e.message}")
+            e.printStackTrace()
+            Toast.makeText(this, "打开相册失败", Toast.LENGTH_SHORT).show()
+        }
+    }
+
+    /**
+     * 显示加载进度
+     */
+    override fun showLoading() {
+        LogUtil.d(TAG, "showLoading")
+    }
+
+    /**
+     * 初始化底部模式 Tab 样式
+     */
+    private fun initModeTabs() {
+        updateModeUi()
+        updateStitchAutoCount()
+        updateStitchLayoutPatternSelection(StitchLayoutPattern.SINGLE)
+    }
+
+    /**
+     * 根据当前模式和权限状态更新 UI
+     */
+    private fun updateModeUi() {
+        LogUtil.d(
+            TAG,
+            "updateModeUi mode=$currentMode hasCameraPermission=$hasCameraPermission isVideoRecording=$isVideoRecording stitchShotCount=$stitchShotCount"
+        )
+        val selectedColor = ContextCompat.getColor(this, android.R.color.black)
+        val unselectedColor = ContextCompat.getColor(this, android.R.color.darker_gray)
+
+        binding.tvModePhoto.setTextColor(if (currentMode == ShootMode.PHOTO) selectedColor else unselectedColor)
+        binding.tvModeVideo.setTextColor(if (currentMode == ShootMode.VIDEO) selectedColor else unselectedColor)
+        binding.tvModeStitch.setTextColor(if (currentMode == ShootMode.STITCH) selectedColor else unselectedColor)
+
+        val showPhotoMenu =
+            currentMode == ShootMode.PHOTO ||
+                currentMode == ShootMode.STITCH ||
+                (currentMode == ShootMode.VIDEO && !isVideoRecording)
+        val showVideoMenu = hasCameraPermission &&
+            currentMode == ShootMode.VIDEO && isVideoRecording
+
+        binding.llPhotoActions.visibility = if (showPhotoMenu) View.VISIBLE else View.GONE
+        binding.llVideoActions.visibility = if (showVideoMenu) View.VISIBLE else View.GONE
+        val showStitchUi = hasCameraPermission && currentMode == ShootMode.STITCH
+        binding.llStitchStatus.visibility = if (showStitchUi) View.VISIBLE else View.GONE
+        binding.ivMoban.visibility = if (showStitchUi) View.VISIBLE else View.GONE
+        binding.llStitchPreview.visibility = if (showStitchUi) View.VISIBLE else View.GONE
+        if (!showStitchUi) {
+            binding.clStitchLayoutPanel.visibility = View.GONE
+        }
+
+        if (currentMode == ShootMode.STITCH) {
+            binding.ivPhotoAlbum.setImageResource(R.drawable.icon_bpbp_cx)
+            binding.tvPhotoAlbumLabel.text = "撤销"
+            binding.ivPhotoTimer.setImageResource(R.drawable.icon_bpbp_wc)
+            binding.tvPhotoTimerLabel.text = "完成"
+            LogUtil.d(TAG, "updateModeUi configure bottom menu for STITCH mode")
+        } else {
+            binding.ivPhotoAlbum.setImageResource(R.drawable.icon_pz_xc)
+            binding.tvPhotoAlbumLabel.text = "相册"
+            binding.ivPhotoTimer.setImageResource(R.drawable.icon_pz_ys)
+            LogUtil.d(TAG, "updateModeUi configure bottom menu for non-STITCH mode")
+        }
+
+        updateShutterState()
+        updateStitchStatus()
+    }
+
+    /**
+     * 根据权限状态更新快门按钮状态
+     */
+    private fun updateShutterState() {
+        binding.vShutter.isEnabled = hasCameraPermission
+        binding.vShutter.alpha = if (hasCameraPermission) 1f else 0.4f
+    }
+
+    /**
+     * 检查当前相机权限
+     */
+    private fun checkCameraPermission() {
+        val granted = ContextCompat.checkSelfPermission(
+            this,
+            Manifest.permission.CAMERA
+        ) == PackageManager.PERMISSION_GRANTED
+        LogUtil.d(TAG, "checkCameraPermission granted=$granted")
+        hasCameraPermission = granted
+        updateCameraPermissionUi()
+        if (hasCameraPermission) {
+            initCameraView()
+        }
+    }
+
+    /**
+     * 检查定位权限
+     */
+    private fun checkLocationPermission(): Boolean {
+        val fineGranted = ContextCompat.checkSelfPermission(
+            this,
+            Manifest.permission.ACCESS_FINE_LOCATION
+        ) == PackageManager.PERMISSION_GRANTED
+        val coarseGranted = ContextCompat.checkSelfPermission(
+            this,
+            Manifest.permission.ACCESS_COARSE_LOCATION
+        ) == PackageManager.PERMISSION_GRANTED
+        val granted = fineGranted || coarseGranted
+        LogUtil.d(TAG, "checkLocationPermission granted=$granted")
+        hasLocationPermission = granted
+        return granted
+    }
+
+    /**
+     * 根据相机权限结果更新预览区域和功能区展示
+     */
+    private fun updateCameraPermissionUi() {
+        if (hasCameraPermission) {
+            binding.cameraPermissionContainer.visibility = View.GONE
+            binding.cameraPreviewContainer.visibility = View.VISIBLE
+        } else {
+            binding.cameraPermissionContainer.visibility = View.VISIBLE
+            binding.cameraPreviewContainer.visibility = View.GONE
+        }
+        updateModeUi()
+    }
+
+    /**
+     * 根据定位权限更新提示与水印 UI
+     */
+    private fun updateLocationUi() {
+        if (hasLocationPermission) {
+            binding.locationTipContainer.visibility = View.GONE
+            binding.tvWatermarkLocation.visibility = View.VISIBLE
+        } else {
+            binding.locationTipContainer.visibility = View.VISIBLE
+            binding.tvLocationTip.text = "开启定位权限，水印可显示地点"
+            binding.tvWatermarkLocation.visibility = View.GONE
+        }
+    }
+
+    /**
+     * 申请相机权限
+     */
+    private fun requestCameraPermission() {
+        LogUtil.d(TAG, "requestCameraPermission")
+        cameraPermissionLauncher.launch(arrayOf(Manifest.permission.CAMERA))
+    }
+
+    /**
+     * 申请定位权限
+     */
+    private fun requestLocationPermission() {
+        if (checkLocationPermission()) {
+            LogUtil.d(TAG, "requestLocationPermission already granted")
+            requestLocationOnce()
+            return
+        }
+        LogUtil.d(TAG, "requestLocationPermission launch")
+        locationPermissionLauncher.launch(
+            arrayOf(
+                Manifest.permission.ACCESS_FINE_LOCATION,
+                Manifest.permission.ACCESS_COARSE_LOCATION
+            )
+        )
+    }
+
+    /**
+     * 初始化相机预览视图
+     */
+    private fun initCameraView() {
+        if (cameraViewInitialized) {
+            return
+        }
+        cameraViewInitialized = true
+        binding.textureView.surfaceTextureListener = object : TextureView.SurfaceTextureListener {
+            override fun onSurfaceTextureAvailable(surface: android.graphics.SurfaceTexture, width: Int, height: Int) {
+                LogUtil.d(TAG, "onSurfaceTextureAvailable width=$width height=$height")
+                textureViewWidth = width
+                textureViewHeight = height
+                openCamera()
+            }
+
+            override fun onSurfaceTextureSizeChanged(
+                surface: android.graphics.SurfaceTexture,
+                width: Int,
+                height: Int
+            ) {
+                LogUtil.d(TAG, "onSurfaceTextureSizeChanged width=$width height=$height")
+                textureViewWidth = width
+                textureViewHeight = height
+                configureTransform(width, height)
+            }
+
+            override fun onSurfaceTextureDestroyed(surface: android.graphics.SurfaceTexture): Boolean {
+                LogUtil.d(TAG, "onSurfaceTextureDestroyed")
+                return true
+            }
+
+            override fun onSurfaceTextureUpdated(surface: android.graphics.SurfaceTexture) {
+            }
+        }
+    }
+
+    /**
+     * 打开相机
+     */
+    private fun openCamera() {
+        try {
+            cameraId = if (isFrontCamera) {
+                cameraManager.cameraIdList.firstOrNull { id ->
+                    cameraManager.getCameraCharacteristics(id)
+                        .get(CameraCharacteristics.LENS_FACING) == CameraCharacteristics.LENS_FACING_FRONT
+                } ?: cameraManager.cameraIdList[0]
+            } else {
+                cameraManager.cameraIdList.firstOrNull { id ->
+                    cameraManager.getCameraCharacteristics(id)
+                        .get(CameraCharacteristics.LENS_FACING) == CameraCharacteristics.LENS_FACING_BACK
+                } ?: cameraManager.cameraIdList[0]
+            }
+
+            val characteristics = cameraManager.getCameraCharacteristics(cameraId)
+            sensorOrientation = characteristics.get(CameraCharacteristics.SENSOR_ORIENTATION) ?: 0
+            hasFlashUnit = characteristics.get(CameraCharacteristics.FLASH_INFO_AVAILABLE) == true
+            cameraActiveArrayRect = characteristics.get(CameraCharacteristics.SENSOR_INFO_ACTIVE_ARRAY_SIZE)
+            maxDigitalZoom =
+                (characteristics.get(CameraCharacteristics.SCALER_AVAILABLE_MAX_DIGITAL_ZOOM)
+                    ?: 1f).toFloat()
+            LogUtil.d(TAG, "openCamera maxDigitalZoom=$maxDigitalZoom activeArray=$cameraActiveArrayRect")
+            currentZoom = 1f
+
+            val streamConfigurationMap = characteristics.get(
+                CameraCharacteristics.SCALER_STREAM_CONFIGURATION_MAP
+            ) ?: return
+
+            val outputSizes = streamConfigurationMap.getOutputSizes(SurfaceTexture::class.java) ?: return
+            val selectedPreviewSize = outputSizes.maxByOrNull { it.width * it.height } ?: return
+            previewSize = selectedPreviewSize
+
+            binding.textureView.surfaceTexture?.setDefaultBufferSize(
+                selectedPreviewSize.width,
+                selectedPreviewSize.height
+            )
+
+            val currentViewWidth = if (textureViewWidth > 0) textureViewWidth else binding.textureView.width
+            val currentViewHeight = if (textureViewHeight > 0) textureViewHeight else binding.textureView.height
+            updateTransform(currentViewWidth, currentViewHeight)
+
+            imageReader = ImageReader.newInstance(
+                selectedPreviewSize.width,
+                selectedPreviewSize.height,
+                ImageFormat.JPEG,
+                2
+            )
+
+            imageReader.setOnImageAvailableListener({ reader ->
+                val image = reader.acquireLatestImage()
+                saveImage(image)
+            }, Handler(mainLooper))
+
+            if (ActivityCompat.checkSelfPermission(
+                    this,
+                    Manifest.permission.CAMERA
+                ) != PackageManager.PERMISSION_GRANTED
+            ) {
+                LogUtil.d(TAG, "openCamera permission not granted")
+                return
+            }
+
+            cameraManager.openCamera(cameraId, object : CameraDevice.StateCallback() {
+                override fun onOpened(camera: CameraDevice) {
+                    LogUtil.d(TAG, "onOpened camera")
+                    cameraDevice = camera
+                    createCameraPreviewSession()
+                }
+
+                override fun onDisconnected(camera: CameraDevice) {
+                    LogUtil.d(TAG, "onDisconnected camera")
+                    camera.close()
+                    cameraDevice = null
+                }
+
+                override fun onError(camera: CameraDevice, error: Int) {
+                    LogUtil.e(TAG, "onError camera error=$error")
+                    camera.close()
+                    cameraDevice = null
+                }
+            }, null)
+            cameraReady = true
+        } catch (e: Exception) {
+            LogUtil.e(TAG, "openCamera exception=${e.message}")
+            e.printStackTrace()
+        }
+    }
+
+    /**
+     * 创建相机预览会话
+     */
+    private fun createCameraPreviewSession() {
+        try {
+            val texture = binding.textureView.surfaceTexture
+            val currentPreviewSize = previewSize
+            if (currentPreviewSize != null) {
+                texture?.setDefaultBufferSize(currentPreviewSize.width, currentPreviewSize.height)
+            }
+            val surface = Surface(texture)
+
+            previewRequestBuilder = cameraDevice?.createCaptureRequest(
+                CameraDevice.TEMPLATE_PREVIEW
+            )
+            val builder = previewRequestBuilder ?: return
+            builder.addTarget(surface)
+
+            cameraDevice?.createCaptureSession(
+                listOf(surface, imageReader.surface),
+                object : CameraCaptureSession.StateCallback() {
+                    override fun onConfigured(session: CameraCaptureSession) {
+                        if (cameraDevice == null) return
+                        cameraCaptureSession = session
+                        try {
+                            builder.set(
+                                CaptureRequest.CONTROL_AF_MODE,
+                                CaptureRequest.CONTROL_AF_MODE_CONTINUOUS_PICTURE
+                            )
+                            builder.set(
+                                CaptureRequest.CONTROL_AE_MODE,
+                                CaptureRequest.CONTROL_AE_MODE_ON
+                            )
+                            if (isFlashOn) {
+                                builder.set(
+                                    CaptureRequest.FLASH_MODE,
+                                    CaptureRequest.FLASH_MODE_TORCH
+                                )
+                            } else {
+                                builder.set(
+                                    CaptureRequest.FLASH_MODE,
+                                    CaptureRequest.FLASH_MODE_OFF
+                                )
+                            }
+
+                            val previewRequest = builder.build()
+                            cameraCaptureSession?.setRepeatingRequest(
+                                previewRequest,
+                                null,
+                                null
+                            )
+                        } catch (e: CameraAccessException) {
+                            LogUtil.e(TAG, "createCameraPreviewSession CameraAccessException=${e.message}")
+                            e.printStackTrace()
+                        }
+                    }
+
+                    override fun onConfigureFailed(session: CameraCaptureSession) {
+                        Toast.makeText(this@MainActivity, "相机配置失败", Toast.LENGTH_SHORT).show()
+                    }
+                },
+                null
+            )
+        } catch (e: CameraAccessException) {
+            LogUtil.e(TAG, "createCameraPreviewSession exception=${e.message}")
+            e.printStackTrace()
+        }
+    }
+
+    /**
+     * 切换闪光灯状态
+     */
+    private fun toggleFlash() {
+        if (!hasFlashUnit) {
+            Toast.makeText(this, "当前设备不支持闪光灯", Toast.LENGTH_SHORT).show()
+            return
+        }
+        val session = cameraCaptureSession
+        val builder = previewRequestBuilder
+        if (session == null || builder == null) {
+            Toast.makeText(this, "相机未初始化", Toast.LENGTH_SHORT).show()
+            return
+        }
+        isFlashOn = !isFlashOn
+        try {
+            if (isFlashOn) {
+                builder.set(
+                    CaptureRequest.CONTROL_AE_MODE,
+                    CaptureRequest.CONTROL_AE_MODE_ON
+                )
+                builder.set(
+                    CaptureRequest.FLASH_MODE,
+                    CaptureRequest.FLASH_MODE_TORCH
+                )
+            } else {
+                builder.set(
+                    CaptureRequest.FLASH_MODE,
+                    CaptureRequest.FLASH_MODE_OFF
+                )
+                builder.set(
+                    CaptureRequest.CONTROL_AE_MODE,
+                    CaptureRequest.CONTROL_AE_MODE_ON
+                )
+            }
+            session.setRepeatingRequest(builder.build(), null, null)
+        } catch (e: CameraAccessException) {
+            LogUtil.e(TAG, "toggleFlash CameraAccessException=${e.message}")
+            e.printStackTrace()
+            Toast.makeText(this, "切换闪光灯失败", Toast.LENGTH_SHORT).show()
+        }
+    }
+
+    /**
+     * 触发拍照
+     */
+    private fun takePicture() {
+        try {
+            if (cameraDevice == null) return
+            val captureRequestBuilder = cameraDevice?.createCaptureRequest(
+                CameraDevice.TEMPLATE_STILL_CAPTURE
+            )
+            captureRequestBuilder?.addTarget(imageReader.surface)
+
+            val rotation = windowManager.defaultDisplay.rotation
+            captureRequestBuilder?.set(
+                CaptureRequest.JPEG_ORIENTATION,
+                orientations.get(rotation)
+            )
+
+            cameraCaptureSession?.stopRepeating()
+            cameraCaptureSession?.abortCaptures()
+
+            cameraCaptureSession?.capture(
+                captureRequestBuilder!!.build(),
+                object : CameraCaptureSession.CaptureCallback() {
+                    override fun onCaptureCompleted(
+                        session: CameraCaptureSession,
+                        request: CaptureRequest,
+                        result: android.hardware.camera2.TotalCaptureResult
+                    ) {
+                        super.onCaptureCompleted(session, request, result)
+                        LogUtil.d(TAG, "takePicture onCaptureCompleted mode=$lastCaptureMode")
+                        createCameraPreviewSession()
+                        if (lastCaptureMode != ShootMode.STITCH) {
+                            Toast.makeText(this@MainActivity, "照片已保存", Toast.LENGTH_SHORT).show()
+                        }
+                    }
+                },
+                null
+            )
+        } catch (e: CameraAccessException) {
+            LogUtil.e(TAG, "takePicture CameraAccessException=${e.message}")
+            e.printStackTrace()
+        }
+    }
+
+    /**
+     * 保存图片并叠加水印
+     */
+    private fun saveImage(image: Image?) {
+        if (image == null) return
+        Thread {
+            try {
+                val buffer = image.planes[0].buffer
+                val bytes = ByteArray(buffer.remaining())
+                buffer.get(bytes)
+
+                var bitmap = android.graphics.BitmapFactory.decodeByteArray(bytes, 0, bytes.size)
+                LogUtil.d(TAG, "saveImage decode bitmap width=${bitmap?.width} height=${bitmap?.height} mode=$lastCaptureMode")
+                bitmap = addViewsToPhoto(bitmap)
+                if (lastCaptureMode == ShootMode.STITCH) {
+                    handleStitchCapturedBitmap(bitmap)
+                } else {
+                    saveBitmapToGallery(bitmap)
+                    bitmap.recycle()
+                    runOnUiThread {
+                        Toast.makeText(this, "照片已保存", Toast.LENGTH_SHORT).show()
+                    }
+                }
+                image.close()
+            } catch (e: Exception) {
+                LogUtil.e(TAG, "saveImage exception=${e.message}")
+                e.printStackTrace()
+                runOnUiThread {
+                    Toast.makeText(this, "保存失败: ${e.message}", Toast.LENGTH_SHORT).show()
+                }
+            }
+        }.start()
+    }
+
+    /**
+     * 边拍边拼模式下收集已拍照片，并在达到数量后自动拼接保存
+     */
+    private val stitchCapturedBitmaps = mutableListOf<Bitmap>()
+    private var stitchMaxCount: Int = 3
+    private var stitchShotCount: Int = 0
+    private val stitchIndicatorCells = mutableListOf<View>()
+
+    private var currentStitchLayoutPattern: StitchLayoutPattern = StitchLayoutPattern.SINGLE
+
+    private fun handleStitchCapturedBitmap(bitmap: Bitmap) {
+        stitchCapturedBitmaps.add(bitmap)
+        stitchShotCount = stitchCapturedBitmaps.size
+        LogUtil.d(TAG, "handleStitchCapturedBitmap count=$stitchShotCount max=$stitchMaxCount")
+        runOnUiThread {
+            updateStitchStatus()
+        }
+        if (stitchShotCount >= stitchMaxCount) {
+            LogUtil.d(TAG, "handleStitchCapturedBitmap reach max count=$stitchMaxCount start compose")
+            val result = composeStitchResultBitmap()
+            if (result != null) {
+                saveBitmapToGallery(result)
+                result.recycle()
+                runOnUiThread {
+                    Toast.makeText(this, "已合成并保存拼接照片", Toast.LENGTH_SHORT).show()
+                }
+            } else {
+                runOnUiThread {
+                    Toast.makeText(this, "拼接失败，请重试", Toast.LENGTH_SHORT).show()
+                }
+            }
+            clearStitchBitmaps()
+            runOnUiThread {
+                updateStitchStatus()
+            }
+        }
+    }
+
+    /**
+     * 将收集到的多张图片按竖向排列拼接成一张长图
+     */
+    private fun composeStitchResultBitmap(): Bitmap? {
+        val count = stitchCapturedBitmaps.size
+        if (count <= 0) {
+            LogUtil.d(TAG, "composeStitchResultBitmap no bitmap")
+            return null
+        }
+        val bitmaps = stitchCapturedBitmaps.toList()
+        val cellWidth = bitmaps.minOfOrNull { it.width } ?: return null
+        val cellHeight = bitmaps.minOfOrNull { it.height } ?: return null
+        val columns = when (currentStitchLayoutPattern) {
+            StitchLayoutPattern.SINGLE -> 1
+            StitchLayoutPattern.DOUBLE -> 2
+            StitchLayoutPattern.TRIPLE -> 3
+            StitchLayoutPattern.QUAD -> 4
+        }
+        val rows = (count + columns - 1) / columns
+        if (cellWidth <= 0 || cellHeight <= 0 || rows <= 0) {
+            LogUtil.d(
+                TAG,
+                "composeStitchResultBitmap invalid size width=$cellWidth height=$cellHeight rows=$rows columns=$columns"
+            )
+            return null
+        }
+        val resultBitmap = Bitmap.createBitmap(
+            cellWidth * columns,
+            cellHeight * rows,
+            Bitmap.Config.ARGB_8888
+        )
+        val canvas = Canvas(resultBitmap)
+        bitmaps.forEachIndexed { index, bitmap ->
+            val cropX = ((bitmap.width - cellWidth) / 2).coerceAtLeast(0)
+            val cropY = ((bitmap.height - cellHeight) / 2).coerceAtLeast(0)
+            val cropped = Bitmap.createBitmap(
+                bitmap,
+                cropX,
+                cropY,
+                cellWidth.coerceAtMost(bitmap.width - cropX),
+                cellHeight.coerceAtMost(bitmap.height - cropY)
+            )
+            val row = index / columns
+            val col = index % columns
+            val left = (col * cellWidth).toFloat()
+            val top = (row * cellHeight).toFloat()
+            canvas.drawBitmap(cropped, left, top, null)
+        }
+        LogUtil.d(
+            TAG,
+            "composeStitchResultBitmap success cellWidth=$cellWidth cellHeight=$cellHeight count=$count columns=$columns rows=$rows"
+        )
+        return resultBitmap
+    }
+
+    /**
+     * 清理边拍边拼缓存的位图，释放内存
+     */
+    private fun clearStitchBitmaps() {
+        stitchCapturedBitmaps.forEach {
+            try {
+                if (!it.isRecycled) {
+                    it.recycle()
+                }
+            } catch (_: Exception) {
+            }
+        }
+        stitchCapturedBitmaps.clear()
+        stitchShotCount = 0
+        LogUtil.d(TAG, "clearStitchBitmaps done")
+    }
+
+    private fun updateStitchAutoCount() {
+        binding.tvStitchAutoCount.text = stitchMaxCount.toString()
+        val canMinus = stitchMaxCount > 2
+        val canPlus = stitchMaxCount < 20
+        binding.tvStitchAutoMinus.isEnabled = canMinus
+        binding.tvStitchAutoMinus.alpha = if (canMinus) 1f else 0.4f
+        binding.tvStitchAutoPlus.isEnabled = canPlus
+        binding.tvStitchAutoPlus.alpha = if (canPlus) 1f else 0.4f
+        LogUtil.d(TAG, "updateStitchAutoCount max=$stitchMaxCount")
+    }
+
+    private fun updateStitchStatus() {
+        LogUtil.d(TAG, "updateStitchStatus count=$stitchShotCount max=$stitchMaxCount mode=$currentMode")
+        if (currentMode != ShootMode.STITCH || !hasCameraPermission) {
+            return
+        }
+        val hasShot = stitchShotCount > 0
+        val canComplete = stitchShotCount >= 2
+
+        binding.tvStitchShotStatus.text =
+            if (hasShot) {
+                "已拍摄${stitchShotCount}张"
+            } else {
+                "连续拍照 合成一张"
+            }
+
+        binding.tvStitchExit.visibility = if (hasShot) View.VISIBLE else View.GONE
+
+        updateStitchAutoCount()
+        updateStitchPreviewIndicator()
+        updateStitchCompleteState()
+    }
+
+    /**
+     * 更新边拍边拼完成按钮状态和文案
+     */
+    private fun updateStitchCompleteState() {
+        if (currentMode != ShootMode.STITCH) {
+            return
+        }
+        val enabled = stitchShotCount >= 2
+        val normalColor = ContextCompat.getColor(this, R.color.color_333333)
+        val highlightColor = android.graphics.Color.parseColor("#1CCC54")
+        val label = if (enabled) {
+            "完成(${stitchShotCount}张)"
+        } else {
+            "完成"
+        }
+        binding.tvPhotoTimerLabel.text = label
+        binding.tvPhotoTimerLabel.setTextColor(if (enabled) highlightColor else normalColor)
+        binding.tvPhotoTimer.isEnabled = enabled
+        binding.tvPhotoTimer.alpha = if (enabled) 1f else 0.4f
+        LogUtil.d(
+            TAG,
+            "updateStitchCompleteState enabled=$enabled count=$stitchShotCount label=$label"
+        )
+    }
+
+    private fun updateStitchLayoutPatternSelection(pattern: StitchLayoutPattern) {
+        currentStitchLayoutPattern = pattern
+        val columns = when (pattern) {
+            StitchLayoutPattern.SINGLE -> 1
+            StitchLayoutPattern.DOUBLE -> 2
+            StitchLayoutPattern.TRIPLE -> 3
+            StitchLayoutPattern.QUAD -> 4
+        }
+        val baseMax = 3 * columns
+        stitchMaxCount = if (stitchShotCount >= baseMax) {
+            stitchShotCount + 1
+        } else {
+            baseMax
+        }
+        updateStitchAutoCount()
+        updateStitchStatus()
+
+        val selectedColor = ContextCompat.getColor(this, android.R.color.black)
+        val normalColor = ContextCompat.getColor(this, android.R.color.darker_gray)
+
+        binding.viewStitchPatternSingle.setBackgroundResource(
+            if (pattern == StitchLayoutPattern.SINGLE) R.drawable.shape_blue_10 else R.drawable.shape_white_10
+        )
+        binding.viewStitchPatternDouble.setBackgroundResource(
+            if (pattern == StitchLayoutPattern.DOUBLE) R.drawable.shape_blue_10 else R.drawable.shape_white_10
+        )
+        binding.viewStitchPatternTriple.setBackgroundResource(
+            if (pattern == StitchLayoutPattern.TRIPLE) R.drawable.shape_blue_10 else R.drawable.shape_white_10
+        )
+        binding.viewStitchPatternQuad.setBackgroundResource(
+            if (pattern == StitchLayoutPattern.QUAD) R.drawable.shape_blue_10 else R.drawable.shape_white_10
+        )
+
+        binding.tvStitchPatternSingle.setTextColor(
+            if (pattern == StitchLayoutPattern.SINGLE) selectedColor else normalColor
+        )
+        binding.tvStitchPatternDouble.setTextColor(
+            if (pattern == StitchLayoutPattern.DOUBLE) selectedColor else normalColor
+        )
+        binding.tvStitchPatternTriple.setTextColor(
+            if (pattern == StitchLayoutPattern.TRIPLE) selectedColor else normalColor
+        )
+        binding.tvStitchPatternQuad.setTextColor(
+            if (pattern == StitchLayoutPattern.QUAD) selectedColor else normalColor
+        )
+
+        binding.clStitchLayoutPanel.visibility = View.VISIBLE
+    }
+
+    private fun updateStitchPreviewIndicator() {
+        LogUtil.d(
+            TAG,
+            "updateStitchPreviewIndicator count=$stitchShotCount max=$stitchMaxCount pattern=$currentStitchLayoutPattern"
+        )
+        if (currentMode != ShootMode.STITCH || !hasCameraPermission) {
+            return
+        }
+        val container = binding.llStitchPreview
+        container.removeAllViews()
+        stitchIndicatorCells.clear()
+
+        val columns = when (currentStitchLayoutPattern) {
+            StitchLayoutPattern.SINGLE -> 1
+            StitchLayoutPattern.DOUBLE -> 2
+            StitchLayoutPattern.TRIPLE -> 3
+            StitchLayoutPattern.QUAD -> 4
+        }
+        val totalCells = stitchMaxCount
+        if (totalCells <= 0 || columns <= 0) {
+            LogUtil.d(TAG, "updateStitchPreviewIndicator skip, totalCells=$totalCells columns=$columns")
+            return
+        }
+
+        val rows = (totalCells + columns - 1) / columns
+        val cellMargin = dpToPx(1)
+        val baseWidthPx = dpToPx(20)
+        val containerParams = container.layoutParams
+        containerParams.width = baseWidthPx * columns
+        container.layoutParams = containerParams
+
+        val filledColor = android.graphics.Color.parseColor("#1CCC54")
+        val emptyColor = android.graphics.Color.parseColor("#80DDEAF3")
+        val filledCount = stitchShotCount.coerceAtMost(totalCells)
+
+        var index = 0
+        for (row in 0 until rows) {
+            val rowLayout = android.widget.LinearLayout(this).apply {
+                orientation = android.widget.LinearLayout.HORIZONTAL
+                layoutParams = android.widget.LinearLayout.LayoutParams(
+                    android.widget.LinearLayout.LayoutParams.MATCH_PARENT,
+                    0,
+                    1f
+                )
+            }
+            val isLastRow = row == rows - 1
+            if ((currentStitchLayoutPattern == StitchLayoutPattern.DOUBLE ||
+                        currentStitchLayoutPattern == StitchLayoutPattern.TRIPLE ||
+                        currentStitchLayoutPattern == StitchLayoutPattern.QUAD) && isLastRow
+            ) {
+                val remaining = totalCells - index
+                val realCellsInRow = remaining.coerceAtMost(columns)
+                val placeholderCount = columns - realCellsInRow
+
+                for (i in 0 until realCellsInRow) {
+                    if (index >= totalCells) {
+                        break
+                    }
+                    val cellParams = android.widget.LinearLayout.LayoutParams(
+                        0,
+                        android.widget.LinearLayout.LayoutParams.MATCH_PARENT,
+                        1f
+                    ).apply {
+                        setMargins(cellMargin, cellMargin, cellMargin, cellMargin)
+                    }
+                    val filled = index < filledCount
+                    val cell = View(this).apply {
+                        layoutParams = cellParams
+                        setBackgroundColor(if (filled) filledColor else emptyColor)
+                    }
+                    rowLayout.addView(cell)
+                    stitchIndicatorCells.add(cell)
+                    index++
+                }
+
+                for (i in 0 until placeholderCount) {
+                    val placeholderParams = android.widget.LinearLayout.LayoutParams(
+                        0,
+                        android.widget.LinearLayout.LayoutParams.MATCH_PARENT,
+                        1f
+                    ).apply {
+                        setMargins(cellMargin, cellMargin, cellMargin, cellMargin)
+                    }
+                    val placeholder = View(this).apply {
+                        layoutParams = placeholderParams
+                        setBackgroundColor(android.graphics.Color.TRANSPARENT)
+                    }
+                    rowLayout.addView(placeholder)
+                }
+            } else {
+                for (col in 0 until columns) {
+                    if (index >= totalCells) {
+                        break
+                    }
+                    val cellParams = android.widget.LinearLayout.LayoutParams(
+                        0,
+                        android.widget.LinearLayout.LayoutParams.MATCH_PARENT,
+                        1f
+                    ).apply {
+                        setMargins(cellMargin, cellMargin, cellMargin, cellMargin)
+                    }
+                    val filled = index < filledCount
+                    val cell = View(this).apply {
+                        layoutParams = cellParams
+                        setBackgroundColor(if (filled) filledColor else emptyColor)
+                    }
+                    rowLayout.addView(cell)
+                    stitchIndicatorCells.add(cell)
+                    index++
+                }
+            }
+            container.addView(rowLayout)
+        }
+    }
+
+    private fun undoLastStitchShot() {
+        if (stitchCapturedBitmaps.isEmpty()) {
+            LogUtil.d(TAG, "undoLastStitchShot no bitmap")
+            Toast.makeText(this, "没有可撤销的照片", Toast.LENGTH_SHORT).show()
+            return
+        }
+        val last = stitchCapturedBitmaps.removeAt(stitchCapturedBitmaps.size - 1)
+        try {
+            if (!last.isRecycled) {
+                last.recycle()
+            }
+        } catch (_: Exception) {
+        }
+        stitchShotCount = stitchCapturedBitmaps.size
+        LogUtil.d(TAG, "undoLastStitchShot newCount=$stitchShotCount")
+        updateStitchStatus()
+        Toast.makeText(this, "已撤销上一张", Toast.LENGTH_SHORT).show()
+    }
+
+    private fun completeStitchManually() {
+        val count = stitchCapturedBitmaps.size
+        LogUtil.d(TAG, "completeStitchManually count=$count")
+        if (count < 2) {
+            Toast.makeText(this, "至少需要2张照片才能合成", Toast.LENGTH_SHORT).show()
+            return
+        }
+        val result = composeStitchResultBitmap()
+        if (result != null) {
+            val path = saveBitmapToGallery(result)
+            result.recycle()
+            LogUtil.d(TAG, "completeStitchManually save result path=$path")
+            Toast.makeText(this, "已合成并保存拼接照片", Toast.LENGTH_SHORT).show()
+        } else {
+            Toast.makeText(this, "拼接失败，请重试", Toast.LENGTH_SHORT).show()
+        }
+        clearStitchBitmaps()
+        updateStitchStatus()
+    }
+
+    private fun showStitchExitConfirm() {
+        LogUtil.d(TAG, "showStitchExitConfirm count=$stitchShotCount")
+        if (stitchCapturedBitmaps.isEmpty()) {
+            clearStitchBitmaps()
+            updateStitchStatus()
+            return
+        }
+        XPopup.Builder(this)
+            .dismissOnTouchOutside(false)
+            .asConfirm(
+                "温馨提示",
+                "退出连拍会丢弃刚才拍摄的照片",
+                {
+                    LogUtil.d(TAG, "showStitchExitConfirm confirm clear")
+                    clearStitchBitmaps()
+                    updateStitchStatus()
+                },
+                {
+                    LogUtil.d(TAG, "showStitchExitConfirm cancel")
+                }
+            )
+            .show()
+    }
+
+    private fun dpToPx(dp: Int): Int {
+        val density = resources.displayMetrics.density
+        return (dp * density + 0.5f).toInt()
+    }
+
+    /**
+     * 将水印视图叠加到图片上
+     */
+    private fun addViewsToPhoto(originalBitmap: Bitmap): Bitmap {
+        var resultBitmap = originalBitmap
+        try {
+            val watermarkView = binding.llWatermarkContent
+            if (watermarkView.width == 0 || watermarkView.height == 0) {
+                watermarkView.measure(
+                    View.MeasureSpec.makeMeasureSpec(binding.flWatermark.width, View.MeasureSpec.AT_MOST),
+                    View.MeasureSpec.makeMeasureSpec(binding.flWatermark.height, View.MeasureSpec.AT_MOST)
+                )
+                watermarkView.layout(
+                    0,
+                    0,
+                    watermarkView.measuredWidth,
+                    watermarkView.measuredHeight
+                )
+            }
+
+            val viewBitmap = Bitmap.createBitmap(
+                watermarkView.width,
+                watermarkView.height,
+                Bitmap.Config.ARGB_8888
+            )
+            val canvas = Canvas(viewBitmap)
+            watermarkView.draw(canvas)
+
+            val result = Bitmap.createBitmap(
+                resultBitmap.width,
+                resultBitmap.height,
+                Bitmap.Config.ARGB_8888
+            )
+            val resultCanvas = Canvas(result)
+            resultCanvas.drawBitmap(resultBitmap, 0f, 0f, null)
+
+            val targetWidth = resultBitmap.width / 3f
+            val rawWidth = watermarkView.width.toFloat().coerceAtLeast(1f)
+            val scale = targetWidth / rawWidth
+            val matrix = Matrix()
+            matrix.postScale(scale, scale)
+
+            val scaledHeight = watermarkView.height * scale
+            val posX = resultBitmap.width * 0.05f
+            val posY = resultBitmap.height - scaledHeight - resultBitmap.height * 0.05f
+
+            matrix.postTranslate(posX, posY)
+            resultCanvas.drawBitmap(viewBitmap, matrix, null)
+
+            resultBitmap = result
+            LogUtil.d(
+                TAG,
+                "addViewsToPhoto scale=$scale targetWidth=$targetWidth bitmapWidth=${resultBitmap.width}"
+            )
+        } catch (e: Exception) {
+            LogUtil.e(TAG, "addViewsToPhoto exception=${e.message}")
+            e.printStackTrace()
+        }
+        return resultBitmap
+    }
+
+    /**
+     * 保存图片到系统相册
+     */
+    private fun saveBitmapToGallery(bitmap: Bitmap): String? {
+        return if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+            saveToMediaStore(bitmap)
+        } else {
+            saveToExternalFiles(bitmap)
+        }
+    }
+
+    private fun saveToMediaStore(bitmap: Bitmap): String? {
+        val values = ContentValues().apply {
+            put(MediaStore.MediaColumns.DISPLAY_NAME, "Watermark_${System.currentTimeMillis()}.jpg")
+            put(MediaStore.MediaColumns.MIME_TYPE, "image/jpeg")
+            put(
+                MediaStore.MediaColumns.RELATIVE_PATH,
+                Environment.DIRECTORY_PICTURES + "/WatermarkCamera"
+            )
+            put(MediaStore.MediaColumns.IS_PENDING, 1)
+        }
+
+        val resolver = contentResolver
+        val collection = MediaStore.Images.Media.getContentUri(MediaStore.VOLUME_EXTERNAL_PRIMARY)
+        val uri = resolver.insert(collection, values)
+
+        return try {
+            uri?.let {
+                resolver.openOutputStream(it)?.use { outputStream ->
+                    bitmap.compress(Bitmap.CompressFormat.JPEG, 90, outputStream)
+                }
+                values.clear()
+                values.put(MediaStore.MediaColumns.IS_PENDING, 0)
+                resolver.update(uri, values, null, null)
+
+                MediaScannerConnection.scanFile(
+                    this,
+                    arrayOf(uri.toString()),
+                    arrayOf("image/jpeg")
+                ) { path, _ ->
+                    LogUtil.d(TAG, "图片已保存到: $path")
+                }
+                uri.toString()
+            }
+        } catch (e: Exception) {
+            LogUtil.e(TAG, "saveToMediaStore exception=${e.message}")
+            e.printStackTrace()
+            null
+        }
+    }
+
+    private fun saveToExternalFiles(bitmap: Bitmap): String? {
+        val dir = getExternalFilesDir(Environment.DIRECTORY_PICTURES)
+        if (dir == null) {
+            LogUtil.e(TAG, "saveToExternalFiles dir is null")
+            return null
+        }
+        if (!dir.exists()) {
+            dir.mkdirs()
+        }
+        val fileName = "Watermark_${System.currentTimeMillis()}.jpg"
+        val file = java.io.File(dir, fileName)
+        return try {
+            java.io.FileOutputStream(file).use { outputStream ->
+                bitmap.compress(Bitmap.CompressFormat.JPEG, 90, outputStream)
+            }
+            MediaScannerConnection.scanFile(
+                this,
+                arrayOf(file.absolutePath),
+                arrayOf("image/jpeg"),
+                null
+            )
+            file.absolutePath
+        } catch (e: Exception) {
+            LogUtil.e(TAG, "saveToExternalFiles exception=${e.message}")
+            e.printStackTrace()
+            null
+        }
+    }
+
+    private fun saveVideoToGallery(path: String): String? {
+        return if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+            saveVideoToMediaStore(path)
+        } else {
+            try {
+                MediaScannerConnection.scanFile(
+                    this,
+                    arrayOf(path),
+                    arrayOf("video/mp4")
+                ) { scannedPath, _ ->
+                    LogUtil.d(TAG, "saveVideoToGallery legacy scannedPath=$scannedPath")
+                }
+                path
+            } catch (e: Exception) {
+                LogUtil.e(TAG, "saveVideoToGallery legacy exception=${e.message}")
+                e.printStackTrace()
+                null
+            }
+        }
+    }
+
+    private fun saveVideoToMediaStore(path: String): String? {
+        val file = java.io.File(path)
+        if (!file.exists()) {
+            LogUtil.d(TAG, "saveVideoToMediaStore file not exist path=$path")
+            return null
+        }
+        val values = ContentValues().apply {
+            put(MediaStore.MediaColumns.DISPLAY_NAME, "Watermark_${System.currentTimeMillis()}.mp4")
+            put(MediaStore.MediaColumns.MIME_TYPE, "video/mp4")
+            put(
+                MediaStore.MediaColumns.RELATIVE_PATH,
+                Environment.DIRECTORY_MOVIES + "/WatermarkCamera"
+            )
+            put(MediaStore.MediaColumns.IS_PENDING, 1)
+        }
+        val resolver = contentResolver
+        val collection = MediaStore.Video.Media.getContentUri(MediaStore.VOLUME_EXTERNAL_PRIMARY)
+        val uri = resolver.insert(collection, values)
+        if (uri == null) {
+            LogUtil.d(TAG, "saveVideoToMediaStore insert uri null")
+            return null
+        }
+        return try {
+            resolver.openOutputStream(uri)?.use { outputStream ->
+                java.io.FileInputStream(file).use { inputStream ->
+                    val buffer = ByteArray(8 * 1024)
+                    while (true) {
+                        val len = inputStream.read(buffer)
+                        if (len <= 0) break
+                        outputStream.write(buffer, 0, len)
+                    }
+                }
+            }
+            values.clear()
+            values.put(MediaStore.MediaColumns.IS_PENDING, 0)
+            resolver.update(uri, values, null, null)
+            LogUtil.d(TAG, "saveVideoToMediaStore success uri=$uri")
+            uri.toString()
+        } catch (e: Exception) {
+            LogUtil.e(TAG, "saveVideoToMediaStore exception=${e.message}")
+            e.printStackTrace()
+            null
+        }
+    }
+
+    /**
+     * 根据预览尺寸更新 TextureView 变换
+     */
+    private fun configureTransform(viewWidth: Int, viewHeight: Int) {
+        updateTransform(viewWidth, viewHeight)
+    }
+
+    private fun updateTransform(viewWidth: Int, viewHeight: Int) {
+        val currentPreviewSize = previewSize ?: return
+        if (viewWidth <= 0 || viewHeight <= 0) return
+
+        val viewRect = RectF(0f, 0f, viewWidth.toFloat(), viewHeight.toFloat())
+        val bufferRect = if (fixedPreviewRotationDegrees == 90 || fixedPreviewRotationDegrees == 270) {
+            RectF(0f, 0f, currentPreviewSize.height.toFloat(), currentPreviewSize.width.toFloat())
+        } else {
+            RectF(0f, 0f, currentPreviewSize.width.toFloat(), currentPreviewSize.height.toFloat())
+        }
+
+        val centerX = viewRect.centerX()
+        val centerY = viewRect.centerY()
+        bufferRect.offset(centerX - bufferRect.centerX(), centerY - bufferRect.centerY())
+
+        val matrix = Matrix()
+        matrix.setRectToRect(viewRect, bufferRect, Matrix.ScaleToFit.CENTER)
+        val scale = max(
+            viewWidth.toFloat() / bufferRect.width(),
+            viewHeight.toFloat() / bufferRect.height()
+        )
+        matrix.postScale(scale, scale, centerX, centerY)
+        matrix.postRotate(fixedPreviewRotationDegrees.toFloat(), centerX, centerY)
+
+        binding.textureView.setTransform(matrix)
+    }
+
+    /**
+     * 切换前后摄像头
+     */
+    private fun switchCamera() {
+        if (!hasCameraPermission) {
+            Toast.makeText(this, "请先开启相机权限", Toast.LENGTH_SHORT).show()
+            return
+        }
+        if (!binding.textureView.isAvailable) {
+            Toast.makeText(this, "预览未准备好", Toast.LENGTH_SHORT).show()
+            return
+        }
+        LogUtil.d(TAG, "switchCamera before isFrontCamera=$isFrontCamera")
+        isFrontCamera = !isFrontCamera
+        try {
+            cameraCaptureSession?.close()
+            cameraCaptureSession = null
+            cameraDevice?.close()
+            cameraDevice = null
+            cameraReady = false
+        } catch (e: Exception) {
+            LogUtil.e(TAG, "switchCamera close error=${e.message}")
+            e.printStackTrace()
+        }
+        openCamera()
+        LogUtil.d(TAG, "switchCamera after isFrontCamera=$isFrontCamera")
+    }
+
+    /**
+     * 刷新水印显示文案
+     */
+    private fun refreshWatermarkTexts() {
+        val currentTimeMillis = System.currentTimeMillis()
+        val time = java.text.SimpleDateFormat("HH:mm", java.util.Locale.getDefault())
+            .format(java.util.Date(currentTimeMillis))
+        val date = java.text.SimpleDateFormat("yyyy-MM-dd E", java.util.Locale.getDefault())
+            .format(java.util.Date(currentTimeMillis))
+        binding.tvWatermarkTime.text = time
+        binding.tvWatermarkDate.text = date
+        if (!hasLocationPermission || currentLocation == null) {
+            // 保持当前位置文案不变，由定位成功时单独更新
+        }
+        binding.tvWatermarkExtra.text = "晴 26℃"
+    }
+
+    override fun onResume() {
+        super.onResume()
+        if (hasCameraPermission && binding.textureView.isAvailable && cameraDevice == null) {
+            LogUtil.d(TAG, "onResume openCamera")
+            openCamera()
+        }
+        watermarkHandler.removeCallbacks(watermarkUpdateRunnable)
+        watermarkHandler.post(watermarkUpdateRunnable)
+    }
+
+    override fun onPause() {
+        super.onPause()
+        LogUtil.d(TAG, "onPause close camera")
+        if (isVideoRecording) {
+            LogUtil.d(TAG, "onPause stopVideoRecording because activity paused")
+            stopVideoRecording()
+        }
+        if (stitchCapturedBitmaps.isNotEmpty()) {
+            LogUtil.d(TAG, "onPause clearStitchBitmaps because activity paused")
+            clearStitchBitmaps()
+        }
+        watermarkHandler.removeCallbacks(watermarkUpdateRunnable)
+        cameraCaptureSession?.close()
+        cameraCaptureSession = null
+        cameraDevice?.close()
+        cameraDevice = null
+        cameraReady = false
+    }
+
+    /**
+     * 预览比例切换
+     */
+    private fun switchPreviewRatio() {
+        currentPreviewRatio = when (currentPreviewRatio) {
+            PreviewRatio.RATIO_1_1 -> PreviewRatio.RATIO_3_4
+            PreviewRatio.RATIO_3_4 -> PreviewRatio.RATIO_9_16
+            PreviewRatio.RATIO_9_16 -> PreviewRatio.RATIO_1_1
+        }
+        LogUtil.d(TAG, "switchPreviewRatio currentPreviewRatio=$currentPreviewRatio")
+        binding.tvRatio11.text = currentPreviewRatio.label
+        applyPreviewRatio()
+    }
+
+    /**
+     * 根据比例调整预览区域宽高
+     */
+    private fun applyPreviewRatio() {
+        val containerWidth = binding.flPreviewContainer.width
+        val containerHeight = binding.flPreviewContainer.height
+        if (containerWidth <= 0 || containerHeight <= 0) {
+            binding.flPreviewContainer.post { applyPreviewRatio() }
+            return
+        }
+        val (ratioW, ratioH) = when (currentPreviewRatio) {
+            PreviewRatio.RATIO_1_1 -> 1f to 1f
+            PreviewRatio.RATIO_3_4 -> 3f to 4f
+            PreviewRatio.RATIO_9_16 -> 9f to 16f
+        }
+        var targetWidth = containerWidth
+        var targetHeight = (targetWidth * ratioH / ratioW).toInt()
+        if (targetHeight > containerHeight) {
+            targetHeight = containerHeight
+            targetWidth = (targetHeight * ratioW / ratioH).toInt()
+        }
+        val params = binding.cameraPreviewContainer.layoutParams as FrameLayout.LayoutParams
+        params.width = targetWidth
+        params.height = targetHeight
+        params.gravity = Gravity.CENTER
+        binding.cameraPreviewContainer.layoutParams = params
+        LogUtil.d(
+            TAG,
+            "applyPreviewRatio ratio=$currentPreviewRatio container=($containerWidth,$containerHeight) target=($targetWidth,$targetHeight)"
+        )
+    }
+
+    /**
+     * 快捷变焦切换 1x / 2x / 10x
+     */
+    private fun switchQuickZoomLevel() {
+        val quickLevels = floatArrayOf(1f, 2f, 10f)
+        val index = quickLevels.indexOfFirst { abs(it - currentZoom) < 0.1f }.takeIf { it >= 0 } ?: 0
+        val nextIndex = (index + 1) % quickLevels.size
+        val target = quickLevels[nextIndex].coerceAtMost(maxDigitalZoom)
+        LogUtil.d(TAG, "switchQuickZoomLevel currentZoom=$currentZoom target=$target")
+        applyZoom(target)
+    }
+
+    /**
+     * 应用变焦到预览
+     */
+    private fun applyZoom(zoomFactor: Float) {
+        val session = cameraCaptureSession
+        val builder = previewRequestBuilder
+        val activeRect = cameraActiveArrayRect
+        if (session == null || builder == null || activeRect == null) {
+            LogUtil.d(TAG, "applyZoom skip session=$session builder=$builder activeRect=$activeRect")
+            return
+        }
+        val maxZoomValue = if (maxDigitalZoom <= 1f) 1f else maxDigitalZoom
+        val newZoom = zoomFactor.coerceIn(1f, maxZoomValue)
+        val centerX = activeRect.centerX()
+        val centerY = activeRect.centerY()
+        val deltaX = (0.5f * activeRect.width() / newZoom).toInt()
+        val deltaY = (0.5f * activeRect.height() / newZoom).toInt()
+        val zoomRect = Rect(
+            centerX - deltaX,
+            centerY - deltaY,
+            centerX + deltaX,
+            centerY + deltaY
+        )
+        try {
+            builder.set(CaptureRequest.SCALER_CROP_REGION, zoomRect)
+            session.setRepeatingRequest(builder.build(), null, null)
+            currentZoom = newZoom
+            val zoomText = String.format(Locale.getDefault(), "%.1fx", currentZoom)
+            binding.tvZoomRatio.text = zoomText
+            LogUtil.d(TAG, "applyZoom success zoom=$currentZoom rect=$zoomRect")
+        } catch (e: CameraAccessException) {
+            LogUtil.e(TAG, "applyZoom CameraAccessException=${e.message}")
+            e.printStackTrace()
+        }
+    }
+
+    /**
+     * 处理 TextureView 上的触摸事件：持续变焦 + 双指变焦 + 对焦
+     */
+    private fun handleTextureTouch(event: MotionEvent) {
+        when (event.actionMasked) {
+            MotionEvent.ACTION_DOWN -> {
+                isScrollZooming = false
+                isPinchZooming = false
+                touchDownX = event.x
+                touchDownY = event.y
+                lastTouchDownTime = System.currentTimeMillis()
+            }
+
+            MotionEvent.ACTION_POINTER_DOWN -> {
+                if (event.pointerCount >= 2) {
+                    isPinchZooming = true
+                    pinchStartDistance = distanceBetweenFingers(event)
+                    pinchStartZoom = currentZoom
+                    LogUtil.d(TAG, "handleTextureTouch pinch start distance=$pinchStartDistance zoom=$currentZoom")
+                }
+            }
+
+            MotionEvent.ACTION_MOVE -> {
+                if (isPinchZooming && event.pointerCount >= 2) {
+                    val newDistance = distanceBetweenFingers(event)
+                    if (pinchStartDistance > 0f) {
+                        val scaleFactor = newDistance / pinchStartDistance
+                        val targetZoom = pinchStartZoom * scaleFactor
+                        applyZoom(targetZoom)
+                    }
+                } else if (event.pointerCount == 1) {
+                    val x = event.x
+                    val y = event.y
+                    val dy = y - touchDownY
+                    val absDy = abs(dy)
+                    val viewWidth = binding.textureView.width.toFloat()
+                    val inZoomArea = x > viewWidth * 0.7f
+                    if (!isScrollZooming && inZoomArea && absDy > 20 * resources.displayMetrics.density) {
+                        isScrollZooming = true
+                        scrollZoomStartY = touchDownY
+                        scrollZoomStartZoom = currentZoom
+                        LogUtil.d(TAG, "handleTextureTouch start scroll zoom")
+                    }
+                    if (isScrollZooming && inZoomArea) {
+                        val height = binding.textureView.height.coerceAtLeast(1)
+                        val deltaPercent = (scrollZoomStartY - y) / height
+                        val targetZoom = scrollZoomStartZoom + deltaPercent * (maxDigitalZoom - 1f)
+                        applyZoom(targetZoom)
+                    }
+                }
+            }
+
+            MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
+                if (!isPinchZooming && !isScrollZooming) {
+                    val upX = event.x
+                    val upY = event.y
+                    val moveDistance = hypot(
+                        (upX - touchDownX).toDouble(),
+                        (upY - touchDownY).toDouble()
+                    )
+                    val duration = System.currentTimeMillis() - lastTouchDownTime
+                    val tapSlopPx = 20 * resources.displayMetrics.density
+                    if (moveDistance < tapSlopPx && duration < 300) {
+                        LogUtil.d(TAG, "handleTextureTouch tap focus at x=$upX y=$upY")
+                        showFocusAt(upX, upY)
+                    }
+                }
+                isScrollZooming = false
+                isPinchZooming = false
+            }
+        }
+    }
+
+    /**
+     * 计算双指间距离
+     */
+    private fun distanceBetweenFingers(event: MotionEvent): Float {
+        if (event.pointerCount < 2) return 0f
+        val dx = event.getX(0) - event.getX(1)
+        val dy = event.getY(0) - event.getY(1)
+        return sqrt(dx * dx + dy * dy)
+    }
+
+    /**
+     * 初始化对焦框样式
+     */
+    private fun setupFocusView() {
+        val drawable = GradientDrawable().apply {
+            shape = GradientDrawable.RECTANGLE
+            setColor(0x00000000)
+            val strokeWidth = (2 * resources.displayMetrics.density).toInt()
+            setStroke(strokeWidth, 0xFFFFFFFF.toInt())
+            cornerRadius = 4f * resources.displayMetrics.density
+        }
+        binding.focusView.background = drawable
+        binding.focusView.visibility = View.GONE
+    }
+
+    /**
+     * 在指定坐标显示对焦框动画
+     */
+    private fun showFocusAt(x: Float, y: Float) {
+        val focusView = binding.focusView
+        val size = if (focusView.width > 0) focusView.width else focusView.layoutParams.width
+        val half = size / 2f
+        val params = focusView.layoutParams as FrameLayout.LayoutParams
+        params.leftMargin = (x - half).toInt().coerceAtLeast(0)
+        params.topMargin = (y - half).toInt().coerceAtLeast(0)
+        focusView.layoutParams = params
+        focusView.visibility = View.VISIBLE
+        focusView.alpha = 1f
+        focusView.scaleX = 1f
+        focusView.scaleY = 1f
+        focusView.animate()
+            .scaleX(0.7f)
+            .scaleY(0.7f)
+            .alpha(0f)
+            .setDuration(800)
+            .withEndAction {
+                focusView.visibility = View.GONE
+                focusView.alpha = 1f
+                focusView.scaleX = 1f
+                focusView.scaleY = 1f
+            }
+            .start()
+    }
+
+    /**
+     * 单次请求定位信息
+     */
+    private fun requestLocationOnce() {
+        if (!hasLocationPermission) {
+            LogUtil.d(TAG, "requestLocationOnce skip, no permission")
+            return
+        }
+        try {
+            val locationManager = getSystemService(LOCATION_SERVICE) as LocationManager
+            val providers = listOf(
+                LocationManager.GPS_PROVIDER,
+                LocationManager.NETWORK_PROVIDER
+            )
+            for (provider in providers) {
+                val enabled = try {
+                    locationManager.isProviderEnabled(provider)
+                } catch (e: Exception) {
+                    false
+                }
+                if (!enabled) continue
+                val location = locationManager.getLastKnownLocation(provider)
+                if (location != null) {
+                    LogUtil.d(
+                        TAG,
+                        "requestLocationOnce provider=$provider lat=${location.latitude} lon=${location.longitude}"
+                    )
+                    onLocationUpdated(location)
+                    return
+                }
+            }
+            LogUtil.d(TAG, "requestLocationOnce no lastKnownLocation available")
+        } catch (e: Exception) {
+            LogUtil.e(TAG, "requestLocationOnce exception=${e.message}")
+            e.printStackTrace()
+        }
+    }
+
+    /**
+     * 定位结果处理，更新水印与提示
+     */
+    private fun onLocationUpdated(location: Location) {
+        currentLocation = location
+        var addressText: String? = null
+        try {
+            val geocoder = Geocoder(this, Locale.getDefault())
+            val list = geocoder.getFromLocation(location.latitude, location.longitude, 1)
+            if (!list.isNullOrEmpty()) {
+                val addr = list[0]
+                addressText = addr.getAddressLine(0)
+            }
+        } catch (e: Exception) {
+            LogUtil.e(TAG, "onLocationUpdated geocoder exception=${e.message}")
+            e.printStackTrace()
+        }
+        if (addressText == null) {
+            addressText = "纬度:${location.latitude}, 经度:${location.longitude}"
+        }
+        binding.tvWatermarkLocation.text = addressText
+        binding.locationTipContainer.visibility = View.GONE
+        LogUtil.d(TAG, "onLocationUpdated address=$addressText")
+    }
+}

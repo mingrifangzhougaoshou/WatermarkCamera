@@ -2,14 +2,17 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:tools="http://schemas.android.com/tools">
     <!-- todo  start:如果你的应用不涉及到定位权限,就不用管,否则要删除remove -->
-    <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" tools:node="remove"/>
-    <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION"  tools:node="remove"/>
+    <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION"/>
+    <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION"/>
     <!-- todo  end:如果你的应用不涉及定位权限,就不用管,否则要删除remove -->
 
     <!-- todo  start:如果你的应用不涉及到后台定位权限,就不用管,否则要删除remove -->
     <uses-permission android:name="android.permission.ACCESS_BACKGROUND_LOCATION" tools:node="remove"/>
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" tools:node="remove"/>
     <!-- todo  end: 如果你的应用不涉及到后台定位权限,就不用管,否则要删除remove -->
+
+    <!-- 相机拍摄权限 -->
+    <uses-permission android:name="android.permission.CAMERA" />
 
     <!-- todo android:requestLegacyExternalStorage="true"分区存储权限要加上,如果不涉及文件读取权限可以删除-->
     <application
@@ -25,10 +28,10 @@
         tools:replace="android:allowBackup"
         tools:targetApi="31">
         <activity
-            android:name=".splash.HomeActivity"
+            android:name=".MainActivity"
             android:exported="false" />
         <activity
-            android:name=".splash.ui.SplashActivity"
+            android:name=".splash.SplashActivity"
             android:theme="@style/SplashTheme"
             android:exported="true">
             <intent-filter>
@@ -37,7 +40,36 @@
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
         </activity>
-        <activity android:name=".splash.ui.MainActivity" />
+        <activity android:name=".splash.CarouselActivity"
+            android:exported="false"/>
+
+
+        <activity
+            android:name=".wxapi.WXEntryActivity"
+            android:exported="true"
+            android:launchMode="singleTop"
+            android:taskAffinity="com.hfgqzl.jrmfsyxjdk" />
+        <activity
+            android:name=".wxapi.WXPayEntryActivity"
+            android:exported="true"
+            android:launchMode="singleTop"
+            android:taskAffinity="com.hfgqzl.jrmfsyxjdk"
+            android:theme="@android:style/Theme.Translucent.NoTitleBar" />
+        <activity
+            android:name="com.tencent.tauth.AuthActivity"
+            android:exported="true"
+            android:launchMode="singleTask"
+            android:noHistory="true">
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+
+                <data android:scheme="tencenta382f77a872128094edf3ee308fd3318" />
+            </intent-filter>
+        </activity>
+
         <!-- 友盟 -->
         <meta-data
             android:name="UMENG_CHANNEL"

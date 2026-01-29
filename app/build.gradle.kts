@@ -30,7 +30,7 @@ val channelJson by extra {
     if (f.exists()) JsonSlurper().parse(f) as Map<String, Any?> else emptyMap()
 }
 // 项目默认值（可统一配置）
-val defaultAppName by extra { "万能遥控器" }
+val defaultAppName by extra { "今日免费水印相机打卡" }
 val defaultVersionName by extra { "1.0.0" }
 val defaultVersionCode by extra { 1 }
 //公司主体,修改这个值即可切换项目对应的签名,值参考根目录settings.gradle.kts文件
@@ -47,11 +47,11 @@ var appName by extra { envAppName ?: defaultAppName }
 val appVersionName by extra { envVersionName ?: defaultVersionName }
 val appVersionCode by extra { envVersionCode ?: defaultVersionCode }
 android {
-    namespace = "com.dream.scaffold"
+    namespace = "com.hfgqzl.jrmfsyxjdk"
     compileSdk = 34
 
     defaultConfig {
-        applicationId = "com.dream.scaffold"
+        applicationId = "com.hfgqzl.jrmfsyxjdk"
         minSdk = 24
         targetSdk = 34
         versionCode = appVersionCode
@@ -62,7 +62,7 @@ android {
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         /*公司内部定义,每个app都有唯一的id*/
-        manifestPlaceholders["APP_ID"] = "YeVVRPZnVYcR7h5417Xie49dR455Pd"
+        manifestPlaceholders["APP_ID"] = "5hW4dZ1k4Xkk0803o569YYaRR73Wbd"
         /*友盟渠道,打渠道包会自动覆盖defaultConfig中的manifestPlaceholders["UMENG_CHANNEL"]值*/
         manifestPlaceholders["UMENG_CHANNEL"] = "official"
         /*友盟key*/
@@ -390,6 +390,9 @@ fun email(): String {
 dependencies {
     implementation("com.dream:commonlib:2.0.0")
     implementation("com.adlib:gromore:2.0.0")
+    implementation("com.dream:login-pay:1.0.9")
+
+    implementation("com.arthenica:mobile-ffmpeg-min:4.4.LTS")
 //    ksp("androidx.room:room-compiler:2.7.2")//根据需要解开注释
 }
 

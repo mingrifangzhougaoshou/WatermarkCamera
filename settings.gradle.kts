@@ -33,7 +33,7 @@ dependencyResolutionManagement {
     }
 }
 
-rootProject.name = "scaffold"
+rootProject.name = "WatermarkCamera"
 include(":app")
 
 //jzyh=合肥介子映画科技有限公司
