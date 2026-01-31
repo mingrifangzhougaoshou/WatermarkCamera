@@ -12,6 +12,11 @@ class WatermarkListAdapter : BaseQuickAdapter<StatusItem, BaseViewHolder>(R.layo
     // 当前选中的水印项 id
     private var selectedId: Int = -1
 
+    init {
+        // 注册子 View 点击事件，支持编辑按钮单独点击
+        addChildClickViewIds(R.id.iv_edit)
+    }
+
     fun setSelectedId(id: Int) {
         selectedId = id
         notifyDataSetChanged()

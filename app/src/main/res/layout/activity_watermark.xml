@@ -3,16 +3,17 @@
     xmlns:app="http://schemas.android.com/apk/res-auto"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
-    android:background="@color/white">
+    android:background="#FFF5F5F5">
 
     <LinearLayout
         android:id="@+id/headerBar"
         android:layout_width="0dp"
-        android:layout_height="48dp"
+        android:layout_height="wrap_content"
         android:gravity="center_vertical"
         android:orientation="horizontal"
         android:paddingStart="12dp"
         android:paddingEnd="12dp"
+        android:paddingTop="@dimen/dp_40"
         android:background="@android:color/white"
         app:layout_constraintTop_toTopOf="parent"
         app:layout_constraintStart_toStartOf="parent"
@@ -20,8 +21,9 @@
 
         <ImageView
             android:id="@+id/ivBack"
-            android:layout_width="24dp"
-            android:layout_height="24dp"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:padding="@dimen/dp_5"
             android:src="@drawable/ttdownloader_icon_back_arrow" />
 
         <TextView
@@ -73,92 +75,29 @@
         android:id="@+id/previewCard"
         android:layout_width="0dp"
         android:layout_height="0dp"
-        android:layout_marginStart="16dp"
         android:layout_marginTop="8dp"
-        android:layout_marginEnd="16dp"
         android:background="@android:color/white"
         android:orientation="vertical"
         app:layout_constraintTop_toBottomOf="@id/tabContainer"
         app:layout_constraintBottom_toTopOf="@id/optionsContainer"
         app:layout_constraintStart_toStartOf="parent"
-        app:layout_constraintEnd_toEndOf="parent">
+        app:layout_constraintEnd_toEndOf="parent"
+        android:gravity="center">
 
         <FrameLayout
             android:layout_width="match_parent"
             android:layout_height="0dp"
             android:layout_weight="1"
-            android:background="#E0E0E0">
+            android:background="#FFBFC2C8">
 
-            <LinearLayout
-                android:id="@+id/llPreviewWatermark"
-                android:layout_width="wrap_content"
+            <FrameLayout
+                android:id="@+id/flDynamicWatermark"
+                android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:layout_gravity="center"
-                android:orientation="vertical">
+                android:layout_marginHorizontal="@dimen/dp_50"> <!-- 添加内边距 -->
 
-                <TextView
-                    android:id="@+id/tvPreviewTime"
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:text="12:36"
-                    android:textColor="@android:color/white"
-                    android:textSize="28sp" />
-
-                <TextView
-                    android:id="@+id/tvPreviewDate"
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:layout_marginTop="4dp"
-                    android:text="2025-10-26 星期五"
-                    android:textColor="@android:color/white"
-                    android:textSize="12sp" />
-
-                <TextView
-                    android:id="@+id/tvPreviewWeather"
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:layout_marginTop="4dp"
-                    android:text="晴转多云 10℃"
-                    android:textColor="@android:color/white"
-                    android:textSize="12sp" />
-
-                <TextView
-                    android:id="@+id/tvPreviewLocation"
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:layout_marginTop="4dp"
-                    android:text="安徽省合肥市高新区彩虹路软件园二期J2A栋"
-                    android:textColor="@android:color/white"
-                    android:textSize="12sp" />
-
-                <TextView
-                    android:id="@+id/tvPreviewLatLng"
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:layout_marginTop="4dp"
-                    android:text="经纬度: E117.29749074, N31.85393792"
-                    android:textColor="@android:color/white"
-                    android:textSize="12sp" />
-
-                <TextView
-                    android:id="@+id/tvPreviewAltitude"
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:layout_marginTop="4dp"
-                    android:text="海拔: 16米"
-                    android:textColor="@android:color/white"
-                    android:textSize="12sp" />
-
-                <TextView
-                    android:id="@+id/tvPreviewRemark"
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:layout_marginTop="4dp"
-                    android:text="备注: 软件园打卡证明"
-                    android:textColor="@android:color/white"
-                    android:textSize="12sp" />
-
-            </LinearLayout>
+            </FrameLayout>
 
         </FrameLayout>
 
@@ -168,8 +107,6 @@
         android:id="@+id/optionsContainer"
         android:layout_width="0dp"
         android:layout_height="wrap_content"
-        android:layout_marginStart="16dp"
-        android:layout_marginEnd="16dp"
         android:layout_marginBottom="16dp"
         android:background="@android:color/white"
         android:orientation="vertical"
@@ -185,6 +122,12 @@
             android:orientation="horizontal"
             android:paddingStart="16dp"
             android:paddingEnd="16dp">
+
+            <ImageView
+                android:id="@+id/ivShootTimeIcon"
+                android:layout_width="42dp"
+                android:layout_height="24dp"
+                android:src="@drawable/icon_xx_none" />
 
             <TextView
                 android:layout_width="0dp"
@@ -264,10 +207,11 @@
             android:paddingStart="16dp"
             android:paddingEnd="16dp">
 
-            <androidx.appcompat.widget.SwitchCompat
-                android:id="@+id/switchWeather"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content" />
+            <ImageView
+                android:id="@+id/ivWeatherIcon"
+                android:layout_width="42dp"
+                android:layout_height="24dp"
+                android:src="@drawable/icon_xx_none" />
 
             <TextView
                 android:layout_width="0dp"
@@ -302,10 +246,12 @@
             android:paddingStart="16dp"
             android:paddingEnd="16dp">
 
-            <androidx.appcompat.widget.SwitchCompat
-                android:id="@+id/switchLocation"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content" />
+            <ImageView
+                android:id="@+id/ivLocationIcon"
+                android:layout_width="42dp"
+                android:layout_height="24dp"
+                android:src="@drawable/icon_xx_none" />
+
 
             <TextView
                 android:layout_width="0dp"
@@ -340,10 +286,11 @@
             android:paddingStart="16dp"
             android:paddingEnd="16dp">
 
-            <androidx.appcompat.widget.SwitchCompat
-                android:id="@+id/switchLatLng"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content" />
+            <CheckBox
+                android:id="@+id/ivLatLngIcon"
+                android:layout_width="42dp"
+                android:layout_height="24dp"
+                android:button="@drawable/check_boc_select" />
 
             <TextView
                 android:layout_width="0dp"
@@ -358,7 +305,7 @@
                 android:id="@+id/tvLatLngValue"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:text="E117.29749074, N31.85393792"
+                android:text="暂无"
                 android:textColor="@color/color_666666"
                 android:textSize="12sp" />
 
@@ -378,10 +325,12 @@
             android:paddingStart="16dp"
             android:paddingEnd="16dp">
 
-            <androidx.appcompat.widget.SwitchCompat
-                android:id="@+id/switchAltitude"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content" />
+            <CheckBox
+                android:id="@+id/ivAltitudeIcon"
+                android:layout_width="42dp"
+                android:layout_height="24dp"
+                android:button="@drawable/check_boc_select"/>
+
 
             <TextView
                 android:layout_width="0dp"
@@ -396,7 +345,7 @@
                 android:id="@+id/tvAltitudeValue"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:text="16米"
+                android:text="0米"
                 android:textColor="@color/color_666666"
                 android:textSize="12sp" />
 
@@ -416,10 +365,11 @@
             android:paddingStart="16dp"
             android:paddingEnd="16dp">
 
-            <androidx.appcompat.widget.SwitchCompat
-                android:id="@+id/switchRemark"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content" />
+            <CheckBox
+                android:id="@+id/ivRemarkIcon"
+                android:layout_width="42dp"
+                android:layout_height="24dp"
+                android:button="@drawable/check_boc_select" />
 
             <TextView
                 android:layout_width="0dp"
@@ -434,7 +384,7 @@
                 android:id="@+id/tvRemarkValue"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:text="软件园打卡证明"
+                android:text="点击添加"
                 android:textColor="@color/color_666666"
                 android:textSize="12sp" />
 

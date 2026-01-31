@@ -13,24 +13,42 @@
         android:orientation="vertical"
         android:background="@android:color/transparent">
 
-        <TextView
-            android:id="@+id/tvHeaderTitle"
+        <LinearLayout
             android:layout_width="match_parent"
             android:layout_height="32dp"
-            android:gravity="center"
-            android:paddingStart="@dimen/dp_12"
-            android:paddingEnd="@dimen/dp_12"
             android:background="@color/color_288DFF"
-            android:text="工程记录"
-            android:textColor="@android:color/white"
-            android:textSize="16sp"
-            android:textStyle="bold" />
+            android:gravity="center_vertical">
+
+            <View
+                android:layout_width="6dp"
+                android:layout_height="6dp"
+                android:layout_marginStart="@dimen/dp_12"
+                android:background="#FFD54F" />
+
+            <TextView
+                android:id="@+id/tvHeaderTitle"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:gravity="center"
+                android:text="班组电工统计"
+                android:textColor="@android:color/white"
+                android:textSize="16sp"
+                android:textStyle="bold" />
+
+            <View
+                android:layout_width="6dp"
+                android:layout_height="6dp"
+                android:layout_marginEnd="@dimen/dp_12"
+                android:background="#FFD54F" />
+
+        </LinearLayout>
 
         <LinearLayout
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:orientation="vertical"
-            android:background="#262626"
+            android:background="@android:color/white"
             android:paddingStart="@dimen/dp_12"
             android:paddingTop="@dimen/dp_8"
             android:paddingEnd="@dimen/dp_12"
@@ -45,7 +63,7 @@
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
                     android:text="2025-10-26 星期五"
-                    android:textColor="@android:color/white"
+                    android:textColor="#333333"
                     android:textSize="14sp" />
 
                 <TextView
@@ -54,7 +72,53 @@
                     android:layout_height="wrap_content"
                     android:layout_marginStart="@dimen/dp_4"
                     android:text="16:59"
-                    android:textColor="@android:color/white"
+                    android:textColor="#333333"
+                    android:textSize="14sp" />
+
+            </LinearLayout>
+
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="@dimen/dp_4">
+
+                <TextView
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:text="天气："
+                    android:textColor="#333333"
+                    android:textSize="14sp" />
+
+                <TextView
+                    android:id="@+id/tvPreviewExtra"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:text="晴转多云"
+                    android:textColor="#333333"
+                    android:textSize="14sp" />
+
+            </LinearLayout>
+
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="@dimen/dp_4">
+
+                <TextView
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:text="地点："
+                    android:textColor="#333333"
+                    android:textSize="14sp" />
+
+                <TextView
+                    android:id="@+id/tvPreviewLocation"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:ellipsize="end"
+                    android:maxLines="2"
+                    android:text="淮河路步行街"
+                    android:textColor="#333333"
                     android:textSize="14sp" />
 
             </LinearLayout>
@@ -64,153 +128,12 @@
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:layout_marginTop="@dimen/dp_4"
-                android:text="施工内容： 外墙保温"
-                android:textColor="@android:color/white"
+                android:text="施工内容： 请输入施工内容"
+                android:textColor="#333333"
                 android:textSize="14sp" />
-
-            <TextView
-                android:id="@+id/tvPreviewExtra"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="@dimen/dp_4"
-                android:text="施工区域： 13号楼外墙"
-                android:textColor="@android:color/white"
-                android:textSize="14sp" />
-
-            <TextView
-                android:id="@+id/tvPreviewLeader"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="@dimen/dp_4"
-                android:text="施工负责人： 张伟"
-                android:textColor="@android:color/white"
-                android:textSize="14sp" />
-
-            <TextView
-                android:id="@+id/tvPreviewSupervisor"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="@dimen/dp_4"
-                android:text="监理负责人： 李伟"
-                android:textColor="@android:color/white"
-                android:textSize="14sp" />
-
-            <TextView
-                android:id="@+id/tvPreviewBuildUnit"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="@dimen/dp_4"
-                android:text="建设单位： 人民建筑公司"
-                android:textColor="@android:color/white"
-                android:textSize="14sp" />
-
-            <TextView
-                android:id="@+id/tvPreviewMonitorUnit"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="@dimen/dp_4"
-                android:text="监理单位： 光明监理公司"
-                android:textColor="@android:color/white"
-                android:textSize="14sp" />
-
-            <TextView
-                android:id="@+id/tvPreviewDesignUnit"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="@dimen/dp_4"
-                android:text="设计单位： 希望设计公司"
-                android:textColor="@android:color/white"
-                android:textSize="14sp" />
-
-            <LinearLayout
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:orientation="vertical"
-                android:id="@+id/ll_other"
-                android:visibility="gone"
-                android:layout_marginTop="@dimen/dp_8">
-
-                <LinearLayout
-                    android:id="@+id/ll_jwd"
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content">
-
-                    <TextView
-                        android:layout_width="@dimen/dp_50"
-                        android:layout_height="wrap_content"
-                        android:text="经纬度："
-                        android:textColor="@color/white"
-                        android:textSize="@dimen/sp_12"/>
-
-                    <TextView
-                        android:id="@+id/tv_jw"
-                        android:layout_width="wrap_content"
-                        android:layout_height="wrap_content"
-                        android:text="E117.29749074、N31.85393792"
-                        android:textColor="@color/white"
-                        android:textSize="@dimen/sp_12"/>
-
-                </LinearLayout>
-                <LinearLayout
-                    android:id="@+id/ll_hb"
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content">
-
-                    <TextView
-                        android:layout_width="@dimen/dp_50"
-                        android:layout_height="wrap_content"
-                        android:text="海拔："
-                        android:textColor="@color/white"
-                        android:textSize="@dimen/sp_12"/>
-
-                    <TextView
-                        android:id="@+id/tv_hb"
-                        android:layout_width="wrap_content"
-                        android:layout_height="wrap_content"
-                        android:text="16米"
-                        android:textColor="@color/white"
-                        android:textSize="@dimen/sp_12"/>
-
-                </LinearLayout>
-                <LinearLayout
-                    android:id="@+id/ll_bz"
-                    android:layout_width="wrap_content"
-                    android:layout_height="@dimen/dp_30">
-
-                    <TextView
-                        android:layout_width="@dimen/dp_50"
-                        android:layout_height="wrap_content"
-                        android:text="备注："
-                        android:textColor="@color/white"
-                        android:textSize="@dimen/sp_12"/>
-
-                    <TextView
-                        android:id="@+id/tv_bz"
-                        android:layout_width="wrap_content"
-                        android:layout_height="wrap_content"
-                        android:text="1软件园打卡证明"
-                        android:textColor="@color/white"
-                        android:textSize="@dimen/sp_12"/>
-
-                </LinearLayout>
-
-            </LinearLayout>
 
         </LinearLayout>
 
-        <TextView
-            android:id="@+id/tvHeaderTitleb"
-            android:layout_width="match_parent"
-            android:layout_height="32dp"
-            android:gravity="center"
-            android:paddingStart="@dimen/dp_12"
-            android:paddingEnd="@dimen/dp_12"
-            android:background="@color/color_288DFF"
-            android:textColor="@android:color/white"
-            android:textSize="16sp"
-            android:textStyle="bold" />
-
     </LinearLayout>
-
 
 </LinearLayout>

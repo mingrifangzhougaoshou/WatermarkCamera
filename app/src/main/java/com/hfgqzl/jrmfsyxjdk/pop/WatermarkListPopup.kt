@@ -1,7 +1,7 @@
 package com.hfgqzl.jrmfsyxjdk.pop
 
 import android.content.Context
-import android.graphics.Color
+import android.content.Intent
 import android.view.Gravity
 import android.view.View
 import android.view.ViewGroup
@@ -20,6 +20,8 @@ import com.hfgqzl.jrmfsyxjdk.adapter.WatermarkListAdapter
 import com.hfgqzl.jrmfsyxjdk.entry.StatusItem
 import com.hfgqzl.jrmfsyxjdk.utils.DataUtils
 import com.hfgqzl.jrmfsyxjdk.utils.GridSpacingItemDecoration
+import com.hfgqzl.jrmfsyxjdk.splash.UpdateWatermarkActivity
+import com.hfgqzl.jrmfsyxjdk.splash.UpdateWatermark1Activity
 import com.lxj.xpopup.core.BottomPopupView
 
 
@@ -115,6 +117,35 @@ class WatermarkListPopup(
             }
         }
 
+        watermarkAdapter.setOnItemChildClickListener { _, view, position ->
+            val item = watermarkAdapter.getItemOrNull(position)
+            if (view.id == R.id.iv_edit && item != null) {
+                LogUtil.d(
+                    TAG,
+                    "click edit item id=${item.id} category=$currentCategory"
+                )
+                // 工程记录分类使用工程记录编辑页，其余分类使用通用水印编辑页
+                val isProjectCategory = currentCategory == CATEGORY_PROJECT
+                val targetActivity = if (isProjectCategory) {
+                    UpdateWatermark1Activity::class.java
+                } else {
+                    UpdateWatermarkActivity::class.java
+                }
+                val intent = Intent(context, targetActivity).apply {
+                    if (isProjectCategory) {
+                        putExtra(UpdateWatermark1Activity.EXTRA_WATERMARK_MODE, item.id)
+                    } else {
+                        putExtra(UpdateWatermarkActivity.EXTRA_WATERMARK_MODE, item.id)
+                    }
+                }
+                LogUtil.d(
+                    TAG,
+                    "start edit activity=${targetActivity.simpleName} mode=${item.id} category=$currentCategory"
+                )
+                context.startActivity(intent)
+            }
+        }
+
         tvTabAll.setOnClickListener {
             updateTopTab(true)
         }
@@ -184,7 +215,7 @@ class WatermarkListPopup(
     private fun getTemplateIndexForItem(itemId: Int): Int? {
         // 根据水印模式 id 计算模板序号，统一映射到 1-6 模板
         return when {
-            itemId in 1..6 -> itemId
+            itemId in 1..8 -> itemId
             itemId in 9..14 -> itemId - 8
             itemId in 15..20 -> itemId - 14
             itemId in 21..26 -> itemId - 20
@@ -204,6 +235,8 @@ class WatermarkListPopup(
                     4 -> R.layout.layout_watermark_4
                     5 -> R.layout.layout_watermark_5
                     6 -> R.layout.layout_watermark_6
+                    7 -> R.layout.layout_watermark_7
+                    8 -> R.layout.layout_watermark_8
                     else -> {
                         LogUtil.d(TAG, "getLayoutResIdForItem common fallback id=${item.id}")
                         R.layout.layout_watermark_1

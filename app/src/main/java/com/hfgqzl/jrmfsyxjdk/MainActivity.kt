@@ -1,10 +1,7 @@
 package com.hfgqzl.jrmfsyxjdk
 
 import android.Manifest
-import android.app.Activity
 import android.content.ContentValues
-import android.content.Context.CAMERA_SERVICE
-import android.content.Context.LOCATION_SERVICE
 import android.content.pm.PackageManager
 import android.graphics.Bitmap
 import android.graphics.Canvas
@@ -30,7 +27,6 @@ import android.view.Gravity
 import android.view.View
 import android.widget.Toast
 import android.widget.FrameLayout
-import android.widget.LinearLayout
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.core.app.ActivityCompat
 import androidx.core.content.ContextCompat
@@ -43,8 +39,6 @@ import android.hardware.camera2.CameraCharacteristics
 import android.hardware.camera2.CameraDevice
 import android.hardware.camera2.CameraManager
 import android.hardware.camera2.CaptureRequest
-import android.hardware.camera2.params.MeteringRectangle
-import android.graphics.Color
 import android.graphics.Rect
 import android.graphics.drawable.GradientDrawable
 import android.widget.TextView
@@ -2235,7 +2229,7 @@ class MainActivity : BaseActivity<ActivtyMainBinding>() {
      */
     private fun getLayoutResIdForWatermarkMode(mode: Int): Int {
         val templateIndex = when {
-            mode in 1..6 -> mode
+            mode in 1..8 -> mode
             mode in 9..14 -> mode - 8
             mode in 15..20 -> mode - 14
             mode in 21..26 -> mode - 20
@@ -2250,6 +2244,8 @@ class MainActivity : BaseActivity<ActivtyMainBinding>() {
                     4 -> R.layout.layout_watermark_4
                     5 -> R.layout.layout_watermark_5
                     6 -> R.layout.layout_watermark_6
+                    7 -> R.layout.layout_watermark_7
+                    8 -> R.layout.layout_watermark_8
                     else -> R.layout.layout_watermark_1
                 }
             }

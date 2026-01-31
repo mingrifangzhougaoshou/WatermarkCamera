@@ -1,12 +1,11 @@
 <?xml version="1.0" encoding="utf-8"?>
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:id="@+id/llPreviewWatermark"
-    android:layout_width="wrap_content"
+    android:layout_width="match_parent"
     android:layout_height="wrap_content"
     android:layout_gravity="bottom"
     android:paddingBottom="@dimen/dp_20"
-    android:orientation="vertical"
-    android:background="#333333">
+    android:orientation="vertical">
 
     <TextView
         android:id="@+id/tvPreviewTime"
@@ -18,9 +17,9 @@
         android:textSize="28sp" />
 
     <LinearLayout
-        android:layout_width="wrap_content"
+        android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:gravity="center_vertical"
+        android:gravity="center"
         android:layout_marginTop="4dp">
 
         <ImageView
@@ -63,7 +62,8 @@
         <LinearLayout
             android:id="@+id/ll_jwd"
             android:layout_width="wrap_content"
-            android:layout_height="wrap_content">
+            android:layout_height="wrap_content"
+            android:visibility="gone">
 
             <TextView
                 android:layout_width="@dimen/dp_50"
@@ -84,7 +84,8 @@
         <LinearLayout
             android:id="@+id/ll_hb"
             android:layout_width="wrap_content"
-            android:layout_height="wrap_content">
+            android:layout_height="wrap_content"
+            android:visibility="gone">
 
             <TextView
                 android:layout_width="@dimen/dp_50"
@@ -105,7 +106,8 @@
         <LinearLayout
             android:id="@+id/ll_bz"
             android:layout_width="wrap_content"
-            android:layout_height="wrap_content">
+            android:layout_height="wrap_content"
+            android:visibility="gone">
 
             <TextView
                 android:layout_width="@dimen/dp_50"
@@ -125,5 +127,4 @@
         </LinearLayout>
 
     </LinearLayout>
-
 </LinearLayout>

@@ -95,7 +95,8 @@
         <LinearLayout
             android:id="@+id/ll_jwd"
             android:layout_width="wrap_content"
-            android:layout_height="wrap_content">
+            android:layout_height="wrap_content"
+            android:visibility="gone">
 
             <TextView
                 android:layout_width="@dimen/dp_50"
@@ -116,7 +117,8 @@
         <LinearLayout
             android:id="@+id/ll_hb"
             android:layout_width="wrap_content"
-            android:layout_height="wrap_content">
+            android:layout_height="wrap_content"
+            android:visibility="gone">
 
             <TextView
                 android:layout_width="@dimen/dp_50"
@@ -137,7 +139,8 @@
         <LinearLayout
             android:id="@+id/ll_bz"
             android:layout_width="wrap_content"
-            android:layout_height="wrap_content">
+            android:layout_height="wrap_content"
+            android:visibility="gone">
 
             <TextView
                 android:layout_width="@dimen/dp_50"

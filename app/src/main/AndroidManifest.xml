@@ -65,6 +65,14 @@
             android:name=".splash.CarouselActivity"
             android:exported="false" />
         <activity
+            android:name=".splash.UpdateWatermarkActivity"
+            android:exported="false" />
+        <activity
+            android:name=".splash.UpdateWatermark1Activity"
+            android:exported="false" />
+
+
+        <activity
             android:name=".wxapi.WXEntryActivity"
             android:exported="true"
             android:launchMode="singleTop"
@@ -88,7 +96,9 @@
 
                 <data android:scheme="tencenta382f77a872128094edf3ee308fd3318" />
             </intent-filter>
-        </activity> <!-- 友盟 -->
+        </activity>
+
+        <!-- 友盟 -->
         <meta-data
             android:name="UMENG_CHANNEL"
             android:value="${UMENG_CHANNEL}" /> <!-- 友盟渠道 -->
