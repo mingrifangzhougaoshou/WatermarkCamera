@@ -1,0 +1,59 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    android:background="@drawable/shape_white_10"
+    android:padding="@dimen/dp_20"
+    android:gravity="center_horizontal"
+    android:orientation="vertical">
+
+    <ImageView
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"/>
+
+    <TextView
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:text="请求相册权限"
+        android:textColor="@color/color_333333"
+        android:layout_marginTop="@dimen/dp_10"/>
+
+    <TextView
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:text="为了给您提供完整服务使用完整功能，我们需要访问您的相册权限。"
+        android:gravity="center"
+        android:paddingHorizontal="@dimen/dp_20"
+        android:layout_marginTop="@dimen/dp_10"/>
+
+    <TextView
+        android:id="@+id/tv_confirm"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:text="立即授权"
+        android:textColor="@color/white"
+        android:background="@drawable/shape_blue_100"
+        android:paddingVertical="13dp"
+        android:gravity="center"
+        android:layout_marginTop="@dimen/dp_20"/>
+    <TextView
+        android:id="@+id/tv_cancel"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:text="不允许"
+        android:textColor="@color/color_333333"
+        android:background="@drawable/shape_blue_line_100"
+        android:paddingVertical="13dp"
+        android:gravity="center"
+        android:layout_marginTop="@dimen/dp_20"/>
+
+    <TextView
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:text="您可以在设备的设置中随时更改此权限"
+        android:textColor="#999999"
+        android:textSize="@dimen/sp_12"
+        android:layout_marginTop="@dimen/dp_10"/>
+
+</LinearLayout>

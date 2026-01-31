@@ -47,11 +47,27 @@ import android.hardware.camera2.params.MeteringRectangle
 import android.graphics.Color
 import android.graphics.Rect
 import android.graphics.drawable.GradientDrawable
-import android.location.Geocoder
-import android.location.Location
-import android.location.LocationManager
+import android.widget.TextView
+import androidx.activity.viewModels
+import com.amap.api.location.AMapLocationClient
 import com.arthenica.mobileffmpeg.Config
 import com.arthenica.mobileffmpeg.FFmpeg
+import com.dream.baselib.ext.setDebounceClickListener
+import com.dream.baselib.ext.startActivityExt
+import com.dream.baselib.ext.toast
+import com.dream.baselib.utils.MMKVUtils
+import com.dream.baselib.utils.PermissionUtils
+import com.dream.common.adn.AdManager
+import com.dream.senalib.advanced_popup.CenterPermissionStatementPopup
+import com.dream.senalib.advanced_popup.tools.quickShow
+import com.hfgqzl.jrmfsyxjdk.pop.PaiBanPop
+import com.hfgqzl.jrmfsyxjdk.pop.WatermarkListPopup
+import com.hfgqzl.jrmfsyxjdk.splash.MineActivity
+import com.hfgqzl.jrmfsyxjdk.splash.SelectImageActivity
+import com.hfgqzl.jrmfsyxjdk.utils.EnumUtils
+import com.hfgqzl.jrmfsyxjdk.utils.LocationHelper
+import com.hfgqzl.jrmfsyxjdk.utils.ToolUtils.dpToPx
+import com.hfgqzl.jrmfsyxjdk.vm.MainViewModel
 import com.lxj.xpopup.XPopup
 import java.util.Locale
 import kotlin.math.abs
@@ -62,41 +78,13 @@ import kotlin.math.sqrt
 class MainActivity : BaseActivity<ActivtyMainBinding>() {
 
     /**
-     * 拍摄模式
-     */
-    private enum class ShootMode {
-        VIDEO,
-        PHOTO,
-        STITCH
-    }
-
-    /**
-     * 预览比例
-     */
-    private enum class PreviewRatio(val label: String) {
-        RATIO_1_1("1:1"),
-        RATIO_3_4("3:4"),
-        RATIO_9_16("9:16")
-    }
-
-    /**
-     * 边拍边拼排版样式
-     */
-    private enum class StitchLayoutPattern {
-        SINGLE,
-        DOUBLE,
-        TRIPLE,
-        QUAD
-    }
-
-    /**
      * 当前选中的拍摄模式
      */
-    private var currentMode: ShootMode = ShootMode.PHOTO
+    private var currentMode: EnumUtils.ShootMode = EnumUtils.ShootMode.PHOTO
     /**
      * 最近一次触发拍摄时使用的模式（用于区分普通拍照与边拍边拼）
      */
-    private var lastCaptureMode: ShootMode = ShootMode.PHOTO
+    private var lastCaptureMode: EnumUtils.ShootMode = EnumUtils.ShootMode.PHOTO
 
     /**
      * 是否已经获取相机权限
@@ -125,7 +113,7 @@ class MainActivity : BaseActivity<ActivtyMainBinding>() {
     private var hasFlashUnit: Boolean = false
     private var previewRequestBuilder: CaptureRequest.Builder? = null
     private var cameraViewInitialized: Boolean = false
-    private var currentPreviewRatio: PreviewRatio = PreviewRatio.RATIO_3_4
+    private var currentPreviewRatio: EnumUtils.PreviewRatio = EnumUtils.PreviewRatio.RATIO_3_4
 
     /**
      * 变焦相关
@@ -150,8 +138,10 @@ class MainActivity : BaseActivity<ActivtyMainBinding>() {
     /**
      * 定位相关
      */
+    private val mainViewModel: MainViewModel by viewModels<MainViewModel>()
     private var hasLocationPermission: Boolean = false
-    private var currentLocation: Location? = null
+    // 使用高德 LocationHelper 保存最近一次定位结果（含城市与海拔）
+    private var currentLocationInfo: LocationHelper.LocationInfo? = null
 
     /**
      * 视频录制状态
@@ -204,6 +194,11 @@ class MainActivity : BaseActivity<ActivtyMainBinding>() {
             watermarkHandler.postDelayed(this, 60_000L)
         }
     }
+    private var currentWatermarkMode: Int = 1
+    private var watermarkTimeView: TextView? = null
+    private var watermarkDateView: TextView? = null
+    private var watermarkLocationView: TextView? = null
+    private var watermarkExtraView: TextView? = null
 
     /**
      * 延时拍照相关
@@ -282,6 +277,7 @@ class MainActivity : BaseActivity<ActivtyMainBinding>() {
         cameraManager = getSystemService(CAMERA_SERVICE) as CameraManager
         refreshWatermarkTexts()
         updateLocationUi()
+        applyWatermarkLayoutForMode(currentWatermarkMode)
     }
 
     override fun outNavigationBars(): View? {
@@ -292,6 +288,18 @@ class MainActivity : BaseActivity<ActivtyMainBinding>() {
      * 初始化页面视图
      */
     override fun initView() {
+        // 设置API Key
+        val extInfo = AdManager.queryExtInfo("amap_key")
+        LogUtil.e("高德key   $extInfo")
+        if (extInfo.isNotEmpty()) {
+            MMKVUtils.put("amap_key", extInfo)
+            AMapLocationClient.setApiKey(extInfo)
+        } else {
+            val str = MMKVUtils.getString("amap_key")
+            AMapLocationClient.setApiKey(str)
+        }
+
+
         LogUtil.d(TAG, "initView")
         initModeTabs()
         setupFocusView()
@@ -306,36 +314,101 @@ class MainActivity : BaseActivity<ActivtyMainBinding>() {
      */
     override fun observeData() {
         LogUtil.d(TAG, "observeData")
+        // 订阅天气数据变化，更新水印中的天气文案
+        mainViewModel.weatherDayList.observe(this) { list ->
+            LogUtil.d(TAG, "observeData weatherDayList size=${list?.size}")
+            if (list.isNullOrEmpty()) {
+                return@observe
+            }
+            val today = list.first()
+            val dayWeather = today.daytimeWeather.value
+            val nightWeather = today.eveningWeather.value
+            val weatherText = if (dayWeather.isNotBlank() && nightWeather.isNotBlank() && dayWeather != nightWeather) {
+                "${dayWeather}转${nightWeather}"
+            } else {
+                if (dayWeather.isNotBlank()) dayWeather else nightWeather
+            }
+            val temp = today.surfaceTemperature.avg.toInt()
+            val extraText = if (weatherText.isNotBlank()) {
+                "${weatherText} ${temp}℃"
+            } else {
+                "${temp}℃"
+            }
+            binding.tvWatermarkExtra.text = extraText
+            LogUtil.d(TAG, "observeData update tvWatermarkExtra text=$extraText")
+        }
     }
 
-    /**
-     * 设置界面点击事件
-     */
     override fun setListeners() {
         LogUtil.d(TAG, "setListeners")
 
-        binding.btnRequestCameraPermission.setOnClickListener {
-            LogUtil.d(TAG, "click btnRequestCameraPermission")
-            requestCameraPermission()
-        }
+        //相机设置
+        setupCameraSettingModule()
+        //相册
+        setupAlbumModule()
+        //拍照
+        setupPhotoModule()
+        //视频
+        setupVideoModule()
+        //边拍边拼
+        setupStitchModule()
+        //水印
+        setupWatermarkModule()
+        //定位
+        setupLocationModule()
+        setupPreviewTouchModule()
+    }
 
+    private fun setupCameraSettingModule() {
+        binding.apply {
+            ivMine.setDebounceClickListener {
+                startActivityExt<MineActivity>()
+            }
+            tvRatio11.setOnClickListener {
+                LogUtil.d(TAG, "click tv_ratio_11 currentPreviewRatio=$currentPreviewRatio")
+                switchPreviewRatio()
+            }
+            tvZoomRatio.setOnClickListener {
+                LogUtil.d(TAG, "click tvZoomRatio")
+                switchQuickZoomLevel()
+            }
+            ivFlash.setOnClickListener {
+                LogUtil.d(TAG, "click ivFlash isFlashOn=$isFlashOn")
+                toggleFlash()
+            }
+            btnRequestCameraPermission.setOnClickListener {
+                LogUtil.d(TAG, "click btnRequestCameraPermission")
+                requestCameraPermission()
+            }
+        }
+    }
+
+    private fun setupAlbumModule() {
         binding.tvPhotoAlbum.setOnClickListener {
             LogUtil.d(TAG, "click tvPhotoAlbum currentMode=$currentMode stitchShotCount=$stitchShotCount")
-            if (currentMode == ShootMode.STITCH) {
-                if (stitchShotCount <= 0) {
-                    LogUtil.d(TAG, "click tvPhotoAlbum in STITCH mode with no shot, ignore undo")
-                    return@setOnClickListener
-                }
-                undoLastStitchShot()
-                return@setOnClickListener
+            if (PermissionUtils.isGrantedPermission(
+                    this,
+                    PermissionUtils.PermissionType.READ_MEDIA_IMAGES
+                )
+            ) {
+                startActivityExt<SelectImageActivity>()
+            } else {
+                CenterPermissionStatementPopup(this, R.layout.pop_permission_pop).apply {
+                    setOnConfirmClickListener {
+                        PermissionUtils.requestReadMediaImagesPermission(this@MainActivity) { isApply ->
+                            if (isApply) {
+                                startActivityExt<SelectImageActivity>()
+                            } else {
+                                "未获得相册读取权限，无法加载图片".toast()
+                            }
+                        }
+                    }
+                }.quickShow(this)
             }
-            if (!hasCameraPermission) {
-                requestCameraPermission()
-                return@setOnClickListener
-            }
-            openAlbumForWatermark()
         }
+    }
 
+    private fun setupPhotoModule() {
         binding.vShutter.setOnClickListener {
             LogUtil.d(
                 TAG,
@@ -347,11 +420,11 @@ class MainActivity : BaseActivity<ActivtyMainBinding>() {
                 Toast.makeText(this, "相机未初始化", Toast.LENGTH_SHORT).show()
             } else {
                 when (currentMode) {
-                    ShootMode.PHOTO -> {
+                    EnumUtils.ShootMode.PHOTO -> {
                         LogUtil.d(TAG, "拍照模式点击快门")
                         handlePhotoShutterClick()
                     }
-                    ShootMode.VIDEO -> {
+                    EnumUtils.ShootMode.VIDEO -> {
                         LogUtil.d(TAG, "视频模式点击快门 isVideoRecording=$isVideoRecording")
                         if (!isVideoRecording) {
                             startVideoRecording()
@@ -359,145 +432,165 @@ class MainActivity : BaseActivity<ActivtyMainBinding>() {
                             stopVideoRecording()
                         }
                     }
-                    ShootMode.STITCH -> {
+                    EnumUtils.ShootMode.STITCH -> {
                         LogUtil.d(TAG, "边拍边拼模式点击快门")
                         handleStitchShutterClick()
                     }
                 }
             }
         }
-
         binding.tvModePhoto.setOnClickListener {
             LogUtil.d(TAG, "switch mode PHOTO")
             if (isVideoRecording) {
                 LogUtil.d(TAG, "switch mode PHOTO while recording, stop video first")
                 stopVideoRecording()
             }
-            currentMode = ShootMode.PHOTO
+            currentMode = EnumUtils.ShootMode.PHOTO
             updateModeUi()
         }
-
-        binding.tvModeVideo.setOnClickListener {
-            LogUtil.d(TAG, "switch mode VIDEO")
-            currentMode = ShootMode.VIDEO
-            updateModeUi()
-        }
-
-        binding.tvModeStitch.setOnClickListener {
-            LogUtil.d(TAG, "switch mode STITCH")
-            if (isVideoRecording) {
-                LogUtil.d(TAG, "switch mode STITCH while recording, stop video first")
-                stopVideoRecording()
-            }
-            currentMode = ShootMode.STITCH
-            updateModeUi()
-        }
-
         binding.tvPhotoFlip.setOnClickListener {
             LogUtil.d(TAG, "click tvPhotoFlip isFrontCamera=$isFrontCamera")
             switchCamera()
         }
+        binding.tvPhotoTimer.setOnClickListener {
+            LogUtil.d(TAG, "click tvPhotoTimer currentMode=$currentMode currentTimerSeconds=$currentTimerSeconds")
+            if (currentMode == EnumUtils.ShootMode.STITCH) {
+                completeStitchManually()
+            } else {
+                switchTimerSeconds()
+            }
+        }
+    }
 
+    private fun setupVideoModule() {
+        binding.tvModeVideo.setOnClickListener {
+            LogUtil.d(TAG, "switch mode VIDEO")
+            currentMode = EnumUtils.ShootMode.VIDEO
+            updateModeUi()
+        }
         binding.llVideoRecord.setOnClickListener {
             LogUtil.d(TAG, "click llVideoRecord isVideoRecording=$isVideoRecording")
             if (isVideoRecording) {
                 stopVideoRecording()
             }
         }
-
         binding.llVideoPause.setOnClickListener {
             LogUtil.d(TAG, "click llVideoPause isVideoRecording=$isVideoRecording")
             pauseOrResumeVideoRecording()
         }
+    }
 
-        binding.tvOpenLocation.setOnClickListener {
-            LogUtil.d(TAG, "click tvOpenLocation")
-            requestLocationPermission()
+    private fun setupStitchModule() {
+        binding.tvModeStitch.setOnClickListener {
+            LogUtil.d(TAG, "switch mode STITCH")
+            if (isVideoRecording) {
+                LogUtil.d(TAG, "switch mode STITCH while recording, stop video first")
+                stopVideoRecording()
+            }
+            currentMode = EnumUtils.ShootMode.STITCH
+            updateModeUi()
         }
-
         binding.ivMoban.setOnClickListener {
-            LogUtil.d(TAG, "click ivMoban currentMode=$currentMode hasCameraPermission=$hasCameraPermission")
-            if (currentMode == ShootMode.STITCH && hasCameraPermission) {
-                binding.clStitchLayoutPanel.visibility = View.VISIBLE
+            LogUtil.d(
+                TAG,
+                "click ivMoban currentPattern=$currentStitchLayoutPattern stitchMaxCount=$stitchMaxCount"
+            )
+            val currentColumns = when (currentStitchLayoutPattern) {
+                EnumUtils.StitchLayoutPattern.SINGLE -> 1
+                EnumUtils.StitchLayoutPattern.DOUBLE -> 2
+                EnumUtils.StitchLayoutPattern.TRIPLE -> 3
+                EnumUtils.StitchLayoutPattern.QUAD -> 4
             }
+            val popup = PaiBanPop(
+                this,
+                onLayoutSelected = { columns ->
+                    LogUtil.d(TAG, "PaiBanPop onLayoutSelected columns=$columns")
+                    val pattern = when (columns) {
+                        1 -> EnumUtils.StitchLayoutPattern.SINGLE
+                        2 -> EnumUtils.StitchLayoutPattern.DOUBLE
+                        3 -> EnumUtils.StitchLayoutPattern.TRIPLE
+                        4 -> EnumUtils.StitchLayoutPattern.QUAD
+                        else -> EnumUtils.StitchLayoutPattern.SINGLE
+                    }
+                    updateStitchLayoutPatternSelection(pattern)
+                },
+                onAutoCountChanged = { count ->
+                    LogUtil.d(TAG, "PaiBanPop onAutoCountChanged count=$count")
+                    stitchMaxCount = count
+                    updateStitchAutoCount()
+                    updateStitchPreviewIndicator()
+                    updateStitchCompleteState()
+                },
+                initialColumns = currentColumns,
+                initialAutoCount = stitchMaxCount
+            )
+            XPopup.Builder(this)
+                .dismissOnTouchOutside(true)
+                .asCustom(popup)
+                .show()
         }
-
-        binding.ivFlash.setOnClickListener {
-            LogUtil.d(TAG, "click ivFlash isFlashOn=$isFlashOn")
-            toggleFlash()
-        }
-
-        binding.tvZoomRatio.setOnClickListener {
-            LogUtil.d(TAG, "click tvZoomRatio")
-            switchQuickZoomLevel()
-        }
-
-        binding.tvRatio11.setOnClickListener {
-            LogUtil.d(TAG, "click tv_ratio_11 currentPreviewRatio=$currentPreviewRatio")
-            switchPreviewRatio()
-        }
-
-        binding.tvPhotoTimer.setOnClickListener {
-            LogUtil.d(TAG, "click tvPhotoTimer currentMode=$currentMode currentTimerSeconds=$currentTimerSeconds")
-            if (currentMode == ShootMode.STITCH) {
-                completeStitchManually()
-            } else {
-                switchTimerSeconds()
-            }
-        }
-
-        binding.tvStitchLayoutClose.setOnClickListener {
-            LogUtil.d(TAG, "click tvStitchLayoutClose")
-            binding.clStitchLayoutPanel.visibility = View.GONE
-        }
-
-        binding.llStitchPatternSingle.setOnClickListener {
-            LogUtil.d(TAG, "click llStitchPatternSingle")
-            updateStitchLayoutPatternSelection(StitchLayoutPattern.SINGLE)
-        }
-
-        binding.llStitchPatternDouble.setOnClickListener {
-            LogUtil.d(TAG, "click llStitchPatternDouble")
-            updateStitchLayoutPatternSelection(StitchLayoutPattern.DOUBLE)
-        }
-
-        binding.llStitchPatternTriple.setOnClickListener {
-            LogUtil.d(TAG, "click llStitchPatternTriple")
-            updateStitchLayoutPatternSelection(StitchLayoutPattern.TRIPLE)
-        }
-
-        binding.llStitchPatternQuad.setOnClickListener {
-            LogUtil.d(TAG, "click llStitchPatternQuad")
-            updateStitchLayoutPatternSelection(StitchLayoutPattern.QUAD)
-        }
-
         binding.tvStitchExit.setOnClickListener {
             LogUtil.d(TAG, "click tvStitchExit")
             showStitchExitConfirm()
         }
+    }
 
-        binding.tvStitchAutoMinus.setOnClickListener {
-            LogUtil.d(TAG, "click tvStitchAutoMinus stitchMaxCount=$stitchMaxCount")
-            if (stitchMaxCount > 2) {
-                stitchMaxCount -= 1
-                updateStitchAutoCount()
-                updateStitchStatus()
-            }
+    private fun setupWatermarkModule() {
+        binding.tvPhotoWatermark.setDebounceClickListener {
+            LogUtil.d(TAG, "click tvPhotoWatermark")
+            showWatermarkListPopup()
         }
+    }
 
-        binding.tvStitchAutoPlus.setOnClickListener {
-            LogUtil.d(TAG, "click tvStitchAutoPlus stitchMaxCount=$stitchMaxCount")
-            if (stitchMaxCount < 20) {
-                stitchMaxCount += 1
-                updateStitchAutoCount()
-                updateStitchStatus()
-            }
+    private fun setupLocationModule() {
+        binding.tvOpenLocation.setOnClickListener {
+            LogUtil.d(TAG, "click tvOpenLocation")
+            requestLocationPermission()
         }
+    }
 
+    private fun setupPreviewTouchModule() {
         binding.textureView.setOnTouchListener { _, event ->
             handleTextureTouch(event)
             true
         }
+    }
+
+    /**
+     * 水印弹窗
+     */
+    private fun showWatermarkListPopup() {
+        val isWatermarkVisible = binding.flWatermark.visibility == View.VISIBLE
+        val timeText = binding.tvWatermarkTime.text?.toString().orEmpty()
+        val dateText = binding.tvWatermarkDate.text?.toString().orEmpty()
+        val locationText = binding.tvWatermarkLocation.text?.toString().orEmpty()
+        val extraText = binding.tvWatermarkExtra.text?.toString().orEmpty()
+        LogUtil.d(
+            TAG,
+            "showWatermarkListPopup isWatermarkVisible=$isWatermarkVisible time=$timeText date=$dateText location=$locationText extra=$extraText"
+        )
+        val popup = WatermarkListPopup(
+            this,
+            0,
+            isWatermarkVisible,
+            timeText,
+            dateText,
+            locationText,
+            extraText
+        )
+        popup.setOnItemClickListener { mode ->
+            LogUtil.d(TAG, "showWatermarkListPopup onItemClick mode=$mode")
+            applyWatermarkLayoutForMode(mode)
+        }
+        popup.setOnWatermarkStatusChangeListener { isShow ->
+            LogUtil.d(TAG, "showWatermarkListPopup onWatermarkStatusChange isShow=$isShow")
+            binding.flWatermark.visibility = if (isShow) View.VISIBLE else View.GONE
+        }
+        XPopup.Builder(this)
+            .isDestroyOnDismiss(true)
+            .asCustom(popup)
+            .show()
+        LogUtil.d(TAG, "showWatermarkListPopup show popup")
     }
 
     /**
@@ -510,7 +603,7 @@ class MainActivity : BaseActivity<ActivtyMainBinding>() {
         }
         if (currentTimerSeconds <= 0) {
             binding.tvTimerCountdown.visibility = View.GONE
-            lastCaptureMode = ShootMode.PHOTO
+            lastCaptureMode = EnumUtils.ShootMode.PHOTO
             takePicture()
             return
         }
@@ -533,7 +626,7 @@ class MainActivity : BaseActivity<ActivtyMainBinding>() {
             Toast.makeText(this, "相机未准备好", Toast.LENGTH_SHORT).show()
             return
         }
-        lastCaptureMode = ShootMode.STITCH
+        lastCaptureMode = EnumUtils.ShootMode.STITCH
         LogUtil.d(TAG, "handleStitchShutterClick takePicture for stitch")
         takePicture()
     }
@@ -956,7 +1049,7 @@ class MainActivity : BaseActivity<ActivtyMainBinding>() {
             } else {
                 binding.tvTimerCountdown.visibility = View.GONE
                 timerCounting = false
-                lastCaptureMode = ShootMode.PHOTO
+                lastCaptureMode = EnumUtils.ShootMode.PHOTO
                 takePicture()
             }
         }
@@ -1018,7 +1111,7 @@ class MainActivity : BaseActivity<ActivtyMainBinding>() {
     private fun initModeTabs() {
         updateModeUi()
         updateStitchAutoCount()
-        updateStitchLayoutPatternSelection(StitchLayoutPattern.SINGLE)
+        updateStitchLayoutPatternSelection(EnumUtils.StitchLayoutPattern.SINGLE)
     }
 
     /**
@@ -1032,28 +1125,25 @@ class MainActivity : BaseActivity<ActivtyMainBinding>() {
         val selectedColor = ContextCompat.getColor(this, android.R.color.black)
         val unselectedColor = ContextCompat.getColor(this, android.R.color.darker_gray)
 
-        binding.tvModePhoto.setTextColor(if (currentMode == ShootMode.PHOTO) selectedColor else unselectedColor)
-        binding.tvModeVideo.setTextColor(if (currentMode == ShootMode.VIDEO) selectedColor else unselectedColor)
-        binding.tvModeStitch.setTextColor(if (currentMode == ShootMode.STITCH) selectedColor else unselectedColor)
+        binding.tvModePhoto.setTextColor(if (currentMode == EnumUtils.ShootMode.PHOTO) selectedColor else unselectedColor)
+        binding.tvModeVideo.setTextColor(if (currentMode == EnumUtils.ShootMode.VIDEO) selectedColor else unselectedColor)
+        binding.tvModeStitch.setTextColor(if (currentMode == EnumUtils.ShootMode.STITCH) selectedColor else unselectedColor)
 
         val showPhotoMenu =
-            currentMode == ShootMode.PHOTO ||
-                currentMode == ShootMode.STITCH ||
-                (currentMode == ShootMode.VIDEO && !isVideoRecording)
+            currentMode == EnumUtils.ShootMode.PHOTO ||
+                currentMode == EnumUtils.ShootMode.STITCH ||
+                (currentMode == EnumUtils.ShootMode.VIDEO && !isVideoRecording)
         val showVideoMenu = hasCameraPermission &&
-            currentMode == ShootMode.VIDEO && isVideoRecording
+            currentMode == EnumUtils.ShootMode.VIDEO && isVideoRecording
 
         binding.llPhotoActions.visibility = if (showPhotoMenu) View.VISIBLE else View.GONE
         binding.llVideoActions.visibility = if (showVideoMenu) View.VISIBLE else View.GONE
-        val showStitchUi = hasCameraPermission && currentMode == ShootMode.STITCH
+        val showStitchUi = hasCameraPermission && currentMode == EnumUtils.ShootMode.STITCH
         binding.llStitchStatus.visibility = if (showStitchUi) View.VISIBLE else View.GONE
         binding.ivMoban.visibility = if (showStitchUi) View.VISIBLE else View.GONE
         binding.llStitchPreview.visibility = if (showStitchUi) View.VISIBLE else View.GONE
-        if (!showStitchUi) {
-            binding.clStitchLayoutPanel.visibility = View.GONE
-        }
 
-        if (currentMode == ShootMode.STITCH) {
+        if (currentMode == EnumUtils.ShootMode.STITCH) {
             binding.ivPhotoAlbum.setImageResource(R.drawable.icon_bpbp_cx)
             binding.tvPhotoAlbumLabel.text = "撤销"
             binding.ivPhotoTimer.setImageResource(R.drawable.icon_bpbp_wc)
@@ -1437,7 +1527,7 @@ class MainActivity : BaseActivity<ActivtyMainBinding>() {
                         super.onCaptureCompleted(session, request, result)
                         LogUtil.d(TAG, "takePicture onCaptureCompleted mode=$lastCaptureMode")
                         createCameraPreviewSession()
-                        if (lastCaptureMode != ShootMode.STITCH) {
+                        if (lastCaptureMode != EnumUtils.ShootMode.STITCH) {
                             Toast.makeText(this@MainActivity, "照片已保存", Toast.LENGTH_SHORT).show()
                         }
                     }
@@ -1464,7 +1554,7 @@ class MainActivity : BaseActivity<ActivtyMainBinding>() {
                 var bitmap = android.graphics.BitmapFactory.decodeByteArray(bytes, 0, bytes.size)
                 LogUtil.d(TAG, "saveImage decode bitmap width=${bitmap?.width} height=${bitmap?.height} mode=$lastCaptureMode")
                 bitmap = addViewsToPhoto(bitmap)
-                if (lastCaptureMode == ShootMode.STITCH) {
+                if (lastCaptureMode == EnumUtils.ShootMode.STITCH) {
                     handleStitchCapturedBitmap(bitmap)
                 } else {
                     saveBitmapToGallery(bitmap)
@@ -1492,7 +1582,7 @@ class MainActivity : BaseActivity<ActivtyMainBinding>() {
     private var stitchShotCount: Int = 0
     private val stitchIndicatorCells = mutableListOf<View>()
 
-    private var currentStitchLayoutPattern: StitchLayoutPattern = StitchLayoutPattern.SINGLE
+    private var currentStitchLayoutPattern: EnumUtils.StitchLayoutPattern = EnumUtils.StitchLayoutPattern.SINGLE
 
     private fun handleStitchCapturedBitmap(bitmap: Bitmap) {
         stitchCapturedBitmaps.add(bitmap)
@@ -1535,10 +1625,10 @@ class MainActivity : BaseActivity<ActivtyMainBinding>() {
         val cellWidth = bitmaps.minOfOrNull { it.width } ?: return null
         val cellHeight = bitmaps.minOfOrNull { it.height } ?: return null
         val columns = when (currentStitchLayoutPattern) {
-            StitchLayoutPattern.SINGLE -> 1
-            StitchLayoutPattern.DOUBLE -> 2
-            StitchLayoutPattern.TRIPLE -> 3
-            StitchLayoutPattern.QUAD -> 4
+            EnumUtils.StitchLayoutPattern.SINGLE -> 1
+            EnumUtils.StitchLayoutPattern.DOUBLE -> 2
+            EnumUtils.StitchLayoutPattern.TRIPLE -> 3
+            EnumUtils.StitchLayoutPattern.QUAD -> 4
         }
         val rows = (count + columns - 1) / columns
         if (cellWidth <= 0 || cellHeight <= 0 || rows <= 0) {
@@ -1595,19 +1685,14 @@ class MainActivity : BaseActivity<ActivtyMainBinding>() {
     }
 
     private fun updateStitchAutoCount() {
-        binding.tvStitchAutoCount.text = stitchMaxCount.toString()
         val canMinus = stitchMaxCount > 2
         val canPlus = stitchMaxCount < 20
-        binding.tvStitchAutoMinus.isEnabled = canMinus
-        binding.tvStitchAutoMinus.alpha = if (canMinus) 1f else 0.4f
-        binding.tvStitchAutoPlus.isEnabled = canPlus
-        binding.tvStitchAutoPlus.alpha = if (canPlus) 1f else 0.4f
         LogUtil.d(TAG, "updateStitchAutoCount max=$stitchMaxCount")
     }
 
     private fun updateStitchStatus() {
         LogUtil.d(TAG, "updateStitchStatus count=$stitchShotCount max=$stitchMaxCount mode=$currentMode")
-        if (currentMode != ShootMode.STITCH || !hasCameraPermission) {
+        if (currentMode != EnumUtils.ShootMode.STITCH || !hasCameraPermission) {
             return
         }
         val hasShot = stitchShotCount > 0
@@ -1631,7 +1716,7 @@ class MainActivity : BaseActivity<ActivtyMainBinding>() {
      * 更新边拍边拼完成按钮状态和文案
      */
     private fun updateStitchCompleteState() {
-        if (currentMode != ShootMode.STITCH) {
+        if (currentMode != EnumUtils.ShootMode.STITCH) {
             return
         }
         val enabled = stitchShotCount >= 2
@@ -1652,53 +1737,23 @@ class MainActivity : BaseActivity<ActivtyMainBinding>() {
         )
     }
 
-    private fun updateStitchLayoutPatternSelection(pattern: StitchLayoutPattern) {
+    private fun updateStitchLayoutPatternSelection(pattern: EnumUtils.StitchLayoutPattern) {
         currentStitchLayoutPattern = pattern
         val columns = when (pattern) {
-            StitchLayoutPattern.SINGLE -> 1
-            StitchLayoutPattern.DOUBLE -> 2
-            StitchLayoutPattern.TRIPLE -> 3
-            StitchLayoutPattern.QUAD -> 4
+            EnumUtils.StitchLayoutPattern.SINGLE -> 1
+            EnumUtils.StitchLayoutPattern.DOUBLE -> 2
+            EnumUtils.StitchLayoutPattern.TRIPLE -> 3
+            EnumUtils.StitchLayoutPattern.QUAD -> 4
         }
         val baseMax = 3 * columns
-        stitchMaxCount = if (stitchShotCount >= baseMax) {
-            stitchShotCount + 1
-        } else {
+        stitchMaxCount = if (stitchMaxCount < baseMax) {
             baseMax
+        } else {
+            stitchMaxCount
         }
         updateStitchAutoCount()
         updateStitchStatus()
-
-        val selectedColor = ContextCompat.getColor(this, android.R.color.black)
-        val normalColor = ContextCompat.getColor(this, android.R.color.darker_gray)
-
-        binding.viewStitchPatternSingle.setBackgroundResource(
-            if (pattern == StitchLayoutPattern.SINGLE) R.drawable.shape_blue_10 else R.drawable.shape_white_10
-        )
-        binding.viewStitchPatternDouble.setBackgroundResource(
-            if (pattern == StitchLayoutPattern.DOUBLE) R.drawable.shape_blue_10 else R.drawable.shape_white_10
-        )
-        binding.viewStitchPatternTriple.setBackgroundResource(
-            if (pattern == StitchLayoutPattern.TRIPLE) R.drawable.shape_blue_10 else R.drawable.shape_white_10
-        )
-        binding.viewStitchPatternQuad.setBackgroundResource(
-            if (pattern == StitchLayoutPattern.QUAD) R.drawable.shape_blue_10 else R.drawable.shape_white_10
-        )
-
-        binding.tvStitchPatternSingle.setTextColor(
-            if (pattern == StitchLayoutPattern.SINGLE) selectedColor else normalColor
-        )
-        binding.tvStitchPatternDouble.setTextColor(
-            if (pattern == StitchLayoutPattern.DOUBLE) selectedColor else normalColor
-        )
-        binding.tvStitchPatternTriple.setTextColor(
-            if (pattern == StitchLayoutPattern.TRIPLE) selectedColor else normalColor
-        )
-        binding.tvStitchPatternQuad.setTextColor(
-            if (pattern == StitchLayoutPattern.QUAD) selectedColor else normalColor
-        )
-
-        binding.clStitchLayoutPanel.visibility = View.VISIBLE
+        updateStitchCompleteState()
     }
 
     private fun updateStitchPreviewIndicator() {
@@ -1706,7 +1761,7 @@ class MainActivity : BaseActivity<ActivtyMainBinding>() {
             TAG,
             "updateStitchPreviewIndicator count=$stitchShotCount max=$stitchMaxCount pattern=$currentStitchLayoutPattern"
         )
-        if (currentMode != ShootMode.STITCH || !hasCameraPermission) {
+        if (currentMode != EnumUtils.ShootMode.STITCH || !hasCameraPermission) {
             return
         }
         val container = binding.llStitchPreview
@@ -1714,12 +1769,12 @@ class MainActivity : BaseActivity<ActivtyMainBinding>() {
         stitchIndicatorCells.clear()
 
         val columns = when (currentStitchLayoutPattern) {
-            StitchLayoutPattern.SINGLE -> 1
-            StitchLayoutPattern.DOUBLE -> 2
-            StitchLayoutPattern.TRIPLE -> 3
-            StitchLayoutPattern.QUAD -> 4
+            EnumUtils.StitchLayoutPattern.SINGLE -> 1
+            EnumUtils.StitchLayoutPattern.DOUBLE -> 2
+            EnumUtils.StitchLayoutPattern.TRIPLE -> 3
+            EnumUtils.StitchLayoutPattern.QUAD -> 4
         }
-        val totalCells = stitchMaxCount
+        val totalCells = 3 * columns
         if (totalCells <= 0 || columns <= 0) {
             LogUtil.d(TAG, "updateStitchPreviewIndicator skip, totalCells=$totalCells columns=$columns")
             return
@@ -1747,9 +1802,9 @@ class MainActivity : BaseActivity<ActivtyMainBinding>() {
                 )
             }
             val isLastRow = row == rows - 1
-            if ((currentStitchLayoutPattern == StitchLayoutPattern.DOUBLE ||
-                        currentStitchLayoutPattern == StitchLayoutPattern.TRIPLE ||
-                        currentStitchLayoutPattern == StitchLayoutPattern.QUAD) && isLastRow
+            if ((currentStitchLayoutPattern == EnumUtils.StitchLayoutPattern.DOUBLE ||
+                        currentStitchLayoutPattern == EnumUtils.StitchLayoutPattern.TRIPLE ||
+                        currentStitchLayoutPattern == EnumUtils.StitchLayoutPattern.QUAD) && isLastRow
             ) {
                 val remaining = totalCells - index
                 val realCellsInRow = remaining.coerceAtMost(columns)
@@ -1877,11 +1932,6 @@ class MainActivity : BaseActivity<ActivtyMainBinding>() {
                 }
             )
             .show()
-    }
-
-    private fun dpToPx(dp: Int): Int {
-        val density = resources.displayMetrics.density
-        return (dp * density + 0.5f).toInt()
     }
 
     /**
@@ -2164,10 +2214,103 @@ class MainActivity : BaseActivity<ActivtyMainBinding>() {
             .format(java.util.Date(currentTimeMillis))
         binding.tvWatermarkTime.text = time
         binding.tvWatermarkDate.text = date
-        if (!hasLocationPermission || currentLocation == null) {
-            // 保持当前位置文案不变，由定位成功时单独更新
+        watermarkTimeView?.text = time
+        watermarkDateView?.text = date
+        // 根据高德定位信息更新额外水印文案（优先显示海拔）
+        val locationInfo = currentLocationInfo
+        if (hasLocationPermission && locationInfo != null) {
+            val altitudeText = "海拔${locationInfo.altitude.toInt()}m"
+            binding.tvWatermarkExtra.text = altitudeText
+            LogUtil.d(TAG, "refreshWatermarkTexts use altitude altitude=${locationInfo.altitude}")
+            watermarkExtraView?.text = altitudeText
+        } else {
+            // 暂无定位时使用默认天气占位文案
+            binding.tvWatermarkExtra.text = "晴 26℃"
+            watermarkExtraView?.text = "晴 26℃"
         }
-        binding.tvWatermarkExtra.text = "晴 26℃"
+    }
+
+    /**
+     * 根据水印模式选择对应布局
+     */
+    private fun getLayoutResIdForWatermarkMode(mode: Int): Int {
+        val templateIndex = when {
+            mode in 1..6 -> mode
+            mode in 9..14 -> mode - 8
+            mode in 15..20 -> mode - 14
+            mode in 21..26 -> mode - 20
+            else -> 1
+        }
+        return when {
+            mode in 1..8 -> {
+                when (templateIndex) {
+                    1 -> R.layout.layout_watermark_1
+                    2 -> R.layout.layout_watermark_2
+                    3 -> R.layout.layout_watermark_3
+                    4 -> R.layout.layout_watermark_4
+                    5 -> R.layout.layout_watermark_5
+                    6 -> R.layout.layout_watermark_6
+                    else -> R.layout.layout_watermark_1
+                }
+            }
+            mode in 9..14 -> {
+                when (templateIndex) {
+                    1 -> R.layout.layout_watermark_1_1
+                    2 -> R.layout.layout_watermark_1_2
+                    3 -> R.layout.layout_watermark_1_3
+                    4 -> R.layout.layout_watermark_1_4
+                    5 -> R.layout.layout_watermark_1_5
+                    6 -> R.layout.layout_watermark_1_6
+                    else -> R.layout.layout_watermark_1_1
+                }
+            }
+            mode in 15..20 -> {
+                when (templateIndex) {
+                    1 -> R.layout.layout_watermark_2_1
+                    2 -> R.layout.layout_watermark_2_2
+                    3 -> R.layout.layout_watermark_2_3
+                    4 -> R.layout.layout_watermark_2_4
+                    5 -> R.layout.layout_watermark_2_5
+                    6 -> R.layout.layout_watermark_2_6
+                    else -> R.layout.layout_watermark_2_1
+                }
+            }
+            mode in 21..26 -> {
+                when (templateIndex) {
+                    1 -> R.layout.layout_watermark_3_1
+                    2 -> R.layout.layout_watermark_3_2
+                    3 -> R.layout.layout_watermark_3_3
+                    4 -> R.layout.layout_watermark_3_4
+                    5 -> R.layout.layout_watermark_3_5
+                    6 -> R.layout.layout_watermark_3_6
+                    else -> R.layout.layout_watermark_3_1
+                }
+            }
+            else -> R.layout.layout_watermark_1
+        }
+    }
+
+    /**
+     * 根据水印模式更新主界面水印布局
+     */
+    private fun applyWatermarkLayoutForMode(mode: Int) {
+        currentWatermarkMode = mode
+        val layoutResId = getLayoutResIdForWatermarkMode(mode)
+        LogUtil.d(TAG, "applyWatermarkLayoutForMode mode=$mode layoutResId=$layoutResId")
+        val container = binding.llWatermarkContent
+        container.removeAllViews()
+        val view = layoutInflater.inflate(layoutResId, container, false)
+        container.addView(view)
+
+        watermarkTimeView = view.findViewById(R.id.tvPreviewTime)
+        watermarkDateView = view.findViewById(R.id.tvPreviewDate)
+        watermarkLocationView = view.findViewById(R.id.tvPreviewLocation)
+        watermarkExtraView = view.findViewById(R.id.tvPreviewExtra)
+
+        watermarkTimeView?.text = binding.tvWatermarkTime.text
+        watermarkDateView?.text = binding.tvWatermarkDate.text
+        watermarkLocationView?.text = binding.tvWatermarkLocation.text
+        watermarkExtraView?.text = binding.tvWatermarkExtra.text
     }
 
     override fun onResume() {
@@ -2204,9 +2347,9 @@ class MainActivity : BaseActivity<ActivtyMainBinding>() {
      */
     private fun switchPreviewRatio() {
         currentPreviewRatio = when (currentPreviewRatio) {
-            PreviewRatio.RATIO_1_1 -> PreviewRatio.RATIO_3_4
-            PreviewRatio.RATIO_3_4 -> PreviewRatio.RATIO_9_16
-            PreviewRatio.RATIO_9_16 -> PreviewRatio.RATIO_1_1
+            EnumUtils. PreviewRatio.RATIO_1_1 -> EnumUtils.PreviewRatio.RATIO_3_4
+            EnumUtils.PreviewRatio.RATIO_3_4 -> EnumUtils.PreviewRatio.RATIO_9_16
+            EnumUtils.PreviewRatio.RATIO_9_16 -> EnumUtils.PreviewRatio.RATIO_1_1
         }
         LogUtil.d(TAG, "switchPreviewRatio currentPreviewRatio=$currentPreviewRatio")
         binding.tvRatio11.text = currentPreviewRatio.label
@@ -2224,9 +2367,9 @@ class MainActivity : BaseActivity<ActivtyMainBinding>() {
             return
         }
         val (ratioW, ratioH) = when (currentPreviewRatio) {
-            PreviewRatio.RATIO_1_1 -> 1f to 1f
-            PreviewRatio.RATIO_3_4 -> 3f to 4f
-            PreviewRatio.RATIO_9_16 -> 9f to 16f
+            EnumUtils.PreviewRatio.RATIO_1_1 -> 1f to 1f
+            EnumUtils.PreviewRatio.RATIO_3_4 -> 3f to 4f
+            EnumUtils.PreviewRatio.RATIO_9_16 -> 9f to 16f
         }
         var targetWidth = containerWidth
         var targetHeight = (targetWidth * ratioH / ratioW).toInt()
@@ -2420,6 +2563,7 @@ class MainActivity : BaseActivity<ActivtyMainBinding>() {
             .start()
     }
 
+    //**********************定位相关开始*******************************//
     /**
      * 单次请求定位信息
      */
@@ -2428,58 +2572,58 @@ class MainActivity : BaseActivity<ActivtyMainBinding>() {
             LogUtil.d(TAG, "requestLocationOnce skip, no permission")
             return
         }
-        try {
-            val locationManager = getSystemService(LOCATION_SERVICE) as LocationManager
-            val providers = listOf(
-                LocationManager.GPS_PROVIDER,
-                LocationManager.NETWORK_PROVIDER
-            )
-            for (provider in providers) {
-                val enabled = try {
-                    locationManager.isProviderEnabled(provider)
-                } catch (e: Exception) {
-                    false
-                }
-                if (!enabled) continue
-                val location = locationManager.getLastKnownLocation(provider)
-                if (location != null) {
-                    LogUtil.d(
-                        TAG,
-                        "requestLocationOnce provider=$provider lat=${location.latitude} lon=${location.longitude}"
-                    )
-                    onLocationUpdated(location)
-                    return
-                }
+        LogUtil.d(TAG, "requestLocationOnce use AMap LocationHelper")
+        // 使用高德 LocationHelper 主动请求单次定位（含地址与海拔）
+        LocationHelper.getInstance(this).startSingleLocationInfo { info ->
+            if (info == null) {
+                LogUtil.d(TAG, "requestLocationOnce AMap location info null")
+                return@startSingleLocationInfo
             }
-            LogUtil.d(TAG, "requestLocationOnce no lastKnownLocation available")
-        } catch (e: Exception) {
-            LogUtil.e(TAG, "requestLocationOnce exception=${e.message}")
-            e.printStackTrace()
+            LogUtil.d(
+                TAG,
+                "requestLocationOnce AMap success lat=${info.latitude} lon=${info.longitude} altitude=${info.altitude}"
+            )
+            onLocationUpdated(info)
         }
     }
 
     /**
      * 定位结果处理，更新水印与提示
      */
-    private fun onLocationUpdated(location: Location) {
-        currentLocation = location
-        var addressText: String? = null
-        try {
-            val geocoder = Geocoder(this, Locale.getDefault())
-            val list = geocoder.getFromLocation(location.latitude, location.longitude, 1)
-            if (!list.isNullOrEmpty()) {
-                val addr = list[0]
-                addressText = addr.getAddressLine(0)
-            }
-        } catch (e: Exception) {
-            LogUtil.e(TAG, "onLocationUpdated geocoder exception=${e.message}")
-            e.printStackTrace()
+    private fun onLocationUpdated(info: LocationHelper.LocationInfo) {
+        // 保存最近一次高德定位结果
+        currentLocationInfo = info
+
+        // 优先拼接城市 + 区县 + 街道 + 门牌号
+        val cityPart = info.city ?: ""
+        val districtPart = info.district ?: ""
+        val streetPart = info.street ?: ""
+        val streetNumPart = info.streetNumber ?: ""
+        val builder = StringBuilder()
+        if (cityPart.isNotEmpty()) builder.append(cityPart)
+        if (districtPart.isNotEmpty()) builder.append(districtPart)
+        if (streetPart.isNotEmpty()) builder.append(streetPart)
+        if (streetNumPart.isNotEmpty()) builder.append(streetNumPart)
+        var addressText = builder.toString()
+        if (addressText.isEmpty()) {
+            addressText = info.address ?: "纬度:${info.latitude}, 经度:${info.longitude}"
         }
-        if (addressText == null) {
-            addressText = "纬度:${location.latitude}, 经度:${location.longitude}"
-        }
+
+        // 海拔作为额外水印文案
+        val altitudeText = "海拔${info.altitude.toInt()}m"
+
         binding.tvWatermarkLocation.text = addressText
+        binding.tvWatermarkExtra.text = altitudeText
         binding.locationTipContainer.visibility = View.GONE
-        LogUtil.d(TAG, "onLocationUpdated address=$addressText")
+        LogUtil.d(
+            TAG,
+            "onLocationUpdated address=$addressText altitude=${info.altitude}"
+        )
+        mainViewModel.getWeatherDayList(
+            info.longitude.toString(),
+            info.latitude.toString(),
+            "15"
+        )
     }
+    //**********************定位相关结束*******************************//
 }

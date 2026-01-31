@@ -393,6 +393,13 @@ dependencies {
     implementation("com.dream:login-pay:1.0.9")
 
     implementation("com.arthenica:mobile-ffmpeg-min:4.4.LTS")
+
+    implementation("com.makeramen:roundedimageview:2.3.0")
+    implementation("io.supercharge:shimmerlayout:2.1.0")
+
+    implementation("com.amap.api:location:latest.integration")
+    implementation("com.sena:advanced_popup:1.0.5")
+
 //    ksp("androidx.room:room-compiler:2.7.2")//根据需要解开注释
 }
 

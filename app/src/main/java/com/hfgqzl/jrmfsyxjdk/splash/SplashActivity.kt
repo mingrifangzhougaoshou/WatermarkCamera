@@ -2,6 +2,7 @@ package com.hfgqzl.jrmfsyxjdk.splash
 
 import android.content.Intent
 import androidx.lifecycle.lifecycleScope
+import com.amap.api.location.AMapLocationClient
 import com.dream.baselib.base.BaseActivity
 import com.dream.baselib.ext.startActivityExt
 import com.dream.baselib.utils.LogUtil
@@ -46,6 +47,9 @@ class SplashActivity : BaseActivity<ActivitySplashBinding>() {
             //todo 第一次下载app,这里会弹窗,用户同意隐私权限后,每次启动这里会执行
             progressJob.start()
             showFullScreenAd()
+
+            AMapLocationClient.updatePrivacyShow(this, true, true)
+            AMapLocationClient.updatePrivacyAgree(this, true)
         }
     }
     private fun showFullScreenAd(){

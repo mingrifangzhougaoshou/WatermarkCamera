@@ -1,0 +1,4166 @@
+[
+  {
+    "city": "石家庄市",
+    "longitude": 114.514976,
+    "latitude": 38.042007,
+    "elevation": 77.0
+  },
+  {
+    "city": "辛集市",
+    "longitude": 115.217626,
+    "latitude": 37.943239,
+    "elevation": 38.0
+  },
+  {
+    "city": "晋州市",
+    "longitude": 115.044141,
+    "latitude": 38.033937,
+    "elevation": 46.0
+  },
+  {
+    "city": "新乐市",
+    "longitude": 114.683745,
+    "latitude": 38.343952,
+    "elevation": 75.0
+  },
+  {
+    "city": "唐山市",
+    "longitude": 118.180149,
+    "latitude": 39.63068,
+    "elevation": 34.0
+  },
+  {
+    "city": "遵化市",
+    "longitude": 117.965878,
+    "latitude": 40.189119,
+    "elevation": 54.0
+  },
+  {
+    "city": "迁安市",
+    "longitude": 118.701021,
+    "latitude": 39.998861,
+    "elevation": 49.0
+  },
+  {
+    "city": "滦州市",
+    "longitude": 118.70301,
+    "latitude": 39.740963,
+    "elevation": 45.0
+  },
+  {
+    "city": "秦皇岛市",
+    "longitude": 119.52022,
+    "latitude": 39.888243,
+    "elevation": 11.0
+  },
+  {
+    "city": "邯郸市",
+    "longitude": 114.53915,
+    "latitude": 36.625849,
+    "elevation": 54.0
+  },
+  {
+    "city": "武安市",
+    "longitude": 114.203685,
+    "latitude": 36.69759,
+    "elevation": 208.0
+  },
+  {
+    "city": "邢台市",
+    "longitude": 114.49742,
+    "latitude": 37.060227,
+    "elevation": 74.0
+  },
+  {
+    "city": "南宫市",
+    "longitude": 115.40866,
+    "latitude": 37.358907,
+    "elevation": 27.0
+  },
+  {
+    "city": "沙河市",
+    "longitude": 114.503023,
+    "latitude": 36.855548,
+    "elevation": 63.0
+  },
+  {
+    "city": "保定市",
+    "longitude": 115.464523,
+    "latitude": 38.874476,
+    "elevation": 23.0
+  },
+  {
+    "city": "涿州市",
+    "longitude": 115.97444,
+    "latitude": 39.485684,
+    "elevation": 38.0
+  },
+  {
+    "city": "定州市",
+    "longitude": 114.990321,
+    "latitude": 38.516746,
+    "elevation": 58.0
+  },
+  {
+    "city": "安国市",
+    "longitude": 115.327088,
+    "latitude": 38.418985,
+    "elevation": 32.0
+  },
+  {
+    "city": "高碑店市",
+    "longitude": 115.873612,
+    "latitude": 39.327233,
+    "elevation": 32.0
+  },
+  {
+    "city": "张家口市",
+    "longitude": 114.885895,
+    "latitude": 40.768931,
+    "elevation": 721.0
+  },
+  {
+    "city": "承德市",
+    "longitude": 117.962749,
+    "latitude": 40.952942,
+    "elevation": 374.0
+  },
+  {
+    "city": "平泉市",
+    "longitude": 118.702032,
+    "latitude": 41.018482,
+    "elevation": 515.0
+  },
+  {
+    "city": "沧州市",
+    "longitude": 116.838715,
+    "latitude": 38.304676,
+    "elevation": 11.0
+  },
+  {
+    "city": "泊头市",
+    "longitude": 116.578322,
+    "latitude": 38.084262,
+    "elevation": 14.0
+  },
+  {
+    "city": "任丘市",
+    "longitude": 116.084412,
+    "latitude": 38.685325,
+    "elevation": 8.0
+  },
+  {
+    "city": "黄骅市",
+    "longitude": 117.330043,
+    "latitude": 38.372266,
+    "elevation": 5.0
+  },
+  {
+    "city": "河间市",
+    "longitude": 116.099362,
+    "latitude": 38.446656,
+    "elevation": 12.0
+  },
+  {
+    "city": "廊坊市",
+    "longitude": 116.683546,
+    "latitude": 39.538304,
+    "elevation": 18.0
+  },
+  {
+    "city": "霸州市",
+    "longitude": 116.391488,
+    "latitude": 39.125238,
+    "elevation": 10.0
+  },
+  {
+    "city": "三河市",
+    "longitude": 117.078269,
+    "latitude": 39.982933,
+    "elevation": 19.0
+  },
+  {
+    "city": "衡水市",
+    "longitude": 115.668987,
+    "latitude": 37.739367,
+    "elevation": 23.0
+  },
+  {
+    "city": "深州市",
+    "longitude": 115.559576,
+    "latitude": 38.001535,
+    "elevation": 26.0
+  },
+  {
+    "city": "太原市",
+    "longitude": 112.549656,
+    "latitude": 37.870451,
+    "elevation": 789.0
+  },
+  {
+    "city": "古交市",
+    "longitude": 112.175034,
+    "latitude": 37.907414,
+    "elevation": 1028.0
+  },
+  {
+    "city": "大同市",
+    "longitude": 113.366749,
+    "latitude": 40.09711,
+    "elevation": 1053.0
+  },
+  {
+    "city": "阳泉市",
+    "longitude": 113.580426,
+    "latitude": 37.857094,
+    "elevation": 694.0
+  },
+  {
+    "city": "长治市",
+    "longitude": 113.117394,
+    "latitude": 36.195142,
+    "elevation": 932.0
+  },
+  {
+    "city": "晋城市",
+    "longitude": 112.852022,
+    "latitude": 35.491315,
+    "elevation": 710.0
+  },
+  {
+    "city": "高平市",
+    "longitude": 112.923798,
+    "latitude": 35.798775,
+    "elevation": 839.0
+  },
+  {
+    "city": "朔州市",
+    "longitude": 112.432906,
+    "latitude": 39.331734,
+    "elevation": 1090.0
+  },
+  {
+    "city": "怀仁市",
+    "longitude": 113.133061,
+    "latitude": 39.820522,
+    "elevation": 1009.0
+  },
+  {
+    "city": "晋中市",
+    "longitude": 112.752633,
+    "latitude": 37.688006,
+    "elevation": 809.0
+  },
+  {
+    "city": "介休市",
+    "longitude": 111.916451,
+    "latitude": 37.027538,
+    "elevation": 757.0
+  },
+  {
+    "city": "运城市",
+    "longitude": 111.007051,
+    "latitude": 35.02667,
+    "elevation": 363.0
+  },
+  {
+    "city": "永济市",
+    "longitude": 110.447771,
+    "latitude": 34.866499,
+    "elevation": 356.0
+  },
+  {
+    "city": "河津市",
+    "longitude": 110.712032,
+    "latitude": 35.596357,
+    "elevation": 406.0
+  },
+  {
+    "city": "忻州市",
+    "longitude": 112.734149,
+    "latitude": 38.415958,
+    "elevation": 791.0
+  },
+  {
+    "city": "原平市",
+    "longitude": 112.711025,
+    "latitude": 38.731412,
+    "elevation": 823.0
+  },
+  {
+    "city": "临汾市",
+    "longitude": 111.51931,
+    "latitude": 36.088581,
+    "elevation": 450.0
+  },
+  {
+    "city": "侯马市",
+    "longitude": 111.372002,
+    "latitude": 35.619105,
+    "elevation": 426.0
+  },
+  {
+    "city": "霍州市",
+    "longitude": 111.755111,
+    "latitude": 36.569046,
+    "elevation": 600.0
+  },
+  {
+    "city": "吕梁市",
+    "longitude": 111.14454,
+    "latitude": 37.518996,
+    "elevation": 971.0
+  },
+  {
+    "city": "孝义市",
+    "longitude": 111.778935,
+    "latitude": 37.146051,
+    "elevation": 752.0
+  },
+  {
+    "city": "汾阳市",
+    "longitude": 111.770834,
+    "latitude": 37.261493,
+    "elevation": 758.0
+  },
+  {
+    "city": "呼和浩特市",
+    "longitude": 111.748814,
+    "latitude": 40.842127,
+    "elevation": 1071.0
+  },
+  {
+    "city": "包头市",
+    "longitude": 109.95315,
+    "latitude": 40.621327,
+    "elevation": 1063.0
+  },
+  {
+    "city": "乌海市",
+    "longitude": 106.79415,
+    "latitude": 39.655048,
+    "elevation": 1092.0
+  },
+  {
+    "city": "赤峰市",
+    "longitude": 118.887613,
+    "latitude": 42.256876,
+    "elevation": 583.0
+  },
+  {
+    "city": "通辽市",
+    "longitude": 122.243309,
+    "latitude": 43.653566,
+    "elevation": 177.0
+  },
+  {
+    "city": "霍林郭勒市",
+    "longitude": 119.681242,
+    "latitude": 45.533598,
+    "elevation": 831.0
+  },
+  {
+    "city": "鄂尔多斯市",
+    "longitude": 109.782473,
+    "latitude": 39.608744,
+    "elevation": 1308.0
+  },
+  {
+    "city": "呼伦贝尔市",
+    "longitude": 119.77845,
+    "latitude": 49.166536,
+    "elevation": 627.0
+  },
+  {
+    "city": "满洲里市",
+    "longitude": 117.379134,
+    "latitude": 49.59862,
+    "elevation": 653.0
+  },
+  {
+    "city": "牙克石市",
+    "longitude": 120.711639,
+    "latitude": 49.285947,
+    "elevation": 657.0
+  },
+  {
+    "city": "扎兰屯市",
+    "longitude": 122.708475,
+    "latitude": 48.028396,
+    "elevation": 320.0
+  },
+  {
+    "city": "额尔古纳市",
+    "longitude": 120.180506,
+    "latitude": 50.243102,
+    "elevation": 574.0
+  },
+  {
+    "city": "根河市",
+    "longitude": 121.520165,
+    "latitude": 50.779758,
+    "elevation": 715.0
+  },
+  {
+    "city": "巴彦淖尔市",
+    "longitude": 107.387767,
+    "latitude": 40.742987,
+    "elevation": 1039.0
+  },
+  {
+    "city": "乌兰察布市",
+    "longitude": 113.132227,
+    "latitude": 40.994526,
+    "elevation": 1378.0
+  },
+  {
+    "city": "丰镇市",
+    "longitude": 113.109875,
+    "latitude": 40.437022,
+    "elevation": 1194.0
+  },
+  {
+    "city": "乌兰浩特市",
+    "longitude": 122.093309,
+    "latitude": 46.072233,
+    "elevation": 269.0
+  },
+  {
+    "city": "阿尔山市",
+    "longitude": 119.943577,
+    "latitude": 47.17744,
+    "elevation": 1066.0
+  },
+  {
+    "city": "二连浩特市",
+    "longitude": 111.949594,
+    "latitude": 43.64285,
+    "elevation": 963.0
+  },
+  {
+    "city": "锡林浩特市",
+    "longitude": 116.085814,
+    "latitude": 43.933417,
+    "elevation": 995.0
+  },
+  {
+    "city": "沈阳市",
+    "longitude": 123.464675,
+    "latitude": 41.677576,
+    "elevation": 50.0
+  },
+  {
+    "city": "新民市",
+    "longitude": 122.835964,
+    "latitude": 41.985757,
+    "elevation": 32.0
+  },
+  {
+    "city": "大连市",
+    "longitude": 121.614786,
+    "latitude": 38.913962,
+    "elevation": 34.0
+  },
+  {
+    "city": "瓦房店市",
+    "longitude": 121.979463,
+    "latitude": 39.62701,
+    "elevation": 131.0
+  },
+  {
+    "city": "庄河市",
+    "longitude": 122.965881,
+    "latitude": 39.680825,
+    "elevation": 2.0
+  },
+  {
+    "city": "鞍山市",
+    "longitude": 122.994183,
+    "latitude": 41.108239,
+    "elevation": 50.0
+  },
+  {
+    "city": "海城市",
+    "longitude": 122.685176,
+    "latitude": 40.882548,
+    "elevation": 18.0
+  },
+  {
+    "city": "抚顺市",
+    "longitude": 123.957053,
+    "latitude": 41.881311,
+    "elevation": 84.0
+  },
+  {
+    "city": "本溪市",
+    "longitude": 123.684984,
+    "latitude": 41.486834,
+    "elevation": 110.0
+  },
+  {
+    "city": "丹东市",
+    "longitude": 124.354419,
+    "latitude": 40.000646,
+    "elevation": 4.0
+  },
+  {
+    "city": "东港市",
+    "longitude": 124.152581,
+    "latitude": 39.863193,
+    "elevation": 4.0
+  },
+  {
+    "city": "凤城市",
+    "longitude": 124.066873,
+    "latitude": 40.45218,
+    "elevation": 67.0
+  },
+  {
+    "city": "锦州市",
+    "longitude": 121.126859,
+    "latitude": 41.096114,
+    "elevation": 22.0
+  },
+  {
+    "city": "凌海市",
+    "longitude": 121.35499,
+    "latitude": 41.160636,
+    "elevation": 32.0
+  },
+  {
+    "city": "北镇市",
+    "longitude": 121.777503,
+    "latitude": 41.588657,
+    "elevation": 66.0
+  },
+  {
+    "city": "营口市",
+    "longitude": 122.219148,
+    "latitude": 40.625027,
+    "elevation": -11.0
+  },
+  {
+    "city": "盖州市",
+    "longitude": 122.34845,
+    "latitude": 40.400259,
+    "elevation": 9.0
+  },
+  {
+    "city": "大石桥市",
+    "longitude": 122.509006,
+    "latitude": 40.644482,
+    "elevation": 29.0
+  },
+  {
+    "city": "阜新市",
+    "longitude": 121.670052,
+    "latitude": 42.022028,
+    "elevation": 144.0
+  },
+  {
+    "city": "辽阳市",
+    "longitude": 123.239669,
+    "latitude": 41.267396,
+    "elevation": 40.0
+  },
+  {
+    "city": "灯塔市",
+    "longitude": 123.339398,
+    "latitude": 41.426537,
+    "elevation": 39.0
+  },
+  {
+    "city": "盘锦市",
+    "longitude": 122.170729,
+    "latitude": 40.71956,
+    "elevation": 1.0
+  },
+  {
+    "city": "铁岭市",
+    "longitude": 123.726008,
+    "latitude": 42.223709,
+    "elevation": 58.0
+  },
+  {
+    "city": "调兵山市",
+    "longitude": 123.567039,
+    "latitude": 42.468007,
+    "elevation": 89.0
+  },
+  {
+    "city": "开原市",
+    "longitude": 124.051886,
+    "latitude": 42.577645,
+    "elevation": 86.0
+  },
+  {
+    "city": "朝阳市",
+    "longitude": 120.488801,
+    "latitude": 41.601855,
+    "elevation": 166.0
+  },
+  {
+    "city": "北票市",
+    "longitude": 120.771389,
+    "latitude": 41.801117,
+    "elevation": 225.0
+  },
+  {
+    "city": "凌源市",
+    "longitude": 119.401574,
+    "latitude": 41.245445,
+    "elevation": 400.0
+  },
+  {
+    "city": "葫芦岛市",
+    "longitude": 120.836783,
+    "latitude": 40.710974,
+    "elevation": 20.0
+  },
+  {
+    "city": "兴城市",
+    "longitude": 120.756661,
+    "latitude": 40.60999,
+    "elevation": 8.0
+  },
+  {
+    "city": "长春市",
+    "longitude": 125.323643,
+    "latitude": 43.816996,
+    "elevation": 214.0
+  },
+  {
+    "city": "榆树市",
+    "longitude": 126.533126,
+    "latitude": 44.840263,
+    "elevation": 198.0
+  },
+  {
+    "city": "德惠市",
+    "longitude": 125.728552,
+    "latitude": 44.521788,
+    "elevation": 168.0
+  },
+  {
+    "city": "公主岭市",
+    "longitude": 124.79379,
+    "latitude": 43.495116,
+    "elevation": 205.0
+  },
+  {
+    "city": "吉林市",
+    "longitude": 126.549719,
+    "latitude": 43.838132,
+    "elevation": 195.0
+  },
+  {
+    "city": "蛟河市",
+    "longitude": 127.344773,
+    "latitude": 43.72382,
+    "elevation": 276.0
+  },
+  {
+    "city": "桦甸市",
+    "longitude": 126.746245,
+    "latitude": 42.972272,
+    "elevation": 265.0
+  },
+  {
+    "city": "舒兰市",
+    "longitude": 126.965515,
+    "latitude": 44.405922,
+    "elevation": 239.0
+  },
+  {
+    "city": "磐石市",
+    "longitude": 126.060328,
+    "latitude": 42.946608,
+    "elevation": 322.0
+  },
+  {
+    "city": "四平市",
+    "longitude": 124.350599,
+    "latitude": 43.166764,
+    "elevation": 165.0
+  },
+  {
+    "city": "双辽市",
+    "longitude": 123.502398,
+    "latitude": 43.518301,
+    "elevation": 119.0
+  },
+  {
+    "city": "辽源市",
+    "longitude": 125.144676,
+    "latitude": 42.887961,
+    "elevation": 268.0
+  },
+  {
+    "city": "通化市",
+    "longitude": 125.939721,
+    "latitude": 41.728312,
+    "elevation": 405.0
+  },
+  {
+    "city": "梅河口市",
+    "longitude": 125.711129,
+    "latitude": 42.539183,
+    "elevation": 320.0
+  },
+  {
+    "city": "集安市",
+    "longitude": 126.193172,
+    "latitude": 41.125805,
+    "elevation": 205.0
+  },
+  {
+    "city": "白山市",
+    "longitude": 126.414274,
+    "latitude": 41.944132,
+    "elevation": 489.0
+  },
+  {
+    "city": "临江市",
+    "longitude": 126.918086,
+    "latitude": 41.811979,
+    "elevation": 395.0
+  },
+  {
+    "city": "松原市",
+    "longitude": 124.825321,
+    "latitude": 45.14191,
+    "elevation": 131.0
+  },
+  {
+    "city": "扶余市",
+    "longitude": 126.049534,
+    "latitude": 44.989057,
+    "elevation": 183.0
+  },
+  {
+    "city": "白城市",
+    "longitude": 122.838102,
+    "latitude": 45.620131,
+    "elevation": 152.0
+  },
+  {
+    "city": "洮南市",
+    "longitude": 122.79845,
+    "latitude": 45.356849,
+    "elevation": 147.0
+  },
+  {
+    "city": "大安市",
+    "longitude": 124.291032,
+    "latitude": 45.507004,
+    "elevation": 135.0
+  },
+  {
+    "city": "延吉市",
+    "longitude": 129.507655,
+    "latitude": 42.891034,
+    "elevation": 181.0
+  },
+  {
+    "city": "图们市",
+    "longitude": 129.843807,
+    "latitude": 42.968039,
+    "elevation": 99.0
+  },
+  {
+    "city": "敦化市",
+    "longitude": 128.232235,
+    "latitude": 43.372669,
+    "elevation": 504.0
+  },
+  {
+    "city": "珲春市",
+    "longitude": 130.365829,
+    "latitude": 42.862551,
+    "elevation": 40.0
+  },
+  {
+    "city": "龙井市",
+    "longitude": 129.426529,
+    "latitude": 42.767172,
+    "elevation": 268.0
+  },
+  {
+    "city": "和龙市",
+    "longitude": 129.010932,
+    "latitude": 42.546434,
+    "elevation": 466.0
+  },
+  {
+    "city": "哈尔滨市",
+    "longitude": 126.53505,
+    "latitude": 45.802981,
+    "elevation": 117.0
+  },
+  {
+    "city": "尚志市",
+    "longitude": 128.009218,
+    "latitude": 45.209199,
+    "elevation": 190.0
+  },
+  {
+    "city": "五常市",
+    "longitude": 127.167501,
+    "latitude": 44.932164,
+    "elevation": 200.0
+  },
+  {
+    "city": "齐齐哈尔市",
+    "longitude": 123.918193,
+    "latitude": 47.354892,
+    "elevation": 148.0
+  },
+  {
+    "city": "讷河市",
+    "longitude": 124.88293,
+    "latitude": 48.466829,
+    "elevation": 195.0
+  },
+  {
+    "city": "鸡西市",
+    "longitude": 130.969385,
+    "latitude": 45.295087,
+    "elevation": 200.0
+  },
+  {
+    "city": "虎林市",
+    "longitude": 132.937002,
+    "latitude": 45.763262,
+    "elevation": 88.0
+  },
+  {
+    "city": "密山市",
+    "longitude": 131.846824,
+    "latitude": 45.529482,
+    "elevation": 130.0
+  },
+  {
+    "city": "鹤岗市",
+    "longitude": 130.297687,
+    "latitude": 47.350659,
+    "elevation": 174.0
+  },
+  {
+    "city": "双鸭山市",
+    "longitude": 131.141563,
+    "latitude": 46.676157,
+    "elevation": 126.0
+  },
+  {
+    "city": "大庆市",
+    "longitude": 125.104078,
+    "latitude": 46.589498,
+    "elevation": 148.0
+  },
+  {
+    "city": "伊春市",
+    "longitude": 128.840863,
+    "latitude": 47.728332,
+    "elevation": 254.0
+  },
+  {
+    "city": "铁力市",
+    "longitude": 128.032554,
+    "latitude": 46.986604,
+    "elevation": 213.0
+  },
+  {
+    "city": "佳木斯市",
+    "longitude": 130.318916,
+    "latitude": 46.800002,
+    "elevation": 81.0
+  },
+  {
+    "city": "同江市",
+    "longitude": 132.510113,
+    "latitude": 47.642475,
+    "elevation": 52.0
+  },
+  {
+    "city": "富锦市",
+    "longitude": 132.037659,
+    "latitude": 47.250144,
+    "elevation": 61.0
+  },
+  {
+    "city": "抚远市",
+    "longitude": 134.30786,
+    "latitude": 48.365027,
+    "elevation": 45.0
+  },
+  {
+    "city": "七台河市",
+    "longitude": 131.003015,
+    "latitude": 45.771178,
+    "elevation": 211.0
+  },
+  {
+    "city": "牡丹江市",
+    "longitude": 129.632928,
+    "latitude": 44.551486,
+    "elevation": 236.0
+  },
+  {
+    "city": "绥芬河市",
+    "longitude": 131.151805,
+    "latitude": 44.412487,
+    "elevation": 513.0
+  },
+  {
+    "city": "海林市",
+    "longitude": 129.380756,
+    "latitude": 44.594017,
+    "elevation": 279.0
+  },
+  {
+    "city": "宁安市",
+    "longitude": 129.482505,
+    "latitude": 44.340617,
+    "elevation": 249.0
+  },
+  {
+    "city": "穆棱市",
+    "longitude": 130.52446,
+    "latitude": 44.918842,
+    "elevation": 262.0
+  },
+  {
+    "city": "东宁市",
+    "longitude": 131.124839,
+    "latitude": 44.090361,
+    "elevation": 180.0
+  },
+  {
+    "city": "黑河市",
+    "longitude": 127.528226,
+    "latitude": 50.244887,
+    "elevation": 124.0
+  },
+  {
+    "city": "北安市",
+    "longitude": 126.490989,
+    "latitude": 48.241168,
+    "elevation": 263.0
+  },
+  {
+    "city": "五大连池市",
+    "longitude": 126.205446,
+    "latitude": 48.517342,
+    "elevation": 252.0
+  },
+  {
+    "city": "嫩江市",
+    "longitude": 125.221192,
+    "latitude": 49.185766,
+    "elevation": 223.0
+  },
+  {
+    "city": "绥化市",
+    "longitude": 126.968714,
+    "latitude": 46.654147,
+    "elevation": 175.0
+  },
+  {
+    "city": "安达市",
+    "longitude": 125.307629,
+    "latitude": 46.451882,
+    "elevation": 144.0
+  },
+  {
+    "city": "肇东市",
+    "longitude": 125.962419,
+    "latitude": 46.050664,
+    "elevation": 145.0
+  },
+  {
+    "city": "海伦市",
+    "longitude": 126.930191,
+    "latitude": 47.450661,
+    "elevation": 226.0
+  },
+  {
+    "city": "漠河市",
+    "longitude": 122.539313,
+    "latitude": 52.972465,
+    "elevation": 435.0
+  },
+  {
+    "city": "南京市",
+    "longitude": 118.796624,
+    "latitude": 32.059344,
+    "elevation": 12.0
+  },
+  {
+    "city": "无锡市",
+    "longitude": 120.311889,
+    "latitude": 31.491064,
+    "elevation": 5.0
+  },
+  {
+    "city": "江阴市",
+    "longitude": 120.284794,
+    "latitude": 31.921642,
+    "elevation": 10.0
+  },
+  {
+    "city": "宜兴市",
+    "longitude": 119.821873,
+    "latitude": 31.338429,
+    "elevation": 22.0
+  },
+  {
+    "city": "徐州市",
+    "longitude": 117.283752,
+    "latitude": 34.204224,
+    "elevation": 34.0
+  },
+  {
+    "city": "新沂市",
+    "longitude": 118.354747,
+    "latitude": 34.369585,
+    "elevation": 29.0
+  },
+  {
+    "city": "邳州市",
+    "longitude": 118.012511,
+    "latitude": 34.339208,
+    "elevation": 23.0
+  },
+  {
+    "city": "常州市",
+    "longitude": 119.974092,
+    "latitude": 31.811313,
+    "elevation": 5.0
+  },
+  {
+    "city": "溧阳市",
+    "longitude": 119.484164,
+    "latitude": 31.416967,
+    "elevation": 8.0
+  },
+  {
+    "city": "苏州市",
+    "longitude": 120.585294,
+    "latitude": 31.299758,
+    "elevation": 7.0
+  },
+  {
+    "city": "常熟市",
+    "longitude": 120.752512,
+    "latitude": 31.656016,
+    "elevation": 6.0
+  },
+  {
+    "city": "张家港市",
+    "longitude": 120.555979,
+    "latitude": 31.876739,
+    "elevation": 7.0
+  },
+  {
+    "city": "昆山市",
+    "longitude": 120.980795,
+    "latitude": 31.385476,
+    "elevation": 4.0
+  },
+  {
+    "city": "太仓市",
+    "longitude": 121.130344,
+    "latitude": 31.458043,
+    "elevation": 4.0
+  },
+  {
+    "city": "南通市",
+    "longitude": 120.894522,
+    "latitude": 31.981269,
+    "elevation": 3.0
+  },
+  {
+    "city": "启东市",
+    "longitude": 121.65523,
+    "latitude": 31.792831,
+    "elevation": 3.0
+  },
+  {
+    "city": "如皋市",
+    "longitude": 120.574028,
+    "latitude": 32.371493,
+    "elevation": 5.0
+  },
+  {
+    "city": "海安市",
+    "longitude": 120.46779,
+    "latitude": 32.532853,
+    "elevation": 5.0
+  },
+  {
+    "city": "连云港市",
+    "longitude": 119.221487,
+    "latitude": 34.596639,
+    "elevation": 17.0
+  },
+  {
+    "city": "淮安市",
+    "longitude": 119.113166,
+    "latitude": 33.551495,
+    "elevation": 8.0
+  },
+  {
+    "city": "盐城市",
+    "longitude": 120.16263,
+    "latitude": 33.348176,
+    "elevation": 2.0
+  },
+  {
+    "city": "东台市",
+    "longitude": 120.320308,
+    "latitude": 32.867845,
+    "elevation": 3.0
+  },
+  {
+    "city": "扬州市",
+    "longitude": 119.412834,
+    "latitude": 32.394404,
+    "elevation": 9.0
+  },
+  {
+    "city": "仪征市",
+    "longitude": 119.184468,
+    "latitude": 32.272833,
+    "elevation": 7.0
+  },
+  {
+    "city": "高邮市",
+    "longitude": 119.45892,
+    "latitude": 32.781606,
+    "elevation": 3.0
+  },
+  {
+    "city": "镇江市",
+    "longitude": 119.424441,
+    "latitude": 32.188141,
+    "elevation": 27.0
+  },
+  {
+    "city": "丹阳市",
+    "longitude": 119.606071,
+    "latitude": 32.010035,
+    "elevation": 8.0
+  },
+  {
+    "city": "扬中市",
+    "longitude": 119.796816,
+    "latitude": 32.236476,
+    "elevation": 5.0
+  },
+  {
+    "city": "句容市",
+    "longitude": 119.168693,
+    "latitude": 31.945732,
+    "elevation": 22.0
+  },
+  {
+    "city": "泰州市",
+    "longitude": 119.922883,
+    "latitude": 32.456692,
+    "elevation": 4.0
+  },
+  {
+    "city": "兴化市",
+    "longitude": 119.85255,
+    "latitude": 32.911952,
+    "elevation": 0.0
+  },
+  {
+    "city": "靖江市",
+    "longitude": 120.277124,
+    "latitude": 31.98325,
+    "elevation": 1.0
+  },
+  {
+    "city": "泰兴市",
+    "longitude": 120.051475,
+    "latitude": 32.173072,
+    "elevation": 4.0
+  },
+  {
+    "city": "宿迁市",
+    "longitude": 118.275228,
+    "latitude": 33.963186,
+    "elevation": 26.0
+  },
+  {
+    "city": "杭州市",
+    "longitude": 120.210792,
+    "latitude": 30.246026,
+    "elevation": 8.0
+  },
+  {
+    "city": "建德市",
+    "longitude": 119.281195,
+    "latitude": 29.474964,
+    "elevation": 84.0
+  },
+  {
+    "city": "宁波市",
+    "longitude": 121.62454,
+    "latitude": 29.860258,
+    "elevation": 4.0
+  },
+  {
+    "city": "余姚市",
+    "longitude": 121.154572,
+    "latitude": 30.037967,
+    "elevation": 7.0
+  },
+  {
+    "city": "慈溪市",
+    "longitude": 121.266525,
+    "latitude": 30.170695,
+    "elevation": 8.0
+  },
+  {
+    "city": "温州市",
+    "longitude": 120.699279,
+    "latitude": 27.993849,
+    "elevation": 7.0
+  },
+  {
+    "city": "瑞安市",
+    "longitude": 120.655245,
+    "latitude": 27.778967,
+    "elevation": 17.0
+  },
+  {
+    "city": "乐清市",
+    "longitude": 120.986297,
+    "latitude": 28.112519,
+    "elevation": 7.0
+  },
+  {
+    "city": "龙港市",
+    "longitude": 120.552952,
+    "latitude": 27.578379,
+    "elevation": 6.0
+  },
+  {
+    "city": "嘉兴市",
+    "longitude": 120.755623,
+    "latitude": 30.746814,
+    "elevation": 6.0
+  },
+  {
+    "city": "海宁市",
+    "longitude": 120.680224,
+    "latitude": 30.511536,
+    "elevation": 7.0
+  },
+  {
+    "city": "平湖市",
+    "longitude": 121.015619,
+    "latitude": 30.677804,
+    "elevation": 6.0
+  },
+  {
+    "city": "桐乡市",
+    "longitude": 120.565127,
+    "latitude": 30.630375,
+    "elevation": 6.0
+  },
+  {
+    "city": "湖州市",
+    "longitude": 120.086881,
+    "latitude": 30.894178,
+    "elevation": 4.0
+  },
+  {
+    "city": "绍兴市",
+    "longitude": 120.582886,
+    "latitude": 30.051549,
+    "elevation": 9.0
+  },
+  {
+    "city": "诸暨市",
+    "longitude": 120.246602,
+    "latitude": 29.709398,
+    "elevation": 16.0
+  },
+  {
+    "city": "嵊州市",
+    "longitude": 120.830505,
+    "latitude": 29.561519,
+    "elevation": 28.0
+  },
+  {
+    "city": "金华市",
+    "longitude": 119.647265,
+    "latitude": 29.079195,
+    "elevation": 45.0
+  },
+  {
+    "city": "兰溪市",
+    "longitude": 119.460404,
+    "latitude": 29.209059,
+    "elevation": 35.0
+  },
+  {
+    "city": "义乌市",
+    "longitude": 120.075679,
+    "latitude": 29.306296,
+    "elevation": 71.0
+  },
+  {
+    "city": "东阳市",
+    "longitude": 120.24179,
+    "latitude": 29.290158,
+    "elevation": 79.0
+  },
+  {
+    "city": "永康市",
+    "longitude": 120.047356,
+    "latitude": 28.88899,
+    "elevation": 92.0
+  },
+  {
+    "city": "衢州市",
+    "longitude": 118.859307,
+    "latitude": 28.970229,
+    "elevation": 68.0
+  },
+  {
+    "city": "江山市",
+    "longitude": 118.627228,
+    "latitude": 28.73796,
+    "elevation": 116.0
+  },
+  {
+    "city": "舟山市",
+    "longitude": 122.207395,
+    "latitude": 29.985578,
+    "elevation": -5.0
+  },
+  {
+    "city": "台州市",
+    "longitude": 121.42079,
+    "latitude": 28.655716,
+    "elevation": 12.0
+  },
+  {
+    "city": "温岭市",
+    "longitude": 121.385435,
+    "latitude": 28.372805,
+    "elevation": 16.0
+  },
+  {
+    "city": "临海市",
+    "longitude": 121.144625,
+    "latitude": 28.859042,
+    "elevation": 44.0
+  },
+  {
+    "city": "玉环市",
+    "longitude": 121.231915,
+    "latitude": 28.136703,
+    "elevation": 41.0
+  },
+  {
+    "city": "丽水市",
+    "longitude": 119.923249,
+    "latitude": 28.467694,
+    "elevation": 79.0
+  },
+  {
+    "city": "龙泉市",
+    "longitude": 119.14126,
+    "latitude": 28.074916,
+    "elevation": 216.0
+  },
+  {
+    "city": "合肥市",
+    "longitude": 117.227267,
+    "latitude": 31.820567,
+    "elevation": 36.03
+  },
+  {
+    "city": "巢湖市",
+    "longitude": 117.890236,
+    "latitude": 31.624464,
+    "elevation": 22.0
+  },
+  {
+    "city": "芜湖市",
+    "longitude": 118.433065,
+    "latitude": 31.352614,
+    "elevation": 7.0
+  },
+  {
+    "city": "无为市",
+    "longitude": 117.902265,
+    "latitude": 31.304462,
+    "elevation": 11.0
+  },
+  {
+    "city": "蚌埠市",
+    "longitude": 117.388566,
+    "latitude": 32.91682,
+    "elevation": 20.0
+  },
+  {
+    "city": "淮南市",
+    "longitude": 117.018603,
+    "latitude": 32.585384,
+    "elevation": 55.0
+  },
+  {
+    "city": "马鞍山市",
+    "longitude": 118.50685,
+    "latitude": 31.668765,
+    "elevation": 15.0
+  },
+  {
+    "city": "淮北市",
+    "longitude": 116.798362,
+    "latitude": 33.956264,
+    "elevation": 33.0
+  },
+  {
+    "city": "铜陵市",
+    "longitude": 117.811298,
+    "latitude": 30.945214,
+    "elevation": 22.0
+  },
+  {
+    "city": "安庆市",
+    "longitude": 117.115349,
+    "latitude": 30.531828,
+    "elevation": 13.0
+  },
+  {
+    "city": "桐城市",
+    "longitude": 116.936588,
+    "latitude": 31.035476,
+    "elevation": 44.0
+  },
+  {
+    "city": "潜山市",
+    "longitude": 116.581224,
+    "latitude": 30.631022,
+    "elevation": 27.0
+  },
+  {
+    "city": "黄山市",
+    "longitude": 118.337643,
+    "latitude": 29.714886,
+    "elevation": 144.0
+  },
+  {
+    "city": "滁州市",
+    "longitude": 118.333439,
+    "latitude": 32.255904,
+    "elevation": 27.0
+  },
+  {
+    "city": "天长市",
+    "longitude": 119.004838,
+    "latitude": 32.667409,
+    "elevation": 21.0
+  },
+  {
+    "city": "明光市",
+    "longitude": 118.018197,
+    "latitude": 32.78193,
+    "elevation": 29.0
+  },
+  {
+    "city": "阜阳市",
+    "longitude": 115.814252,
+    "latitude": 32.891032,
+    "elevation": 31.0
+  },
+  {
+    "city": "界首市",
+    "longitude": 115.374688,
+    "latitude": 33.257799,
+    "elevation": 38.0
+  },
+  {
+    "city": "宿州市",
+    "longitude": 116.96419,
+    "latitude": 33.647726,
+    "elevation": 28.0
+  },
+  {
+    "city": "六安市",
+    "longitude": 116.519729,
+    "latitude": 31.735892,
+    "elevation": 71.0
+  },
+  {
+    "city": "亳州市",
+    "longitude": 115.778588,
+    "latitude": 33.846285,
+    "elevation": 39.0
+  },
+  {
+    "city": "池州市",
+    "longitude": 117.495663,
+    "latitude": 30.674264,
+    "elevation": 12.0
+  },
+  {
+    "city": "宣城市",
+    "longitude": 118.759127,
+    "latitude": 30.939278,
+    "elevation": 16.0
+  },
+  {
+    "city": "宁国市",
+    "longitude": 118.983085,
+    "latitude": 30.634032,
+    "elevation": 58.0
+  },
+  {
+    "city": "广德市",
+    "longitude": 119.420799,
+    "latitude": 30.877608,
+    "elevation": 43.0
+  },
+  {
+    "city": "福州市",
+    "longitude": 119.296411,
+    "latitude": 26.074286,
+    "elevation": 14.0
+  },
+  {
+    "city": "福清市",
+    "longitude": 119.384388,
+    "latitude": 25.720081,
+    "elevation": 22.0
+  },
+  {
+    "city": "厦门市",
+    "longitude": 118.08891,
+    "latitude": 24.479627,
+    "elevation": 18.0
+  },
+  {
+    "city": "莆田市",
+    "longitude": 119.007662,
+    "latitude": 25.454202,
+    "elevation": 40.0
+  },
+  {
+    "city": "三明市",
+    "longitude": 117.638919,
+    "latitude": 26.263455,
+    "elevation": 256.0
+  },
+  {
+    "city": "永安市",
+    "longitude": 117.365046,
+    "latitude": 25.941671,
+    "elevation": 209.0
+  },
+  {
+    "city": "泉州市",
+    "longitude": 118.675724,
+    "latitude": 24.874452,
+    "elevation": 12.0
+  },
+  {
+    "city": "石狮市",
+    "longitude": 118.647945,
+    "latitude": 24.731969,
+    "elevation": 22.0
+  },
+  {
+    "city": "晋江市",
+    "longitude": 118.551659,
+    "latitude": 24.781635,
+    "elevation": 38.0
+  },
+  {
+    "city": "南安市",
+    "longitude": 118.385929,
+    "latitude": 24.960056,
+    "elevation": 50.0
+  },
+  {
+    "city": "漳州市",
+    "longitude": 117.647298,
+    "latitude": 24.515297,
+    "elevation": 17.0
+  },
+  {
+    "city": "南平市",
+    "longitude": 118.081325,
+    "latitude": 27.382829,
+    "elevation": 170.0
+  },
+  {
+    "city": "邵武市",
+    "longitude": 117.492778,
+    "latitude": 27.340672,
+    "elevation": 219.0
+  },
+  {
+    "city": "武夷山市",
+    "longitude": 118.035321,
+    "latitude": 27.756422,
+    "elevation": 242.0
+  },
+  {
+    "city": "建瓯市",
+    "longitude": 118.304712,
+    "latitude": 27.023233,
+    "elevation": 144.0
+  },
+  {
+    "city": "龙岩市",
+    "longitude": 117.017362,
+    "latitude": 25.075884,
+    "elevation": 336.0
+  },
+  {
+    "city": "漳平市",
+    "longitude": 117.419823,
+    "latitude": 25.290481,
+    "elevation": 184.0
+  },
+  {
+    "city": "宁德市",
+    "longitude": 119.547729,
+    "latitude": 26.666222,
+    "elevation": 8.0
+  },
+  {
+    "city": "福安市",
+    "longitude": 119.647871,
+    "latitude": 27.088274,
+    "elevation": 47.0
+  },
+  {
+    "city": "福鼎市",
+    "longitude": 120.216559,
+    "latitude": 27.324796,
+    "elevation": 18.0
+  },
+  {
+    "city": "南昌市",
+    "longitude": 115.857972,
+    "latitude": 28.682976,
+    "elevation": 17.0
+  },
+  {
+    "city": "景德镇市",
+    "longitude": 117.184892,
+    "latitude": 29.2744,
+    "elevation": 45.0
+  },
+  {
+    "city": "乐平市",
+    "longitude": 117.151499,
+    "latitude": 28.978521,
+    "elevation": 32.0
+  },
+  {
+    "city": "萍乡市",
+    "longitude": 113.887147,
+    "latitude": 27.658721,
+    "elevation": 116.0
+  },
+  {
+    "city": "九江市",
+    "longitude": 115.95356,
+    "latitude": 29.66116,
+    "elevation": 44.0
+  },
+  {
+    "city": "瑞昌市",
+    "longitude": 115.681221,
+    "latitude": 29.676026,
+    "elevation": 19.0
+  },
+  {
+    "city": "共青城市",
+    "longitude": 115.784269,
+    "latitude": 29.235082,
+    "elevation": 29.0
+  },
+  {
+    "city": "庐山市",
+    "longitude": 116.045118,
+    "latitude": 29.448225,
+    "elevation": 23.0
+  },
+  {
+    "city": "新余市",
+    "longitude": 114.916665,
+    "latitude": 27.818553,
+    "elevation": 63.0
+  },
+  {
+    "city": "鹰潭市",
+    "longitude": 117.039532,
+    "latitude": 28.272092,
+    "elevation": 33.0
+  },
+  {
+    "city": "贵溪市",
+    "longitude": 117.245178,
+    "latitude": 28.292397,
+    "elevation": 41.0
+  },
+  {
+    "city": "赣州市",
+    "longitude": 114.933494,
+    "latitude": 25.831139,
+    "elevation": 107.0
+  },
+  {
+    "city": "瑞金市",
+    "longitude": 116.027114,
+    "latitude": 25.88623,
+    "elevation": 200.0
+  },
+  {
+    "city": "龙南市",
+    "longitude": 114.804474,
+    "latitude": 24.901216,
+    "elevation": 211.0
+  },
+  {
+    "city": "吉安市",
+    "longitude": 114.96681,
+    "latitude": 27.091243,
+    "elevation": 54.0
+  },
+  {
+    "city": "井冈山市",
+    "longitude": 114.289563,
+    "latitude": 26.748132,
+    "elevation": 251.0
+  },
+  {
+    "city": "宜春市",
+    "longitude": 114.416826,
+    "latitude": 27.816245,
+    "elevation": 95.0
+  },
+  {
+    "city": "丰城市",
+    "longitude": 115.771131,
+    "latitude": 28.160053,
+    "elevation": 24.0
+  },
+  {
+    "city": "樟树市",
+    "longitude": 115.546174,
+    "latitude": 28.054632,
+    "elevation": 29.0
+  },
+  {
+    "city": "高安市",
+    "longitude": 115.366863,
+    "latitude": 28.448054,
+    "elevation": 36.0
+  },
+  {
+    "city": "抚州市",
+    "longitude": 116.358054,
+    "latitude": 27.948979,
+    "elevation": 45.0
+  },
+  {
+    "city": "上饶市",
+    "longitude": 117.943064,
+    "latitude": 28.45513,
+    "elevation": 84.0
+  },
+  {
+    "city": "德兴市",
+    "longitude": 117.594549,
+    "latitude": 28.930557,
+    "elevation": 68.0
+  },
+  {
+    "city": "济南市",
+    "longitude": 117.120128,
+    "latitude": 36.652069,
+    "elevation": 139.0
+  },
+  {
+    "city": "青岛市",
+    "longitude": 120.382665,
+    "latitude": 36.066938,
+    "elevation": 13.0
+  },
+  {
+    "city": "胶州市",
+    "longitude": 120.033382,
+    "latitude": 36.26468,
+    "elevation": 6.0
+  },
+  {
+    "city": "平度市",
+    "longitude": 119.970192,
+    "latitude": 36.753895,
+    "elevation": 40.0
+  },
+  {
+    "city": "莱西市",
+    "longitude": 120.517581,
+    "latitude": 36.889167,
+    "elevation": 66.0
+  },
+  {
+    "city": "淄博市",
+    "longitude": 118.054994,
+    "latitude": 36.813787,
+    "elevation": 39.0
+  },
+  {
+    "city": "枣庄市",
+    "longitude": 117.323759,
+    "latitude": 34.810858,
+    "elevation": 94.0
+  },
+  {
+    "city": "滕州市",
+    "longitude": 117.165881,
+    "latitude": 35.11412,
+    "elevation": 70.0
+  },
+  {
+    "city": "东营市",
+    "longitude": 118.674633,
+    "latitude": 37.433992,
+    "elevation": 2.0
+  },
+  {
+    "city": "烟台市",
+    "longitude": 121.447755,
+    "latitude": 37.464551,
+    "elevation": 7.0
+  },
+  {
+    "city": "龙口市",
+    "longitude": 120.47614,
+    "latitude": 37.645281,
+    "elevation": 28.0
+  },
+  {
+    "city": "莱阳市",
+    "longitude": 120.711555,
+    "latitude": 36.979757,
+    "elevation": 43.0
+  },
+  {
+    "city": "莱州市",
+    "longitude": 119.942057,
+    "latitude": 37.178187,
+    "elevation": 47.0
+  },
+  {
+    "city": "招远市",
+    "longitude": 120.433904,
+    "latitude": 37.354517,
+    "elevation": 87.0
+  },
+  {
+    "city": "栖霞市",
+    "longitude": 120.849595,
+    "latitude": 37.335993,
+    "elevation": 139.0
+  },
+  {
+    "city": "海阳市",
+    "longitude": 121.173506,
+    "latitude": 36.688316,
+    "elevation": 2.0
+  },
+  {
+    "city": "潍坊市",
+    "longitude": 119.161721,
+    "latitude": 36.707668,
+    "elevation": 29.0
+  },
+  {
+    "city": "青州市",
+    "longitude": 118.479637,
+    "latitude": 36.685178,
+    "elevation": 100.0
+  },
+  {
+    "city": "诸城市",
+    "longitude": 119.410051,
+    "latitude": 35.996404,
+    "elevation": 67.0
+  },
+  {
+    "city": "寿光市",
+    "longitude": 118.791062,
+    "latitude": 36.857133,
+    "elevation": 22.0
+  },
+  {
+    "city": "安丘市",
+    "longitude": 119.21892,
+    "latitude": 36.479642,
+    "elevation": 51.0
+  },
+  {
+    "city": "高密市",
+    "longitude": 119.755271,
+    "latitude": 36.382973,
+    "elevation": 29.0
+  },
+  {
+    "city": "昌邑市",
+    "longitude": 119.403185,
+    "latitude": 36.843256,
+    "elevation": 10.0
+  },
+  {
+    "city": "济宁市",
+    "longitude": 116.587116,
+    "latitude": 35.415117,
+    "elevation": 41.0
+  },
+  {
+    "city": "曲阜市",
+    "longitude": 116.986212,
+    "latitude": 35.581933,
+    "elevation": 63.0
+  },
+  {
+    "city": "邹城市",
+    "longitude": 117.007406,
+    "latitude": 35.402536,
+    "elevation": 88.0
+  },
+  {
+    "city": "泰安市",
+    "longitude": 117.086963,
+    "latitude": 36.201784,
+    "elevation": 222.0
+  },
+  {
+    "city": "新泰市",
+    "longitude": 117.768069,
+    "latitude": 35.90953,
+    "elevation": 204.0
+  },
+  {
+    "city": "肥城市",
+    "longitude": 116.769098,
+    "latitude": 36.181975,
+    "elevation": 108.0
+  },
+  {
+    "city": "威海市",
+    "longitude": 122.120519,
+    "latitude": 37.513315,
+    "elevation": 55.0
+  },
+  {
+    "city": "荣成市",
+    "longitude": 122.487036,
+    "latitude": 37.165698,
+    "elevation": 27.0
+  },
+  {
+    "city": "乳山市",
+    "longitude": 121.539557,
+    "latitude": 36.920329,
+    "elevation": 27.0
+  },
+  {
+    "city": "日照市",
+    "longitude": 119.52685,
+    "latitude": 35.416912,
+    "elevation": 25.0
+  },
+  {
+    "city": "临沂市",
+    "longitude": 118.356464,
+    "latitude": 35.103771,
+    "elevation": 68.0
+  },
+  {
+    "city": "德州市",
+    "longitude": 116.359244,
+    "latitude": 37.436492,
+    "elevation": 24.0
+  },
+  {
+    "city": "乐陵市",
+    "longitude": 117.232085,
+    "latitude": 37.729769,
+    "elevation": 11.0
+  },
+  {
+    "city": "禹城市",
+    "longitude": 116.638558,
+    "latitude": 36.934198,
+    "elevation": 23.0
+  },
+  {
+    "city": "聊城市",
+    "longitude": 115.985238,
+    "latitude": 36.455857,
+    "elevation": 36.0
+  },
+  {
+    "city": "临清市",
+    "longitude": 115.704982,
+    "latitude": 36.83828,
+    "elevation": 36.0
+  },
+  {
+    "city": "滨州市",
+    "longitude": 117.970731,
+    "latitude": 37.382687,
+    "elevation": 9.0
+  },
+  {
+    "city": "邹平市",
+    "longitude": 117.74313,
+    "latitude": 36.863393,
+    "elevation": 47.0
+  },
+  {
+    "city": "菏泽市",
+    "longitude": 115.479646,
+    "latitude": 35.234309,
+    "elevation": 54.0
+  },
+  {
+    "city": "郑州市",
+    "longitude": 113.625351,
+    "latitude": 34.746303,
+    "elevation": 112.0
+  },
+  {
+    "city": "巩义市",
+    "longitude": 113.022354,
+    "latitude": 34.748207,
+    "elevation": 201.0
+  },
+  {
+    "city": "荥阳市",
+    "longitude": 113.383385,
+    "latitude": 34.7866,
+    "elevation": 146.0
+  },
+  {
+    "city": "新密市",
+    "longitude": 113.390932,
+    "latitude": 34.540216,
+    "elevation": 307.0
+  },
+  {
+    "city": "新郑市",
+    "longitude": 113.74024,
+    "latitude": 34.396479,
+    "elevation": 112.0
+  },
+  {
+    "city": "登封市",
+    "longitude": 113.05056,
+    "latitude": 34.454877,
+    "elevation": 400.0
+  },
+  {
+    "city": "开封市",
+    "longitude": 114.314278,
+    "latitude": 34.798083,
+    "elevation": 74.0
+  },
+  {
+    "city": "洛阳市",
+    "longitude": 112.453895,
+    "latitude": 34.619702,
+    "elevation": 144.0
+  },
+  {
+    "city": "平顶山市",
+    "longitude": 113.192595,
+    "latitude": 33.766554,
+    "elevation": 112.0
+  },
+  {
+    "city": "舞钢市",
+    "longitude": 113.516427,
+    "latitude": 33.314147,
+    "elevation": 145.0
+  },
+  {
+    "city": "汝州市",
+    "longitude": 112.844696,
+    "latitude": 34.16717,
+    "elevation": 214.0
+  },
+  {
+    "city": "安阳市",
+    "longitude": 114.39248,
+    "latitude": 36.098779,
+    "elevation": 69.0
+  },
+  {
+    "city": "林州市",
+    "longitude": 113.819275,
+    "latitude": 36.084127,
+    "elevation": 295.0
+  },
+  {
+    "city": "鹤壁市",
+    "longitude": 114.297305,
+    "latitude": 35.748329,
+    "elevation": 89.0
+  },
+  {
+    "city": "新乡市",
+    "longitude": 113.92679,
+    "latitude": 35.303589,
+    "elevation": 70.0
+  },
+  {
+    "city": "卫辉市",
+    "longitude": 114.064584,
+    "latitude": 35.398357,
+    "elevation": 69.0
+  },
+  {
+    "city": "辉县市",
+    "longitude": 113.80572,
+    "latitude": 35.462964,
+    "elevation": 98.0
+  },
+  {
+    "city": "长垣市",
+    "longitude": 114.66885,
+    "latitude": 35.201628,
+    "elevation": 63.0
+  },
+  {
+    "city": "焦作市",
+    "longitude": 113.241902,
+    "latitude": 35.215726,
+    "elevation": 101.0
+  },
+  {
+    "city": "沁阳市",
+    "longitude": 112.950873,
+    "latitude": 35.087569,
+    "elevation": 118.0
+  },
+  {
+    "city": "孟州市",
+    "longitude": 112.791372,
+    "latitude": 34.907229,
+    "elevation": 116.0
+  },
+  {
+    "city": "濮阳市",
+    "longitude": 115.029246,
+    "latitude": 35.762731,
+    "elevation": 54.0
+  },
+  {
+    "city": "许昌市",
+    "longitude": 113.852004,
+    "latitude": 34.03732,
+    "elevation": 70.0
+  },
+  {
+    "city": "禹州市",
+    "longitude": 113.488715,
+    "latitude": 34.142442,
+    "elevation": 116.0
+  },
+  {
+    "city": "长葛市",
+    "longitude": 113.813972,
+    "latitude": 34.195458,
+    "elevation": 86.0
+  },
+  {
+    "city": "漯河市",
+    "longitude": 114.0166,
+    "latitude": 33.58038,
+    "elevation": 64.0
+  },
+  {
+    "city": "三门峡市",
+    "longitude": 111.200482,
+    "latitude": 34.773196,
+    "elevation": 381.0
+  },
+  {
+    "city": "义马市",
+    "longitude": 111.874726,
+    "latitude": 34.747563,
+    "elevation": 515.0
+  },
+  {
+    "city": "灵宝市",
+    "longitude": 110.894225,
+    "latitude": 34.517734,
+    "elevation": 422.0
+  },
+  {
+    "city": "南阳市",
+    "longitude": 112.528549,
+    "latitude": 32.990218,
+    "elevation": 125.0
+  },
+  {
+    "city": "邓州市",
+    "longitude": 112.08745,
+    "latitude": 32.687732,
+    "elevation": 113.0
+  },
+  {
+    "city": "商丘市",
+    "longitude": 115.656358,
+    "latitude": 34.415165,
+    "elevation": 50.0
+  },
+  {
+    "city": "永城市",
+    "longitude": 116.449864,
+    "latitude": 33.929927,
+    "elevation": 35.0
+  },
+  {
+    "city": "信阳市",
+    "longitude": 114.091058,
+    "latitude": 32.148624,
+    "elevation": 113.0
+  },
+  {
+    "city": "周口市",
+    "longitude": 114.701222,
+    "latitude": 33.634652,
+    "elevation": 49.0
+  },
+  {
+    "city": "项城市",
+    "longitude": 114.875128,
+    "latitude": 33.465609,
+    "elevation": 43.0
+  },
+  {
+    "city": "驻马店市",
+    "longitude": 114.021988,
+    "latitude": 33.014038,
+    "elevation": 81.0
+  },
+  {
+    "city": "济源市",
+    "longitude": 112.602347,
+    "latitude": 35.069057,
+    "elevation": 146.0
+  },
+  {
+    "city": "武汉市",
+    "longitude": 114.304569,
+    "latitude": 30.593354,
+    "elevation": 25.0
+  },
+  {
+    "city": "黄石市",
+    "longitude": 115.038999,
+    "latitude": 30.201082,
+    "elevation": 27.0
+  },
+  {
+    "city": "大冶市",
+    "longitude": 114.98046,
+    "latitude": 30.096263,
+    "elevation": 21.0
+  },
+  {
+    "city": "十堰市",
+    "longitude": 110.798921,
+    "latitude": 32.629057,
+    "elevation": 312.0
+  },
+  {
+    "city": "丹江口市",
+    "longitude": 111.513318,
+    "latitude": 32.540287,
+    "elevation": 126.0
+  },
+  {
+    "city": "宜昌市",
+    "longitude": 111.286962,
+    "latitude": 30.69217,
+    "elevation": 66.0
+  },
+  {
+    "city": "宜都市",
+    "longitude": 111.450128,
+    "latitude": 30.378444,
+    "elevation": 71.0
+  },
+  {
+    "city": "当阳市",
+    "longitude": 111.78836,
+    "latitude": 30.820893,
+    "elevation": 70.0
+  },
+  {
+    "city": "枝江市",
+    "longitude": 111.760616,
+    "latitude": 30.425758,
+    "elevation": 43.0
+  },
+  {
+    "city": "襄阳市",
+    "longitude": 112.121743,
+    "latitude": 32.010161,
+    "elevation": 82.0
+  },
+  {
+    "city": "老河口市",
+    "longitude": 111.683861,
+    "latitude": 32.359068,
+    "elevation": 88.0
+  },
+  {
+    "city": "枣阳市",
+    "longitude": 112.772723,
+    "latitude": 32.128968,
+    "elevation": 121.0
+  },
+  {
+    "city": "宜城市",
+    "longitude": 112.256486,
+    "latitude": 31.720278,
+    "elevation": 58.0
+  },
+  {
+    "city": "鄂州市",
+    "longitude": 114.894909,
+    "latitude": 30.391461,
+    "elevation": 23.0
+  },
+  {
+    "city": "荆门市",
+    "longitude": 112.199009,
+    "latitude": 31.035445,
+    "elevation": 100.0
+  },
+  {
+    "city": "钟祥市",
+    "longitude": 112.588032,
+    "latitude": 31.167933,
+    "elevation": 51.0
+  },
+  {
+    "city": "京山市",
+    "longitude": 113.119561,
+    "latitude": 31.018414,
+    "elevation": 67.0
+  },
+  {
+    "city": "孝感市",
+    "longitude": 113.956962,
+    "latitude": 30.918311,
+    "elevation": 27.0
+  },
+  {
+    "city": "应城市",
+    "longitude": 113.571864,
+    "latitude": 30.928592,
+    "elevation": 30.0
+  },
+  {
+    "city": "安陆市",
+    "longitude": 113.688955,
+    "latitude": 31.25565,
+    "elevation": 51.0
+  },
+  {
+    "city": "汉川市",
+    "longitude": 113.838068,
+    "latitude": 30.673219,
+    "elevation": 26.0
+  },
+  {
+    "city": "荆州市",
+    "longitude": 112.24143,
+    "latitude": 30.336282,
+    "elevation": 31.0
+  },
+  {
+    "city": "石首市",
+    "longitude": 112.42538,
+    "latitude": 29.720944,
+    "elevation": 35.0
+  },
+  {
+    "city": "洪湖市",
+    "longitude": 113.475984,
+    "latitude": 29.827256,
+    "elevation": 24.0
+  },
+  {
+    "city": "松滋市",
+    "longitude": 111.756455,
+    "latitude": 30.174717,
+    "elevation": 67.0
+  },
+  {
+    "city": "监利市",
+    "longitude": 112.904634,
+    "latitude": 29.840229,
+    "elevation": 29.0
+  },
+  {
+    "city": "黄冈市",
+    "longitude": 114.872425,
+    "latitude": 30.453722,
+    "elevation": 35.0
+  },
+  {
+    "city": "麻城市",
+    "longitude": 115.008011,
+    "latitude": 31.172917,
+    "elevation": 68.0
+  },
+  {
+    "city": "武穴市",
+    "longitude": 115.595451,
+    "latitude": 29.869602,
+    "elevation": 17.0
+  },
+  {
+    "city": "咸宁市",
+    "longitude": 114.322601,
+    "latitude": 29.84135,
+    "elevation": 45.0
+  },
+  {
+    "city": "赤壁市",
+    "longitude": 113.900385,
+    "latitude": 29.725122,
+    "elevation": 56.0
+  },
+  {
+    "city": "随州市",
+    "longitude": 113.382324,
+    "latitude": 31.690275,
+    "elevation": 80.0
+  },
+  {
+    "city": "广水市",
+    "longitude": 113.825977,
+    "latitude": 31.617015,
+    "elevation": 85.0
+  },
+  {
+    "city": "恩施市",
+    "longitude": 109.479572,
+    "latitude": 30.295148,
+    "elevation": 440.0
+  },
+  {
+    "city": "利川市",
+    "longitude": 108.936456,
+    "latitude": 30.290974,
+    "elevation": 1089.0
+  },
+  {
+    "city": "仙桃市",
+    "longitude": 113.442973,
+    "latitude": 30.328407,
+    "elevation": 24.0
+  },
+  {
+    "city": "潜江市",
+    "longitude": 112.900279,
+    "latitude": 30.401954,
+    "elevation": 32.0
+  },
+  {
+    "city": "天门市",
+    "longitude": 113.166545,
+    "latitude": 30.663706,
+    "elevation": 28.0
+  },
+  {
+    "city": "长沙市",
+    "longitude": 112.938882,
+    "latitude": 28.228304,
+    "elevation": 50.0
+  },
+  {
+    "city": "浏阳市",
+    "longitude": 113.64328,
+    "latitude": 28.163866,
+    "elevation": 85.0
+  },
+  {
+    "city": "宁乡市",
+    "longitude": 112.551887,
+    "latitude": 28.277709,
+    "elevation": 71.0
+  },
+  {
+    "city": "株洲市",
+    "longitude": 113.132783,
+    "latitude": 27.828862,
+    "elevation": 43.0
+  },
+  {
+    "city": "醴陵市",
+    "longitude": 113.497119,
+    "latitude": 27.6457,
+    "elevation": 87.0
+  },
+  {
+    "city": "湘潭市",
+    "longitude": 112.945439,
+    "latitude": 27.83136,
+    "elevation": 69.0
+  },
+  {
+    "city": "湘乡市",
+    "longitude": 112.550268,
+    "latitude": 27.718655,
+    "elevation": 117.0
+  },
+  {
+    "city": "韶山市",
+    "longitude": 112.525364,
+    "latitude": 27.914796,
+    "elevation": 117.0
+  },
+  {
+    "city": "衡阳市",
+    "longitude": 112.572016,
+    "latitude": 26.894216,
+    "elevation": 75.0
+  },
+  {
+    "city": "耒阳市",
+    "longitude": 112.859806,
+    "latitude": 26.422149,
+    "elevation": 87.0
+  },
+  {
+    "city": "常宁市",
+    "longitude": 112.399894,
+    "latitude": 26.421717,
+    "elevation": 84.0
+  },
+  {
+    "city": "邵阳市",
+    "longitude": 111.467855,
+    "latitude": 27.239528,
+    "elevation": 227.0
+  },
+  {
+    "city": "武冈市",
+    "longitude": 110.632286,
+    "latitude": 26.727414,
+    "elevation": 324.0
+  },
+  {
+    "city": "邵东市",
+    "longitude": 111.744268,
+    "latitude": 27.259812,
+    "elevation": 258.0
+  },
+  {
+    "city": "岳阳市",
+    "longitude": 113.128922,
+    "latitude": 29.35648,
+    "elevation": 37.0
+  },
+  {
+    "city": "汨罗市",
+    "longitude": 113.067097,
+    "latitude": 28.806937,
+    "elevation": 38.0
+  },
+  {
+    "city": "临湘市",
+    "longitude": 113.450461,
+    "latitude": 29.476687,
+    "elevation": 54.0
+  },
+  {
+    "city": "常德市",
+    "longitude": 111.69905,
+    "latitude": 29.031446,
+    "elevation": 36.0
+  },
+  {
+    "city": "津市市",
+    "longitude": 111.877957,
+    "latitude": 29.606512,
+    "elevation": 45.0
+  },
+  {
+    "city": "张家界市",
+    "longitude": 110.478887,
+    "latitude": 29.117343,
+    "elevation": 173.0
+  },
+  {
+    "city": "益阳市",
+    "longitude": 112.355994,
+    "latitude": 28.554853,
+    "elevation": 68.0
+  },
+  {
+    "city": "沅江市",
+    "longitude": 112.354657,
+    "latitude": 28.845755,
+    "elevation": 34.0
+  },
+  {
+    "city": "郴州市",
+    "longitude": 113.015517,
+    "latitude": 25.770117,
+    "elevation": 216.0
+  },
+  {
+    "city": "资兴市",
+    "longitude": 113.235841,
+    "latitude": 25.977226,
+    "elevation": 160.0
+  },
+  {
+    "city": "永州市",
+    "longitude": 111.613482,
+    "latitude": 26.419861,
+    "elevation": 106.0
+  },
+  {
+    "city": "祁阳市",
+    "longitude": 111.840253,
+    "latitude": 26.580292,
+    "elevation": 101.0
+  },
+  {
+    "city": "怀化市",
+    "longitude": 110.001598,
+    "latitude": 27.569813,
+    "elevation": 237.0
+  },
+  {
+    "city": "洪江市",
+    "longitude": 109.836475,
+    "latitude": 27.209385,
+    "elevation": 238.0
+  },
+  {
+    "city": "娄底市",
+    "longitude": 111.994468,
+    "latitude": 27.699838,
+    "elevation": 120.0
+  },
+  {
+    "city": "冷水江市",
+    "longitude": 111.459199,
+    "latitude": 27.656017,
+    "elevation": 216.0
+  },
+  {
+    "city": "涟源市",
+    "longitude": 111.663837,
+    "latitude": 27.693813,
+    "elevation": 173.0
+  },
+  {
+    "city": "吉首市",
+    "longitude": 109.698348,
+    "latitude": 28.261948,
+    "elevation": 207.0
+  },
+  {
+    "city": "广州市",
+    "longitude": 113.264499,
+    "latitude": 23.130061,
+    "elevation": 18.0
+  },
+  {
+    "city": "韶关市",
+    "longitude": 113.597324,
+    "latitude": 24.810977,
+    "elevation": 67.0
+  },
+  {
+    "city": "乐昌市",
+    "longitude": 113.347669,
+    "latitude": 25.129892,
+    "elevation": 101.0
+  },
+  {
+    "city": "南雄市",
+    "longitude": 114.31184,
+    "latitude": 25.117653,
+    "elevation": 129.0
+  },
+  {
+    "city": "深圳市",
+    "longitude": 114.057939,
+    "latitude": 22.543527,
+    "elevation": 12.0
+  },
+  {
+    "city": "珠海市",
+    "longitude": 113.576892,
+    "latitude": 22.271644,
+    "elevation": 14.0
+  },
+  {
+    "city": "汕头市",
+    "longitude": 116.681956,
+    "latitude": 23.354152,
+    "elevation": 3.0
+  },
+  {
+    "city": "佛山市",
+    "longitude": 113.121586,
+    "latitude": 23.021351,
+    "elevation": 7.0
+  },
+  {
+    "city": "江门市",
+    "longitude": 113.081548,
+    "latitude": 22.578948,
+    "elevation": 9.0
+  },
+  {
+    "city": "台山市",
+    "longitude": 112.793812,
+    "latitude": 22.251947,
+    "elevation": 13.0
+  },
+  {
+    "city": "开平市",
+    "longitude": 112.698113,
+    "latitude": 22.377378,
+    "elevation": 4.0
+  },
+  {
+    "city": "鹤山市",
+    "longitude": 112.964203,
+    "latitude": 22.765912,
+    "elevation": 13.0
+  },
+  {
+    "city": "恩平市",
+    "longitude": 112.304904,
+    "latitude": 22.183743,
+    "elevation": 26.0
+  },
+  {
+    "city": "湛江市",
+    "longitude": 110.357538,
+    "latitude": 21.270108,
+    "elevation": 19.0
+  },
+  {
+    "city": "廉江市",
+    "longitude": 110.286109,
+    "latitude": 21.609988,
+    "elevation": 26.0
+  },
+  {
+    "city": "雷州市",
+    "longitude": 110.097011,
+    "latitude": 20.914548,
+    "elevation": 9.0
+  },
+  {
+    "city": "吴川市",
+    "longitude": 110.779361,
+    "latitude": 21.440763,
+    "elevation": 13.0
+  },
+  {
+    "city": "茂名市",
+    "longitude": 110.925533,
+    "latitude": 21.662728,
+    "elevation": 24.0
+  },
+  {
+    "city": "高州市",
+    "longitude": 110.853169,
+    "latitude": 21.918017,
+    "elevation": 45.0
+  },
+  {
+    "city": "化州市",
+    "longitude": 110.639581,
+    "latitude": 21.664483,
+    "elevation": 18.0
+  },
+  {
+    "city": "信宜市",
+    "longitude": 110.946866,
+    "latitude": 22.354887,
+    "elevation": 102.0
+  },
+  {
+    "city": "肇庆市",
+    "longitude": 112.465245,
+    "latitude": 23.047747,
+    "elevation": 10.0
+  },
+  {
+    "city": "四会市",
+    "longitude": 112.734309,
+    "latitude": 23.326991,
+    "elevation": 19.0
+  },
+  {
+    "city": "惠州市",
+    "longitude": 114.415587,
+    "latitude": 23.112368,
+    "elevation": 20.0
+  },
+  {
+    "city": "梅州市",
+    "longitude": 116.122046,
+    "latitude": 24.288832,
+    "elevation": 84.0
+  },
+  {
+    "city": "兴宁市",
+    "longitude": 115.731133,
+    "latitude": 24.137296,
+    "elevation": 117.0
+  },
+  {
+    "city": "汕尾市",
+    "longitude": 115.375557,
+    "latitude": 22.787204,
+    "elevation": 13.0
+  },
+  {
+    "city": "陆丰市",
+    "longitude": 115.652142,
+    "latitude": 22.91874,
+    "elevation": 4.0
+  },
+  {
+    "city": "河源市",
+    "longitude": 114.700215,
+    "latitude": 23.744276,
+    "elevation": 39.0
+  },
+  {
+    "city": "阳江市",
+    "longitude": 111.98343,
+    "latitude": 21.856853,
+    "elevation": 8.0
+  },
+  {
+    "city": "阳春市",
+    "longitude": 111.791587,
+    "latitude": 22.17041,
+    "elevation": 35.0
+  },
+  {
+    "city": "清远市",
+    "longitude": 113.056098,
+    "latitude": 23.682064,
+    "elevation": 13.0
+  },
+  {
+    "city": "英德市",
+    "longitude": 113.401827,
+    "latitude": 24.20716,
+    "elevation": 50.0
+  },
+  {
+    "city": "连州市",
+    "longitude": 112.377255,
+    "latitude": 24.780873,
+    "elevation": 119.0
+  },
+  {
+    "city": "东莞市",
+    "longitude": 113.751884,
+    "latitude": 23.021016,
+    "elevation": 16.0
+  },
+  {
+    "city": "中山市",
+    "longitude": 113.392517,
+    "latitude": 22.517024,
+    "elevation": 10.0
+  },
+  {
+    "city": "潮州市",
+    "longitude": 116.621901,
+    "latitude": 23.657662,
+    "elevation": 13.0
+  },
+  {
+    "city": "揭阳市",
+    "longitude": 116.372732,
+    "latitude": 23.550968,
+    "elevation": 7.0
+  },
+  {
+    "city": "普宁市",
+    "longitude": 116.165646,
+    "latitude": 23.297742,
+    "elevation": 20.0
+  },
+  {
+    "city": "云浮市",
+    "longitude": 112.044524,
+    "latitude": 22.915163,
+    "elevation": 129.0
+  },
+  {
+    "city": "罗定市",
+    "longitude": 111.569788,
+    "latitude": 22.768345,
+    "elevation": 50.0
+  },
+  {
+    "city": "南宁市",
+    "longitude": 108.366407,
+    "latitude": 22.8177,
+    "elevation": 81.0
+  },
+  {
+    "city": "横州市",
+    "longitude": 109.262448,
+    "latitude": 22.681257,
+    "elevation": 59.0
+  },
+  {
+    "city": "柳州市",
+    "longitude": 109.428071,
+    "latitude": 24.326442,
+    "elevation": 93.0
+  },
+  {
+    "city": "桂林市",
+    "longitude": 110.179752,
+    "latitude": 25.235615,
+    "elevation": 155.0
+  },
+  {
+    "city": "荔浦市",
+    "longitude": 110.395232,
+    "latitude": 24.48843,
+    "elevation": 165.0
+  },
+  {
+    "city": "梧州市",
+    "longitude": 111.279022,
+    "latitude": 23.476733,
+    "elevation": 37.0
+  },
+  {
+    "city": "岑溪市",
+    "longitude": 110.994955,
+    "latitude": 22.918327,
+    "elevation": 112.0
+  },
+  {
+    "city": "北海市",
+    "longitude": 109.120248,
+    "latitude": 21.481305,
+    "elevation": 16.0
+  },
+  {
+    "city": "防城港市",
+    "longitude": 108.35467,
+    "latitude": 21.686732,
+    "elevation": 4.0
+  },
+  {
+    "city": "东兴市",
+    "longitude": 107.971828,
+    "latitude": 21.547821,
+    "elevation": 12.0
+  },
+  {
+    "city": "钦州市",
+    "longitude": 108.654355,
+    "latitude": 21.980894,
+    "elevation": 12.0
+  },
+  {
+    "city": "贵港市",
+    "longitude": 109.598903,
+    "latitude": 23.11182,
+    "elevation": 48.0
+  },
+  {
+    "city": "桂平市",
+    "longitude": 110.079315,
+    "latitude": 23.394208,
+    "elevation": 41.0
+  },
+  {
+    "city": "玉林市",
+    "longitude": 110.18097,
+    "latitude": 22.654001,
+    "elevation": 83.0
+  },
+  {
+    "city": "北流市",
+    "longitude": 110.353765,
+    "latitude": 22.708415,
+    "elevation": 102.0
+  },
+  {
+    "city": "百色市",
+    "longitude": 106.61869,
+    "latitude": 23.90307,
+    "elevation": 146.0
+  },
+  {
+    "city": "靖西市",
+    "longitude": 106.417666,
+    "latitude": 23.134375,
+    "elevation": 746.0
+  },
+  {
+    "city": "平果市",
+    "longitude": 107.589768,
+    "latitude": 23.329815,
+    "elevation": 121.0
+  },
+  {
+    "city": "贺州市",
+    "longitude": 111.567216,
+    "latitude": 24.404182,
+    "elevation": 108.0
+  },
+  {
+    "city": "河池市",
+    "longitude": 108.085244,
+    "latitude": 24.692906,
+    "elevation": 247.0
+  },
+  {
+    "city": "来宾市",
+    "longitude": 109.221243,
+    "latitude": 23.750105,
+    "elevation": 84.0
+  },
+  {
+    "city": "合山市",
+    "longitude": 108.885829,
+    "latitude": 23.807032,
+    "elevation": 125.0
+  },
+  {
+    "city": "崇左市",
+    "longitude": 107.364973,
+    "latitude": 22.377139,
+    "elevation": 131.0
+  },
+  {
+    "city": "凭祥市",
+    "longitude": 106.766715,
+    "latitude": 22.094421,
+    "elevation": 349.0
+  },
+  {
+    "city": "海口市",
+    "longitude": 110.198418,
+    "latitude": 20.045805,
+    "elevation": 10.0
+  },
+  {
+    "city": "三亚市",
+    "longitude": 109.511709,
+    "latitude": 18.252865,
+    "elevation": 13.0
+  },
+  {
+    "city": "三沙市",
+    "longitude": 112.338649,
+    "latitude": 16.831004,
+    "elevation": -8.0
+  },
+  {
+    "city": "儋州市",
+    "longitude": 109.580812,
+    "latitude": 19.520948,
+    "elevation": 149.0
+  },
+  {
+    "city": "五指山市",
+    "longitude": 109.516784,
+    "latitude": 18.774827,
+    "elevation": 348.0
+  },
+  {
+    "city": "琼海市",
+    "longitude": 110.474524,
+    "latitude": 19.259112,
+    "elevation": 18.0
+  },
+  {
+    "city": "文昌市",
+    "longitude": 110.797473,
+    "latitude": 19.544234,
+    "elevation": 14.0
+  },
+  {
+    "city": "万宁市",
+    "longitude": 110.392605,
+    "latitude": 18.793697,
+    "elevation": 8.0
+  },
+  {
+    "city": "东方市",
+    "longitude": 108.651829,
+    "latitude": 19.095187,
+    "elevation": 9.0
+  },
+  {
+    "city": "成都市",
+    "longitude": 104.066301,
+    "latitude": 30.572961,
+    "elevation": 482.0
+  },
+  {
+    "city": "都江堰市",
+    "longitude": 103.647193,
+    "latitude": 30.988763,
+    "elevation": 705.0
+  },
+  {
+    "city": "彭州市",
+    "longitude": 103.957706,
+    "latitude": 30.990463,
+    "elevation": 592.0
+  },
+  {
+    "city": "邛崃市",
+    "longitude": 103.464176,
+    "latitude": 30.41029,
+    "elevation": 504.0
+  },
+  {
+    "city": "崇州市",
+    "longitude": 103.673025,
+    "latitude": 30.630183,
+    "elevation": 533.0
+  },
+  {
+    "city": "简阳市",
+    "longitude": 104.547644,
+    "latitude": 30.410937,
+    "elevation": 413.0
+  },
+  {
+    "city": "自贡市",
+    "longitude": 104.779307,
+    "latitude": 29.33924,
+    "elevation": 304.0
+  },
+  {
+    "city": "攀枝花市",
+    "longitude": 101.71846,
+    "latitude": 26.582417,
+    "elevation": 1122.0
+  },
+  {
+    "city": "泸州市",
+    "longitude": 105.441866,
+    "latitude": 28.87098,
+    "elevation": 261.0
+  },
+  {
+    "city": "德阳市",
+    "longitude": 104.397795,
+    "latitude": 31.127449,
+    "elevation": 491.0
+  },
+  {
+    "city": "广汉市",
+    "longitude": 104.282204,
+    "latitude": 30.977264,
+    "elevation": 474.0
+  },
+  {
+    "city": "什邡市",
+    "longitude": 104.167345,
+    "latitude": 31.12655,
+    "elevation": 524.0
+  },
+  {
+    "city": "绵竹市",
+    "longitude": 104.220679,
+    "latitude": 31.339251,
+    "elevation": 586.0
+  },
+  {
+    "city": "绵阳市",
+    "longitude": 104.679127,
+    "latitude": 31.467673,
+    "elevation": 476.0
+  },
+  {
+    "city": "江油市",
+    "longitude": 104.74564,
+    "latitude": 31.778572,
+    "elevation": 532.0
+  },
+  {
+    "city": "广元市",
+    "longitude": 105.844004,
+    "latitude": 32.435774,
+    "elevation": 491.0
+  },
+  {
+    "city": "遂宁市",
+    "longitude": 105.592602,
+    "latitude": 30.53268,
+    "elevation": 283.0
+  },
+  {
+    "city": "射洪市",
+    "longitude": 105.388366,
+    "latitude": 30.871079,
+    "elevation": 342.0
+  },
+  {
+    "city": "内江市",
+    "longitude": 105.057992,
+    "latitude": 29.58021,
+    "elevation": 322.0
+  },
+  {
+    "city": "隆昌市",
+    "longitude": 105.287507,
+    "latitude": 29.339408,
+    "elevation": 364.0
+  },
+  {
+    "city": "乐山市",
+    "longitude": 103.766085,
+    "latitude": 29.552275,
+    "elevation": 371.0
+  },
+  {
+    "city": "峨眉山市",
+    "longitude": 103.484557,
+    "latitude": 29.601189,
+    "elevation": 437.0
+  },
+  {
+    "city": "南充市",
+    "longitude": 106.110565,
+    "latitude": 30.837235,
+    "elevation": 315.0
+  },
+  {
+    "city": "阆中市",
+    "longitude": 106.005046,
+    "latitude": 31.558356,
+    "elevation": 393.0
+  },
+  {
+    "city": "眉山市",
+    "longitude": 103.848417,
+    "latitude": 30.077113,
+    "elevation": 415.0
+  },
+  {
+    "city": "宜宾市",
+    "longitude": 104.642826,
+    "latitude": 28.752354,
+    "elevation": 319.0
+  },
+  {
+    "city": "广安市",
+    "longitude": 106.632647,
+    "latitude": 30.456354,
+    "elevation": 308.0
+  },
+  {
+    "city": "华蓥市",
+    "longitude": 106.783151,
+    "latitude": 30.390439,
+    "elevation": 280.0
+  },
+  {
+    "city": "达州市",
+    "longitude": 107.46778,
+    "latitude": 31.209278,
+    "elevation": 309.0
+  },
+  {
+    "city": "万源市",
+    "longitude": 108.034393,
+    "latitude": 32.081698,
+    "elevation": 704.0
+  },
+  {
+    "city": "雅安市",
+    "longitude": 103.041538,
+    "latitude": 30.009998,
+    "elevation": 619.0
+  },
+  {
+    "city": "巴中市",
+    "longitude": 106.747548,
+    "latitude": 31.867853,
+    "elevation": 432.0
+  },
+  {
+    "city": "资阳市",
+    "longitude": 104.627265,
+    "latitude": 30.129236,
+    "elevation": 373.0
+  },
+  {
+    "city": "马尔康市",
+    "longitude": 102.206386,
+    "latitude": 31.905799,
+    "elevation": 2958.0
+  },
+  {
+    "city": "康定市",
+    "longitude": 101.95687,
+    "latitude": 29.998544,
+    "elevation": 2990.0
+  },
+  {
+    "city": "西昌市",
+    "longitude": 102.264166,
+    "latitude": 27.89441,
+    "elevation": 1551.0
+  },
+  {
+    "city": "会理市",
+    "longitude": 102.244774,
+    "latitude": 26.655047,
+    "elevation": 1804.0
+  },
+  {
+    "city": "贵阳市",
+    "longitude": 106.628201,
+    "latitude": 26.646694,
+    "elevation": 1293.0
+  },
+  {
+    "city": "清镇市",
+    "longitude": 106.468686,
+    "latitude": 26.570435,
+    "elevation": 1229.0
+  },
+  {
+    "city": "六盘水市",
+    "longitude": 104.830357,
+    "latitude": 26.592538,
+    "elevation": 1844.0
+  },
+  {
+    "city": "盘州市",
+    "longitude": 104.471554,
+    "latitude": 25.709878,
+    "elevation": 1766.0
+  },
+  {
+    "city": "遵义市",
+    "longitude": 107.031922,
+    "latitude": 27.721931,
+    "elevation": 876.0
+  },
+  {
+    "city": "赤水市",
+    "longitude": 105.697501,
+    "latitude": 28.590474,
+    "elevation": 275.0
+  },
+  {
+    "city": "仁怀市",
+    "longitude": 106.401322,
+    "latitude": 27.791883,
+    "elevation": 851.0
+  },
+  {
+    "city": "安顺市",
+    "longitude": 105.9476,
+    "latitude": 26.253103,
+    "elevation": 1383.0
+  },
+  {
+    "city": "毕节市",
+    "longitude": 105.291544,
+    "latitude": 27.283615,
+    "elevation": 1529.0
+  },
+  {
+    "city": "黔西市",
+    "longitude": 106.032277,
+    "latitude": 27.008681,
+    "elevation": 1229.0
+  },
+  {
+    "city": "铜仁市",
+    "longitude": 109.189528,
+    "latitude": 27.731555,
+    "elevation": 296.0
+  },
+  {
+    "city": "兴义市",
+    "longitude": 104.895503,
+    "latitude": 25.09196,
+    "elevation": 1241.0
+  },
+  {
+    "city": "兴仁市",
+    "longitude": 105.186132,
+    "latitude": 25.43509,
+    "elevation": 1356.0
+  },
+  {
+    "city": "凯里市",
+    "longitude": 107.981409,
+    "latitude": 26.5662,
+    "elevation": 769.0
+  },
+  {
+    "city": "都匀市",
+    "longitude": 107.518628,
+    "latitude": 26.259456,
+    "elevation": 810.0
+  },
+  {
+    "city": "福泉市",
+    "longitude": 107.520371,
+    "latitude": 26.686773,
+    "elevation": 869.0
+  },
+  {
+    "city": "昆明市",
+    "longitude": 102.833669,
+    "latitude": 24.88149,
+    "elevation": 1928.0
+  },
+  {
+    "city": "安宁市",
+    "longitude": 102.47865,
+    "latitude": 24.919831,
+    "elevation": 1863.0
+  },
+  {
+    "city": "曲靖市",
+    "longitude": 103.796288,
+    "latitude": 25.490866,
+    "elevation": 1877.0
+  },
+  {
+    "city": "宣威市",
+    "longitude": 104.104255,
+    "latitude": 26.218956,
+    "elevation": 1958.0
+  },
+  {
+    "city": "玉溪市",
+    "longitude": 102.526673,
+    "latitude": 24.346786,
+    "elevation": 1629.0
+  },
+  {
+    "city": "澄江市",
+    "longitude": 102.904181,
+    "latitude": 24.675536,
+    "elevation": 1763.0
+  },
+  {
+    "city": "保山市",
+    "longitude": 99.161489,
+    "latitude": 25.112018,
+    "elevation": 1692.0
+  },
+  {
+    "city": "腾冲市",
+    "longitude": 98.490276,
+    "latitude": 25.020283,
+    "elevation": 1689.0
+  },
+  {
+    "city": "昭通市",
+    "longitude": 103.717078,
+    "latitude": 27.338185,
+    "elevation": 1919.0
+  },
+  {
+    "city": "水富市",
+    "longitude": 104.415964,
+    "latitude": 28.629951,
+    "elevation": 332.0
+  },
+  {
+    "city": "丽江市",
+    "longitude": 100.225936,
+    "latitude": 26.855165,
+    "elevation": 2385.0
+  },
+  {
+    "city": "普洱市",
+    "longitude": 100.966011,
+    "latitude": 22.825229,
+    "elevation": 1327.0
+  },
+  {
+    "city": "临沧市",
+    "longitude": 100.088837,
+    "latitude": 23.884175,
+    "elevation": 1480.0
+  },
+  {
+    "city": "楚雄市",
+    "longitude": 101.528304,
+    "latitude": 25.045678,
+    "elevation": 1804.0
+  },
+  {
+    "city": "禄丰市",
+    "longitude": 102.079082,
+    "latitude": 25.151061,
+    "elevation": 1587.0
+  },
+  {
+    "city": "个旧市",
+    "longitude": 103.152663,
+    "latitude": 23.389935,
+    "elevation": 1789.0
+  },
+  {
+    "city": "开远市",
+    "longitude": 103.266908,
+    "latitude": 23.714518,
+    "elevation": 1079.0
+  },
+  {
+    "city": "蒙自市",
+    "longitude": 103.364936,
+    "latitude": 23.396111,
+    "elevation": 1297.0
+  },
+  {
+    "city": "弥勒市",
+    "longitude": 103.414817,
+    "latitude": 24.411774,
+    "elevation": 1433.0
+  },
+  {
+    "city": "文山市",
+    "longitude": 104.21567,
+    "latitude": 23.400983,
+    "elevation": 1272.0
+  },
+  {
+    "city": "景洪市",
+    "longitude": 100.799595,
+    "latitude": 22.011792,
+    "elevation": 550.0
+  },
+  {
+    "city": "大理市",
+    "longitude": 100.301614,
+    "latitude": 25.678466,
+    "elevation": 2047.0
+  },
+  {
+    "city": "瑞丽市",
+    "longitude": 97.855423,
+    "latitude": 24.018377,
+    "elevation": 781.0
+  },
+  {
+    "city": "芒市",
+    "longitude": 98.58809,
+    "latitude": 24.433766,
+    "elevation": 938.0
+  },
+  {
+    "city": "泸水市",
+    "longitude": 98.857723,
+    "latitude": 25.822579,
+    "elevation": 1034.0
+  },
+  {
+    "city": "香格里拉市",
+    "longitude": 99.743582,
+    "latitude": 27.842185,
+    "elevation": 3316.0
+  },
+  {
+    "city": "拉萨市",
+    "longitude": 91.171924,
+    "latitude": 29.653491,
+    "elevation": 3667.0
+  },
+  {
+    "city": "日喀则市",
+    "longitude": 88.880423,
+    "latitude": 29.266838,
+    "elevation": 3856.0
+  },
+  {
+    "city": "昌都市",
+    "longitude": 97.170425,
+    "latitude": 31.142879,
+    "elevation": 3413.0
+  },
+  {
+    "city": "林芝市",
+    "longitude": 94.361436,
+    "latitude": 29.64875,
+    "elevation": 3028.0
+  },
+  {
+    "city": "米林市",
+    "longitude": 94.213059,
+    "latitude": 29.215971,
+    "elevation": 3039.0
+  },
+  {
+    "city": "山南市",
+    "longitude": 91.771426,
+    "latitude": 29.237722,
+    "elevation": 3598.0
+  },
+  {
+    "city": "错那市",
+    "longitude": 91.957155,
+    "latitude": 27.991121,
+    "elevation": 4437.0
+  },
+  {
+    "city": "那曲市",
+    "longitude": 92.05151,
+    "latitude": 31.477905,
+    "elevation": 4511.0
+  },
+  {
+    "city": "西安市",
+    "longitude": 108.939645,
+    "latitude": 34.343207,
+    "elevation": 381.0
+  },
+  {
+    "city": "铜川市",
+    "longitude": 108.945116,
+    "latitude": 34.897133,
+    "elevation": 712.0
+  },
+  {
+    "city": "宝鸡市",
+    "longitude": 107.237682,
+    "latitude": 34.362862,
+    "elevation": 593.0
+  },
+  {
+    "city": "咸阳市",
+    "longitude": 108.708837,
+    "latitude": 34.329896,
+    "elevation": 385.0
+  },
+  {
+    "city": "兴平市",
+    "longitude": 108.490497,
+    "latitude": 34.299199,
+    "elevation": 418.0
+  },
+  {
+    "city": "彬州市",
+    "longitude": 108.081892,
+    "latitude": 35.035702,
+    "elevation": 853.0
+  },
+  {
+    "city": "渭南市",
+    "longitude": 109.470962,
+    "latitude": 34.520632,
+    "elevation": 347.0
+  },
+  {
+    "city": "韩城市",
+    "longitude": 110.44295,
+    "latitude": 35.477145,
+    "elevation": 441.0
+  },
+  {
+    "city": "华阴市",
+    "longitude": 110.092286,
+    "latitude": 34.566552,
+    "elevation": 348.0
+  },
+  {
+    "city": "延安市",
+    "longitude": 109.49468,
+    "latitude": 36.650109,
+    "elevation": 1118.0
+  },
+  {
+    "city": "子长市",
+    "longitude": 109.675284,
+    "latitude": 37.142462,
+    "elevation": 1108.0
+  },
+  {
+    "city": "汉中市",
+    "longitude": 107.02319,
+    "latitude": 33.066373,
+    "elevation": 510.0
+  },
+  {
+    "city": "榆林市",
+    "longitude": 109.734104,
+    "latitude": 38.28576,
+    "elevation": 1072.0
+  },
+  {
+    "city": "神木市",
+    "longitude": 110.466867,
+    "latitude": 38.899742,
+    "elevation": 955.0
+  },
+  {
+    "city": "安康市",
+    "longitude": 109.029017,
+    "latitude": 32.685435,
+    "elevation": 282.0
+  },
+  {
+    "city": "旬阳市",
+    "longitude": 109.361783,
+    "latitude": 32.832213,
+    "elevation": 303.0
+  },
+  {
+    "city": "商洛市",
+    "longitude": 109.918646,
+    "latitude": 33.873358,
+    "elevation": 729.0
+  },
+  {
+    "city": "兰州市",
+    "longitude": 103.834228,
+    "latitude": 36.060798,
+    "elevation": 1525.0
+  },
+  {
+    "city": "嘉峪关市",
+    "longitude": 98.2882,
+    "latitude": 39.77325,
+    "elevation": 1659.0
+  },
+  {
+    "city": "金昌市",
+    "longitude": 102.187972,
+    "latitude": 38.521468,
+    "elevation": 1525.0
+  },
+  {
+    "city": "白银市",
+    "longitude": 104.138872,
+    "latitude": 36.545123,
+    "elevation": 1727.0
+  },
+  {
+    "city": "天水市",
+    "longitude": 105.724828,
+    "latitude": 34.581514,
+    "elevation": 1193.0
+  },
+  {
+    "city": "武威市",
+    "longitude": 102.637821,
+    "latitude": 37.92898,
+    "elevation": 1534.0
+  },
+  {
+    "city": "张掖市",
+    "longitude": 100.449858,
+    "latitude": 38.924766,
+    "elevation": 1484.0
+  },
+  {
+    "city": "平凉市",
+    "longitude": 106.664913,
+    "latitude": 35.542417,
+    "elevation": 1394.0
+  },
+  {
+    "city": "华亭市",
+    "longitude": 106.628899,
+    "latitude": 35.207695,
+    "elevation": 1511.0
+  },
+  {
+    "city": "酒泉市",
+    "longitude": 98.49432,
+    "latitude": 39.733416,
+    "elevation": 1481.0
+  },
+  {
+    "city": "玉门市",
+    "longitude": 97.045617,
+    "latitude": 40.292344,
+    "elevation": 1501.0
+  },
+  {
+    "city": "敦煌市",
+    "longitude": 94.66201,
+    "latitude": 40.142141,
+    "elevation": 1142.0
+  },
+  {
+    "city": "庆阳市",
+    "longitude": 107.643433,
+    "latitude": 35.709459,
+    "elevation": 1402.0
+  },
+  {
+    "city": "定西市",
+    "longitude": 104.592342,
+    "latitude": 35.607947,
+    "elevation": 1921.0
+  },
+  {
+    "city": "陇南市",
+    "longitude": 104.960296,
+    "latitude": 33.370174,
+    "elevation": 1058.0
+  },
+  {
+    "city": "临夏市",
+    "longitude": 103.210386,
+    "latitude": 35.601792,
+    "elevation": 1898.0
+  },
+  {
+    "city": "合作市",
+    "longitude": 102.910305,
+    "latitude": 35.000228,
+    "elevation": 2907.0
+  },
+  {
+    "city": "西宁市",
+    "longitude": 101.777795,
+    "latitude": 36.616621,
+    "elevation": 2265.0
+  },
+  {
+    "city": "海东市",
+    "longitude": 102.41064,
+    "latitude": 36.473448,
+    "elevation": 2004.0
+  },
+  {
+    "city": "同仁市",
+    "longitude": 102.018663,
+    "latitude": 35.515769,
+    "elevation": 2530.0
+  },
+  {
+    "city": "玉树市",
+    "longitude": 97.006292,
+    "latitude": 33.006308,
+    "elevation": 3800.0
+  },
+  {
+    "city": "格尔木市",
+    "longitude": 94.928293,
+    "latitude": 36.407272,
+    "elevation": 2811.0
+  },
+  {
+    "city": "德令哈市",
+    "longitude": 97.361528,
+    "latitude": 37.369865,
+    "elevation": 2991.0
+  },
+  {
+    "city": "茫崖市",
+    "longitude": 90.856372,
+    "latitude": 38.247537,
+    "elevation": 2950.0
+  },
+  {
+    "city": "银川市",
+    "longitude": 106.230977,
+    "latitude": 38.487783,
+    "elevation": 1110.0
+  },
+  {
+    "city": "灵武市",
+    "longitude": 106.339978,
+    "latitude": 38.102456,
+    "elevation": 1126.0
+  },
+  {
+    "city": "石嘴山市",
+    "longitude": 106.382792,
+    "latitude": 38.984632,
+    "elevation": 1101.0
+  },
+  {
+    "city": "吴忠市",
+    "longitude": 106.198613,
+    "latitude": 37.997755,
+    "elevation": 1126.0
+  },
+  {
+    "city": "青铜峡市",
+    "longitude": 106.07906,
+    "latitude": 38.021579,
+    "elevation": 1128.0
+  },
+  {
+    "city": "固原市",
+    "longitude": 106.24267,
+    "latitude": 36.01628,
+    "elevation": 1790.0
+  },
+  {
+    "city": "中卫市",
+    "longitude": 105.19677,
+    "latitude": 37.500185,
+    "elevation": 1226.0
+  },
+  {
+    "city": "乌鲁木齐市",
+    "longitude": 87.616824,
+    "latitude": 43.825377,
+    "elevation": 837.0
+  },
+  {
+    "city": "克拉玛依市",
+    "longitude": 84.889239,
+    "latitude": 45.577712,
+    "elevation": 350.0
+  },
+  {
+    "city": "吐鲁番市",
+    "longitude": 89.190374,
+    "latitude": 42.950736,
+    "elevation": 38.0
+  },
+  {
+    "city": "哈密市",
+    "longitude": 93.515053,
+    "latitude": 42.819346,
+    "elevation": 756.0
+  },
+  {
+    "city": "昌吉市",
+    "longitude": 87.308995,
+    "latitude": 44.011044,
+    "elevation": 577.0
+  },
+  {
+    "city": "阜康市",
+    "longitude": 87.953826,
+    "latitude": 44.164525,
+    "elevation": 542.0
+  },
+  {
+    "city": "博乐市",
+    "longitude": 82.051433,
+    "latitude": 44.853882,
+    "elevation": 533.0
+  },
+  {
+    "city": "阿拉山口市",
+    "longitude": 82.554609,
+    "latitude": 45.173274,
+    "elevation": 347.0
+  },
+  {
+    "city": "库尔勒市",
+    "longitude": 86.174633,
+    "latitude": 41.725891,
+    "elevation": 938.0
+  },
+  {
+    "city": "阿克苏市",
+    "longitude": 80.263387,
+    "latitude": 41.16755,
+    "elevation": 1107.0
+  },
+  {
+    "city": "库车市",
+    "longitude": 82.998544,
+    "latitude": 41.719073,
+    "elevation": 1070.0
+  },
+  {
+    "city": "阿图什市",
+    "longitude": 76.167538,
+    "latitude": 39.716586,
+    "elevation": 1316.0
+  },
+  {
+    "city": "喀什市",
+    "longitude": 75.993936,
+    "latitude": 39.46823,
+    "elevation": 1290.0
+  },
+  {
+    "city": "和田市",
+    "longitude": 79.912881,
+    "latitude": 37.112246,
+    "elevation": 1379.0
+  },
+  {
+    "city": "伊宁市",
+    "longitude": 81.277715,
+    "latitude": 43.908021,
+    "elevation": 619.0
+  },
+  {
+    "city": "奎屯市",
+    "longitude": 84.903216,
+    "latitude": 44.426452,
+    "elevation": 480.0
+  },
+  {
+    "city": "霍尔果斯市",
+    "longitude": 80.414614,
+    "latitude": 44.218381,
+    "elevation": 810.0
+  },
+  {
+    "city": "塔城市",
+    "longitude": 82.986923,
+    "latitude": 46.751669,
+    "elevation": 556.0
+  },
+  {
+    "city": "乌苏市",
+    "longitude": 84.713762,
+    "latitude": 44.418693,
+    "elevation": 513.0
+  },
+  {
+    "city": "沙湾市",
+    "longitude": 85.619483,
+    "latitude": 44.326267,
+    "elevation": 527.0
+  },
+  {
+    "city": "阿勒泰市",
+    "longitude": 88.131842,
+    "latitude": 47.827308,
+    "elevation": 865.0
+  },
+  {
+    "city": "石河子市",
+    "longitude": 86.080397,
+    "latitude": 44.305368,
+    "elevation": 483.0
+  },
+  {
+    "city": "阿拉尔市",
+    "longitude": 81.280532,
+    "latitude": 40.547205,
+    "elevation": 1012.0
+  },
+  {
+    "city": "图木舒克市",
+    "longitude": 79.074965,
+    "latitude": 39.867776,
+    "elevation": 1097.0
+  },
+  {
+    "city": "五家渠市",
+    "longitude": 87.542852,
+    "latitude": 44.166489,
+    "elevation": 472.0
+  },
+  {
+    "city": "北屯市",
+    "longitude": 87.834419,
+    "latitude": 47.326733,
+    "elevation": 527.0
+  },
+  {
+    "city": "铁门关市",
+    "longitude": 85.670291,
+    "latitude": 41.862997,
+    "elevation": 925.0
+  },
+  {
+    "city": "双河市",
+    "longitude": 82.353656,
+    "latitude": 44.840524,
+    "elevation": 334.0
+  },
+  {
+    "city": "可克达拉市",
+    "longitude": 80.994153,
+    "latitude": 43.940381,
+    "elevation": 576.0
+  },
+  {
+    "city": "昆玉市",
+    "longitude": 79.270193,
+    "latitude": 37.215372,
+    "elevation": 1402.0
+  },
+  {
+    "city": "胡杨河市",
+    "longitude": 84.827592,
+    "latitude": 44.692894,
+    "elevation": 338.0
+  },
+  {
+    "city": "新星市",
+    "longitude": 93.748544,
+    "latitude": 42.796979,
+    "elevation": 820.0
+  },
+  {
+    "city": "白杨市",
+    "longitude": 103.542774,
+    "latitude": 35.407214,
+    "elevation": 2243.0
+  },
+  {
+    "city": "北京市",
+    "longitude": 116.407387,
+    "latitude": 39.904179,
+    "elevation": 51.0
+  },
+  {
+    "city": "天津市",
+    "longitude": 117.201509,
+    "latitude": 39.085318,
+    "elevation": 6.0
+  },
+  {
+    "city": "上海市",
+    "longitude": 121.473667,
+    "latitude": 31.230525,
+    "elevation": 13.0
+  },
+  {
+    "city": "重庆市",
+    "longitude": 106.550483,
+    "latitude": 29.563707,
+    "elevation": 218.0
+  }
+]

@@ -10,4 +10,8 @@
 
     <color name="color_333333">#333333</color>
     <color name="color_0E66FF">#0E66FF</color>
+    <color name="color_666666">#666666</color>
+    <color name="color_999999">#999999</color>
+    <color name="color_288DFF">#288DFF</color>
+    <color name="color_FF8C2A">#FF8C2A</color>
 </resources>

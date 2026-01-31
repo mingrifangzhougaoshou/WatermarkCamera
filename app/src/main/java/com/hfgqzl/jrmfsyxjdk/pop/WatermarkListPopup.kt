@@ -1,0 +1,336 @@
+package com.hfgqzl.jrmfsyxjdk.pop
+
+import android.content.Context
+import android.graphics.Color
+import android.view.Gravity
+import android.view.View
+import android.view.ViewGroup
+import android.widget.FrameLayout
+import android.widget.ImageView
+import android.widget.LinearLayout
+import android.widget.TextView
+import androidx.core.content.ContextCompat
+import androidx.core.view.ViewCompat
+import androidx.core.view.WindowInsetsCompat
+import androidx.recyclerview.widget.GridLayoutManager
+import androidx.recyclerview.widget.RecyclerView
+import com.dream.baselib.utils.LogUtil
+import com.hfgqzl.jrmfsyxjdk.R
+import com.hfgqzl.jrmfsyxjdk.adapter.WatermarkListAdapter
+import com.hfgqzl.jrmfsyxjdk.entry.StatusItem
+import com.hfgqzl.jrmfsyxjdk.utils.DataUtils
+import com.hfgqzl.jrmfsyxjdk.utils.GridSpacingItemDecoration
+import com.lxj.xpopup.core.BottomPopupView
+
+
+class WatermarkListPopup(
+    context: Context,
+    curMarkMode: Int,
+    isShowWaterMark: Boolean,
+    private val previewTime: String,
+    private val previewDate: String,
+    private val previewLocation: String,
+    private val previewExtra: String
+) : BottomPopupView(context) {
+
+    companion object {
+        private const val TAG = "WatermarkListPopup"
+        private const val CATEGORY_COMMON = 0
+        private const val CATEGORY_CHECKIN = 1
+        private const val CATEGORY_PROJECT = 2
+        private const val CATEGORY_PROPERTY = 3
+    }
+
+    private var mCurMarkMode = curMarkMode
+
+    private var mIsShowWatermark = isShowWaterMark
+    private var mOnItemClickListener: ((mode: Int) -> Unit)? = null
+    private var mOnEditClickListener: (() -> Unit)? = null
+    private var mOnWatermarkStatusChangeListener: ((isShow: Boolean) -> Unit)? = null
+
+    private lateinit var tvTabAll: TextView
+    private lateinit var tvTabRecent: TextView
+    private lateinit var tvCategoryCommon: TextView
+    private lateinit var tvCategoryCheckin: TextView
+    private lateinit var tvCategoryProject: TextView
+    private lateinit var tvCategoryProperty: TextView
+    private lateinit var recyclerView: RecyclerView
+    private lateinit var flPreviewWatermark: FrameLayout
+    private var llPreviewWatermark: LinearLayout? = null
+    private var tvPreviewTime: TextView? = null
+    private var tvPreviewDate: TextView? = null
+    private var tvPreviewLocation: TextView? = null
+    private var tvPreviewExtra: TextView? = null
+    private val watermarkAdapter = WatermarkListAdapter()
+    private var currentCategory: Int = -1
+    private var selectedItemId: Int = -1
+
+    override fun getImplLayoutId(): Int {
+        return R.layout.popup_watermark_list
+    }
+
+    override fun onCreate() {
+        super.onCreate()
+        findViewById<ImageView>(R.id.iv_close).setOnClickListener {
+            mIsShowWatermark = !mIsShowWatermark
+            LogUtil.d(TAG, "click iv_close isShow=$mIsShowWatermark")
+            mOnWatermarkStatusChangeListener?.invoke(mIsShowWatermark)
+            dismiss()
+        }
+        findViewById<ImageView>(R.id.iv_down_arrow).setOnClickListener {
+            LogUtil.d(TAG, "click iv_down_arrow dismiss popup")
+            dismiss()
+        }
+
+        tvTabAll = findViewById(R.id.tvTabAll)
+        tvTabRecent = findViewById(R.id.tvTabRecent)
+        tvCategoryCommon = findViewById(R.id.tvCategoryCommon)
+        tvCategoryCheckin = findViewById(R.id.tvCategoryCheckin)
+        tvCategoryProject = findViewById(R.id.tvCategoryProject)
+        tvCategoryProperty = findViewById(R.id.tvCategoryProperty)
+        recyclerView = findViewById(R.id.recycler_view)
+        flPreviewWatermark = findViewById(R.id.flPreviewWatermark)
+
+        LogUtil.d(
+            TAG,
+            "onCreate preview data time=$previewTime date=$previewDate location=$previewLocation extra=$previewExtra"
+        )
+
+        recyclerView.layoutManager = GridLayoutManager(context, 2)
+        recyclerView.addItemDecoration(GridSpacingItemDecoration(10))
+        recyclerView.adapter = watermarkAdapter
+
+        watermarkAdapter.setOnItemClickListener { _, _, position ->
+            val item = watermarkAdapter.getItemOrNull(position)
+            if (item != null) {
+                selectedItemId = item.id
+                mCurMarkMode = item.id
+                LogUtil.d(
+                    TAG,
+                    "click watermark item id=${item.id} category=$currentCategory mode=$mCurMarkMode"
+                )
+                watermarkAdapter.setSelectedId(selectedItemId)
+                applyPreviewStyleForItem(item)
+                mOnItemClickListener?.invoke(mCurMarkMode)
+            }
+        }
+
+        tvTabAll.setOnClickListener {
+            updateTopTab(true)
+        }
+        tvTabRecent.setOnClickListener {
+            updateTopTab(false)
+        }
+        updateTopTab(true)
+
+        tvCategoryCommon.setOnClickListener {
+            LogUtil.d(TAG, "click tvCategoryCommon")
+            switchCategory(CATEGORY_COMMON)
+        }
+        tvCategoryCheckin.setOnClickListener {
+            LogUtil.d(TAG, "click tvCategoryCheckin")
+            switchCategory(CATEGORY_CHECKIN)
+        }
+        tvCategoryProject.setOnClickListener {
+            LogUtil.d(TAG, "click tvCategoryProject")
+            switchCategory(CATEGORY_PROJECT)
+        }
+        tvCategoryProperty.setOnClickListener {
+            LogUtil.d(TAG, "click tvCategoryProperty")
+            switchCategory(CATEGORY_PROPERTY)
+        }
+
+        switchCategory(CATEGORY_COMMON)
+    }
+
+    private fun switchCategory(category: Int) {
+        if (currentCategory == category) {
+            return
+        }
+        currentCategory = category
+        updateCategoryTabs()
+        updateWatermarkList()
+    }
+
+    private fun updateCategoryTabs() {
+        val selectedColor = ContextCompat.getColor(context, R.color.color_288DFF)
+        val normalColor = ContextCompat.getColor(context, R.color.color_999999)
+        tvCategoryCommon.setTextColor(if (currentCategory == CATEGORY_COMMON) selectedColor else normalColor)
+        tvCategoryCheckin.setTextColor(if (currentCategory == CATEGORY_CHECKIN) selectedColor else normalColor)
+        tvCategoryProject.setTextColor(if (currentCategory == CATEGORY_PROJECT) selectedColor else normalColor)
+        tvCategoryProperty.setTextColor(if (currentCategory == CATEGORY_PROPERTY) selectedColor else normalColor)
+        LogUtil.d(TAG, "updateCategoryTabs currentCategory=$currentCategory")
+    }
+
+    private fun updateWatermarkList() {
+        val list: List<StatusItem> = when (currentCategory) {
+            CATEGORY_COMMON -> DataUtils.nomberWMList
+            CATEGORY_CHECKIN -> DataUtils.daWMList
+            CATEGORY_PROJECT -> DataUtils.gongWMList
+            CATEGORY_PROPERTY -> DataUtils.wuWMList
+            else -> DataUtils.nomberWMList
+        }
+        LogUtil.d(TAG, "updateWatermarkList currentCategory=$currentCategory size=${list.size}")
+        watermarkAdapter.setList(list)
+        val defaultItem = list.firstOrNull()
+        if (defaultItem != null) {
+            selectedItemId = defaultItem.id
+            LogUtil.d(TAG, "updateWatermarkList default select id=${defaultItem.id}")
+            watermarkAdapter.setSelectedId(selectedItemId)
+            applyPreviewStyleForItem(defaultItem)
+        }
+    }
+
+    private fun getTemplateIndexForItem(itemId: Int): Int? {
+        // 根据水印模式 id 计算模板序号，统一映射到 1-6 模板
+        return when {
+            itemId in 1..6 -> itemId
+            itemId in 9..14 -> itemId - 8
+            itemId in 15..20 -> itemId - 14
+            itemId in 21..26 -> itemId - 20
+            else -> null
+        }
+    }
+
+    private fun getLayoutResIdForItem(item: StatusItem): Int {
+        // 按当前分类和模板序号选择对应的水印布局
+        val templateIndex = getTemplateIndexForItem(item.id)
+        return when (currentCategory) {
+            CATEGORY_COMMON -> {
+                when (templateIndex) {
+                    1 -> R.layout.layout_watermark_1
+                    2 -> R.layout.layout_watermark_2
+                    3 -> R.layout.layout_watermark_3
+                    4 -> R.layout.layout_watermark_4
+                    5 -> R.layout.layout_watermark_5
+                    6 -> R.layout.layout_watermark_6
+                    else -> {
+                        LogUtil.d(TAG, "getLayoutResIdForItem common fallback id=${item.id}")
+                        R.layout.layout_watermark_1
+                    }
+                }
+            }
+            CATEGORY_CHECKIN -> {
+                when (templateIndex) {
+                    1 -> R.layout.layout_watermark_1_1
+                    2 -> R.layout.layout_watermark_1_2
+                    3 -> R.layout.layout_watermark_1_3
+                    4 -> R.layout.layout_watermark_1_4
+                    5 -> R.layout.layout_watermark_1_5
+                    6 -> R.layout.layout_watermark_1_6
+                    else -> {
+                        LogUtil.d(TAG, "getLayoutResIdForItem checkin fallback id=${item.id}")
+                        R.layout.layout_watermark_1_1
+                    }
+                }
+            }
+            CATEGORY_PROJECT -> {
+                when (templateIndex) {
+                    1 -> R.layout.layout_watermark_2_1
+                    2 -> R.layout.layout_watermark_2_2
+                    3 -> R.layout.layout_watermark_2_3
+                    4 -> R.layout.layout_watermark_2_4
+                    5 -> R.layout.layout_watermark_2_5
+                    6 -> R.layout.layout_watermark_2_6
+                    else -> {
+                        LogUtil.d(TAG, "getLayoutResIdForItem project fallback id=${item.id}")
+                        R.layout.layout_watermark_2_1
+                    }
+                }
+            }
+            CATEGORY_PROPERTY -> {
+                when (templateIndex) {
+                    1 -> R.layout.layout_watermark_3_1
+                    2 -> R.layout.layout_watermark_3_2
+                    3 -> R.layout.layout_watermark_3_3
+                    4 -> R.layout.layout_watermark_3_4
+                    5 -> R.layout.layout_watermark_3_5
+                    6 -> R.layout.layout_watermark_3_6
+                    else -> {
+                        LogUtil.d(TAG, "getLayoutResIdForItem property fallback id=${item.id}")
+                        R.layout.layout_watermark_3_1
+                    }
+                }
+            }
+            else -> {
+                LogUtil.d(TAG, "getLayoutResIdForItem unknown category=$currentCategory id=${item.id}")
+                R.layout.layout_watermark_1
+            }
+        }
+    }
+
+    private fun inflatePreviewLayout(layoutResId: Int) {
+        // 动态加载预览水印布局，并绑定预览文案
+        flPreviewWatermark.removeAllViews()
+        val view = View.inflate(context, layoutResId, null)
+        val layoutParams = FrameLayout.LayoutParams(
+            ViewGroup.LayoutParams.WRAP_CONTENT,
+            ViewGroup.LayoutParams.WRAP_CONTENT
+        ).apply {
+            gravity = Gravity.BOTTOM or Gravity.START
+        }
+        flPreviewWatermark.addView(view, layoutParams)
+
+        llPreviewWatermark = view.findViewById(R.id.llPreviewWatermark)
+        tvPreviewTime = view.findViewById(R.id.tvPreviewTime)
+        tvPreviewDate = view.findViewById(R.id.tvPreviewDate)
+        tvPreviewLocation = view.findViewById(R.id.tvPreviewLocation)
+        tvPreviewExtra = view.findViewById(R.id.tvPreviewExtra)
+
+        tvPreviewTime?.text = previewTime
+        tvPreviewDate?.text = previewDate
+        tvPreviewLocation?.text = previewLocation
+        tvPreviewExtra?.text = previewExtra
+
+        LogUtil.d(
+            TAG,
+            "inflatePreviewLayout layoutResId=$layoutResId time=$previewTime date=$previewDate location=$previewLocation extra=$previewExtra"
+        )
+    }
+
+    private fun applyPreviewStyleForItem(item: StatusItem) {
+        // 根据选中项刷新预览布局
+        val layoutResId = getLayoutResIdForItem(item)
+        LogUtil.d(
+            TAG,
+            "applyPreviewStyleForItem id=${item.id} category=$currentCategory layoutResId=$layoutResId"
+        )
+        inflatePreviewLayout(layoutResId)
+    }
+
+    fun setOnItemClickListener(listener: (mode: Int) -> Unit) {
+        mOnItemClickListener = listener
+        LogUtil.d(TAG, "setOnItemClickListener set listener")
+    }
+
+    fun setOnWatermarkStatusChangeListener(listener: (isShow: Boolean) -> Unit) {
+        mOnWatermarkStatusChangeListener = listener
+        LogUtil.d(TAG, "setOnWatermarkStatusChangeListener set listener")
+    }
+
+    fun updateTopTab(selectedAll: Boolean) {
+        val selectedColor = ContextCompat.getColor(context, R.color.color_288DFF)
+        val normalColor = ContextCompat.getColor(context, R.color.color_999999)
+        tvTabAll.setTextColor(if (selectedAll) selectedColor else normalColor)
+        tvTabRecent.setTextColor(if (selectedAll) normalColor else selectedColor)
+        LogUtil.d(TAG, "updateTopTab selectedAll=$selectedAll")
+    }
+
+    override fun doAfterShow() {
+        super.doAfterShow()
+        val decorView = this.hostWindow?.decorView
+        decorView?.apply {
+            ViewCompat.setOnApplyWindowInsetsListener(this) { view, insets ->
+                val system = insets.getInsets(WindowInsetsCompat.Type.systemBars())
+                this@WatermarkListPopup.setPadding(
+                    system.left,
+                    0,
+                    system.right,
+                    system.bottom
+                )
+                insets
+            }
+            requestApplyInsets()
+        }
+    }
+}

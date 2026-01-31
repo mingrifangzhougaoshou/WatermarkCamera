@@ -11,7 +11,7 @@
         android:layout_width="0dp"
         android:layout_height="wrap_content"
         android:paddingStart="16dp"
-        android:paddingTop="@dimen/dp_44"
+        android:paddingTop="@dimen/dp_30"
         android:paddingEnd="16dp"
         android:paddingBottom="12dp"
         app:layout_constraintEnd_toEndOf="parent"
@@ -20,8 +20,9 @@
 
         <ImageView
             android:id="@+id/iv_mine"
-            android:layout_width="24dp"
-            android:layout_height="24dp"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:padding="@dimen/dp_5"
             android:src="@drawable/icon_home_mine"
             app:layout_constraintBottom_toBottomOf="parent"
             app:layout_constraintStart_toStartOf="parent"
@@ -182,22 +183,22 @@
                         android:layout_width="match_parent"
                         android:layout_height="0dp"
                         android:layout_weight="1"
-                        android:background="#3871FF"/>
+                        android:background="#3871FF" />
 
                     <View
                         android:id="@+id/view_segment_2"
                         android:layout_width="match_parent"
                         android:layout_height="0dp"
+                        android:layout_marginVertical="@dimen/dp_1"
                         android:layout_weight="1"
-                        android:background="#80DDEAF3"
-                        android:layout_marginVertical="@dimen/dp_1"/>
+                        android:background="#80DDEAF3" />
 
                     <View
                         android:id="@+id/view_segment_3"
                         android:layout_width="match_parent"
                         android:layout_height="0dp"
                         android:layout_weight="1"
-                        android:background="#80DDEAF3"/>
+                        android:background="#80DDEAF3" />
 
                 </LinearLayout>
 
@@ -247,12 +248,12 @@
         android:id="@+id/iv_moban"
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
-        app:layout_constraintBottom_toBottomOf="@id/flPreviewContainer"
-        app:layout_constraintEnd_toEndOf="parent"
-        android:layout_marginBottom="@dimen/dp_50"
         android:layout_marginEnd="@dimen/dp_15"
+        android:layout_marginBottom="@dimen/dp_50"
         android:src="@drawable/icon_home_pb"
-        android:visibility="gone"/>
+        android:visibility="gone"
+        app:layout_constraintBottom_toBottomOf="@id/flPreviewContainer"
+        app:layout_constraintEnd_toEndOf="parent" />
 
     <LinearLayout
         android:id="@+id/locationTipContainer"
@@ -466,13 +467,14 @@
             android:gravity="center_vertical"
             android:orientation="horizontal"
             android:visibility="gone"
+            app:layout_constraintBottom_toTopOf="@id/llModeTabs"
             app:layout_constraintEnd_toEndOf="parent"
-            app:layout_constraintStart_toStartOf="parent"
-            app:layout_constraintBottom_toTopOf="@id/llModeTabs">
+            app:layout_constraintStart_toStartOf="parent">
+
             <View
                 android:layout_width="@dimen/dp_0"
                 android:layout_height="0dp"
-                android:layout_weight="1"/>
+                android:layout_weight="1" />
 
             <LinearLayout
                 android:id="@+id/llVideoRecord"
@@ -600,209 +602,6 @@
                 android:gravity="center"
                 android:text="边拍边拼"
                 android:textColor="@android:color/darker_gray"
-                android:textSize="14sp" />
-
-        </LinearLayout>
-
-    </androidx.constraintlayout.widget.ConstraintLayout>
-
-        <androidx.constraintlayout.widget.ConstraintLayout
-        android:id="@+id/clStitchLayoutPanel"
-        android:layout_width="0dp"
-        android:layout_height="wrap_content"
-        android:layout_marginStart="16dp"
-        android:layout_marginEnd="16dp"
-        android:layout_marginBottom="16dp"
-        android:background="@drawable/shape_white_10"
-        android:paddingStart="16dp"
-        android:paddingTop="16dp"
-        android:paddingEnd="16dp"
-        android:paddingBottom="16dp"
-        android:visibility="gone"
-        app:layout_constraintBottom_toTopOf="@id/bottomPanel"
-        app:layout_constraintEnd_toEndOf="parent"
-        app:layout_constraintStart_toStartOf="parent">
-
-        <TextView
-            android:id="@+id/tvStitchLayoutTitle"
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:text="排版样式"
-            android:textColor="@color/color_333333"
-            android:textSize="@dimen/sp_14"
-            app:layout_constraintBottom_toTopOf="@id/llStitchLayoutOptions"
-            app:layout_constraintStart_toStartOf="parent"
-            app:layout_constraintTop_toTopOf="parent" />
-
-        <TextView
-            android:id="@+id/tvStitchLayoutClose"
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:text="关闭"
-            android:textColor="@color/color_333333"
-            android:textSize="@dimen/sp_12"
-            app:layout_constraintBottom_toBottomOf="@id/tvStitchLayoutTitle"
-            app:layout_constraintEnd_toEndOf="parent"
-            app:layout_constraintTop_toTopOf="@id/tvStitchLayoutTitle" />
-
-        <LinearLayout
-            android:id="@+id/llStitchLayoutOptions"
-            android:layout_width="0dp"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="16dp"
-            android:gravity="center_vertical"
-            android:orientation="horizontal"
-            app:layout_constraintEnd_toEndOf="parent"
-            app:layout_constraintStart_toStartOf="parent"
-            app:layout_constraintTop_toBottomOf="@id/tvStitchLayoutTitle">
-
-            <LinearLayout
-                android:id="@+id/llStitchPatternSingle"
-                android:layout_width="0dp"
-                android:layout_height="wrap_content"
-                android:layout_weight="1"
-                android:gravity="center"
-                android:orientation="vertical">
-
-                <View
-                    android:id="@+id/viewStitchPatternSingle"
-                    android:layout_width="40dp"
-                    android:layout_height="40dp"
-                    android:background="@drawable/shape_white_10" />
-
-                <TextView
-                    android:id="@+id/tvStitchPatternSingle"
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:layout_marginTop="6dp"
-                    android:text="单列"
-                    android:textColor="@color/color_333333"
-                    android:textSize="@dimen/sp_12" />
-
-            </LinearLayout>
-
-            <LinearLayout
-                android:id="@+id/llStitchPatternDouble"
-                android:layout_width="0dp"
-                android:layout_height="wrap_content"
-                android:layout_weight="1"
-                android:gravity="center"
-                android:orientation="vertical">
-
-                <View
-                    android:id="@+id/viewStitchPatternDouble"
-                    android:layout_width="40dp"
-                    android:layout_height="40dp"
-                    android:background="@drawable/shape_white_10" />
-
-                <TextView
-                    android:id="@+id/tvStitchPatternDouble"
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:layout_marginTop="6dp"
-                    android:text="双列"
-                    android:textColor="@color/color_333333"
-                    android:textSize="@dimen/sp_12" />
-
-            </LinearLayout>
-
-            <LinearLayout
-                android:id="@+id/llStitchPatternTriple"
-                android:layout_width="0dp"
-                android:layout_height="wrap_content"
-                android:layout_weight="1"
-                android:gravity="center"
-                android:orientation="vertical">
-
-                <View
-                    android:id="@+id/viewStitchPatternTriple"
-                    android:layout_width="40dp"
-                    android:layout_height="40dp"
-                    android:background="@drawable/shape_white_10" />
-
-                <TextView
-                    android:id="@+id/tvStitchPatternTriple"
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:layout_marginTop="6dp"
-                    android:text="三列"
-                    android:textColor="@color/color_333333"
-                    android:textSize="@dimen/sp_12" />
-
-            </LinearLayout>
-
-            <LinearLayout
-                android:id="@+id/llStitchPatternQuad"
-                android:layout_width="0dp"
-                android:layout_height="wrap_content"
-                android:layout_weight="1"
-                android:gravity="center"
-                android:orientation="vertical">
-
-                <View
-                    android:id="@+id/viewStitchPatternQuad"
-                    android:layout_width="40dp"
-                    android:layout_height="40dp"
-                    android:background="@drawable/shape_white_10" />
-
-                <TextView
-                    android:id="@+id/tvStitchPatternQuad"
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:layout_marginTop="6dp"
-                    android:text="四列"
-                    android:textColor="@color/color_333333"
-                    android:textSize="@dimen/sp_12" />
-
-            </LinearLayout>
-
-        </LinearLayout>
-
-        <LinearLayout
-            android:id="@+id/llStitchAutoCount"
-            android:layout_width="0dp"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="16dp"
-            android:gravity="center_vertical"
-            android:orientation="horizontal"
-            app:layout_constraintEnd_toEndOf="parent"
-            app:layout_constraintStart_toStartOf="parent"
-            app:layout_constraintTop_toBottomOf="@id/llStitchLayoutOptions">
-
-            <TextView
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:text="拍摄后自动完成拼图"
-                android:textColor="@color/color_333333"
-                android:textSize="@dimen/sp_12" />
-
-            <TextView
-                android:id="@+id/tvStitchAutoMinus"
-                android:layout_width="24dp"
-                android:layout_height="24dp"
-                android:layout_marginStart="12dp"
-                android:gravity="center"
-                android:text="-"
-                android:textColor="@color/color_333333"
-                android:textSize="14sp" />
-
-            <TextView
-                android:id="@+id/tvStitchAutoCount"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:layout_marginStart="4dp"
-                android:layout_marginEnd="4dp"
-                android:text="3"
-                android:textColor="@color/color_333333"
-                android:textSize="12sp" />
-
-            <TextView
-                android:id="@+id/tvStitchAutoPlus"
-                android:layout_width="24dp"
-                android:layout_height="24dp"
-                android:gravity="center"
-                android:text="+"
-                android:textColor="@color/color_333333"
                 android:textSize="14sp" />
 
         </LinearLayout>
