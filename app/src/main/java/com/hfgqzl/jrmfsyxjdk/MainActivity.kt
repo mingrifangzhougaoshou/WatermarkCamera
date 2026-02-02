@@ -41,6 +41,7 @@ import android.hardware.camera2.CameraManager
 import android.hardware.camera2.CaptureRequest
 import android.graphics.Rect
 import android.graphics.drawable.GradientDrawable
+import android.view.ViewGroup
 import android.widget.TextView
 import androidx.activity.viewModels
 import com.amap.api.location.AMapLocationClient
@@ -51,6 +52,7 @@ import com.dream.baselib.ext.startActivityExt
 import com.dream.baselib.ext.toast
 import com.dream.baselib.ext.visible
 import com.dream.baselib.utils.MMKVUtils
+import com.dream.baselib.utils.GsonTools
 import com.dream.baselib.utils.PermissionUtils
 import com.dream.common.adn.AdManager
 import com.dream.senalib.advanced_popup.CenterPermissionStatementPopup
@@ -64,6 +66,7 @@ import com.hfgqzl.jrmfsyxjdk.utils.LocationHelper
 import com.hfgqzl.jrmfsyxjdk.utils.ToolUtils.dpToPx
 import com.hfgqzl.jrmfsyxjdk.vm.MainViewModel
 import com.lxj.xpopup.XPopup
+import com.hfgqzl.jrmfsyxjdk.entry.waterEntry.SimpleMarkRntry
 import java.util.Locale
 import kotlin.math.abs
 import kotlin.math.hypot
@@ -2352,6 +2355,111 @@ class MainActivity : BaseActivity<ActivtyMainBinding>() {
         watermarkDateView?.text = binding.tvWatermarkDate.text
         watermarkLocationView?.text = binding.tvWatermarkLocation.text
         watermarkExtraView?.text = binding.tvWatermarkExtra.text
+        applySimpleMarkEntryToWatermarkLayout(mode, view)
+    }
+
+    private fun getSimpleMarkKeyForMode(mode: Int): String {
+        // 不同水印id单独保存配置，避免互相覆盖
+        return "simple_mark_entry_$mode"
+    }
+
+    private fun loadSimpleMarkEntryForMode(mode: Int): SimpleMarkRntry? {
+        val key = getSimpleMarkKeyForMode(mode)
+        val json = MMKVUtils.getString(key)
+        if (json.isNullOrBlank()) {
+            LogUtil.d(TAG, "loadSimpleMarkEntryForMode empty key=$key")
+            return null
+        }
+        return try {
+            val entry = GsonTools.fromJson(json, SimpleMarkRntry::class.java)
+            LogUtil.d(TAG, "loadSimpleMarkEntryForMode success mode=$mode entry=$entry")
+            entry
+        } catch (e: Exception) {
+            LogUtil.e(TAG, "loadSimpleMarkEntryForMode exception=${e.message}")
+            e.printStackTrace()
+            null
+        }
+    }
+
+    private fun applySimpleMarkEntryToWatermarkLayout(mode: Int, root: View) {
+        val entry = loadSimpleMarkEntryForMode(mode) ?: return
+
+        val otherContainer = root.findViewById<View?>(R.id.ll_other)
+        val latLngContainer = root.findViewById<View?>(R.id.ll_jwd)
+        val altitudeContainer = root.findViewById<View?>(R.id.ll_hb)
+        val remarkContainer = root.findViewById<View?>(R.id.ll_bz)
+
+        val latView = root.findViewById<TextView?>(R.id.tv_jw)
+        val altitudeView = root.findViewById<TextView?>(R.id.tv_hb)
+        val remarkView = root.findViewById<TextView?>(R.id.tv_bz)
+
+        val showLat = entry.isLatShow && entry.lat.isNotBlank()
+        val showAltitude = entry.isShowElevation && entry.elevation.isNotBlank()
+        val showRemark = entry.isShowRemark && entry.remark.isNotBlank()
+
+        latView?.text = entry.lat
+        altitudeView?.text = entry.elevation
+        remarkView?.text = entry.remark
+
+        latLngContainer?.visibility = if (showLat) View.VISIBLE else View.GONE
+        altitudeContainer?.visibility = if (showAltitude) View.VISIBLE else View.GONE
+        remarkContainer?.visibility = if (showRemark) View.VISIBLE else View.GONE
+
+        val anyExtraVisible = showLat || showAltitude || showRemark
+        otherContainer?.visibility = if (anyExtraVisible) View.VISIBLE else View.GONE
+
+        applyWatermarkStyleFromEntry(root, entry)
+
+        LogUtil.d(
+            TAG,
+            "applySimpleMarkEntryToWatermarkLayout mode=$mode showLat=$showLat showAltitude=$showAltitude showRemark=$showRemark weight=${entry.weight} colorS=${entry.colorS}"
+        )
+    }
+
+    private fun applyWatermarkStyleFromEntry(root: View, entry: SimpleMarkRntry) {
+        val weightValue = entry.weight
+        val colorValue = entry.colorS
+
+        if (!weightValue.isNullOrBlank()) {
+            try {
+                val progress = weightValue.toInt()
+                val fraction = progress / 100f
+                val minScale = 0.8f
+                val maxScale = 1.3f
+                val scale = minScale + (maxScale - minScale) * fraction
+                root.scaleX = scale
+                root.scaleY = scale
+                LogUtil.d(TAG, "applyWatermarkStyleFromEntry scaleProgress=$progress scale=$scale")
+            } catch (e: Exception) {
+                LogUtil.e(TAG, "applyWatermarkStyleFromEntry parse weight exception=${e.message}")
+            }
+        }
+
+        if (!colorValue.isNullOrBlank()) {
+            try {
+                val color = colorValue.toInt()
+                setTextColorForAllTextViews(root, color)
+                LogUtil.d(TAG, "applyWatermarkStyleFromEntry color=$color")
+            } catch (e: Exception) {
+                LogUtil.e(TAG, "applyWatermarkStyleFromEntry parse colorS exception=${e.message}")
+            }
+        }
+    }
+
+    private fun setTextColorForAllTextViews(view: View?, color: Int) {
+        if (view == null) {
+            return
+        }
+        if (view is TextView) {
+            view.setTextColor(color)
+            return
+        }
+        if (view is ViewGroup) {
+            val childCount = view.childCount
+            for (i in 0 until childCount) {
+                setTextColorForAllTextViews(view.getChildAt(i), color)
+            }
+        }
     }
 
     override fun onResume() {
@@ -2362,6 +2470,10 @@ class MainActivity : BaseActivity<ActivtyMainBinding>() {
         }
         watermarkHandler.removeCallbacks(watermarkUpdateRunnable)
         watermarkHandler.post(watermarkUpdateRunnable)
+        if (currentWatermarkMode > 0) {
+            LogUtil.d(TAG, "onResume reapplyWatermarkLayoutForMode mode=$currentWatermarkMode")
+            applyWatermarkLayoutForMode(currentWatermarkMode)
+        }
     }
 
     override fun onPause() {

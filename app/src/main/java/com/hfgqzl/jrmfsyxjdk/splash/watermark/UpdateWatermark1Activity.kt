@@ -6,6 +6,7 @@ import android.view.ViewGroup
 import android.widget.TextView
 import com.dream.baselib.base.BaseActivity
 import com.dream.baselib.utils.LogUtil
+import com.dream.baselib.utils.MMKVUtils
 import com.hfgqzl.jrmfsyxjdk.R
 import com.hfgqzl.jrmfsyxjdk.databinding.ActivityWatermark1Binding
 import com.lxj.xpopup.XPopup
@@ -146,6 +147,9 @@ class UpdateWatermark1Activity : BaseActivity<ActivityWatermark1Binding>() {
         dynamicTimeView = view.findViewById(R.id.tvPreviewTime)
         dynamicDateView = view.findViewById(R.id.tvPreviewDate)
         dynamicLocationView = view.findViewById(R.id.tvPreviewLocation)
+        // 预览布局中的经纬度与海拔文本
+        dynamicLatLngView = view.findViewById(R.id.tv_jw)
+        dynamicAltitudeView = view.findViewById(R.id.tv_hb)
         dynamicRemarkView = view.findViewById(R.id.tvPreviewRemark) ?: view.findViewById(R.id.tv_bz)
         dynamicOtherContainer = view.findViewById(R.id.ll_other)
         dynamicLatLngContainer = view.findViewById(R.id.ll_jwd)
@@ -255,7 +259,7 @@ class UpdateWatermark1Activity : BaseActivity<ActivityWatermark1Binding>() {
         binding.tvTitleValue.text = previewTitleText
         LogUtil.d(TAG, "initOptionSample dateTime=$dateTime")
 
-        updatePreviewVisibility()
+        restoreWatermarkConfig()
     }
 
     override fun initData() {
@@ -504,6 +508,8 @@ class UpdateWatermark1Activity : BaseActivity<ActivityWatermark1Binding>() {
                     "latlng=$showLatLng altitude=$showAltitude remark=$showRemark " +
                     "anyExtraVisible=$anyExtraVisible"
         )
+
+        saveWatermarkConfig()
     }
 
     private fun showProjectFieldInputDialog(
@@ -595,6 +601,141 @@ class UpdateWatermark1Activity : BaseActivity<ActivityWatermark1Binding>() {
         if (value.isNotBlank()) {
             dynamicDesignUnitView?.text = "设计单位： $value"
         }
+    }
+
+    private fun saveWatermarkConfig() {
+        val prefix = "watermark_${currentWatermarkMode}_"
+        MMKVUtils.put("${prefix}show_latlng", binding.ivLatLngIcon.isChecked)
+        MMKVUtils.put("${prefix}show_altitude", binding.ivAltitudeIcon.isChecked)
+        MMKVUtils.put("${prefix}show_remark", binding.ivRemarkIcon.isChecked)
+        MMKVUtils.put("${prefix}enable_project_content", isProjectContentEnabled)
+        MMKVUtils.put("${prefix}enable_project_area", isProjectAreaEnabled)
+        MMKVUtils.put("${prefix}enable_leader", isLeaderEnabled)
+        MMKVUtils.put("${prefix}enable_supervisor", isSupervisorEnabled)
+        MMKVUtils.put("${prefix}enable_build_unit", isBuildUnitEnabled)
+        MMKVUtils.put("${prefix}enable_monitor_unit", isMonitorUnitEnabled)
+        MMKVUtils.put("${prefix}enable_design_unit", isDesignUnitEnabled)
+        MMKVUtils.put("${prefix}project_content", previewProjectContentText)
+        MMKVUtils.put("${prefix}project_area", previewProjectAreaText)
+        MMKVUtils.put("${prefix}leader", previewLeaderText)
+        MMKVUtils.put("${prefix}supervisor", previewSupervisorText)
+        MMKVUtils.put("${prefix}build_unit", previewBuildUnitText)
+        MMKVUtils.put("${prefix}monitor_unit", previewMonitorUnitText)
+        MMKVUtils.put("${prefix}design_unit", previewDesignUnitText)
+        LogUtil.d(TAG, "saveWatermarkConfig mode=$currentWatermarkMode")
+    }
+
+    private fun restoreWatermarkConfig() {
+        val prefix = "watermark_${currentWatermarkMode}_"
+
+        val savedShowLatLng =
+            MMKVUtils.getBoolean("${prefix}show_latlng", binding.ivLatLngIcon.isChecked)
+        val savedShowAltitude =
+            MMKVUtils.getBoolean("${prefix}show_altitude", binding.ivAltitudeIcon.isChecked)
+        val savedShowRemark =
+            MMKVUtils.getBoolean("${prefix}show_remark", binding.ivRemarkIcon.isChecked)
+
+        binding.ivLatLngIcon.isChecked = savedShowLatLng
+        binding.ivAltitudeIcon.isChecked = savedShowAltitude
+        binding.ivRemarkIcon.isChecked = savedShowRemark
+
+        val savedProjectContentEnabled =
+            MMKVUtils.getBoolean("${prefix}enable_project_content", isProjectContentEnabled)
+        val savedProjectAreaEnabled =
+            MMKVUtils.getBoolean("${prefix}enable_project_area", isProjectAreaEnabled)
+        val savedLeaderEnabled =
+            MMKVUtils.getBoolean("${prefix}enable_leader", isLeaderEnabled)
+        val savedSupervisorEnabled =
+            MMKVUtils.getBoolean("${prefix}enable_supervisor", isSupervisorEnabled)
+        val savedBuildUnitEnabled =
+            MMKVUtils.getBoolean("${prefix}enable_build_unit", isBuildUnitEnabled)
+        val savedMonitorUnitEnabled =
+            MMKVUtils.getBoolean("${prefix}enable_monitor_unit", isMonitorUnitEnabled)
+        val savedDesignUnitEnabled =
+            MMKVUtils.getBoolean("${prefix}enable_design_unit", isDesignUnitEnabled)
+
+        isProjectContentEnabled = savedProjectContentEnabled
+        isProjectAreaEnabled = savedProjectAreaEnabled
+        isLeaderEnabled = savedLeaderEnabled
+        isSupervisorEnabled = savedSupervisorEnabled
+        isBuildUnitEnabled = savedBuildUnitEnabled
+        isMonitorUnitEnabled = savedMonitorUnitEnabled
+        isDesignUnitEnabled = savedDesignUnitEnabled
+
+        binding.ivProjectContentIcon.isChecked = savedProjectContentEnabled
+        binding.ivProjectAreaIcon.isChecked = savedProjectAreaEnabled
+        binding.ivLeaderIcon.isChecked = savedLeaderEnabled
+        binding.ivSupervisorIcon.isChecked = savedSupervisorEnabled
+        binding.ivBuildUnitIcon.isChecked = savedBuildUnitEnabled
+        binding.ivMonitorUnitIcon.isChecked = savedMonitorUnitEnabled
+        binding.ivDesignUnitIcon.isChecked = savedDesignUnitEnabled
+
+        MMKVUtils.getString("${prefix}project_content")?.let { value ->
+            if (value.isNotBlank()) {
+                previewProjectContentText = value
+                binding.tvProjectContentValue.text = value
+            }
+        }
+
+        MMKVUtils.getString("${prefix}project_area")?.let { value ->
+            if (value.isNotBlank()) {
+                previewProjectAreaText = value
+                binding.tvProjectAreaValue.text = value
+            }
+        }
+
+        MMKVUtils.getString("${prefix}leader")?.let { value ->
+            if (value.isNotBlank()) {
+                previewLeaderText = value
+                binding.tvLeaderValue.text = value
+            }
+        }
+
+        MMKVUtils.getString("${prefix}supervisor")?.let { value ->
+            if (value.isNotBlank()) {
+                previewSupervisorText = value
+                binding.tvSupervisorValue.text = value
+            }
+        }
+
+        MMKVUtils.getString("${prefix}build_unit")?.let { value ->
+            if (value.isNotBlank()) {
+                previewBuildUnitText = value
+                binding.tvBuildUnitValue.text = value
+            }
+        }
+
+        MMKVUtils.getString("${prefix}monitor_unit")?.let { value ->
+            if (value.isNotBlank()) {
+                previewMonitorUnitText = value
+                binding.tvMonitorUnitValue.text = value
+            }
+        }
+
+        MMKVUtils.getString("${prefix}design_unit")?.let { value ->
+            if (value.isNotBlank()) {
+                previewDesignUnitText = value
+                binding.tvDesignUnitValue.text = value
+            }
+        }
+
+        LogUtil.d(
+            TAG,
+            "restoreWatermarkConfig mode=$currentWatermarkMode showLatLng=$savedShowLatLng " +
+                    "showAltitude=$savedShowAltitude showRemark=$savedShowRemark " +
+                    "projectContentEnabled=$savedProjectContentEnabled projectAreaEnabled=$savedProjectAreaEnabled " +
+                    "leaderEnabled=$savedLeaderEnabled supervisorEnabled=$savedSupervisorEnabled " +
+                    "buildUnitEnabled=$savedBuildUnitEnabled monitorUnitEnabled=$savedMonitorUnitEnabled designUnitEnabled=$savedDesignUnitEnabled"
+        )
+
+        applyProjectContentToPreview()
+        applyProjectAreaToPreview()
+        applyLeaderToPreview()
+        applySupervisorToPreview()
+        applyBuildUnitToPreview()
+        applyMonitorUnitToPreview()
+        applyDesignUnitToPreview()
+        updatePreviewVisibility()
     }
 
     override fun showLoading() {

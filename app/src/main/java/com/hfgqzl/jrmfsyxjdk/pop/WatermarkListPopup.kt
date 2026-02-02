@@ -15,6 +15,8 @@ import androidx.core.view.WindowInsetsCompat
 import androidx.recyclerview.widget.GridLayoutManager
 import androidx.recyclerview.widget.RecyclerView
 import com.dream.baselib.utils.LogUtil
+import com.dream.baselib.utils.GsonTools
+import com.dream.baselib.utils.MMKVUtils
 import com.hfgqzl.jrmfsyxjdk.R
 import com.hfgqzl.jrmfsyxjdk.adapter.WatermarkListAdapter
 import com.hfgqzl.jrmfsyxjdk.entry.StatusItem
@@ -26,6 +28,7 @@ import com.hfgqzl.jrmfsyxjdk.splash.watermark.UpdateWatermark2Activity
 import com.hfgqzl.jrmfsyxjdk.splash.watermark.UpdateWatermark3Activity
 import com.hfgqzl.jrmfsyxjdk.splash.watermark.UpdateWatermark4Activity
 import com.hfgqzl.jrmfsyxjdk.splash.watermark.UpdateWatermark5Activity
+import com.hfgqzl.jrmfsyxjdk.entry.waterEntry.SimpleMarkRntry
 import com.lxj.xpopup.core.BottomPopupView
 
 
@@ -395,6 +398,112 @@ class WatermarkListPopup(
             "applyPreviewStyleForItem id=${item.id} category=$currentCategory layoutResId=$layoutResId"
         )
         inflatePreviewLayout(layoutResId)
+        applySimpleMarkEntryToPreview(item.id)
+    }
+
+    private fun getSimpleMarkKeyForMode(mode: Int): String {
+        // 不同水印id单独保存配置，避免互相覆盖
+        return "simple_mark_entry_$mode"
+    }
+
+    private fun loadSimpleMarkEntryForMode(mode: Int): SimpleMarkRntry? {
+        val key = getSimpleMarkKeyForMode(mode)
+        val json = MMKVUtils.getString(key)
+        if (json.isNullOrBlank()) {
+            LogUtil.d(TAG, "loadSimpleMarkEntryForMode empty key=$key")
+            return null
+        }
+        return try {
+            val entry = GsonTools.fromJson(json, SimpleMarkRntry::class.java)
+            LogUtil.d(TAG, "loadSimpleMarkEntryForMode success mode=$mode entry=$entry")
+            entry
+        } catch (e: Exception) {
+            LogUtil.e(TAG, "loadSimpleMarkEntryForMode exception=${e.message}")
+            e.printStackTrace()
+            null
+        }
+    }
+
+    private fun applySimpleMarkEntryToPreview(mode: Int) {
+        val entry = loadSimpleMarkEntryForMode(mode) ?: return
+        val root = llPreviewWatermark ?: return
+
+        val otherContainer = root.findViewById<View?>(R.id.ll_other)
+        val latLngContainer = root.findViewById<View?>(R.id.ll_jwd)
+        val altitudeContainer = root.findViewById<View?>(R.id.ll_hb)
+        val remarkContainer = root.findViewById<View?>(R.id.ll_bz)
+
+        val latView = root.findViewById<TextView?>(R.id.tv_jw)
+        val altitudeView = root.findViewById<TextView?>(R.id.tv_hb)
+        val remarkView = root.findViewById<TextView?>(R.id.tv_bz)
+
+        val showLat = entry.isLatShow && entry.lat.isNotBlank()
+        val showAltitude = entry.isShowElevation && entry.elevation.isNotBlank()
+        val showRemark = entry.isShowRemark && entry.remark.isNotBlank()
+
+        latView?.text = entry.lat
+        altitudeView?.text = entry.elevation
+        remarkView?.text = entry.remark
+
+        latLngContainer?.visibility = if (showLat) View.VISIBLE else View.GONE
+        altitudeContainer?.visibility = if (showAltitude) View.VISIBLE else View.GONE
+        remarkContainer?.visibility = if (showRemark) View.VISIBLE else View.GONE
+
+        val anyExtraVisible = showLat || showAltitude || showRemark
+        otherContainer?.visibility = if (anyExtraVisible) View.VISIBLE else View.GONE
+
+        applyStyleToPreviewRoot(root, entry)
+
+        LogUtil.d(
+            TAG,
+            "applySimpleMarkEntryToPreview mode=$mode showLat=$showLat showAltitude=$showAltitude showRemark=$showRemark weight=${entry.weight} colorS=${entry.colorS}"
+        )
+    }
+
+    private fun applyStyleToPreviewRoot(root: View, entry: SimpleMarkRntry) {
+        val weightValue = entry.weight
+        val colorValue = entry.colorS
+
+        if (!weightValue.isNullOrBlank()) {
+            try {
+                val progress = weightValue.toInt()
+                val fraction = progress / 100f
+                val minScale = 0.8f
+                val maxScale = 1.3f
+                val scale = minScale + (maxScale - minScale) * fraction
+                root.scaleX = scale
+                root.scaleY = scale
+                LogUtil.d(TAG, "applyStyleToPreviewRoot scaleProgress=$progress scale=$scale")
+            } catch (e: Exception) {
+                LogUtil.e(TAG, "applyStyleToPreviewRoot parse weight exception=${e.message}")
+            }
+        }
+
+        if (!colorValue.isNullOrBlank()) {
+            try {
+                val color = colorValue.toInt()
+                setTextColorForAllTextViews(root, color)
+                LogUtil.d(TAG, "applyStyleToPreviewRoot color=$color")
+            } catch (e: Exception) {
+                LogUtil.e(TAG, "applyStyleToPreviewRoot parse colorS exception=${e.message}")
+            }
+        }
+    }
+
+    private fun setTextColorForAllTextViews(view: View?, color: Int) {
+        if (view == null) {
+            return
+        }
+        if (view is TextView) {
+            view.setTextColor(color)
+            return
+        }
+        if (view is ViewGroup) {
+            val childCount = view.childCount
+            for (i in 0 until childCount) {
+                setTextColorForAllTextViews(view.getChildAt(i), color)
+            }
+        }
     }
 
     fun setOnItemClickListener(listener: (mode: Int) -> Unit) {

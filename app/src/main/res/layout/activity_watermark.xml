@@ -36,6 +36,18 @@
             android:gravity="center"
             android:textColor="@color/color_333333"
             android:textSize="16sp" />
+        <TextView
+            android:id="@+id/tvsave"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginStart="8dp"
+            android:text="保存"
+            android:gravity="center"
+            android:textColor="@color/white"
+            android:background="@drawable/shape_blue_100"
+            android:paddingHorizontal="@dimen/dp_18"
+            android:paddingVertical="@dimen/dp_4"
+            android:textSize="16sp" />
 
     </LinearLayout>
 
@@ -92,10 +104,9 @@
 
             <FrameLayout
                 android:id="@+id/flDynamicWatermark"
-                android:layout_width="match_parent"
+                android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:layout_gravity="center"
-                android:layout_marginHorizontal="@dimen/dp_50"> <!-- 添加内边距 -->
+                android:layout_gravity="center"> <!-- 添加内边距 -->
 
             </FrameLayout>
 
@@ -110,6 +121,7 @@
         android:layout_marginBottom="16dp"
         android:background="@android:color/white"
         android:orientation="vertical"
+        android:visibility="visible"
         app:layout_constraintBottom_toBottomOf="parent"
         app:layout_constraintStart_toStartOf="parent"
         app:layout_constraintEnd_toEndOf="parent">
@@ -397,7 +409,7 @@
         android:layout_width="0dp"
         android:layout_height="wrap_content"
         android:layout_marginBottom="16dp"
-        android:background="@android:color/white"
+        android:background="#F5F5F5"
         android:orientation="vertical"
         android:visibility="gone"
         app:layout_constraintBottom_toBottomOf="parent"
@@ -449,46 +461,82 @@
             android:paddingEnd="16dp"
             android:paddingTop="8dp">
 
-            <View
-                android:id="@+id/viewColorWhite"
-                android:layout_width="24dp"
-                android:layout_height="24dp"
-                android:background="@drawable/shape_white_10" />
+            <LinearLayout
+                android:layout_width="0dp"
+                android:layout_weight="1"
+                android:layout_height="@dimen/dp_35"
+                android:gravity="center">
+                <View
+                    android:id="@+id/viewColorWhite"
+                    android:layout_width="@dimen/dp_30"
+                    android:layout_height="@dimen/dp_30"
+                    android:background="@drawable/shape_white_100"/>
 
-            <View
-                android:id="@+id/viewColorBlack"
-                android:layout_width="24dp"
-                android:layout_height="24dp"
-                android:layout_marginStart="16dp"
-                android:background="@color/black" />
+            </LinearLayout>
+            <LinearLayout
+                android:layout_width="0dp"
+                android:layout_weight="1"
+                android:layout_height="@dimen/dp_35"
+                android:gravity="center">
 
-            <View
-                android:id="@+id/viewColorBlue"
-                android:layout_width="24dp"
-                android:layout_height="24dp"
-                android:layout_marginStart="16dp"
-                android:background="@drawable/shape_blue_5" />
+                <View
+                    android:id="@+id/viewColorBlack"
+                    android:layout_width="@dimen/dp_30"
+                    android:layout_height="@dimen/dp_30"
+                    android:background="@drawable/shape_black_100" />
 
-            <View
-                android:id="@+id/viewColorYellow"
-                android:layout_width="24dp"
-                android:layout_height="24dp"
-                android:layout_marginStart="16dp"
-                android:background="@drawable/shape_yellow_5" />
+            </LinearLayout>
+            <LinearLayout
+                android:layout_width="0dp"
+                android:layout_weight="1"
+                android:layout_height="@dimen/dp_35"
+                android:gravity="center">
 
-            <View
-                android:id="@+id/viewColorGreen"
-                android:layout_width="24dp"
-                android:layout_height="24dp"
-                android:layout_marginStart="16dp"
-                android:background="@drawable/shape_green_8" />
+                <View
+                    android:id="@+id/viewColorBlue"
+                    android:layout_width="@dimen/dp_30"
+                    android:layout_height="@dimen/dp_30"
+                    android:background="@drawable/shape_blue_100" />
 
-            <View
-                android:id="@+id/viewColorRed"
-                android:layout_width="24dp"
-                android:layout_height="24dp"
-                android:layout_marginStart="16dp"
-                android:background="@drawable/shape_red_100" />
+            </LinearLayout>
+            <LinearLayout
+                android:layout_width="0dp"
+                android:layout_weight="1"
+                android:layout_height="@dimen/dp_35"
+                android:gravity="center">
+                <View
+                    android:id="@+id/viewColorYellow"
+                    android:layout_width="@dimen/dp_30"
+                    android:layout_height="@dimen/dp_30"
+                    android:background="@drawable/shape_orange_100" />
+
+            </LinearLayout>
+            <LinearLayout
+                android:layout_width="0dp"
+                android:layout_weight="1"
+                android:layout_height="35dp"
+                android:gravity="center">
+
+                <View
+                    android:id="@+id/viewColorGreen"
+                    android:layout_width="@dimen/dp_30"
+                    android:layout_height="@dimen/dp_30"
+                    android:background="@drawable/shape_green_100" />
+
+            </LinearLayout>
+            <LinearLayout
+                android:layout_width="0dp"
+                android:layout_weight="1"
+                android:layout_height="35dp"
+                android:gravity="center">
+
+                <View
+                    android:id="@+id/viewColorRed"
+                    android:layout_width="@dimen/dp_30"
+                    android:layout_height="@dimen/dp_30"
+                    android:background="@drawable/shape_red_100" />
+
+            </LinearLayout>
 
         </LinearLayout>
 

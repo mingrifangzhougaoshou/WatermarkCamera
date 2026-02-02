@@ -3,10 +3,13 @@ package com.hfgqzl.jrmfsyxjdk.splash.watermark
 import android.view.Gravity
 import android.view.View
 import android.view.ViewGroup
+import android.widget.TextView
 import com.dream.baselib.base.BaseActivity
 import com.dream.baselib.utils.LogUtil
+import com.dream.baselib.utils.MMKVUtils
 import com.hfgqzl.jrmfsyxjdk.R
 import com.hfgqzl.jrmfsyxjdk.databinding.ActivityWatermark5Binding
+import com.lxj.xpopup.XPopup
 
 class UpdateWatermark5Activity : BaseActivity<ActivityWatermark5Binding>() {
 
@@ -18,24 +21,47 @@ class UpdateWatermark5Activity : BaseActivity<ActivityWatermark5Binding>() {
     // 当前编辑的水印样式模式 id
     private var currentWatermarkMode: Int = 1
 
+    // 动态水印预览视图
+    private var dynamicWatermarkView: View? = null
+    private var dynamicTimeView: TextView? = null
+    private var dynamicDateView: TextView? = null
+    private var dynamicLocationView: TextView? = null
+    private var dynamicLatLngView: TextView? = null
+    private var dynamicAltitudeView: TextView? = null
+    private var dynamicRemarkView: TextView? = null
+    private var dynamicProjectContentView: TextView? = null
+    private var dynamicProjectAreaView: TextView? = null
+    private var dynamicLeaderView: TextView? = null
+    private var dynamicOtherContainer: View? = null
+    private var dynamicLatLngContainer: View? = null
+    private var dynamicAltitudeContainer: View? = null
+    private var dynamicRemarkContainer: View? = null
+
+    // 当前示例时间和养护字段文案
+    private var previewTimeText: String = ""
+    private var previewDateText: String = ""
+    private var previewProjectContentText: String = ""
+    private var previewProjectAreaText: String = ""
+    private var previewLeaderText: String = ""
+
+    // 养护字段是否在预览中展示
+    private var isProjectContentEnabled: Boolean = false
+    private var isProjectAreaEnabled: Boolean = false
+    private var isLeaderEnabled: Boolean = false
+
     override fun outNavigationBars(): View? {
         return binding.root
     }
 
-    /**
-     * 初始化水印编辑页面视图
-     */
     override fun initView() {
         LogUtil.d(TAG, "initView start")
-        // 读取从水印列表弹窗传递过来的当前水印样式
         currentWatermarkMode = intent.getIntExtra(EXTRA_WATERMARK_MODE, 1)
         LogUtil.d(TAG, "initView currentWatermarkMode=$currentWatermarkMode")
+        initPreviewSample()
         inflatePreviewWatermark()
+        initOptionSample()
     }
 
-    /**
-     * 根据水印模式计算对应布局
-     */
     private fun getLayoutResIdForWatermarkMode(mode: Int): Int {
         val templateIndex = when {
             mode in 1..8 -> mode
@@ -60,9 +86,6 @@ class UpdateWatermark5Activity : BaseActivity<ActivityWatermark5Binding>() {
         }
     }
 
-    /**
-     * 加载当前样式对应的水印布局到预览区域
-     */
     private fun inflatePreviewWatermark() {
         val layoutResId = getLayoutResIdForWatermarkMode(currentWatermarkMode)
         LogUtil.d(TAG, "inflatePreviewWatermark mode=$currentWatermarkMode layoutResId=$layoutResId")
@@ -76,6 +99,74 @@ class UpdateWatermark5Activity : BaseActivity<ActivityWatermark5Binding>() {
             gravity = Gravity.CENTER
         }
         container.addView(view, layoutParams)
+
+        dynamicWatermarkView = view
+        dynamicTimeView = view.findViewById(R.id.tvPreviewTime)
+        dynamicDateView = view.findViewById(R.id.tvPreviewDate)
+        dynamicLocationView = view.findViewById(R.id.tvPreviewLocation)
+        dynamicLatLngView = view.findViewById(R.id.tv_jw)
+        dynamicAltitudeView = view.findViewById(R.id.tv_hb)
+        dynamicRemarkView = view.findViewById(R.id.tv_bz)
+        dynamicProjectContentView = view.findViewById(R.id.tvHeaderTitle)
+        dynamicProjectAreaView = view.findViewById(R.id.tvPreviewArea)
+        dynamicLeaderView = view.findViewById(R.id.tvPreviewContent)
+        dynamicOtherContainer = view.findViewById(R.id.ll_other)
+        dynamicLatLngContainer = view.findViewById(R.id.ll_jwd)
+        dynamicAltitudeContainer = view.findViewById(R.id.ll_hb)
+        dynamicRemarkContainer = view.findViewById(R.id.ll_bz)
+
+        dynamicTimeView?.text = previewTimeText
+        dynamicDateView?.text = previewDateText
+
+        LogUtil.d(
+            TAG,
+            "inflatePreviewWatermark bindViews hasOther=${dynamicOtherContainer != null} " +
+                "latLngView=${dynamicLatLngView != null} altitudeView=${dynamicAltitudeView != null} " +
+                "remarkView=${dynamicRemarkView != null} projectContentView=${dynamicProjectContentView != null} " +
+                "projectAreaView=${dynamicProjectAreaView != null} leaderView=${dynamicLeaderView != null}"
+        )
+
+        updatePreviewVisibility()
+    }
+
+    private fun initPreviewSample() {
+        val currentTimeMillis = System.currentTimeMillis()
+        val time = java.text.SimpleDateFormat("HH:mm", java.util.Locale.getDefault())
+            .format(java.util.Date(currentTimeMillis))
+        val date = java.text.SimpleDateFormat("yyyy-MM-dd E", java.util.Locale.getDefault())
+            .format(java.util.Date(currentTimeMillis))
+        previewTimeText = time
+        previewDateText = date
+        previewProjectContentText = ""
+        previewProjectAreaText = ""
+        previewLeaderText = ""
+        LogUtil.d(TAG, "initPreviewSample time=$time date=$date")
+    }
+
+    private fun initOptionSample() {
+        val currentTimeMillis = System.currentTimeMillis()
+        val dateTime = java.text.SimpleDateFormat("yyyy-MM-dd HH:mm", java.util.Locale.getDefault())
+            .format(java.util.Date(currentTimeMillis))
+
+        binding.itemWeather.isEnabled = false
+        binding.itemLocation.isEnabled = false
+
+        binding.ivLatLngIcon.isChecked = false
+        binding.ivAltitudeIcon.isChecked = false
+        binding.ivRemarkIcon.isChecked = false
+
+        isProjectContentEnabled = false
+        isProjectAreaEnabled = false
+        isLeaderEnabled = false
+        binding.ivProjectContentIcon.isChecked = false
+        binding.ivProjectAreaIcon.isChecked = false
+        binding.ivLeaderIcon.isChecked = false
+
+        binding.tvShootTimeValue.text = dateTime
+        binding.tvModifyTimeValue.text = dateTime
+        LogUtil.d(TAG, "initOptionSample dateTime=$dateTime")
+
+        restoreWatermarkConfig()
     }
 
     override fun initData() {
@@ -86,18 +177,271 @@ class UpdateWatermark5Activity : BaseActivity<ActivityWatermark5Binding>() {
         LogUtil.d(TAG, "observeData")
     }
 
-    /**
-     * 设置界面点击事件
-     */
     override fun setListeners() {
         LogUtil.d(TAG, "setListeners")
         binding.ivBack.setOnClickListener {
             LogUtil.d(TAG, "click ivBack finish Watermark5Activity")
             finish()
         }
+
+        binding.tvModifyRefresh.setOnClickListener {
+            val currentTimeMillis = System.currentTimeMillis()
+            val dateTime =
+                java.text.SimpleDateFormat("yyyy-MM-dd HH:mm", java.util.Locale.getDefault())
+                    .format(java.util.Date(currentTimeMillis))
+            binding.tvModifyTimeValue.text = dateTime
+            LogUtil.d(TAG, "click tvModifyRefresh newTime=$dateTime")
+        }
+
+        binding.itemWeather.setOnClickListener {
+            LogUtil.d(TAG, "click itemWeather ignore, fixed enabled")
+        }
+
+        binding.itemLocation.setOnClickListener {
+            LogUtil.d(TAG, "click itemLocation ignore, fixed enabled")
+        }
+
+        binding.ivLatLngIcon.setOnCheckedChangeListener { _, isChecked ->
+            LogUtil.d(TAG, "check ivLatLngIcon isChecked=$isChecked")
+            updatePreviewVisibility()
+        }
+
+        binding.ivAltitudeIcon.setOnCheckedChangeListener { _, isChecked ->
+            LogUtil.d(TAG, "check ivAltitudeIcon isChecked=$isChecked")
+            updatePreviewVisibility()
+        }
+
+        binding.ivRemarkIcon.setOnCheckedChangeListener { _, isChecked ->
+            LogUtil.d(TAG, "check ivRemarkIcon isChecked=$isChecked")
+            updatePreviewVisibility()
+        }
+
+        binding.ivProjectContentIcon.setOnCheckedChangeListener { _, isChecked ->
+            isProjectContentEnabled = isChecked
+            LogUtil.d(TAG, "check ivProjectContentIcon isChecked=$isChecked")
+            updatePreviewVisibility()
+        }
+        binding.itemProjectContent.setOnClickListener {
+            LogUtil.d(TAG, "click itemProjectContent")
+            val current = binding.tvProjectContentValue.text?.toString().orEmpty()
+            showMaintainFieldInputDialog("养护项目", current) { value ->
+                previewProjectContentText = value
+                binding.tvProjectContentValue.text = if (value.isBlank()) "点击添加" else value
+                applyProjectContentToPreview()
+            }
+        }
+
+        binding.ivProjectAreaIcon.setOnCheckedChangeListener { _, isChecked ->
+            isProjectAreaEnabled = isChecked
+            LogUtil.d(TAG, "check ivProjectAreaIcon isChecked=$isChecked")
+            updatePreviewVisibility()
+        }
+        binding.itemProjectArea.setOnClickListener {
+            LogUtil.d(TAG, "click itemProjectArea")
+            val current = binding.tvProjectAreaValue.text?.toString().orEmpty()
+            showMaintainFieldInputDialog("养护区域", current) { value ->
+                previewProjectAreaText = value
+                binding.tvProjectAreaValue.text = if (value.isBlank()) "点击添加" else value
+                applyProjectAreaToPreview()
+            }
+        }
+
+        binding.ivLeaderIcon.setOnCheckedChangeListener { _, isChecked ->
+            isLeaderEnabled = isChecked
+            LogUtil.d(TAG, "check ivLeaderIcon isChecked=$isChecked")
+            updatePreviewVisibility()
+        }
+        binding.itemLeader.setOnClickListener {
+            LogUtil.d(TAG, "click itemLeader")
+            val current = binding.tvLeaderValue.text?.toString().orEmpty()
+            showMaintainFieldInputDialog("养护人", current) { value ->
+                previewLeaderText = value
+                binding.tvLeaderValue.text = if (value.isBlank()) "点击添加" else value
+                applyLeaderToPreview()
+            }
+        }
     }
 
     override fun showLoading() {
         LogUtil.d(TAG, "showLoading")
+    }
+
+    private fun updatePreviewVisibility() {
+        val showLatLng = binding.ivLatLngIcon.isChecked
+        val showAltitude = binding.ivAltitudeIcon.isChecked
+        val showRemark = binding.ivRemarkIcon.isChecked
+        val showProjectContent = isProjectContentEnabled
+        val showProjectArea = isProjectAreaEnabled
+        val showLeader = isLeaderEnabled
+
+        val locationText = binding.tvLocationValue.text?.toString().orEmpty()
+        val latLngText = binding.tvLatLngValue.text?.toString().orEmpty()
+        val altitudeText = binding.tvAltitudeValue.text?.toString().orEmpty()
+        val remarkText = binding.tvRemarkValue.text?.toString().orEmpty()
+
+        dynamicLocationView?.text = locationText
+        dynamicLatLngView?.text = latLngText
+        dynamicAltitudeView?.text = altitudeText
+        dynamicRemarkView?.text = remarkText
+
+        dynamicTimeView?.visibility = View.VISIBLE
+        dynamicDateView?.visibility = View.VISIBLE
+
+        applyProjectContentToPreview()
+        applyProjectAreaToPreview()
+        applyLeaderToPreview()
+
+        dynamicLocationView?.visibility = View.VISIBLE
+        dynamicLatLngView?.visibility = if (showLatLng) View.VISIBLE else View.GONE
+        dynamicAltitudeView?.visibility = if (showAltitude) View.VISIBLE else View.GONE
+        dynamicRemarkView?.visibility = if (showRemark) View.VISIBLE else View.GONE
+
+        dynamicLatLngContainer?.visibility = if (showLatLng) View.VISIBLE else View.GONE
+        dynamicAltitudeContainer?.visibility = if (showAltitude) View.VISIBLE else View.GONE
+        dynamicRemarkContainer?.visibility = if (showRemark) View.VISIBLE else View.GONE
+
+        dynamicProjectContentView?.visibility = View.VISIBLE
+        dynamicProjectAreaView?.visibility =
+            if (showProjectArea && dynamicProjectAreaView != null) View.VISIBLE else View.GONE
+        dynamicLeaderView?.visibility =
+            if (showLeader && dynamicLeaderView != null) View.VISIBLE else View.GONE
+
+        val anyExtraVisible = showLatLng || showAltitude || showRemark
+        dynamicOtherContainer?.visibility = if (anyExtraVisible) View.VISIBLE else View.GONE
+
+        LogUtil.d(
+            TAG,
+            "updatePreviewVisibility latlng=$showLatLng altitude=$showAltitude remark=$showRemark " +
+                "content=$showProjectContent area=$showProjectArea leader=$showLeader anyExtraVisible=$anyExtraVisible"
+        )
+
+        saveWatermarkConfig()
+    }
+
+    private fun saveWatermarkConfig() {
+        val prefix = "watermark_${currentWatermarkMode}_"
+        MMKVUtils.put("${prefix}show_latlng", binding.ivLatLngIcon.isChecked)
+        MMKVUtils.put("${prefix}show_altitude", binding.ivAltitudeIcon.isChecked)
+        MMKVUtils.put("${prefix}show_remark", binding.ivRemarkIcon.isChecked)
+        MMKVUtils.put("${prefix}enable_project_content", isProjectContentEnabled)
+        MMKVUtils.put("${prefix}enable_project_area", isProjectAreaEnabled)
+        MMKVUtils.put("${prefix}enable_leader", isLeaderEnabled)
+        MMKVUtils.put("${prefix}project_content", previewProjectContentText)
+        MMKVUtils.put("${prefix}project_area", previewProjectAreaText)
+        MMKVUtils.put("${prefix}leader", previewLeaderText)
+        LogUtil.d(TAG, "saveWatermarkConfig mode=$currentWatermarkMode")
+    }
+
+    private fun restoreWatermarkConfig() {
+        val prefix = "watermark_${currentWatermarkMode}_"
+
+        val savedShowLatLng =
+            MMKVUtils.getBoolean("${prefix}show_latlng", binding.ivLatLngIcon.isChecked)
+        val savedShowAltitude =
+            MMKVUtils.getBoolean("${prefix}show_altitude", binding.ivAltitudeIcon.isChecked)
+        val savedShowRemark =
+            MMKVUtils.getBoolean("${prefix}show_remark", binding.ivRemarkIcon.isChecked)
+
+        binding.ivLatLngIcon.isChecked = savedShowLatLng
+        binding.ivAltitudeIcon.isChecked = savedShowAltitude
+        binding.ivRemarkIcon.isChecked = savedShowRemark
+
+        val savedProjectContentEnabled =
+            MMKVUtils.getBoolean("${prefix}enable_project_content", isProjectContentEnabled)
+        val savedProjectAreaEnabled =
+            MMKVUtils.getBoolean("${prefix}enable_project_area", isProjectAreaEnabled)
+        val savedLeaderEnabled =
+            MMKVUtils.getBoolean("${prefix}enable_leader", isLeaderEnabled)
+
+        isProjectContentEnabled = savedProjectContentEnabled
+        isProjectAreaEnabled = savedProjectAreaEnabled
+        isLeaderEnabled = savedLeaderEnabled
+        binding.ivProjectContentIcon.isChecked = savedProjectContentEnabled
+        binding.ivProjectAreaIcon.isChecked = savedProjectAreaEnabled
+        binding.ivLeaderIcon.isChecked = savedLeaderEnabled
+
+        MMKVUtils.getString("${prefix}project_content")?.let { value ->
+            if (value.isNotBlank()) {
+                previewProjectContentText = value
+                binding.tvProjectContentValue.text = value
+            }
+        }
+
+        MMKVUtils.getString("${prefix}project_area")?.let { value ->
+            if (value.isNotBlank()) {
+                previewProjectAreaText = value
+                binding.tvProjectAreaValue.text = value
+            }
+        }
+
+        MMKVUtils.getString("${prefix}leader")?.let { value ->
+            if (value.isNotBlank()) {
+                previewLeaderText = value
+                binding.tvLeaderValue.text = value
+            }
+        }
+
+        LogUtil.d(
+            TAG,
+            "restoreWatermarkConfig mode=$currentWatermarkMode showLatLng=$savedShowLatLng " +
+                "showAltitude=$savedShowAltitude showRemark=$savedShowRemark " +
+                "contentEnabled=$savedProjectContentEnabled areaEnabled=$savedProjectAreaEnabled leaderEnabled=$savedLeaderEnabled"
+        )
+
+        applyProjectContentToPreview()
+        applyProjectAreaToPreview()
+        applyLeaderToPreview()
+        updatePreviewVisibility()
+    }
+
+    private fun showMaintainFieldInputDialog(
+        title: String,
+        current: String,
+        onConfirm: (String) -> Unit
+    ) {
+        XPopup.Builder(this)
+            .autoOpenSoftInput(true)
+            .dismissOnBackPressed(true)
+            .dismissOnTouchOutside(true)
+            .asInputConfirm(title, current) { text ->
+                val value = text.trim()
+                LogUtil.d(TAG, "showMaintainFieldInputDialog title=$title value=$value")
+                if (value.isEmpty()) {
+                    return@asInputConfirm
+                }
+                onConfirm(value)
+                updatePreviewVisibility()
+            }
+            .show()
+    }
+
+    private fun applyProjectContentToPreview() {
+        if (dynamicProjectContentView == null) {
+            return
+        }
+        val value = previewProjectContentText
+        if (value.isNotBlank()) {
+            dynamicProjectContentView?.text = "养护项目： $value"
+        }
+    }
+
+    private fun applyProjectAreaToPreview() {
+        if (dynamicProjectAreaView == null) {
+            return
+        }
+        val value = previewProjectAreaText
+        if (value.isNotBlank()) {
+            dynamicProjectAreaView?.text = "养护区域： $value"
+        }
+    }
+
+    private fun applyLeaderToPreview() {
+        if (dynamicLeaderView == null) {
+            return
+        }
+        val value = previewLeaderText
+        if (value.isNotBlank()) {
+            dynamicLeaderView?.text = "养护人： $value"
+        }
     }
 }

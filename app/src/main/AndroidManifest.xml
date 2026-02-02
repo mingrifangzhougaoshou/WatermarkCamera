@@ -37,6 +37,24 @@
         tools:replace="android:allowBackup"
         tools:targetApi="31">
         <activity
+            android:name=".splash.setting.RemarkActivity"
+            android:exported="false" />
+        <activity
+            android:name=".splash.setting.ElevationActivity"
+            android:exported="false" />
+        <activity
+            android:name=".splash.setting.UpdateWeatherActivity"
+            android:exported="false" />
+        <activity
+            android:name=".splash.setting.LatActivity"
+            android:exported="false" />
+        <activity
+            android:name=".splash.location.SetAddressActivity"
+            android:exported="false" />
+        <activity
+            android:name=".splash.location.ChooseLocationActivity"
+            android:exported="false" />
+        <activity
             android:name=".splash.ImageIngActivity"
             android:exported="false" />
         <activity
@@ -82,8 +100,6 @@
         <activity
             android:name=".splash.watermark.UpdateWatermark5Activity"
             android:exported="false" />
-
-
         <activity
             android:name=".wxapi.WXEntryActivity"
             android:exported="true"
@@ -108,9 +124,7 @@
 
                 <data android:scheme="tencenta382f77a872128094edf3ee308fd3318" />
             </intent-filter>
-        </activity>
-
-        <!-- 友盟 -->
+        </activity> <!-- 友盟 -->
         <meta-data
             android:name="UMENG_CHANNEL"
             android:value="${UMENG_CHANNEL}" /> <!-- 友盟渠道 -->

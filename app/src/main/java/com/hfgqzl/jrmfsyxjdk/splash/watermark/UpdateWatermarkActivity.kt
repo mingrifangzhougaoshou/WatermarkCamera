@@ -1,5 +1,6 @@
 package com.hfgqzl.jrmfsyxjdk.splash.watermark
 
+import android.content.Intent
 import android.view.Gravity
 import android.view.View
 import android.view.ViewGroup
@@ -8,8 +9,15 @@ import android.widget.TextView
 import androidx.core.content.ContextCompat
 import com.dream.baselib.base.BaseActivity
 import com.dream.baselib.utils.LogUtil
+import com.dream.baselib.utils.GsonTools
+import com.dream.baselib.utils.MMKVUtils
 import com.hfgqzl.jrmfsyxjdk.R
 import com.hfgqzl.jrmfsyxjdk.databinding.ActivityWatermarkBinding
+import com.hfgqzl.jrmfsyxjdk.entry.waterEntry.SimpleMarkRntry
+import com.hfgqzl.jrmfsyxjdk.splash.setting.ElevationActivity
+import com.hfgqzl.jrmfsyxjdk.splash.setting.LatActivity
+import com.hfgqzl.jrmfsyxjdk.splash.setting.RemarkActivity
+import com.hfgqzl.jrmfsyxjdk.splash.setting.UpdateWeatherActivity
 
 class UpdateWatermarkActivity : BaseActivity<ActivityWatermarkBinding>() {
 
@@ -59,6 +67,7 @@ class UpdateWatermarkActivity : BaseActivity<ActivityWatermarkBinding>() {
         initPreviewSample()
         inflateDynamicWatermark()
         initOptionSample()
+        restoreSimpleMarkEntry()
         initStylePanel()
     }
 
@@ -142,7 +151,7 @@ class UpdateWatermarkActivity : BaseActivity<ActivityWatermarkBinding>() {
         container.removeAllViews()
         val view = layoutInflater.inflate(layoutResId, container, false)
         val layoutParams = android.widget.FrameLayout.LayoutParams(
-            ViewGroup.LayoutParams.MATCH_PARENT,
+            ViewGroup.LayoutParams.WRAP_CONTENT,
             ViewGroup.LayoutParams.WRAP_CONTENT
         ).apply {
             gravity = Gravity.CENTER
@@ -153,6 +162,8 @@ class UpdateWatermarkActivity : BaseActivity<ActivityWatermarkBinding>() {
         dynamicTimeView = view.findViewById(R.id.tvPreviewTime)
         dynamicDateView = view.findViewById(R.id.tvPreviewDate)
         dynamicLocationView = view.findViewById(R.id.tvPreviewLocation)
+        dynamicLatLngView = view.findViewById(R.id.tv_jw)
+        dynamicAltitudeView = view.findViewById(R.id.tv_hb)
         dynamicRemarkView = view.findViewById(R.id.tvPreviewRemark) ?: view.findViewById(R.id.tv_bz)
         dynamicOtherContainer = view.findViewById(R.id.ll_other)
         dynamicLatLngContainer = view.findViewById(R.id.ll_jwd)
@@ -200,7 +211,9 @@ class UpdateWatermarkActivity : BaseActivity<ActivityWatermarkBinding>() {
 
     // 初始化样式面板默认值
     private fun initStylePanel() {
-        currentScaleProgress = 50
+        if (currentScaleProgress <= 0) {
+            currentScaleProgress = 50
+        }
         if (currentTextColor == 0) {
             currentTextColor = ContextCompat.getColor(this, android.R.color.white)
         }
@@ -236,7 +249,24 @@ class UpdateWatermarkActivity : BaseActivity<ActivityWatermarkBinding>() {
         dynamicLatLngView?.setTextColor(color)
         dynamicAltitudeView?.setTextColor(color)
         dynamicRemarkView?.setTextColor(color)
+        setTextColorForAllTextViews(dynamicWatermarkView, color)
         LogUtil.d(TAG, "applyTextColorToPreview color=$color")
+    }
+
+    private fun setTextColorForAllTextViews(root: View?, color: Int) {
+        if (root == null) {
+            return
+        }
+        if (root is TextView) {
+            root.setTextColor(color)
+            return
+        }
+        if (root is ViewGroup) {
+            val childCount = root.childCount
+            for (i in 0 until childCount) {
+                setTextColorForAllTextViews(root.getChildAt(i), color)
+            }
+        }
     }
 
     private fun switchToContentTab() {
@@ -286,6 +316,12 @@ class UpdateWatermarkActivity : BaseActivity<ActivityWatermarkBinding>() {
             finish()
         }
 
+        binding.tvsave.setOnClickListener {
+            LogUtil.d(TAG, "click tvsave save SimpleMarkRntry and finish")
+            saveSimpleMarkEntry()
+            finish()
+        }
+
         binding.tvTabContent.setOnClickListener {
             LogUtil.d(TAG, "click tvTabContent")
             switchToContentTab()
@@ -296,21 +332,60 @@ class UpdateWatermarkActivity : BaseActivity<ActivityWatermarkBinding>() {
             switchToStyleTab()
         }
 
+        // 点击“刷新”按钮，更新拍摄时间/修改时间和预览时间
         binding.tvModifyRefresh.setOnClickListener {
             val currentTimeMillis = System.currentTimeMillis()
+            val time = java.text.SimpleDateFormat("HH:mm", java.util.Locale.getDefault())
+                .format(java.util.Date(currentTimeMillis))
+            val date = java.text.SimpleDateFormat("yyyy-MM-dd E", java.util.Locale.getDefault())
+                .format(java.util.Date(currentTimeMillis))
             val dateTime =
                 java.text.SimpleDateFormat("yyyy-MM-dd HH:mm", java.util.Locale.getDefault())
                     .format(java.util.Date(currentTimeMillis))
+
+            previewTimeText = time
+            previewDateText = date
+            binding.tvShootTimeValue.text = dateTime
             binding.tvModifyTimeValue.text = dateTime
-            LogUtil.d(TAG, "click tvModifyRefresh newTime=$dateTime")
+            dynamicTimeView?.text = previewTimeText
+            dynamicDateView?.text = previewDateText
+
+            LogUtil.d(
+                TAG,
+                "click tvModifyRefresh time=$time date=$date dateTime=$dateTime"
+            )
         }
 
+        // 点击“天气”行，跳转到天气编辑页
         binding.itemWeather.setOnClickListener {
-            LogUtil.d(TAG, "click itemWeather ignore, fixed enabled")
+            LogUtil.d(TAG, "click itemWeather to UpdateWeatherActivity")
+            val intent = Intent(this, UpdateWeatherActivity::class.java)
+            startActivity(intent)
         }
 
         binding.itemLocation.setOnClickListener {
             LogUtil.d(TAG, "click itemLocation ignore, fixed enabled")
+        }
+
+        // 点击“经纬度”行，跳转到经纬度设置页
+        binding.itemLatLng.setOnClickListener {
+            LogUtil.d(TAG, "click itemLatLng to LatActivity")
+            val intent = Intent(this, LatActivity::class.java)
+            startActivity(intent)
+        }
+
+        // 点击“海拔”行，跳转到海拔设置页
+        binding.itemAltitude.setOnClickListener {
+            LogUtil.d(TAG, "click itemAltitude to ElevationActivity")
+            val intent = Intent(this, ElevationActivity::class.java)
+            startActivity(intent)
+        }
+
+        // 点击“备注”行，跳转到备注编辑页
+        binding.itemRemark.setOnClickListener {
+            LogUtil.d(TAG, "click itemRemark to RemarkActivity")
+            val intent = Intent(this, RemarkActivity::class.java)
+            startActivity(intent)
         }
 
         // 仅点击 CheckBox 本身触发切换
@@ -377,6 +452,114 @@ class UpdateWatermarkActivity : BaseActivity<ActivityWatermarkBinding>() {
             val color = ContextCompat.getColor(this, R.color.purple_500)
             LogUtil.d(TAG, "click viewColorRed")
             applyTextColorToPreview(color)
+        }
+    }
+
+    private fun getSimpleMarkKey(): String {
+        // 不同水印id单独保存配置，避免互相覆盖
+        return "simple_mark_entry_$currentWatermarkMode"
+    }
+
+    private fun saveSimpleMarkEntry() {
+        val currentTimeMillis = System.currentTimeMillis()
+        val date = java.text.SimpleDateFormat("yyyy-MM-dd", java.util.Locale.getDefault())
+            .format(java.util.Date(currentTimeMillis))
+        val time = java.text.SimpleDateFormat("HH:mm", java.util.Locale.getDefault())
+            .format(java.util.Date(currentTimeMillis))
+        val week = java.text.SimpleDateFormat("E", java.util.Locale.getDefault())
+            .format(java.util.Date(currentTimeMillis))
+
+        val weather = binding.tvWeatherValue.text?.toString().orEmpty()
+        val address = binding.tvLocationValue.text?.toString().orEmpty()
+        val lat = binding.tvLatLngValue.text?.toString().orEmpty()
+        val elevation = binding.tvAltitudeValue.text?.toString().orEmpty()
+        val remark = binding.tvRemarkValue.text?.toString().orEmpty()
+
+        val weight = currentScaleProgress.toString()
+        val colorS = currentTextColor.toString()
+
+        val entry = SimpleMarkRntry(
+            id = currentWatermarkMode,
+            data = date,
+            time = time,
+            week = week,
+            weather = weather,
+            address = address,
+            lat = lat,
+            isLatShow = binding.ivLatLngIcon.isChecked,
+            elevation = elevation,
+            isShowElevation = binding.ivAltitudeIcon.isChecked,
+            remark = remark,
+            isShowRemark = binding.ivRemarkIcon.isChecked,
+            weight = weight,
+            colorS = colorS
+        )
+
+        val json = GsonTools.toJson(entry)
+        MMKVUtils.put(getSimpleMarkKey(), json)
+        LogUtil.d(TAG, "saveSimpleMarkEntry mode=$currentWatermarkMode json=$json")
+    }
+
+    private fun restoreSimpleMarkEntry() {
+        val json = MMKVUtils.getString(getSimpleMarkKey())
+        if (json.isNullOrBlank()) {
+            LogUtil.d(TAG, "restoreSimpleMarkEntry no data for mode=$currentWatermarkMode")
+            return
+        }
+        try {
+            val entry = GsonTools.fromJson(json, SimpleMarkRntry::class.java)
+            if (entry == null) {
+                LogUtil.d(TAG, "restoreSimpleMarkEntry parse null mode=$currentWatermarkMode")
+                return
+            }
+
+            previewTimeText = entry.time
+            previewDateText = "${entry.data} ${entry.week}"
+
+            val dateTime = "${entry.data} ${entry.time}"
+            binding.tvShootTimeValue.text = dateTime
+            binding.tvModifyTimeValue.text = dateTime
+            binding.tvWeatherValue.text = entry.weather
+            binding.tvLocationValue.text = entry.address
+            binding.tvLatLngValue.text = entry.lat
+            binding.tvAltitudeValue.text = entry.elevation
+            binding.tvRemarkValue.text = if (entry.remark.isBlank()) "点击添加" else entry.remark
+
+            binding.ivLatLngIcon.isChecked = entry.isLatShow
+            binding.ivAltitudeIcon.isChecked = entry.isShowElevation
+            binding.ivRemarkIcon.isChecked = entry.isShowRemark
+
+            dynamicTimeView?.text = previewTimeText
+            dynamicDateView?.text = previewDateText
+
+            val savedScale = entry.weight
+            val savedColor = entry.colorS
+            try {
+                if (!savedScale.isNullOrBlank()) {
+                    currentScaleProgress = savedScale.toInt()
+                }
+            } catch (e: Exception) {
+                LogUtil.e(TAG, "restoreSimpleMarkEntry parse weight exception=${e.message}")
+            }
+            try {
+                if (!savedColor.isNullOrBlank()) {
+                    currentTextColor = savedColor.toInt()
+                }
+            } catch (e: Exception) {
+                LogUtil.e(TAG, "restoreSimpleMarkEntry parse colorS exception=${e.message}")
+            }
+
+            LogUtil.d(
+                TAG,
+                "restoreSimpleMarkEntry success mode=$currentWatermarkMode entry=$entry scale=$currentScaleProgress color=$currentTextColor"
+            )
+
+            binding.seekWatermarkScale.progress = currentScaleProgress
+            applyCurrentStyleToPreview()
+            updatePreviewVisibility()
+        } catch (e: Exception) {
+            LogUtil.e(TAG, "restoreSimpleMarkEntry exception=${e.message}")
+            e.printStackTrace()
         }
     }
 

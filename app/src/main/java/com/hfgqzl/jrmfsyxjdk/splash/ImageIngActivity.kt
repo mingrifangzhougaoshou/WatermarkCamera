@@ -1,6 +1,7 @@
 package com.hfgqzl.jrmfsyxjdk.splash
 
 import android.net.Uri
+import android.view.View
 import android.view.ViewGroup
 import android.widget.ImageView
 import android.widget.Toast
@@ -28,6 +29,10 @@ class ImageIngActivity : BaseActivity<ActivityImageIngBinding>() {
         RequestOptions()
             .diskCacheStrategy(DiskCacheStrategy.AUTOMATIC)
             .centerCrop()
+    }
+
+    override fun outNavigationBars(): View? {
+        return binding.root
     }
 
     private val previewAdapter by lazy {
