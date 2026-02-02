@@ -1,14 +1,14 @@
 <?xml version="1.0" encoding="utf-8"?>
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:id="@+id/llPreviewWatermark"
-    android:layout_width="wrap_content"
+    android:layout_width="@dimen/dp_200"
     android:layout_height="wrap_content"
     android:layout_gravity="bottom"
     android:background="#333333"
     android:orientation="vertical">
 
     <LinearLayout
-        android:layout_width="wrap_content"
+        android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:orientation="vertical"
         android:background="@android:color/transparent">
@@ -73,7 +73,7 @@
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:layout_marginTop="@dimen/dp_4"
-                android:text="问题描述： 13号楼电箱"
+                android:text="问题描述： 输入问题备注"
                 android:textColor="@android:color/white"
                 android:textSize="14sp" />
 
@@ -82,7 +82,7 @@
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:layout_marginTop="@dimen/dp_4"
-                android:text="巡检人： 李明"
+                android:text="巡检人：请输入巡检人"
                 android:textColor="@android:color/white"
                 android:textSize="14sp" />
 
@@ -93,9 +93,10 @@
                 android:layout_marginTop="@dimen/dp_4"
                 android:ellipsize="end"
                 android:maxLines="2"
-                android:text="地点： 合肥市软件园"
+                android:text="地点："
                 android:textColor="@android:color/white"
-                android:textSize="14sp" />
+                android:textSize="14sp"
+                android:visibility="gone"/>
 
             <TextView
                 android:id="@+id/tvPreviewWeather"
@@ -104,7 +105,8 @@
                 android:layout_marginTop="@dimen/dp_4"
                 android:text="天气： 晴转多云"
                 android:textColor="@android:color/white"
-                android:textSize="14sp" />
+                android:textSize="14sp"
+                android:visibility="gone"/>
 
             <TextView
                 android:id="@+id/tvPreviewRemark"
@@ -113,7 +115,8 @@
                 android:layout_marginTop="@dimen/dp_4"
                 android:text="备注： 已做详细安全检查"
                 android:textColor="@android:color/white"
-                android:textSize="14sp" />
+                android:textSize="14sp"
+                android:visibility="gone" />
 
         </LinearLayout>
 

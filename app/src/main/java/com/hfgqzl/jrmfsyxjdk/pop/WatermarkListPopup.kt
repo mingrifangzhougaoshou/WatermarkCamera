@@ -20,8 +20,12 @@ import com.hfgqzl.jrmfsyxjdk.adapter.WatermarkListAdapter
 import com.hfgqzl.jrmfsyxjdk.entry.StatusItem
 import com.hfgqzl.jrmfsyxjdk.utils.DataUtils
 import com.hfgqzl.jrmfsyxjdk.utils.GridSpacingItemDecoration
-import com.hfgqzl.jrmfsyxjdk.splash.UpdateWatermarkActivity
-import com.hfgqzl.jrmfsyxjdk.splash.UpdateWatermark1Activity
+import com.hfgqzl.jrmfsyxjdk.splash.watermark.UpdateWatermarkActivity
+import com.hfgqzl.jrmfsyxjdk.splash.watermark.UpdateWatermark1Activity
+import com.hfgqzl.jrmfsyxjdk.splash.watermark.UpdateWatermark2Activity
+import com.hfgqzl.jrmfsyxjdk.splash.watermark.UpdateWatermark3Activity
+import com.hfgqzl.jrmfsyxjdk.splash.watermark.UpdateWatermark4Activity
+import com.hfgqzl.jrmfsyxjdk.splash.watermark.UpdateWatermark5Activity
 import com.lxj.xpopup.core.BottomPopupView
 
 
@@ -122,25 +126,87 @@ class WatermarkListPopup(
             if (view.id == R.id.iv_edit && item != null) {
                 LogUtil.d(
                     TAG,
-                    "click edit item id=${item.id} category=$currentCategory"
+                    "click edit item id=${item.id} category=$currentCategory position=$position"
                 )
-                // 工程记录分类使用工程记录编辑页，其余分类使用通用水印编辑页
-                val isProjectCategory = currentCategory == CATEGORY_PROJECT
-                val targetActivity = if (isProjectCategory) {
-                    UpdateWatermark1Activity::class.java
-                } else {
-                    UpdateWatermarkActivity::class.java
-                }
-                val intent = Intent(context, targetActivity).apply {
-                    if (isProjectCategory) {
-                        putExtra(UpdateWatermark1Activity.EXTRA_WATERMARK_MODE, item.id)
-                    } else {
-                        putExtra(UpdateWatermarkActivity.EXTRA_WATERMARK_MODE, item.id)
+                // 根据当前分类和条目序号，跳转到不同的编辑页面
+                val intent = when (currentCategory) {
+                    // 通用&考勤打卡：统一使用通用编辑页
+                    CATEGORY_COMMON, CATEGORY_CHECKIN -> {
+                        Intent(context, UpdateWatermarkActivity::class.java).apply {
+                            putExtra(UpdateWatermarkActivity.EXTRA_WATERMARK_MODE, item.id)
+                        }
+                    }
+                    // 工程记录：使用工程记录编辑页
+                    CATEGORY_PROJECT -> {
+                        Intent(context, UpdateWatermark1Activity::class.java).apply {
+                            putExtra(UpdateWatermark1Activity.EXTRA_WATERMARK_MODE, item.id)
+                        }
+                    }
+                    // 物业管理：根据条目序号分别跳转不同编辑页
+                    CATEGORY_PROPERTY -> {
+                        val templateIndex = getTemplateIndexForItem(item.id) ?: (position + 1)
+                        LogUtil.d(
+                            TAG,
+                            "property edit templateIndex=$templateIndex itemId=${item.id}"
+                        )
+                        when (templateIndex) {
+                            // 第一个、第二个：UpdateWatermark2Activity
+                            1, 2 -> {
+                                Intent(context, UpdateWatermark2Activity::class.java).apply {
+                                    putExtra(
+                                        UpdateWatermark2Activity.EXTRA_WATERMARK_MODE,
+                                        item.id
+                                    )
+                                }
+                            }
+                            // 第三个：UpdateWatermark3Activity
+                            3 -> {
+                                Intent(context, UpdateWatermark3Activity::class.java).apply {
+                                    putExtra(
+                                        UpdateWatermark3Activity.EXTRA_WATERMARK_MODE,
+                                        item.id
+                                    )
+                                }
+                            }
+                            // 第四个、第五个：UpdateWatermark4Activity
+                            4, 5 -> {
+                                Intent(context, UpdateWatermark4Activity::class.java).apply {
+                                    putExtra(
+                                        UpdateWatermark4Activity.EXTRA_WATERMARK_MODE,
+                                        item.id
+                                    )
+                                }
+                            }
+                            // 第六个：UpdateWatermark5Activity
+                            6 -> {
+                                Intent(context, UpdateWatermark5Activity::class.java).apply {
+                                    putExtra(
+                                        UpdateWatermark5Activity.EXTRA_WATERMARK_MODE,
+                                        item.id
+                                    )
+                                }
+                            }
+                            // 兜底：仍然走物业巡检编辑页2
+                            else -> {
+                                Intent(context, UpdateWatermark2Activity::class.java).apply {
+                                    putExtra(
+                                        UpdateWatermark2Activity.EXTRA_WATERMARK_MODE,
+                                        item.id
+                                    )
+                                }
+                            }
+                        }
+                    }
+                    // 未知分类：回退到通用编辑页
+                    else -> {
+                        Intent(context, UpdateWatermarkActivity::class.java).apply {
+                            putExtra(UpdateWatermarkActivity.EXTRA_WATERMARK_MODE, item.id)
+                        }
                     }
                 }
                 LogUtil.d(
                     TAG,
-                    "start edit activity=${targetActivity.simpleName} mode=${item.id} category=$currentCategory"
+                    "start edit activity=${intent.component} mode=${item.id} category=$currentCategory"
                 )
                 context.startActivity(intent)
             }

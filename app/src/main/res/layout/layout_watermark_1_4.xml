@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:id="@+id/llPreviewWatermark"
-    android:layout_width="wrap_content"
+    android:layout_width="@dimen/dp_220"
     android:layout_height="wrap_content"
     android:layout_gravity="bottom"
     android:paddingBottom="@dimen/dp_20"
@@ -10,7 +10,7 @@
 
     <TextView
         android:id="@+id/tvPreviewTime"
-        android:layout_width="wrap_content"
+        android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:text="12:36"
         android:textColor="@android:color/white"
@@ -18,7 +18,7 @@
         android:textStyle="bold" />
 
     <LinearLayout
-        android:layout_width="wrap_content"
+        android:layout_width="match_parent"
         android:layout_height="wrap_content">
 
         <TextView
@@ -40,23 +40,29 @@
 
     </LinearLayout>
 
-    <TextView
-        android:id="@+id/tvCheckinLabel"
-        android:layout_width="wrap_content"
-        android:layout_height="wrap_content"
-        android:paddingStart="@dimen/dp_20"
-        android:paddingEnd="@dimen/dp_20"
-        android:paddingTop="@dimen/dp_6"
-        android:paddingBottom="@dimen/dp_6"
-        android:background="@drawable/shape_orange_8"
-        android:text="上班打卡"
-        android:textColor="@android:color/white"
-        android:textSize="16sp"
-        android:textStyle="bold" />
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content">
+
+        <TextView
+            android:id="@+id/tvCheckinLabel"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:paddingStart="@dimen/dp_20"
+            android:paddingEnd="@dimen/dp_20"
+            android:paddingTop="@dimen/dp_6"
+            android:paddingBottom="@dimen/dp_6"
+            android:background="@drawable/shape_orange_8"
+            android:text="上班打卡"
+            android:textColor="@android:color/white"
+            android:textSize="16sp"
+            android:textStyle="bold" />
+
+    </LinearLayout>
 
     <TextView
         android:id="@+id/tvPreviewExtra"
-        android:layout_width="wrap_content"
+        android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:layout_gravity="center_horizontal"
         android:layout_marginTop="@dimen/dp_4"
@@ -66,9 +72,8 @@
         android:visibility="gone" />
 
     <LinearLayout
-        android:layout_width="wrap_content"
+        android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:layout_gravity="center_horizontal"
         android:gravity="center_vertical">
 
         <ImageView
@@ -136,7 +141,7 @@
                 android:id="@+id/tv_hb"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:text="16米"
+                android:text="0米"
                 android:textColor="@color/white"
                 android:textSize="@dimen/sp_12"/>
 
@@ -157,7 +162,7 @@
                 android:id="@+id/tv_bz"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:text="1软件园打卡证明"
+                android:text="请输入备注"
                 android:textColor="@color/white"
                 android:textSize="@dimen/sp_12"/>
 

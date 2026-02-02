@@ -1,0 +1,604 @@
+package com.hfgqzl.jrmfsyxjdk.splash.watermark
+
+import android.view.Gravity
+import android.view.View
+import android.view.ViewGroup
+import android.widget.TextView
+import com.dream.baselib.base.BaseActivity
+import com.dream.baselib.utils.LogUtil
+import com.hfgqzl.jrmfsyxjdk.R
+import com.hfgqzl.jrmfsyxjdk.databinding.ActivityWatermark1Binding
+import com.lxj.xpopup.XPopup
+
+class UpdateWatermark1Activity : BaseActivity<ActivityWatermark1Binding>() {
+
+    companion object {
+        private const val TAG = "WatermarkActivity"
+        const val EXTRA_WATERMARK_MODE = "extra_watermark_mode"
+    }
+
+    // 当前编辑的水印样式模式 id
+    private var currentWatermarkMode: Int = 1
+
+    // 动态水印预览视图
+    private var dynamicWatermarkView: View? = null
+    private var dynamicTitleView: TextView? = null
+    private var dynamicTimeView: TextView? = null
+    private var dynamicDateView: TextView? = null
+    private var dynamicLocationView: TextView? = null
+    private var dynamicLatLngView: TextView? = null
+    private var dynamicAltitudeView: TextView? = null
+    private var dynamicRemarkView: TextView? = null
+    private var dynamicProjectContentView: TextView? = null
+    private var dynamicProjectAreaView: TextView? = null
+    private var dynamicLeaderView: TextView? = null
+    private var dynamicSupervisorView: TextView? = null
+    private var dynamicBuildUnitView: TextView? = null
+    private var dynamicMonitorUnitView: TextView? = null
+    private var dynamicDesignUnitView: TextView? = null
+    // 动态水印布局中“其他信息”容器
+    private var dynamicOtherContainer: View? = null
+    private var dynamicLatLngContainer: View? = null
+    private var dynamicAltitudeContainer: View? = null
+    private var dynamicRemarkContainer: View? = null
+
+    // 当前示例时间和日期文案
+    private var previewTimeText: String = ""
+    private var previewDateText: String = ""
+    private var previewTitleText: String = ""
+    private var previewProjectContentText: String = ""
+    private var previewProjectAreaText: String = ""
+    private var previewLeaderText: String = ""
+    private var previewSupervisorText: String = ""
+    private var previewBuildUnitText: String = ""
+    private var previewMonitorUnitText: String = ""
+    private var previewDesignUnitText: String = ""
+    // 拍摄时间是否在预览中展示（始终展示）
+    private var isShootTimeEnabled: Boolean = true
+    // 工程字段是否在预览中展示
+    private var isProjectContentEnabled: Boolean = true
+    private var isProjectAreaEnabled: Boolean = false
+    private var isLeaderEnabled: Boolean = false
+    private var isSupervisorEnabled: Boolean = false
+    private var isBuildUnitEnabled: Boolean = false
+    private var isMonitorUnitEnabled: Boolean = false
+    private var isDesignUnitEnabled: Boolean = false
+
+    override fun outNavigationBars(): View? {
+        return binding.root
+    }
+
+    /**
+     * 初始化水印编辑页面视图
+     */
+    override fun initView() {
+        LogUtil.d(TAG, "initView")
+        // 读取从水印列表弹窗传递过来的当前水印样式
+        currentWatermarkMode = intent.getIntExtra(EXTRA_WATERMARK_MODE, 1)
+        LogUtil.d(TAG, "initView currentWatermarkMode=$currentWatermarkMode")
+        initPreviewSample()
+        inflateDynamicWatermark()
+        initOptionSample()
+    }
+
+    // 初始化示例时间和日期文案
+    private fun initPreviewSample() {
+        val currentTimeMillis = System.currentTimeMillis()
+        val time = java.text.SimpleDateFormat("HH:mm", java.util.Locale.getDefault())
+            .format(java.util.Date(currentTimeMillis))
+        val date = java.text.SimpleDateFormat("yyyy-MM-dd E", java.util.Locale.getDefault())
+            .format(java.util.Date(currentTimeMillis))
+        previewTimeText = time
+        previewDateText = date
+        previewTitleText = "工程记录"
+        previewProjectContentText = "请输入内容"
+        previewProjectAreaText = ""
+        previewLeaderText = ""
+        previewSupervisorText = ""
+        previewBuildUnitText = ""
+        previewMonitorUnitText = ""
+        previewDesignUnitText = ""
+        LogUtil.d(TAG, "initPreviewSample time=$time date=$date title=$previewTitleText")
+    }
+
+    // 根据水印模式计算对应布局
+    private fun getLayoutResIdForWatermarkMode(mode: Int): Int {
+        val templateIndex = when {
+            mode in 1..8 -> mode
+            mode in 9..14 -> mode - 8
+            mode in 15..20 -> mode - 14
+            mode in 21..26 -> mode - 20
+            else -> 1
+        }
+        return when {
+            mode in 15..20 -> {
+                when (templateIndex) {
+                    1 -> R.layout.layout_watermark_2_1
+                    2 -> R.layout.layout_watermark_2_2
+                    3 -> R.layout.layout_watermark_2_3
+                    4 -> R.layout.layout_watermark_2_4
+                    5 -> R.layout.layout_watermark_2_5
+                    6 -> R.layout.layout_watermark_2_6
+                    else -> R.layout.layout_watermark_2_1
+                }
+            }
+            else -> R.layout.layout_watermark_2_1
+        }
+    }
+
+    // 加载当前样式对应的水印布局，并与示例数据联动
+    private fun inflateDynamicWatermark() {
+        val layoutResId = getLayoutResIdForWatermarkMode(currentWatermarkMode)
+        LogUtil.d(TAG, "inflateDynamicWatermark mode=$currentWatermarkMode layoutResId=$layoutResId")
+        val container = binding.flDynamicWatermark
+        container.removeAllViews()
+        val view = layoutInflater.inflate(layoutResId, container, false)
+        val layoutParams = android.widget.FrameLayout.LayoutParams(
+            ViewGroup.LayoutParams.MATCH_PARENT,
+            ViewGroup.LayoutParams.WRAP_CONTENT
+        ).apply {
+            gravity = Gravity.CENTER
+        }
+        container.addView(view, layoutParams)
+
+        dynamicWatermarkView = view
+        dynamicTitleView = view.findViewById(R.id.tvHeaderTitle)
+        dynamicTimeView = view.findViewById(R.id.tvPreviewTime)
+        dynamicDateView = view.findViewById(R.id.tvPreviewDate)
+        dynamicLocationView = view.findViewById(R.id.tvPreviewLocation)
+        dynamicRemarkView = view.findViewById(R.id.tvPreviewRemark) ?: view.findViewById(R.id.tv_bz)
+        dynamicOtherContainer = view.findViewById(R.id.ll_other)
+        dynamicLatLngContainer = view.findViewById(R.id.ll_jwd)
+        dynamicAltitudeContainer = view.findViewById(R.id.ll_hb)
+        dynamicRemarkContainer = view.findViewById(R.id.ll_bz)
+        dynamicProjectContentView = view.findViewById(R.id.tvPreviewContent)
+
+        // 预览布局中的“额外信息”文本，一部分模板用作天气，一部分模板用作施工区域
+        val previewExtraView = view.findViewById<TextView?>(R.id.tvPreviewExtra)
+        val previewAreaWqView = view.findViewById<TextView?>(R.id.tvPreviewWq)
+        // 施工区域优先使用专门的 tvPreviewWq，其次复用默认文案以“施工区域”开头的 tvPreviewExtra
+        dynamicProjectAreaView = when {
+            previewAreaWqView != null -> {
+                LogUtil.d(TAG, "inflateDynamicWatermark use tvPreviewWq as projectAreaView")
+                previewAreaWqView
+            }
+            previewExtraView != null && previewExtraView.text?.startsWith("施工区域") == true -> {
+                LogUtil.d(TAG, "inflateDynamicWatermark reuse tvPreviewExtra as projectAreaView")
+                previewExtraView
+            }
+            else -> {
+                LogUtil.d(TAG, "inflateDynamicWatermark no projectAreaView in current template")
+                null
+            }
+        }
+        dynamicLeaderView = view.findViewById(R.id.tvPreviewLeader)
+        dynamicSupervisorView = view.findViewById(R.id.tvPreviewSupervisor)
+        dynamicBuildUnitView = view.findViewById(R.id.tvPreviewBuildUnit)
+        dynamicMonitorUnitView = view.findViewById(R.id.tvPreviewMonitorUnit)
+        dynamicDesignUnitView = view.findViewById(R.id.tvPreviewDesignUnit)
+
+        // 将天气选项默认文案同步到当前水印布局的天气控件
+        val weatherValue = binding.tvWeatherValue.text?.toString().orEmpty()
+        if (weatherValue.isNotBlank()) {
+            // 模板中可能存在 tvPreviewWeather，优先使用；否则当 tvPreviewExtra 未被施工区域复用时用于展示天气
+            val previewWeatherViewCandidate = view.findViewById<TextView?>(R.id.tvPreviewWeather)
+            val previewWeatherView =
+                previewWeatherViewCandidate ?: if (previewExtraView != dynamicProjectAreaView) previewExtraView else null
+            if (previewWeatherView != null) {
+                previewWeatherView.text = weatherValue
+                LogUtil.d(TAG, "inflateDynamicWatermark apply default weather to preview value=$weatherValue")
+            } else {
+                LogUtil.d(TAG, "inflateDynamicWatermark no weather view found for current template")
+            }
+        } else {
+            LogUtil.d(TAG, "inflateDynamicWatermark weatherValue is blank, skip apply")
+        }
+
+        // 将时间和日期文案写入当前水印布局
+        dynamicTitleView?.text = previewTitleText
+        dynamicTimeView?.text = previewTimeText
+        dynamicDateView?.text = previewDateText
+
+        LogUtil.d(
+            TAG,
+            "inflateDynamicWatermark bindViews hasOther=${dynamicOtherContainer != null} " +
+                    "latLngView=${dynamicLatLngView != null} altitudeView=${dynamicAltitudeView != null} " +
+                    "remarkView=${dynamicRemarkView != null}"
+        )
+
+        updatePreviewVisibility()
+    }
+
+    /**
+     * 初始化选项区域示例数据
+     */
+    private fun initOptionSample() {
+        val currentTimeMillis = System.currentTimeMillis()
+        val dateTime = java.text.SimpleDateFormat("yyyy-MM-dd HH:mm", java.util.Locale.getDefault())
+            .format(java.util.Date(currentTimeMillis))
+
+        // 天气、地点固定展示
+        binding.itemWeather.isEnabled = false
+        binding.itemLocation.isEnabled = false
+
+        // 标题常显，禁止手动关闭
+        binding.ivTitleIcon.isChecked = true
+        binding.ivTitleIcon.isEnabled = false
+
+        // 经纬度、海拔、备注默认关闭
+        binding.ivLatLngIcon.isChecked = false
+        binding.ivAltitudeIcon.isChecked = false
+        binding.ivRemarkIcon.isChecked = false
+
+        // 拍摄时间常显，不参与显隐控制，仅显示当前时间
+        isShootTimeEnabled = true
+        binding.ivShootTimeIcon.setImageResource(R.drawable.icon_xx_none)
+
+        // 工程字段默认不在预览中展示
+        isProjectContentEnabled = true
+        isProjectAreaEnabled = false
+        isLeaderEnabled = false
+        isSupervisorEnabled = false
+        isBuildUnitEnabled = false
+        isMonitorUnitEnabled = false
+        isDesignUnitEnabled = false
+        binding.ivProjectContentIcon.isChecked = false
+        binding.ivProjectAreaIcon.isChecked = false
+        binding.ivLeaderIcon.isChecked = false
+        binding.ivSupervisorIcon.isChecked = false
+        binding.ivBuildUnitIcon.isChecked = false
+        binding.ivMonitorUnitIcon.isChecked = false
+        binding.ivDesignUnitIcon.isChecked = false
+
+        binding.tvShootTimeValue.text = dateTime
+        binding.tvModifyTimeValue.text = dateTime
+        binding.tvTitleValue.text = previewTitleText
+        LogUtil.d(TAG, "initOptionSample dateTime=$dateTime")
+
+        updatePreviewVisibility()
+    }
+
+    override fun initData() {
+        LogUtil.d(TAG, "initData")
+    }
+
+    override fun observeData() {
+        LogUtil.d(TAG, "observeData")
+    }
+
+    /**
+     * 设置界面点击事件
+     */
+    override fun setListeners() {
+        LogUtil.d(TAG, "setListeners")
+
+        binding.ivBack.setOnClickListener {
+            LogUtil.d(TAG, "click ivBack finish WatermarkActivity")
+            finish()
+        }
+
+        binding.tvTabContent.setOnClickListener {
+            LogUtil.d(TAG, "click tvTabContent")
+        }
+
+        binding.tvTabStyle.setOnClickListener {
+            LogUtil.d(TAG, "click tvTabStyle")
+        }
+
+        binding.tvModifyRefresh.setOnClickListener {
+            val currentTimeMillis = System.currentTimeMillis()
+            val dateTime =
+                java.text.SimpleDateFormat("yyyy-MM-dd HH:mm", java.util.Locale.getDefault())
+                    .format(java.util.Date(currentTimeMillis))
+            binding.tvModifyTimeValue.text = dateTime
+            LogUtil.d(TAG, "click tvModifyRefresh newTime=$dateTime")
+        }
+
+        binding.itemWeather.setOnClickListener {
+            LogUtil.d(TAG, "click itemWeather ignore, fixed enabled")
+        }
+
+        binding.itemLocation.setOnClickListener {
+            LogUtil.d(TAG, "click itemLocation ignore, fixed enabled")
+        }
+
+        // 仅点击 CheckBox 本身触发切换
+        binding.ivLatLngIcon.setOnCheckedChangeListener { _, isChecked ->
+            LogUtil.d(TAG, "check ivLatLngIcon isChecked=$isChecked")
+            updatePreviewVisibility()
+        }
+
+        binding.ivAltitudeIcon.setOnCheckedChangeListener { _, isChecked ->
+            LogUtil.d(TAG, "check ivAltitudeIcon isChecked=$isChecked")
+            updatePreviewVisibility()
+        }
+
+        binding.ivRemarkIcon.setOnCheckedChangeListener { _, isChecked ->
+            LogUtil.d(TAG, "check ivRemarkIcon isChecked=$isChecked")
+            updatePreviewVisibility()
+        }
+
+        // 标题常显，不再响应勾选逻辑
+
+        // 工程字段仅点击文案区域弹出输入框，勾选框单独控制显隐
+        binding.ivProjectContentIcon.setOnCheckedChangeListener { _, isChecked ->
+            // 施工内容常显，勾选框仅作为视觉提示，不参与显隐控制
+            isProjectContentEnabled = true
+            LogUtil.d(TAG, "check ivProjectContentIcon isChecked=$isChecked ignoreVisibleControl")
+            updatePreviewVisibility()
+        }
+        binding.itemProjectContent.setOnClickListener {
+            LogUtil.d(TAG, "click itemProjectContent")
+            val current = binding.tvProjectContentValue.text?.toString().orEmpty()
+            showProjectFieldInputDialog("施工内容", current) { value ->
+                previewProjectContentText = value
+                binding.tvProjectContentValue.text = if (value.isBlank()) "请输入内容" else value
+                applyProjectContentToPreview()
+            }
+        }
+
+        binding.ivProjectAreaIcon.setOnCheckedChangeListener { _, isChecked ->
+            isProjectAreaEnabled = isChecked
+            LogUtil.d(TAG, "check ivProjectAreaIcon isChecked=$isChecked")
+            updatePreviewVisibility()
+        }
+        binding.itemProjectArea.setOnClickListener {
+            LogUtil.d(TAG, "click itemProjectArea")
+            val current = binding.tvProjectAreaValue.text?.toString().orEmpty()
+            showProjectFieldInputDialog("施工区域", current) { value ->
+                previewProjectAreaText = value
+                binding.tvProjectAreaValue.text = if (value.isBlank()) "点击添加" else value
+                applyProjectAreaToPreview()
+            }
+        }
+
+        binding.ivLeaderIcon.setOnCheckedChangeListener { _, isChecked ->
+            isLeaderEnabled = isChecked
+            LogUtil.d(TAG, "check ivLeaderIcon isChecked=$isChecked")
+            updatePreviewVisibility()
+        }
+        binding.itemLeader.setOnClickListener {
+            LogUtil.d(TAG, "click itemLeader")
+            val current = binding.tvLeaderValue.text?.toString().orEmpty()
+            showProjectFieldInputDialog("施工负责人", current) { value ->
+                previewLeaderText = value
+                binding.tvLeaderValue.text = if (value.isBlank()) "点击添加" else value
+                applyLeaderToPreview()
+            }
+        }
+
+        binding.ivSupervisorIcon.setOnCheckedChangeListener { _, isChecked ->
+            isSupervisorEnabled = isChecked
+            LogUtil.d(TAG, "check ivSupervisorIcon isChecked=$isChecked")
+            updatePreviewVisibility()
+        }
+        binding.itemSupervisor.setOnClickListener {
+            LogUtil.d(TAG, "click itemSupervisor")
+            val current = binding.tvSupervisorValue.text?.toString().orEmpty()
+            showProjectFieldInputDialog("监理负责人", current) { value ->
+                previewSupervisorText = value
+                binding.tvSupervisorValue.text = if (value.isBlank()) "点击添加" else value
+                applySupervisorToPreview()
+            }
+        }
+
+        binding.ivBuildUnitIcon.setOnCheckedChangeListener { _, isChecked ->
+            isBuildUnitEnabled = isChecked
+            LogUtil.d(TAG, "check ivBuildUnitIcon isChecked=$isChecked")
+            updatePreviewVisibility()
+        }
+        binding.itemBuildUnit.setOnClickListener {
+            LogUtil.d(TAG, "click itemBuildUnit")
+            val current = binding.tvBuildUnitValue.text?.toString().orEmpty()
+            showProjectFieldInputDialog("建设单位", current) { value ->
+                previewBuildUnitText = value
+                binding.tvBuildUnitValue.text = if (value.isBlank()) "点击添加" else value
+                applyBuildUnitToPreview()
+            }
+        }
+
+        binding.ivMonitorUnitIcon.setOnCheckedChangeListener { _, isChecked ->
+            isMonitorUnitEnabled = isChecked
+            LogUtil.d(TAG, "check ivMonitorUnitIcon isChecked=$isChecked")
+            updatePreviewVisibility()
+        }
+        binding.itemMonitorUnit.setOnClickListener {
+            LogUtil.d(TAG, "click itemMonitorUnit")
+            val current = binding.tvMonitorUnitValue.text?.toString().orEmpty()
+            showProjectFieldInputDialog("监理单位", current) { value ->
+                previewMonitorUnitText = value
+                binding.tvMonitorUnitValue.text = if (value.isBlank()) "点击添加" else value
+                applyMonitorUnitToPreview()
+            }
+        }
+
+        binding.ivDesignUnitIcon.setOnCheckedChangeListener { _, isChecked ->
+            isDesignUnitEnabled = isChecked
+            LogUtil.d(TAG, "check ivDesignUnitIcon isChecked=$isChecked")
+            updatePreviewVisibility()
+        }
+        binding.itemDesignUnit.setOnClickListener {
+            LogUtil.d(TAG, "click itemDesignUnit")
+            val current = binding.tvDesignUnitValue.text?.toString().orEmpty()
+            showProjectFieldInputDialog("设计单位", current) { value ->
+                previewDesignUnitText = value
+                binding.tvDesignUnitValue.text = if (value.isBlank()) "点击添加" else value
+                applyDesignUnitToPreview()
+            }
+        }
+    }
+
+    private fun updatePreviewVisibility() {
+        // 读取各个可配置项当前的选中状态
+        val showShootTime = true
+        val showTitle = true
+        val showLatLng = binding.ivLatLngIcon.isChecked
+        val showAltitude = binding.ivAltitudeIcon.isChecked
+        val showRemark = binding.ivRemarkIcon.isChecked
+        val showProjectContent = isProjectContentEnabled
+        val showProjectArea = isProjectAreaEnabled
+        val showLeader = isLeaderEnabled
+        val showSupervisor = isSupervisorEnabled
+        val showBuildUnit = isBuildUnitEnabled
+        val showMonitorUnit = isMonitorUnitEnabled
+        val showDesignUnit = isDesignUnitEnabled
+
+        val locationText = binding.tvLocationValue.text?.toString().orEmpty()
+        val latLngText = binding.tvLatLngValue.text?.toString().orEmpty()
+        val altitudeText = binding.tvAltitudeValue.text?.toString().orEmpty()
+        val remarkText = binding.tvRemarkValue.text?.toString().orEmpty()
+
+        // 同步标题与基础信息到预览布局
+        dynamicTitleView?.text = binding.tvTitleValue.text?.toString().orEmpty()
+        dynamicLocationView?.text = locationText
+        dynamicLatLngView?.text = latLngText
+        dynamicAltitudeView?.text = altitudeText
+        dynamicRemarkView?.text = remarkText
+
+        // 同步拍摄时间行的显隐（拍摄时间始终展示）
+        dynamicTimeView?.visibility = View.VISIBLE
+        dynamicDateView?.visibility = View.VISIBLE
+
+        // 同步工程字段到预览布局
+        applyProjectContentToPreview()
+        applyProjectAreaToPreview()
+        applyLeaderToPreview()
+        applySupervisorToPreview()
+        applyBuildUnitToPreview()
+        applyMonitorUnitToPreview()
+        applyDesignUnitToPreview()
+
+        // 控制标题与其他基础字段显隐（标题、地点常显）
+        dynamicTitleView?.visibility = if (dynamicTitleView != null) View.VISIBLE else View.GONE
+        dynamicLocationView?.visibility = View.VISIBLE
+        dynamicLatLngView?.visibility = if (showLatLng) View.VISIBLE else View.GONE
+        dynamicAltitudeView?.visibility = if (showAltitude) View.VISIBLE else View.GONE
+        dynamicRemarkView?.visibility = if (showRemark) View.VISIBLE else View.GONE
+
+        dynamicLatLngContainer?.visibility = if (showLatLng) View.VISIBLE else View.GONE
+        dynamicAltitudeContainer?.visibility = if (showAltitude) View.VISIBLE else View.GONE
+        dynamicRemarkContainer?.visibility = if (showRemark) View.VISIBLE else View.GONE
+
+        // 控制工程字段行显隐
+        dynamicProjectContentView?.visibility =
+            if (dynamicProjectContentView != null) View.VISIBLE else View.GONE
+        dynamicProjectAreaView?.visibility =
+            if (showProjectArea && dynamicProjectAreaView != null) View.VISIBLE else View.GONE
+        dynamicLeaderView?.visibility =
+            if (showLeader && dynamicLeaderView != null) View.VISIBLE else View.GONE
+        dynamicSupervisorView?.visibility =
+            if (showSupervisor && dynamicSupervisorView != null) View.VISIBLE else View.GONE
+        dynamicBuildUnitView?.visibility =
+            if (showBuildUnit && dynamicBuildUnitView != null) View.VISIBLE else View.GONE
+        dynamicMonitorUnitView?.visibility =
+            if (showMonitorUnit && dynamicMonitorUnitView != null) View.VISIBLE else View.GONE
+        dynamicDesignUnitView?.visibility =
+            if (showDesignUnit && dynamicDesignUnitView != null) View.VISIBLE else View.GONE
+
+        val anyExtraVisible = showLatLng || showAltitude || showRemark
+        dynamicOtherContainer?.visibility = if (anyExtraVisible) View.VISIBLE else View.GONE
+
+        LogUtil.d(
+            TAG,
+            "updatePreviewVisibility shootTime=$showShootTime title=$showTitle " +
+                    "latlng=$showLatLng altitude=$showAltitude remark=$showRemark " +
+                    "anyExtraVisible=$anyExtraVisible"
+        )
+    }
+
+    private fun showProjectFieldInputDialog(
+        title: String,
+        current: String,
+        onConfirm: (String) -> Unit
+    ) {
+        XPopup.Builder(this)
+            .autoOpenSoftInput(true)
+            .dismissOnBackPressed(true)
+            .dismissOnTouchOutside(true)
+            .asInputConfirm(title, current) { text ->
+                val value = text.trim()
+                LogUtil.d(TAG, "showProjectFieldInputDialog title=$title value=$value")
+                if (value.isEmpty()) {
+                    return@asInputConfirm
+                }
+                onConfirm(value)
+                updatePreviewVisibility()
+            }
+            .show()
+    }
+
+    private fun applyProjectContentToPreview() {
+        if (dynamicProjectContentView == null) {
+            return
+        }
+        val value = previewProjectContentText
+        if (value.isNotBlank()) {
+            dynamicProjectContentView?.text = "施工内容： $value"
+        }
+    }
+
+    private fun applyProjectAreaToPreview() {
+        if (dynamicProjectAreaView == null) {
+            return
+        }
+        val value = previewProjectAreaText
+        if (value.isNotBlank()) {
+            dynamicProjectAreaView?.text = "施工区域： $value"
+        }
+    }
+
+    private fun applyLeaderToPreview() {
+        if (dynamicLeaderView == null) {
+            return
+        }
+        val value = previewLeaderText
+        if (value.isNotBlank()) {
+            dynamicLeaderView?.text = "施工负责人： $value"
+        }
+    }
+
+    private fun applySupervisorToPreview() {
+        if (dynamicSupervisorView == null) {
+            return
+        }
+        val value = previewSupervisorText
+        if (value.isNotBlank()) {
+            dynamicSupervisorView?.text = "监理负责人： $value"
+        }
+    }
+
+    private fun applyBuildUnitToPreview() {
+        if (dynamicBuildUnitView == null) {
+            return
+        }
+        val value = previewBuildUnitText
+        if (value.isNotBlank()) {
+            dynamicBuildUnitView?.text = "建设单位： $value"
+        }
+    }
+
+    private fun applyMonitorUnitToPreview() {
+        if (dynamicMonitorUnitView == null) {
+            return
+        }
+        val value = previewMonitorUnitText
+        if (value.isNotBlank()) {
+            dynamicMonitorUnitView?.text = "监理单位： $value"
+        }
+    }
+
+    private fun applyDesignUnitToPreview() {
+        if (dynamicDesignUnitView == null) {
+            return
+        }
+        val value = previewDesignUnitText
+        if (value.isNotBlank()) {
+            dynamicDesignUnitView?.text = "设计单位： $value"
+        }
+    }
+
+    override fun showLoading() {
+        LogUtil.d(TAG, "showLoading")
+    }
+
+}

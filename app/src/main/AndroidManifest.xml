@@ -65,10 +65,22 @@
             android:name=".splash.CarouselActivity"
             android:exported="false" />
         <activity
-            android:name=".splash.UpdateWatermarkActivity"
+            android:name=".splash.watermark.UpdateWatermarkActivity"
             android:exported="false" />
         <activity
-            android:name=".splash.UpdateWatermark1Activity"
+            android:name=".splash.watermark.UpdateWatermark1Activity"
+            android:exported="false" />
+        <activity
+            android:name=".splash.watermark.UpdateWatermark2Activity"
+            android:exported="false" />
+        <activity
+            android:name=".splash.watermark.UpdateWatermark3Activity"
+            android:exported="false" />
+        <activity
+            android:name=".splash.watermark.UpdateWatermark4Activity"
+            android:exported="false" />
+        <activity
+            android:name=".splash.watermark.UpdateWatermark5Activity"
             android:exported="false" />
 
 

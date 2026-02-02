@@ -80,7 +80,7 @@
             android:id="@+id/cameraPreviewContainer"
             android:layout_width="match_parent"
             android:layout_height="match_parent"
-            android:visibility="gone">
+            android:visibility="visible">
 
             <TextureView
                 android:id="@+id/textureView"
@@ -125,7 +125,7 @@
                         android:layout_marginTop="4dp"
                         android:ellipsize="end"
                         android:maxLines="2"
-                        android:text="安徽省合肥市高新区彩虹路软件园二期J2A栋"
+                        android:text="未开启定位"
                         android:textColor="@android:color/white"
                         android:textSize="12sp" />
 
@@ -255,6 +255,17 @@
         app:layout_constraintBottom_toBottomOf="@id/flPreviewContainer"
         app:layout_constraintEnd_toEndOf="parent" />
 
+    <ImageView
+        android:id="@+id/iv_dingwei"
+        android:layout_width="@dimen/dp_35"
+        android:layout_height="@dimen/dp_35"
+        android:layout_marginEnd="@dimen/dp_15"
+        android:layout_marginBottom="@dimen/dp_50"
+        android:src="@drawable/icon_sy_location"
+        android:visibility="gone"
+        app:layout_constraintBottom_toBottomOf="@id/flPreviewContainer"
+        app:layout_constraintEnd_toEndOf="parent" />
+
     <LinearLayout
         android:id="@+id/locationTipContainer"
         android:layout_width="0dp"
@@ -268,6 +279,7 @@
         android:orientation="horizontal"
         android:paddingStart="12dp"
         android:paddingEnd="12dp"
+        android:visibility="gone"
         app:layout_constraintBottom_toTopOf="@id/bottomPanel"
         app:layout_constraintEnd_toEndOf="parent"
         app:layout_constraintStart_toStartOf="parent">
@@ -276,7 +288,7 @@
             android:id="@+id/ivLocationStatus"
             android:layout_width="20dp"
             android:layout_height="20dp"
-            android:src="@mipmap/icon_logo" />
+            android:src="@drawable/icon_hm_dw" />
 
         <TextView
             android:id="@+id/tvLocationTip"
@@ -302,6 +314,13 @@
             android:text="去开启"
             android:textColor="@color/white"
             android:textSize="12sp" />
+
+        <ImageView
+            android:id="@+id/iv_close"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:src="@drawable/icon_hm_cha"/>
+
 
     </LinearLayout>
 

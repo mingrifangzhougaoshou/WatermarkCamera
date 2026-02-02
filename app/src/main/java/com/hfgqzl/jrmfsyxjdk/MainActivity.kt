@@ -49,6 +49,7 @@ import com.arthenica.mobileffmpeg.FFmpeg
 import com.dream.baselib.ext.setDebounceClickListener
 import com.dream.baselib.ext.startActivityExt
 import com.dream.baselib.ext.toast
+import com.dream.baselib.ext.visible
 import com.dream.baselib.utils.MMKVUtils
 import com.dream.baselib.utils.PermissionUtils
 import com.dream.common.adn.AdManager
@@ -270,7 +271,6 @@ class MainActivity : BaseActivity<ActivtyMainBinding>() {
         LogUtil.d(TAG, "initData")
         cameraManager = getSystemService(CAMERA_SERVICE) as CameraManager
         refreshWatermarkTexts()
-        updateLocationUi()
         applyWatermarkLayoutForMode(currentWatermarkMode)
     }
 
@@ -308,20 +308,25 @@ class MainActivity : BaseActivity<ActivtyMainBinding>() {
      */
     override fun observeData() {
         LogUtil.d(TAG, "observeData")
-        // 订阅天气数据变化，更新水印中的天气文案
+        // 订阅天气数据变化，仅在已开启定位权限时更新水印中的天气文案
         mainViewModel.weatherDayList.observe(this) { list ->
             LogUtil.d(TAG, "observeData weatherDayList size=${list?.size}")
             if (list.isNullOrEmpty()) {
                 return@observe
             }
+            if (!hasLocationPermission) {
+                LogUtil.d(TAG, "observeData ignore weather update because location permission is false")
+                return@observe
+            }
             val today = list.first()
             val dayWeather = today.daytimeWeather.value
             val nightWeather = today.eveningWeather.value
-            val weatherText = if (dayWeather.isNotBlank() && nightWeather.isNotBlank() && dayWeather != nightWeather) {
-                "${dayWeather}转${nightWeather}"
-            } else {
-                if (dayWeather.isNotBlank()) dayWeather else nightWeather
-            }
+            val weatherText =
+                if (dayWeather.isNotBlank() && nightWeather.isNotBlank() && dayWeather != nightWeather) {
+                    "${dayWeather}转${nightWeather}"
+                } else {
+                    if (dayWeather.isNotBlank()) dayWeather else nightWeather
+                }
             val temp = today.surfaceTemperature.avg.toInt()
             val extraText = if (weatherText.isNotBlank()) {
                 "${weatherText} ${temp}℃"
@@ -329,6 +334,9 @@ class MainActivity : BaseActivity<ActivtyMainBinding>() {
                 "${temp}℃"
             }
             binding.tvWatermarkExtra.text = extraText
+            binding.tvWatermarkExtra.visibility = View.VISIBLE
+            watermarkExtraView?.text = extraText
+            watermarkExtraView?.visibility = View.VISIBLE
             LogUtil.d(TAG, "observeData update tvWatermarkExtra text=$extraText")
         }
     }
@@ -540,6 +548,18 @@ class MainActivity : BaseActivity<ActivtyMainBinding>() {
         binding.tvOpenLocation.setOnClickListener {
             LogUtil.d(TAG, "click tvOpenLocation")
             requestLocationPermission()
+        }
+        binding.ivClose.setOnClickListener {
+            LogUtil.d(TAG, "click iv_close close locationTipContainer without requesting location permission")
+            // 用户主动关闭定位引导，不再弹出提示，同时水印中展示“未开启定位”且不展示天气
+            binding.locationTipContainer.visibility = View.GONE
+            binding.tvWatermarkLocation.visibility = View.VISIBLE
+            binding.tvWatermarkLocation.text = "未开启定位"
+            binding.tvWatermarkExtra.text = ""
+            binding.tvWatermarkExtra.visibility = View.GONE
+            watermarkLocationView?.text = binding.tvWatermarkLocation.text
+            watermarkExtraView?.text = ""
+            watermarkExtraView?.visibility = View.GONE
         }
     }
 
@@ -1208,19 +1228,41 @@ class MainActivity : BaseActivity<ActivtyMainBinding>() {
             binding.cameraPreviewContainer.visibility = View.GONE
         }
         updateModeUi()
+        // 相机权限变化时同步刷新定位相关提示
+        updateLocationUi()
     }
 
     /**
      * 根据定位权限更新提示与水印 UI
      */
     private fun updateLocationUi() {
+        LogUtil.d(
+            TAG,
+            "updateLocationUi hasCameraPermission=$hasCameraPermission hasLocationPermission=$hasLocationPermission"
+        )
+        if (!hasCameraPermission) {
+            // 相机权限未开启时不展示定位引导，同时隐藏地点与天气
+            binding.locationTipContainer.visibility = View.GONE
+            binding.tvWatermarkLocation.visibility = View.GONE
+            binding.tvWatermarkExtra.visibility = View.GONE
+            watermarkLocationView?.visibility = View.GONE
+            watermarkExtraView?.visibility = View.GONE
+            return
+        }
+        binding.ivDingwei.visible()
         if (hasLocationPermission) {
+            // 已开启定位权限：隐藏提示，展示地点，天气交由后续逻辑控制
             binding.locationTipContainer.visibility = View.GONE
             binding.tvWatermarkLocation.visibility = View.VISIBLE
+            watermarkLocationView?.visibility = View.VISIBLE
         } else {
+            // 未开启定位权限：展示引导，不展示地点与天气
             binding.locationTipContainer.visibility = View.VISIBLE
             binding.tvLocationTip.text = "开启定位权限，水印可显示地点"
             binding.tvWatermarkLocation.visibility = View.GONE
+            binding.tvWatermarkExtra.visibility = View.GONE
+            watermarkLocationView?.visibility = View.GONE
+            watermarkExtraView?.visibility = View.GONE
         }
     }
 
@@ -2218,9 +2260,12 @@ class MainActivity : BaseActivity<ActivtyMainBinding>() {
             LogUtil.d(TAG, "refreshWatermarkTexts use altitude altitude=${locationInfo.altitude}")
             watermarkExtraView?.text = altitudeText
         } else {
-            // 暂无定位时使用默认天气占位文案
-            binding.tvWatermarkExtra.text = "晴 26℃"
-            watermarkExtraView?.text = "晴 26℃"
+            // 未开启定位权限或暂无定位结果时，不展示天气文案
+            binding.tvWatermarkExtra.text = ""
+            binding.tvWatermarkExtra.visibility = View.GONE
+            watermarkExtraView?.text = ""
+            watermarkExtraView?.visibility = View.GONE
+            LogUtil.d(TAG, "refreshWatermarkTexts hide weather because no location permission or location info")
         }
     }
 

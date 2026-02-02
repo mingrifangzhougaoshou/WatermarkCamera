@@ -19,35 +19,33 @@
     <LinearLayout
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:gravity="center"
+        android:gravity="center_horizontal"
         android:layout_marginTop="4dp">
 
+        <TextView
+            android:id="@+id/tvPreviewLocation"
+            android:layout_width="@dimen/dp_150"
+            android:layout_height="wrap_content"
+            android:ellipsize="end"
+            android:gravity="end"
+            android:maxLines="2"
+            android:textColor="@android:color/white"
+            android:textSize="12sp" />
         <ImageView
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:src="@drawable/icon_sy_location1"/>
 
         <TextView
-            android:id="@+id/tvPreviewLocation"
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:ellipsize="end"
-            android:maxLines="2"
-            android:text="安徽省合肥市高新区彩虹路软件园二期J2A栋"
+            android:id="@+id/tvPreviewDate"
+            android:layout_width="@dimen/dp_150"
+            android:layout_height="match_parent"
+            android:text="2025-10-26"
+            android:gravity="start|center_vertical"
             android:textColor="@android:color/white"
-            android:textSize="12sp" />
+            android:textSize="14sp" />
 
     </LinearLayout>
-
-    <TextView
-        android:id="@+id/tvPreviewDate"
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:layout_marginTop="4dp"
-        android:text="2025-10-26"
-        android:gravity="center_horizontal"
-        android:textColor="@android:color/white"
-        android:textSize="14sp" />
 
     <LinearLayout
         android:layout_width="match_parent"

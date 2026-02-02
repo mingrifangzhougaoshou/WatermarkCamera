@@ -1,15 +1,17 @@
-package com.hfgqzl.jrmfsyxjdk.splash
+package com.hfgqzl.jrmfsyxjdk.splash.watermark
 
 import android.view.Gravity
 import android.view.View
 import android.view.ViewGroup
+import android.widget.SeekBar
 import android.widget.TextView
+import androidx.core.content.ContextCompat
 import com.dream.baselib.base.BaseActivity
 import com.dream.baselib.utils.LogUtil
 import com.hfgqzl.jrmfsyxjdk.R
-import com.hfgqzl.jrmfsyxjdk.databinding.ActivityWatermark1Binding
+import com.hfgqzl.jrmfsyxjdk.databinding.ActivityWatermarkBinding
 
-class UpdateWatermark1Activity : BaseActivity<ActivityWatermark1Binding>() {
+class UpdateWatermarkActivity : BaseActivity<ActivityWatermarkBinding>() {
 
     companion object {
         private const val TAG = "WatermarkActivity"
@@ -21,7 +23,6 @@ class UpdateWatermark1Activity : BaseActivity<ActivityWatermark1Binding>() {
 
     // 动态水印预览视图
     private var dynamicWatermarkView: View? = null
-    private var dynamicTitleView: TextView? = null
     private var dynamicTimeView: TextView? = null
     private var dynamicDateView: TextView? = null
     private var dynamicLocationView: TextView? = null
@@ -37,14 +38,11 @@ class UpdateWatermark1Activity : BaseActivity<ActivityWatermark1Binding>() {
     // 当前示例时间和日期文案
     private var previewTimeText: String = ""
     private var previewDateText: String = ""
-    private var previewTitleText: String = ""
-    private var previewProjectContentText: String = ""
-    private var previewProjectAreaText: String = ""
-    private var previewLeaderText: String = ""
-    private var previewSupervisorText: String = ""
-    private var previewBuildUnitText: String = ""
-    private var previewMonitorUnitText: String = ""
-    private var previewDesignUnitText: String = ""
+
+    // 样式编辑相关状态
+    private var currentScaleProgress: Int = 50
+    private var currentTextColor: Int = 0
+    private var isStyleTab: Boolean = false
 
     override fun outNavigationBars(): View? {
         return binding.root
@@ -61,6 +59,7 @@ class UpdateWatermark1Activity : BaseActivity<ActivityWatermark1Binding>() {
         initPreviewSample()
         inflateDynamicWatermark()
         initOptionSample()
+        initStylePanel()
     }
 
     // 初始化示例时间和日期文案
@@ -72,15 +71,7 @@ class UpdateWatermark1Activity : BaseActivity<ActivityWatermark1Binding>() {
             .format(java.util.Date(currentTimeMillis))
         previewTimeText = time
         previewDateText = date
-        previewTitleText = "工程记录"
-        previewProjectContentText = ""
-        previewProjectAreaText = ""
-        previewLeaderText = ""
-        previewSupervisorText = ""
-        previewBuildUnitText = ""
-        previewMonitorUnitText = ""
-        previewDesignUnitText = ""
-        LogUtil.d(TAG, "initPreviewSample time=$time date=$date title=$previewTitleText")
+        LogUtil.d(TAG, "initPreviewSample time=$time date=$date")
     }
 
     // 根据水印模式计算对应布局
@@ -159,7 +150,6 @@ class UpdateWatermark1Activity : BaseActivity<ActivityWatermark1Binding>() {
         container.addView(view, layoutParams)
 
         dynamicWatermarkView = view
-        dynamicTitleView = view.findViewById(R.id.tvHeaderTitle)
         dynamicTimeView = view.findViewById(R.id.tvPreviewTime)
         dynamicDateView = view.findViewById(R.id.tvPreviewDate)
         dynamicLocationView = view.findViewById(R.id.tvPreviewLocation)
@@ -170,7 +160,6 @@ class UpdateWatermark1Activity : BaseActivity<ActivityWatermark1Binding>() {
         dynamicRemarkContainer = view.findViewById(R.id.ll_bz)
 
         // 将时间和日期文案写入当前水印布局
-        dynamicTitleView?.text = previewTitleText
         dynamicTimeView?.text = previewTimeText
         dynamicDateView?.text = previewDateText
 
@@ -181,6 +170,7 @@ class UpdateWatermark1Activity : BaseActivity<ActivityWatermark1Binding>() {
                     "remarkView=${dynamicRemarkView != null}"
         )
 
+        applyCurrentStyleToPreview()
         updatePreviewVisibility()
     }
 
@@ -196,9 +186,6 @@ class UpdateWatermark1Activity : BaseActivity<ActivityWatermark1Binding>() {
         binding.itemWeather.isEnabled = false
         binding.itemLocation.isEnabled = false
 
-        // 标题默认开启
-        binding.ivTitleIcon.isChecked = true
-
         // 经纬度、海拔、备注默认关闭
         binding.ivLatLngIcon.isChecked = false
         binding.ivAltitudeIcon.isChecked = false
@@ -206,10 +193,78 @@ class UpdateWatermark1Activity : BaseActivity<ActivityWatermark1Binding>() {
 
         binding.tvShootTimeValue.text = dateTime
         binding.tvModifyTimeValue.text = dateTime
-        binding.tvTitleValue.text = previewTitleText
         LogUtil.d(TAG, "initOptionSample dateTime=$dateTime")
 
         updatePreviewVisibility()
+    }
+
+    // 初始化样式面板默认值
+    private fun initStylePanel() {
+        currentScaleProgress = 50
+        if (currentTextColor == 0) {
+            currentTextColor = ContextCompat.getColor(this, android.R.color.white)
+        }
+        binding.seekWatermarkScale.progress = currentScaleProgress
+        applyCurrentStyleToPreview()
+    }
+
+    private fun applyCurrentStyleToPreview() {
+        applyScaleToPreview(currentScaleProgress)
+        applyTextColorToPreview(currentTextColor)
+    }
+
+    private fun applyScaleToPreview(progress: Int) {
+        val fraction = progress / 100f
+        val minScale = 0.8f
+        val maxScale = 1.3f
+        val scale = minScale + (maxScale - minScale) * fraction
+        dynamicWatermarkView?.let {
+            it.scaleX = scale
+            it.scaleY = scale
+        }
+        LogUtil.d(TAG, "applyScaleToPreview progress=$progress scale=$scale")
+    }
+
+    private fun applyTextColorToPreview(color: Int) {
+        if (color == 0) {
+            return
+        }
+        currentTextColor = color
+        dynamicTimeView?.setTextColor(color)
+        dynamicDateView?.setTextColor(color)
+        dynamicLocationView?.setTextColor(color)
+        dynamicLatLngView?.setTextColor(color)
+        dynamicAltitudeView?.setTextColor(color)
+        dynamicRemarkView?.setTextColor(color)
+        LogUtil.d(TAG, "applyTextColorToPreview color=$color")
+    }
+
+    private fun switchToContentTab() {
+        if (!isStyleTab) {
+            return
+        }
+        isStyleTab = false
+        val selectedColor = ContextCompat.getColor(this, R.color.color_288DFF)
+        val normalColor = ContextCompat.getColor(this, R.color.color_999999)
+        binding.tvTabContent.setTextColor(selectedColor)
+        binding.tvTabStyle.setTextColor(normalColor)
+        binding.optionsContainer.visibility = View.VISIBLE
+        binding.styleOptionsContainer.visibility = View.GONE
+        LogUtil.d(TAG, "switchToContentTab")
+    }
+
+    private fun switchToStyleTab() {
+        if (isStyleTab) {
+            return
+        }
+        isStyleTab = true
+        val selectedColor = ContextCompat.getColor(this, R.color.color_288DFF)
+        val normalColor = ContextCompat.getColor(this, R.color.color_999999)
+        binding.tvTabContent.setTextColor(normalColor)
+        binding.tvTabStyle.setTextColor(selectedColor)
+        binding.optionsContainer.visibility = View.GONE
+        binding.styleOptionsContainer.visibility = View.VISIBLE
+        LogUtil.d(TAG, "switchToStyleTab")
     }
 
     override fun initData() {
@@ -233,10 +288,12 @@ class UpdateWatermark1Activity : BaseActivity<ActivityWatermark1Binding>() {
 
         binding.tvTabContent.setOnClickListener {
             LogUtil.d(TAG, "click tvTabContent")
+            switchToContentTab()
         }
 
         binding.tvTabStyle.setOnClickListener {
             LogUtil.d(TAG, "click tvTabStyle")
+            switchToStyleTab()
         }
 
         binding.tvModifyRefresh.setOnClickListener {
@@ -272,14 +329,58 @@ class UpdateWatermark1Activity : BaseActivity<ActivityWatermark1Binding>() {
             updatePreviewVisibility()
         }
 
-        binding.ivTitleIcon.setOnCheckedChangeListener { _, isChecked ->
-            LogUtil.d(TAG, "check ivTitleIcon isChecked=$isChecked")
-            updatePreviewVisibility()
+        binding.seekWatermarkScale.setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
+            override fun onProgressChanged(seekBar: SeekBar?, progress: Int, fromUser: Boolean) {
+                currentScaleProgress = progress
+                applyScaleToPreview(progress)
+            }
+
+            override fun onStartTrackingTouch(seekBar: SeekBar?) {
+            }
+
+            override fun onStopTrackingTouch(seekBar: SeekBar?) {
+                LogUtil.d(TAG, "seekWatermarkScale stop progress=$currentScaleProgress")
+            }
+        })
+
+        binding.viewColorWhite.setOnClickListener {
+            val color = ContextCompat.getColor(this, android.R.color.white)
+            LogUtil.d(TAG, "click viewColorWhite")
+            applyTextColorToPreview(color)
+        }
+
+        binding.viewColorBlack.setOnClickListener {
+            val color = ContextCompat.getColor(this, android.R.color.black)
+            LogUtil.d(TAG, "click viewColorBlack")
+            applyTextColorToPreview(color)
+        }
+
+        binding.viewColorBlue.setOnClickListener {
+            val color = ContextCompat.getColor(this, R.color.color_288DFF)
+            LogUtil.d(TAG, "click viewColorBlue")
+            applyTextColorToPreview(color)
+        }
+
+        binding.viewColorYellow.setOnClickListener {
+            val color = ContextCompat.getColor(this, R.color.color_FF8C2A)
+            LogUtil.d(TAG, "click viewColorYellow")
+            applyTextColorToPreview(color)
+        }
+
+        binding.viewColorGreen.setOnClickListener {
+            val color = ContextCompat.getColor(this, R.color.teal_700)
+            LogUtil.d(TAG, "click viewColorGreen")
+            applyTextColorToPreview(color)
+        }
+
+        binding.viewColorRed.setOnClickListener {
+            val color = ContextCompat.getColor(this, R.color.purple_500)
+            LogUtil.d(TAG, "click viewColorRed")
+            applyTextColorToPreview(color)
         }
     }
 
     private fun updatePreviewVisibility() {
-        val showTitle = binding.ivTitleIcon.isChecked
         val showLatLng = binding.ivLatLngIcon.isChecked
         val showAltitude = binding.ivAltitudeIcon.isChecked
         val showRemark = binding.ivRemarkIcon.isChecked
@@ -290,14 +391,12 @@ class UpdateWatermark1Activity : BaseActivity<ActivityWatermark1Binding>() {
         val remarkText = binding.tvRemarkValue.text?.toString().orEmpty()
 
         // 同步选项文案到当前水印布局
-        dynamicTitleView?.text = if (showTitle) binding.tvTitleValue.text?.toString().orEmpty() else ""
         dynamicLocationView?.text = locationText
         dynamicLatLngView?.text = latLngText
         dynamicAltitudeView?.text = altitudeText
         dynamicRemarkView?.text = remarkText
 
-        // 控制基础字段可见性：标题可选，地点始终展示，经纬度/海拔/备注跟随选项
-        dynamicTitleView?.visibility = if (showTitle && dynamicTitleView != null) View.VISIBLE else View.GONE
+        // 控制基础字段可见性：地点始终展示，经纬度/海拔/备注跟随选项
         dynamicLocationView?.visibility = View.VISIBLE
         dynamicLatLngView?.visibility = if (showLatLng) View.VISIBLE else View.GONE
         dynamicAltitudeView?.visibility = if (showAltitude) View.VISIBLE else View.GONE

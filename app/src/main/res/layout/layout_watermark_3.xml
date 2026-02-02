@@ -1,13 +1,12 @@
 <?xml version="1.0" encoding="utf-8"?>
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:id="@+id/llPreviewWatermark"
-    android:layout_width="wrap_content"
+    android:layout_width="@dimen/dp_250"
     android:layout_height="wrap_content"
-    android:layout_gravity="bottom|center_horizontal"
+    android:layout_gravity="bottom"
+    android:gravity="center_horizontal"
     android:background="#333333"
     android:orientation="vertical"
-    android:paddingStart="@dimen/dp_15"
-    android:paddingEnd="@dimen/dp_15"
     android:paddingBottom="@dimen/dp_20">
 
     <!-- 第一行：时间和日期 -->

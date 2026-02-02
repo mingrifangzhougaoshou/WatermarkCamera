@@ -1,14 +1,14 @@
 <?xml version="1.0" encoding="utf-8"?>
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:id="@+id/llPreviewWatermark"
-    android:layout_width="wrap_content"
+    android:layout_width="200dp"
     android:layout_height="wrap_content"
     android:layout_gravity="bottom"
     android:background="#333333"
     android:orientation="vertical">
 
     <LinearLayout
-        android:layout_width="wrap_content"
+        android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:orientation="vertical"
         android:background="@android:color/transparent">
@@ -64,63 +64,113 @@
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:layout_marginTop="@dimen/dp_4"
-                android:text="施工内容： 外墙保温"
+                android:text="施工内容：请输入内容"
                 android:textColor="@android:color/white"
                 android:textSize="14sp" />
 
             <TextView
-                android:id="@+id/tvPreviewExtra"
+                android:id="@+id/tvPreviewWq"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:layout_marginTop="@dimen/dp_4"
-                android:text="施工区域： 13号楼外墙"
+                android:text="施工区域： "
                 android:textColor="@android:color/white"
-                android:textSize="14sp" />
+                android:textSize="14sp"
+                android:visibility="gone"/>
 
             <TextView
                 android:id="@+id/tvPreviewLeader"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:layout_marginTop="@dimen/dp_4"
-                android:text="施工负责人： 张伟"
+                android:text="施工负责人： "
                 android:textColor="@android:color/white"
-                android:textSize="14sp" />
+                android:textSize="14sp"
+                android:visibility="gone" />
 
             <TextView
                 android:id="@+id/tvPreviewSupervisor"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:layout_marginTop="@dimen/dp_4"
-                android:text="监理负责人： 李伟"
+                android:text="监理负责人： "
                 android:textColor="@android:color/white"
-                android:textSize="14sp" />
+                android:textSize="14sp"
+                android:visibility="gone"/>
 
             <TextView
                 android:id="@+id/tvPreviewBuildUnit"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:layout_marginTop="@dimen/dp_4"
-                android:text="建设单位： 人民建筑公司"
+                android:text="建设单位： "
                 android:textColor="@android:color/white"
-                android:textSize="14sp" />
+                android:textSize="14sp"
+                android:visibility="gone" />
 
             <TextView
                 android:id="@+id/tvPreviewMonitorUnit"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:layout_marginTop="@dimen/dp_4"
-                android:text="监理单位： 光明监理公司"
+                android:text="监理单位： "
                 android:textColor="@android:color/white"
-                android:textSize="14sp" />
+                android:textSize="14sp"
+                android:visibility="gone" />
 
             <TextView
                 android:id="@+id/tvPreviewDesignUnit"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:layout_marginTop="@dimen/dp_4"
-                android:text="设计单位： 希望设计公司"
+                android:text="设计单位： "
                 android:textColor="@android:color/white"
-                android:textSize="14sp" />
+                android:textSize="14sp"
+                android:visibility="gone" />
+
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="@dimen/dp_4">
+
+                <TextView
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:text="天气："
+                    android:textColor="@color/white"
+                    android:textSize="14sp" />
+
+                <TextView
+                    android:id="@+id/tvPreviewExtra"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:textColor="@color/white"
+                    android:textSize="14sp" />
+
+            </LinearLayout>
+
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="@dimen/dp_4">
+
+                <TextView
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:text="地点："
+                    android:textColor="@color/white"
+                    android:textSize="14sp" />
+
+                <TextView
+                    android:id="@+id/tvPreviewLocation"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:ellipsize="end"
+                    android:maxLines="2"
+                    android:textColor="@color/white"
+                    android:textSize="14sp" />
+
+            </LinearLayout>
 
             <LinearLayout
                 android:layout_width="match_parent"
@@ -128,12 +178,15 @@
                 android:orientation="vertical"
                 android:id="@+id/ll_other"
                 android:visibility="gone"
-                android:layout_marginTop="@dimen/dp_8">
+                android:layout_marginTop="@dimen/dp_8"
+                android:background="#FF545454"
+                android:padding="@dimen/dp_6">
 
                 <LinearLayout
                     android:id="@+id/ll_jwd"
                     android:layout_width="wrap_content"
-                    android:layout_height="wrap_content">
+                    android:layout_height="wrap_content"
+                    android:visibility="visible">
 
                     <TextView
                         android:layout_width="@dimen/dp_50"
@@ -154,7 +207,8 @@
                 <LinearLayout
                     android:id="@+id/ll_hb"
                     android:layout_width="wrap_content"
-                    android:layout_height="wrap_content">
+                    android:layout_height="wrap_content"
+                    android:visibility="visible">
 
                     <TextView
                         android:layout_width="@dimen/dp_50"
@@ -167,7 +221,7 @@
                         android:id="@+id/tv_hb"
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
-                        android:text="16米"
+                        android:text="0米"
                         android:textColor="@color/white"
                         android:textSize="@dimen/sp_12"/>
 
@@ -175,7 +229,8 @@
                 <LinearLayout
                     android:id="@+id/ll_bz"
                     android:layout_width="wrap_content"
-                    android:layout_height="@dimen/dp_30">
+                    android:layout_height="wrap_content"
+                    android:visibility="visible">
 
                     <TextView
                         android:layout_width="@dimen/dp_50"
@@ -188,7 +243,7 @@
                         android:id="@+id/tv_bz"
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
-                        android:text="1软件园打卡证明"
+                        android:text="请输入备注"
                         android:textColor="@color/white"
                         android:textSize="@dimen/sp_12"/>
 

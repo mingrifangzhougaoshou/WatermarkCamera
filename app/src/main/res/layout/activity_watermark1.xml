@@ -92,10 +92,9 @@
 
             <FrameLayout
                 android:id="@+id/flDynamicWatermark"
-                android:layout_width="match_parent"
+                android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:layout_gravity="center"
-                android:layout_marginHorizontal="@dimen/dp_50"> <!-- 添加内边距 -->
+                android:layout_gravity="center"> <!-- 添加内边距 -->
 
             </FrameLayout>
 
@@ -252,9 +251,16 @@
                 android:paddingStart="16dp"
                 android:paddingEnd="16dp">
 
+                <CheckBox
+                    android:id="@+id/ivProjectContentIcon"
+                    android:layout_width="42dp"
+                    android:layout_height="24dp"
+                    android:button="@drawable/check_boc_select" />
+
                 <TextView
                     android:layout_width="0dp"
                     android:layout_height="wrap_content"
+                    android:layout_marginStart="8dp"
                     android:layout_weight="1"
                     android:text="施工内容"
                     android:textColor="@color/color_333333"
@@ -264,7 +270,7 @@
                     android:id="@+id/tvProjectContentValue"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
-                    android:text="点击添加"
+                    android:text="请输入内容"
                     android:textColor="@color/color_666666"
                     android:textSize="12sp" />
 
@@ -284,9 +290,16 @@
                 android:paddingStart="16dp"
                 android:paddingEnd="16dp">
 
+                <CheckBox
+                    android:id="@+id/ivProjectAreaIcon"
+                    android:layout_width="42dp"
+                    android:layout_height="24dp"
+                    android:button="@drawable/check_boc_select" />
+
                 <TextView
                     android:layout_width="0dp"
                     android:layout_height="wrap_content"
+                    android:layout_marginStart="8dp"
                     android:layout_weight="1"
                     android:text="施工区域"
                     android:textColor="@color/color_333333"
@@ -316,9 +329,16 @@
                 android:paddingStart="16dp"
                 android:paddingEnd="16dp">
 
+                <CheckBox
+                    android:id="@+id/ivLeaderIcon"
+                    android:layout_width="42dp"
+                    android:layout_height="24dp"
+                    android:button="@drawable/check_boc_select" />
+
                 <TextView
                     android:layout_width="0dp"
                     android:layout_height="wrap_content"
+                    android:layout_marginStart="8dp"
                     android:layout_weight="1"
                     android:text="施工负责人"
                     android:textColor="@color/color_333333"
@@ -348,9 +368,16 @@
                 android:paddingStart="16dp"
                 android:paddingEnd="16dp">
 
+                <CheckBox
+                    android:id="@+id/ivSupervisorIcon"
+                    android:layout_width="42dp"
+                    android:layout_height="24dp"
+                    android:button="@drawable/check_boc_select" />
+
                 <TextView
                     android:layout_width="0dp"
                     android:layout_height="wrap_content"
+                    android:layout_marginStart="8dp"
                     android:layout_weight="1"
                     android:text="监理负责人"
                     android:textColor="@color/color_333333"
@@ -380,9 +407,16 @@
                 android:paddingStart="16dp"
                 android:paddingEnd="16dp">
 
+                <CheckBox
+                    android:id="@+id/ivBuildUnitIcon"
+                    android:layout_width="42dp"
+                    android:layout_height="24dp"
+                    android:button="@drawable/check_boc_select" />
+
                 <TextView
                     android:layout_width="0dp"
                     android:layout_height="wrap_content"
+                    android:layout_marginStart="8dp"
                     android:layout_weight="1"
                     android:text="建设单位"
                     android:textColor="@color/color_333333"
@@ -412,9 +446,16 @@
                 android:paddingStart="16dp"
                 android:paddingEnd="16dp">
 
+                <CheckBox
+                    android:id="@+id/ivMonitorUnitIcon"
+                    android:layout_width="42dp"
+                    android:layout_height="24dp"
+                    android:button="@drawable/check_boc_select" />
+
                 <TextView
                     android:layout_width="0dp"
                     android:layout_height="wrap_content"
+                    android:layout_marginStart="8dp"
                     android:layout_weight="1"
                     android:text="监理单位"
                     android:textColor="@color/color_333333"
@@ -444,9 +485,16 @@
                 android:paddingStart="16dp"
                 android:paddingEnd="16dp">
 
+                <CheckBox
+                    android:id="@+id/ivDesignUnitIcon"
+                    android:layout_width="42dp"
+                    android:layout_height="24dp"
+                    android:button="@drawable/check_boc_select" />
+
                 <TextView
                     android:layout_width="0dp"
                     android:layout_height="wrap_content"
+                    android:layout_marginStart="8dp"
                     android:layout_weight="1"
                     android:text="设计单位"
                     android:textColor="@color/color_333333"
