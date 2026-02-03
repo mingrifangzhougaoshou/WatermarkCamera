@@ -2,6 +2,7 @@ package com.hfgqzl.jrmfsyxjdk.utils
 
 import android.content.Context
 import android.util.Log
+import androidx.annotation.Keep
 import com.amap.api.location.AMapLocation
 import com.amap.api.location.AMapLocationClient
 import com.amap.api.location.AMapLocationClientOption
@@ -27,6 +28,7 @@ class LocationHelper(private val context: Context) {
     /**
      * 高德定位基础信息数据模型（包含经纬度、行政区划、地址与海拔等）
      */
+    @Keep
     data class LocationInfo(
         val latitude: Double,
         val longitude: Double,
@@ -39,7 +41,7 @@ class LocationHelper(private val context: Context) {
         val address: String?,
         val cityCode: String?,
         val adCode: String?,
-        val altitude: Double,
+        var altitude: Double,
         val accuracy: Float,
         val provider: String?,
         val time: Long

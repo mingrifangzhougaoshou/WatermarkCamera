@@ -9,4 +9,45 @@ object ToolUtils {
         val density = GlobalUtils.globalContext.resources.displayMetrics.density
         return (dp * density + 0.5f).toInt()
     }
+
+    fun speedToWindLevel(speed: Double): Int {
+        val v = speed
+        return when {
+            v < 0.3 -> 0
+            v < 1.6 -> 1
+            v < 3.4 -> 2
+            v < 5.5 -> 3
+            v < 8.0 -> 4
+            v < 10.8 -> 5
+            v < 13.9 -> 6
+            v < 17.2 -> 7
+            v < 20.8 -> 8
+            v < 24.5 -> 9
+            v < 28.5 -> 10
+            v < 32.7 -> 11
+            else -> 12
+        }
+    }
+
+    fun String.apiTypeToTennkiStr(): String {
+        return when (this) {
+            "CLEAR_DAY", "CLEAR_NIGHT" -> "晴"
+            "PARTLY_CLOUDY_DAY", "PARTLY_CLOUDY_NIGHT" -> "多云"
+            "CLOUDY" -> "阴"
+            "LIGHT_HAZE", "MODERATE_HAZE", "HEAVY_HAZE" -> "雾霾"
+            "LIGHT_RAIN" -> "小雨"
+            "MODERATE_RAIN" -> "中雨"
+            "HEAVY_RAIN" -> "大雨"
+            "STORM_RAIN" -> "暴雨"
+            "FOG" -> "雾"
+            "LIGHT_SNOW" -> "小雪"
+            "MODERATE_SNOW" -> "中雪"
+            "HEAVY_SNOW" -> "大雪"
+            "STORM_SNOW" -> "暴雪"
+            "DUST" -> "浮尘"
+            "SAND" -> "沙尘"
+            "WIND" -> "大风"
+            else -> ""
+        }
+    }
 }

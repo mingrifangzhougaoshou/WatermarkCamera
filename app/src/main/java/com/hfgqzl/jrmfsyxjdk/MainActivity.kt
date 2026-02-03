@@ -44,6 +44,7 @@ import android.graphics.drawable.GradientDrawable
 import android.view.ViewGroup
 import android.widget.TextView
 import androidx.activity.viewModels
+import androidx.core.content.ContentProviderCompat.requireContext
 import com.amap.api.location.AMapLocationClient
 import com.arthenica.mobileffmpeg.Config
 import com.arthenica.mobileffmpeg.FFmpeg
@@ -57,13 +58,18 @@ import com.dream.baselib.utils.PermissionUtils
 import com.dream.common.adn.AdManager
 import com.dream.senalib.advanced_popup.CenterPermissionStatementPopup
 import com.dream.senalib.advanced_popup.tools.quickShow
+import com.hfgqzl.jrmfsyxjdk.entry.ElevtionBean
 import com.hfgqzl.jrmfsyxjdk.pop.PaiBanPop
 import com.hfgqzl.jrmfsyxjdk.pop.WatermarkListPopup
 import com.hfgqzl.jrmfsyxjdk.splash.MineActivity
 import com.hfgqzl.jrmfsyxjdk.splash.SelectImageActivity
+import com.hfgqzl.jrmfsyxjdk.entry.WeatherInfo
 import com.hfgqzl.jrmfsyxjdk.utils.EnumUtils
 import com.hfgqzl.jrmfsyxjdk.utils.LocationHelper
+import com.hfgqzl.jrmfsyxjdk.utils.SpContent
 import com.hfgqzl.jrmfsyxjdk.utils.ToolUtils.dpToPx
+import com.hfgqzl.jrmfsyxjdk.utils.ToolUtils.apiTypeToTennkiStr
+import com.hfgqzl.jrmfsyxjdk.utils.ToolUtils.speedToWindLevel
 import com.hfgqzl.jrmfsyxjdk.vm.MainViewModel
 import com.lxj.xpopup.XPopup
 import com.hfgqzl.jrmfsyxjdk.entry.waterEntry.SimpleMarkRntry
@@ -71,6 +77,7 @@ import java.util.Locale
 import kotlin.math.abs
 import kotlin.math.hypot
 import kotlin.math.max
+import kotlin.math.roundToInt
 import kotlin.math.sqrt
 
 class MainActivity : BaseActivity<ActivtyMainBinding>() {
@@ -79,6 +86,7 @@ class MainActivity : BaseActivity<ActivtyMainBinding>() {
      * 当前选中的拍摄模式
      */
     private var currentMode: EnumUtils.ShootMode = EnumUtils.ShootMode.PHOTO
+
     /**
      * 最近一次触发拍摄时使用的模式（用于区分普通拍照与边拍边拼）
      */
@@ -138,6 +146,7 @@ class MainActivity : BaseActivity<ActivtyMainBinding>() {
      */
     private val mainViewModel: MainViewModel by viewModels<MainViewModel>()
     private var hasLocationPermission: Boolean = false
+
     // 使用高德 LocationHelper 保存最近一次定位结果（含城市与海拔）
     private var currentLocationInfo: LocationHelper.LocationInfo? = null
 
@@ -157,7 +166,10 @@ class MainActivity : BaseActivity<ActivtyMainBinding>() {
     private val videoTimerRunnable = object : Runnable {
         override fun run() {
             if (!isVideoRecording || isVideoPaused) {
-                LogUtil.d(TAG, "videoTimerRunnable stop, recording=$isVideoRecording paused=$isVideoPaused")
+                LogUtil.d(
+                    TAG,
+                    "videoTimerRunnable stop, recording=$isVideoRecording paused=$isVideoPaused"
+                )
                 return
             }
             videoElapsedSeconds++
@@ -216,21 +228,6 @@ class MainActivity : BaseActivity<ActivtyMainBinding>() {
             updateCameraPermissionUi()
             if (hasCameraPermission) {
                 initCameraView()
-            }
-        }
-
-    /**
-     * 定位权限申请 launcher
-     */
-    private val locationPermissionLauncher =
-        registerForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { result ->
-            val fine = result[Manifest.permission.ACCESS_FINE_LOCATION] == true
-            val coarse = result[Manifest.permission.ACCESS_COARSE_LOCATION] == true
-            hasLocationPermission = fine || coarse
-            LogUtil.d(TAG, "locationPermissionLauncher hasLocationPermission=$hasLocationPermission")
-            updateLocationUi()
-            if (hasLocationPermission) {
-                requestLocationOnce()
             }
         }
 
@@ -311,25 +308,33 @@ class MainActivity : BaseActivity<ActivtyMainBinding>() {
      */
     override fun observeData() {
         LogUtil.d(TAG, "observeData")
-        // 订阅天气数据变化，仅在已开启定位权限时更新水印中的天气文案
+        // 订阅天气数据变化，仅在已开启定位权限时更新水印中的天气文案，并缓存天气信息
         mainViewModel.weatherDayList.observe(this) { list ->
             LogUtil.d(TAG, "observeData weatherDayList size=${list?.size}")
             if (list.isNullOrEmpty()) {
                 return@observe
             }
             if (!hasLocationPermission) {
-                LogUtil.d(TAG, "observeData ignore weather update because location permission is false")
+                LogUtil.d(
+                    TAG,
+                    "observeData ignore weather update because location permission is false"
+                )
                 return@observe
             }
+            // 取当天的天气数据
             val today = list.first()
-            val dayWeather = today.daytimeWeather.value
-            val nightWeather = today.eveningWeather.value
+            // 使用工具方法将天气类型编码解析为中文天气描述
+            val dayWeatherCode = today.daytimeWeather.value
+            val nightWeatherCode = today.eveningWeather.value
+            val dayWeather = dayWeatherCode.apiTypeToTennkiStr()
+            val nightWeather = nightWeatherCode.apiTypeToTennkiStr()
             val weatherText =
                 if (dayWeather.isNotBlank() && nightWeather.isNotBlank() && dayWeather != nightWeather) {
                     "${dayWeather}转${nightWeather}"
                 } else {
                     if (dayWeather.isNotBlank()) dayWeather else nightWeather
                 }
+            // 日均地表温度取整作为展示温度
             val temp = today.surfaceTemperature.avg.toInt()
             val extraText = if (weatherText.isNotBlank()) {
                 "${weatherText} ${temp}℃"
@@ -341,7 +346,45 @@ class MainActivity : BaseActivity<ActivtyMainBinding>() {
             watermarkExtraView?.text = extraText
             watermarkExtraView?.visibility = View.VISIBLE
             LogUtil.d(TAG, "observeData update tvWatermarkExtra text=$extraText")
+
+            // 解析风速和风向，生成“东南风3级”格式风速文案
+            val windAvg = today.windSpeed.avg
+            val windLevel = speedToWindLevel(windAvg.speed)
+            val windDirectionText = getWindDirectionText(windAvg.direction)
+            val windText = "${windDirectionText}风${windLevel}级"
+
+            // 湿度转为百分比展示（接口可能返回 0~1 或 0~100）
+            val humidityAvg = today.humidity.avg
+            val humidityPercent = if (humidityAvg <= 1.0) {
+                (humidityAvg * 100).roundToInt()
+            } else {
+                humidityAvg.roundToInt()
+            }
+            val humidityText = "${humidityPercent}%"
+
+            // 组装 WeatherInfo 并保存到本地 SP（MMKV）
+            val weatherInfo = WeatherInfo(
+                weather = weatherText,
+                temperature = "${temp}℃",
+                wind = windText,
+                humidity = humidityText,
+                airValue = ""
+            )
+            val weatherJson = GsonTools.toJson(weatherInfo)
+            MMKVUtils.put(SpContent.WEATHER_INFO, weatherJson)
+            LogUtil.d(TAG, "observeData save WEATHER_INFO json=$weatherJson")
         }
+    }
+
+    /**
+     * 将风向角度转换为中文风向描述（如：东南、西北）
+     */
+    private fun getWindDirectionText(direction: Double): String {
+        // 归一化角度到 0~360 范围
+        val normalized = ((direction % 360) + 360) % 360
+        val directions = arrayOf("北", "东北", "东", "东南", "南", "西南", "西", "西北")
+        val index = ((normalized + 22.5) / 45.0).toInt() % directions.size
+        return directions[index]
     }
 
     override fun setListeners() {
@@ -390,7 +433,10 @@ class MainActivity : BaseActivity<ActivtyMainBinding>() {
 
     private fun setupAlbumModule() {
         binding.tvPhotoAlbum.setOnClickListener {
-            LogUtil.d(TAG, "click tvPhotoAlbum currentMode=$currentMode stitchShotCount=$stitchShotCount")
+            LogUtil.d(
+                TAG,
+                "click tvPhotoAlbum currentMode=$currentMode stitchShotCount=$stitchShotCount"
+            )
             if (PermissionUtils.isGrantedPermission(
                     this,
                     PermissionUtils.PermissionType.READ_MEDIA_IMAGES
@@ -429,6 +475,7 @@ class MainActivity : BaseActivity<ActivtyMainBinding>() {
                         LogUtil.d(TAG, "拍照模式点击快门")
                         handlePhotoShutterClick()
                     }
+
                     EnumUtils.ShootMode.VIDEO -> {
                         LogUtil.d(TAG, "视频模式点击快门 isVideoRecording=$isVideoRecording")
                         if (!isVideoRecording) {
@@ -437,6 +484,7 @@ class MainActivity : BaseActivity<ActivtyMainBinding>() {
                             stopVideoRecording()
                         }
                     }
+
                     EnumUtils.ShootMode.STITCH -> {
                         LogUtil.d(TAG, "边拍边拼模式点击快门")
                         handleStitchShutterClick()
@@ -458,7 +506,10 @@ class MainActivity : BaseActivity<ActivtyMainBinding>() {
             switchCamera()
         }
         binding.tvPhotoTimer.setOnClickListener {
-            LogUtil.d(TAG, "click tvPhotoTimer currentMode=$currentMode currentTimerSeconds=$currentTimerSeconds")
+            LogUtil.d(
+                TAG,
+                "click tvPhotoTimer currentMode=$currentMode currentTimerSeconds=$currentTimerSeconds"
+            )
             if (currentMode == EnumUtils.ShootMode.STITCH) {
                 completeStitchManually()
             } else {
@@ -553,7 +604,10 @@ class MainActivity : BaseActivity<ActivtyMainBinding>() {
             requestLocationPermission()
         }
         binding.ivClose.setOnClickListener {
-            LogUtil.d(TAG, "click iv_close close locationTipContainer without requesting location permission")
+            LogUtil.d(
+                TAG,
+                "click iv_close close locationTipContainer without requesting location permission"
+            )
             // 用户主动关闭定位引导，不再弹出提示，同时水印中展示“未开启定位”且不展示天气
             binding.locationTipContainer.visibility = View.GONE
             binding.tvWatermarkLocation.visibility = View.VISIBLE
@@ -584,11 +638,11 @@ class MainActivity : BaseActivity<ActivtyMainBinding>() {
         val extraText = binding.tvWatermarkExtra.text?.toString().orEmpty()
         LogUtil.d(
             TAG,
-            "showWatermarkListPopup isWatermarkVisible=$isWatermarkVisible time=$timeText date=$dateText location=$locationText extra=$extraText"
+            "showWatermarkListPopup isWatermarkVisible=$isWatermarkVisible currentWatermarkMode=$currentWatermarkMode time=$timeText date=$dateText location=$locationText extra=$extraText"
         )
         val popup = WatermarkListPopup(
             this,
-            0,
+            currentWatermarkMode,
             isWatermarkVisible,
             timeText,
             dateText,
@@ -657,7 +711,10 @@ class MainActivity : BaseActivity<ActivtyMainBinding>() {
             return
         }
         if (!hasCameraPermission || !cameraReady || cameraDevice == null) {
-            LogUtil.d(TAG, "startVideoRecording skip, camera not ready permission=$hasCameraPermission ready=$cameraReady device=$cameraDevice")
+            LogUtil.d(
+                TAG,
+                "startVideoRecording skip, camera not ready permission=$hasCameraPermission ready=$cameraReady device=$cameraDevice"
+            )
             Toast.makeText(this, "相机未准备好", Toast.LENGTH_SHORT).show()
             return
         }
@@ -700,7 +757,10 @@ class MainActivity : BaseActivity<ActivtyMainBinding>() {
                     override fun onConfigured(session: android.hardware.camera2.CameraCaptureSession) {
                         cameraCaptureSession = session
                         try {
-                            LogUtil.d(TAG, "startVideoRecording onConfigured, start repeating and recorder")
+                            LogUtil.d(
+                                TAG,
+                                "startVideoRecording onConfigured, start repeating and recorder"
+                            )
                             session.setRepeatingRequest(recordRequestBuilder.build(), null, null)
                             mediaRecorder?.start()
                             isVideoRecording = true
@@ -713,9 +773,13 @@ class MainActivity : BaseActivity<ActivtyMainBinding>() {
                             videoTimerHandler.removeCallbacks(videoTimerRunnable)
                             videoTimerHandler.postDelayed(videoTimerRunnable, 1000L)
                         } catch (e: Exception) {
-                            LogUtil.e(TAG, "startVideoRecording onConfigured exception=${e.message}")
+                            LogUtil.e(
+                                TAG,
+                                "startVideoRecording onConfigured exception=${e.message}"
+                            )
                             e.printStackTrace()
-                            Toast.makeText(this@MainActivity, "开始录制失败", Toast.LENGTH_SHORT).show()
+                            Toast.makeText(this@MainActivity, "开始录制失败", Toast.LENGTH_SHORT)
+                                .show()
                             releaseMediaRecorder()
                         }
                     }
@@ -779,11 +843,17 @@ class MainActivity : BaseActivity<ActivtyMainBinding>() {
      */
     private fun pauseOrResumeVideoRecording() {
         if (!isVideoRecording || mediaRecorder == null) {
-            LogUtil.d(TAG, "pauseOrResumeVideoRecording skip, recording=$isVideoRecording mediaRecorder=$mediaRecorder")
+            LogUtil.d(
+                TAG,
+                "pauseOrResumeVideoRecording skip, recording=$isVideoRecording mediaRecorder=$mediaRecorder"
+            )
             return
         }
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.N) {
-            LogUtil.d(TAG, "pauseOrResumeVideoRecording not support pause on sdk=${Build.VERSION.SDK_INT}")
+            LogUtil.d(
+                TAG,
+                "pauseOrResumeVideoRecording not support pause on sdk=${Build.VERSION.SDK_INT}"
+            )
             Toast.makeText(this, "当前系统不支持暂停录制", Toast.LENGTH_SHORT).show()
             return
         }
@@ -932,7 +1002,10 @@ class MainActivity : BaseActivity<ActivtyMainBinding>() {
         val output = outputFile.absolutePath
 
         Thread {
-            LogUtil.d(TAG, "startVideoWatermarkTask thread run, input=$input watermark=$watermark output=$output")
+            LogUtil.d(
+                TAG,
+                "startVideoWatermarkTask thread run, input=$input watermark=$watermark output=$output"
+            )
             val cmd = arrayOf(
                 "-y",
                 "-i", input,
@@ -947,11 +1020,17 @@ class MainActivity : BaseActivity<ActivtyMainBinding>() {
             LogUtil.d(TAG, "startVideoWatermarkTask ffmpeg returnCode=$rc")
             watermarkFile.delete()
             if (rc == Config.RETURN_CODE_SUCCESS) {
-                LogUtil.d(TAG, "startVideoWatermarkTask success, output=$output start save to gallery")
+                LogUtil.d(
+                    TAG,
+                    "startVideoWatermarkTask success, output=$output start save to gallery"
+                )
                 java.io.File(input).delete()
                 val savedPathOrUri = saveVideoToGallery(output)
                 if (!savedPathOrUri.isNullOrEmpty()) {
-                    LogUtil.d(TAG, "startVideoWatermarkTask saveVideoToGallery success pathOrUri=$savedPathOrUri")
+                    LogUtil.d(
+                        TAG,
+                        "startVideoWatermarkTask saveVideoToGallery success pathOrUri=$savedPathOrUri"
+                    )
                     if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
                         val outputFile = java.io.File(output)
                         if (outputFile.exists()) {
@@ -960,7 +1039,10 @@ class MainActivity : BaseActivity<ActivtyMainBinding>() {
                         }
                     }
                 } else {
-                    LogUtil.d(TAG, "startVideoWatermarkTask saveVideoToGallery failed, fallback scanFile")
+                    LogUtil.d(
+                        TAG,
+                        "startVideoWatermarkTask saveVideoToGallery failed, fallback scanFile"
+                    )
                     MediaScannerConnection.scanFile(
                         this,
                         arrayOf(output),
@@ -981,7 +1063,8 @@ class MainActivity : BaseActivity<ActivtyMainBinding>() {
                     null
                 )
                 runOnUiThread {
-                    Toast.makeText(this, "生成带水印视频失败，已保留原始视频", Toast.LENGTH_SHORT).show()
+                    Toast.makeText(this, "生成带水印视频失败，已保留原始视频", Toast.LENGTH_SHORT)
+                        .show()
                 }
             }
         }.start()
@@ -995,8 +1078,14 @@ class MainActivity : BaseActivity<ActivtyMainBinding>() {
             val watermarkView = binding.llWatermarkContent
             if (watermarkView.width == 0 || watermarkView.height == 0) {
                 watermarkView.measure(
-                    View.MeasureSpec.makeMeasureSpec(binding.flWatermark.width, View.MeasureSpec.AT_MOST),
-                    View.MeasureSpec.makeMeasureSpec(binding.flWatermark.height, View.MeasureSpec.AT_MOST)
+                    View.MeasureSpec.makeMeasureSpec(
+                        binding.flWatermark.width,
+                        View.MeasureSpec.AT_MOST
+                    ),
+                    View.MeasureSpec.makeMeasureSpec(
+                        binding.flWatermark.height,
+                        View.MeasureSpec.AT_MOST
+                    )
                 )
                 watermarkView.layout(
                     0,
@@ -1148,10 +1237,10 @@ class MainActivity : BaseActivity<ActivtyMainBinding>() {
 
         val showPhotoMenu =
             currentMode == EnumUtils.ShootMode.PHOTO ||
-                currentMode == EnumUtils.ShootMode.STITCH ||
-                (currentMode == EnumUtils.ShootMode.VIDEO && !isVideoRecording)
+                    currentMode == EnumUtils.ShootMode.STITCH ||
+                    (currentMode == EnumUtils.ShootMode.VIDEO && !isVideoRecording)
         val showVideoMenu = hasCameraPermission &&
-            currentMode == EnumUtils.ShootMode.VIDEO && isVideoRecording
+                currentMode == EnumUtils.ShootMode.VIDEO && isVideoRecording
 
         binding.llPhotoActions.visibility = if (showPhotoMenu) View.VISIBLE else View.GONE
         binding.llVideoActions.visibility = if (showVideoMenu) View.VISIBLE else View.GONE
@@ -1243,6 +1332,12 @@ class MainActivity : BaseActivity<ActivtyMainBinding>() {
             TAG,
             "updateLocationUi hasCameraPermission=$hasCameraPermission hasLocationPermission=$hasLocationPermission"
         )
+        // 每次进入页面或权限变化时，主动同步系统定位权限状态，避免内存状态与真实权限不一致
+        val granted = checkLocationPermission()
+        LogUtil.d(
+            TAG,
+            "updateLocationUi after checkLocationPermission granted=$granted hasLocationPermission=$hasLocationPermission"
+        )
         if (!hasCameraPermission) {
             // 相机权限未开启时不展示定位引导，同时隐藏地点与天气
             binding.locationTipContainer.visibility = View.GONE
@@ -1287,12 +1382,21 @@ class MainActivity : BaseActivity<ActivtyMainBinding>() {
             return
         }
         LogUtil.d(TAG, "requestLocationPermission launch")
-        locationPermissionLauncher.launch(
-            arrayOf(
-                Manifest.permission.ACCESS_FINE_LOCATION,
-                Manifest.permission.ACCESS_COARSE_LOCATION
-            )
-        )
+        PermissionUtils.requestLocationPermission(this) { list, agree ->
+            if (list.size >= 1 || agree) {
+                hasLocationPermission = true
+                LogUtil.d(
+                    TAG,
+                    "locationPermissionLauncher hasLocationPermission=$hasLocationPermission"
+                )
+                updateLocationUi()
+                if (hasLocationPermission) {
+                    requestLocationOnce()
+                }
+            }else{
+
+            }
+        }
     }
 
     /**
@@ -1304,7 +1408,11 @@ class MainActivity : BaseActivity<ActivtyMainBinding>() {
         }
         cameraViewInitialized = true
         binding.textureView.surfaceTextureListener = object : TextureView.SurfaceTextureListener {
-            override fun onSurfaceTextureAvailable(surface: android.graphics.SurfaceTexture, width: Int, height: Int) {
+            override fun onSurfaceTextureAvailable(
+                surface: android.graphics.SurfaceTexture,
+                width: Int,
+                height: Int,
+            ) {
                 LogUtil.d(TAG, "onSurfaceTextureAvailable width=$width height=$height")
                 textureViewWidth = width
                 textureViewHeight = height
@@ -1314,7 +1422,7 @@ class MainActivity : BaseActivity<ActivtyMainBinding>() {
             override fun onSurfaceTextureSizeChanged(
                 surface: android.graphics.SurfaceTexture,
                 width: Int,
-                height: Int
+                height: Int,
             ) {
                 LogUtil.d(TAG, "onSurfaceTextureSizeChanged width=$width height=$height")
                 textureViewWidth = width
@@ -1352,18 +1460,23 @@ class MainActivity : BaseActivity<ActivtyMainBinding>() {
             val characteristics = cameraManager.getCameraCharacteristics(cameraId)
             sensorOrientation = characteristics.get(CameraCharacteristics.SENSOR_ORIENTATION) ?: 0
             hasFlashUnit = characteristics.get(CameraCharacteristics.FLASH_INFO_AVAILABLE) == true
-            cameraActiveArrayRect = characteristics.get(CameraCharacteristics.SENSOR_INFO_ACTIVE_ARRAY_SIZE)
+            cameraActiveArrayRect =
+                characteristics.get(CameraCharacteristics.SENSOR_INFO_ACTIVE_ARRAY_SIZE)
             maxDigitalZoom =
                 (characteristics.get(CameraCharacteristics.SCALER_AVAILABLE_MAX_DIGITAL_ZOOM)
                     ?: 1f).toFloat()
-            LogUtil.d(TAG, "openCamera maxDigitalZoom=$maxDigitalZoom activeArray=$cameraActiveArrayRect")
+            LogUtil.d(
+                TAG,
+                "openCamera maxDigitalZoom=$maxDigitalZoom activeArray=$cameraActiveArrayRect"
+            )
             currentZoom = 1f
 
             val streamConfigurationMap = characteristics.get(
                 CameraCharacteristics.SCALER_STREAM_CONFIGURATION_MAP
             ) ?: return
 
-            val outputSizes = streamConfigurationMap.getOutputSizes(SurfaceTexture::class.java) ?: return
+            val outputSizes =
+                streamConfigurationMap.getOutputSizes(SurfaceTexture::class.java) ?: return
             val selectedPreviewSize = outputSizes.maxByOrNull { it.width * it.height } ?: return
             previewSize = selectedPreviewSize
 
@@ -1372,8 +1485,10 @@ class MainActivity : BaseActivity<ActivtyMainBinding>() {
                 selectedPreviewSize.height
             )
 
-            val currentViewWidth = if (textureViewWidth > 0) textureViewWidth else binding.textureView.width
-            val currentViewHeight = if (textureViewHeight > 0) textureViewHeight else binding.textureView.height
+            val currentViewWidth =
+                if (textureViewWidth > 0) textureViewWidth else binding.textureView.width
+            val currentViewHeight =
+                if (textureViewHeight > 0) textureViewHeight else binding.textureView.height
             updateTransform(currentViewWidth, currentViewHeight)
 
             imageReader = ImageReader.newInstance(
@@ -1475,7 +1590,10 @@ class MainActivity : BaseActivity<ActivtyMainBinding>() {
                                 null
                             )
                         } catch (e: CameraAccessException) {
-                            LogUtil.e(TAG, "createCameraPreviewSession CameraAccessException=${e.message}")
+                            LogUtil.e(
+                                TAG,
+                                "createCameraPreviewSession CameraAccessException=${e.message}"
+                            )
                             e.printStackTrace()
                         }
                     }
@@ -1561,13 +1679,14 @@ class MainActivity : BaseActivity<ActivtyMainBinding>() {
                     override fun onCaptureCompleted(
                         session: CameraCaptureSession,
                         request: CaptureRequest,
-                        result: android.hardware.camera2.TotalCaptureResult
+                        result: android.hardware.camera2.TotalCaptureResult,
                     ) {
                         super.onCaptureCompleted(session, request, result)
                         LogUtil.d(TAG, "takePicture onCaptureCompleted mode=$lastCaptureMode")
                         createCameraPreviewSession()
                         if (lastCaptureMode != EnumUtils.ShootMode.STITCH) {
-                            Toast.makeText(this@MainActivity, "照片已保存", Toast.LENGTH_SHORT).show()
+                            Toast.makeText(this@MainActivity, "照片已保存", Toast.LENGTH_SHORT)
+                                .show()
                         }
                     }
                 },
@@ -1591,7 +1710,10 @@ class MainActivity : BaseActivity<ActivtyMainBinding>() {
                 buffer.get(bytes)
 
                 var bitmap = android.graphics.BitmapFactory.decodeByteArray(bytes, 0, bytes.size)
-                LogUtil.d(TAG, "saveImage decode bitmap width=${bitmap?.width} height=${bitmap?.height} mode=$lastCaptureMode")
+                LogUtil.d(
+                    TAG,
+                    "saveImage decode bitmap width=${bitmap?.width} height=${bitmap?.height} mode=$lastCaptureMode"
+                )
                 bitmap = addViewsToPhoto(bitmap)
                 if (lastCaptureMode == EnumUtils.ShootMode.STITCH) {
                     handleStitchCapturedBitmap(bitmap)
@@ -1621,7 +1743,8 @@ class MainActivity : BaseActivity<ActivtyMainBinding>() {
     private var stitchShotCount: Int = 0
     private val stitchIndicatorCells = mutableListOf<View>()
 
-    private var currentStitchLayoutPattern: EnumUtils.StitchLayoutPattern = EnumUtils.StitchLayoutPattern.SINGLE
+    private var currentStitchLayoutPattern: EnumUtils.StitchLayoutPattern =
+        EnumUtils.StitchLayoutPattern.SINGLE
 
     private fun handleStitchCapturedBitmap(bitmap: Bitmap) {
         stitchCapturedBitmaps.add(bitmap)
@@ -1631,7 +1754,10 @@ class MainActivity : BaseActivity<ActivtyMainBinding>() {
             updateStitchStatus()
         }
         if (stitchShotCount >= stitchMaxCount) {
-            LogUtil.d(TAG, "handleStitchCapturedBitmap reach max count=$stitchMaxCount start compose")
+            LogUtil.d(
+                TAG,
+                "handleStitchCapturedBitmap reach max count=$stitchMaxCount start compose"
+            )
             val result = composeStitchResultBitmap()
             if (result != null) {
                 saveBitmapToGallery(result)
@@ -1730,7 +1856,10 @@ class MainActivity : BaseActivity<ActivtyMainBinding>() {
     }
 
     private fun updateStitchStatus() {
-        LogUtil.d(TAG, "updateStitchStatus count=$stitchShotCount max=$stitchMaxCount mode=$currentMode")
+        LogUtil.d(
+            TAG,
+            "updateStitchStatus count=$stitchShotCount max=$stitchMaxCount mode=$currentMode"
+        )
         if (currentMode != EnumUtils.ShootMode.STITCH || !hasCameraPermission) {
             return
         }
@@ -1815,7 +1944,10 @@ class MainActivity : BaseActivity<ActivtyMainBinding>() {
         }
         val totalCells = 3 * columns
         if (totalCells <= 0 || columns <= 0) {
-            LogUtil.d(TAG, "updateStitchPreviewIndicator skip, totalCells=$totalCells columns=$columns")
+            LogUtil.d(
+                TAG,
+                "updateStitchPreviewIndicator skip, totalCells=$totalCells columns=$columns"
+            )
             return
         }
 
@@ -1982,8 +2114,14 @@ class MainActivity : BaseActivity<ActivtyMainBinding>() {
             val watermarkView = binding.llWatermarkContent
             if (watermarkView.width == 0 || watermarkView.height == 0) {
                 watermarkView.measure(
-                    View.MeasureSpec.makeMeasureSpec(binding.flWatermark.width, View.MeasureSpec.AT_MOST),
-                    View.MeasureSpec.makeMeasureSpec(binding.flWatermark.height, View.MeasureSpec.AT_MOST)
+                    View.MeasureSpec.makeMeasureSpec(
+                        binding.flWatermark.width,
+                        View.MeasureSpec.AT_MOST
+                    ),
+                    View.MeasureSpec.makeMeasureSpec(
+                        binding.flWatermark.height,
+                        View.MeasureSpec.AT_MOST
+                    )
                 )
                 watermarkView.layout(
                     0,
@@ -2192,11 +2330,22 @@ class MainActivity : BaseActivity<ActivtyMainBinding>() {
         if (viewWidth <= 0 || viewHeight <= 0) return
 
         val viewRect = RectF(0f, 0f, viewWidth.toFloat(), viewHeight.toFloat())
-        val bufferRect = if (fixedPreviewRotationDegrees == 90 || fixedPreviewRotationDegrees == 270) {
-            RectF(0f, 0f, currentPreviewSize.height.toFloat(), currentPreviewSize.width.toFloat())
-        } else {
-            RectF(0f, 0f, currentPreviewSize.width.toFloat(), currentPreviewSize.height.toFloat())
-        }
+        val bufferRect =
+            if (fixedPreviewRotationDegrees == 90 || fixedPreviewRotationDegrees == 270) {
+                RectF(
+                    0f,
+                    0f,
+                    currentPreviewSize.height.toFloat(),
+                    currentPreviewSize.width.toFloat()
+                )
+            } else {
+                RectF(
+                    0f,
+                    0f,
+                    currentPreviewSize.width.toFloat(),
+                    currentPreviewSize.height.toFloat()
+                )
+            }
 
         val centerX = viewRect.centerX()
         val centerY = viewRect.centerY()
@@ -2268,7 +2417,10 @@ class MainActivity : BaseActivity<ActivtyMainBinding>() {
             binding.tvWatermarkExtra.visibility = View.GONE
             watermarkExtraView?.text = ""
             watermarkExtraView?.visibility = View.GONE
-            LogUtil.d(TAG, "refreshWatermarkTexts hide weather because no location permission or location info")
+            LogUtil.d(
+                TAG,
+                "refreshWatermarkTexts hide weather because no location permission or location info"
+            )
         }
     }
 
@@ -2297,6 +2449,7 @@ class MainActivity : BaseActivity<ActivtyMainBinding>() {
                     else -> R.layout.layout_watermark_1
                 }
             }
+
             mode in 9..14 -> {
                 when (templateIndex) {
                     1 -> R.layout.layout_watermark_1_1
@@ -2308,6 +2461,7 @@ class MainActivity : BaseActivity<ActivtyMainBinding>() {
                     else -> R.layout.layout_watermark_1_1
                 }
             }
+
             mode in 15..20 -> {
                 when (templateIndex) {
                     1 -> R.layout.layout_watermark_2_1
@@ -2319,6 +2473,7 @@ class MainActivity : BaseActivity<ActivtyMainBinding>() {
                     else -> R.layout.layout_watermark_2_1
                 }
             }
+
             mode in 21..26 -> {
                 when (templateIndex) {
                     1 -> R.layout.layout_watermark_3_1
@@ -2330,6 +2485,7 @@ class MainActivity : BaseActivity<ActivtyMainBinding>() {
                     else -> R.layout.layout_watermark_3_1
                 }
             }
+
             else -> R.layout.layout_watermark_1
         }
     }
@@ -2474,6 +2630,11 @@ class MainActivity : BaseActivity<ActivtyMainBinding>() {
             LogUtil.d(TAG, "onResume reapplyWatermarkLayoutForMode mode=$currentWatermarkMode")
             applyWatermarkLayoutForMode(currentWatermarkMode)
         }
+        // 重新进入页面时，如果已拥有定位权限，则主动请求一次最新定位
+        if (hasLocationPermission) {
+            LogUtil.d(TAG, "onResume auto requestLocationOnce with permission")
+            requestLocationOnce()
+        }
     }
 
     override fun onPause() {
@@ -2500,7 +2661,7 @@ class MainActivity : BaseActivity<ActivtyMainBinding>() {
      */
     private fun switchPreviewRatio() {
         currentPreviewRatio = when (currentPreviewRatio) {
-            EnumUtils. PreviewRatio.RATIO_1_1 -> EnumUtils.PreviewRatio.RATIO_3_4
+            EnumUtils.PreviewRatio.RATIO_1_1 -> EnumUtils.PreviewRatio.RATIO_3_4
             EnumUtils.PreviewRatio.RATIO_3_4 -> EnumUtils.PreviewRatio.RATIO_9_16
             EnumUtils.PreviewRatio.RATIO_9_16 -> EnumUtils.PreviewRatio.RATIO_1_1
         }
@@ -2546,7 +2707,8 @@ class MainActivity : BaseActivity<ActivtyMainBinding>() {
      */
     private fun switchQuickZoomLevel() {
         val quickLevels = floatArrayOf(1f, 2f, 10f)
-        val index = quickLevels.indexOfFirst { abs(it - currentZoom) < 0.1f }.takeIf { it >= 0 } ?: 0
+        val index =
+            quickLevels.indexOfFirst { abs(it - currentZoom) < 0.1f }.takeIf { it >= 0 } ?: 0
         val nextIndex = (index + 1) % quickLevels.size
         val target = quickLevels[nextIndex].coerceAtMost(maxDigitalZoom)
         LogUtil.d(TAG, "switchQuickZoomLevel currentZoom=$currentZoom target=$target")
@@ -2561,7 +2723,10 @@ class MainActivity : BaseActivity<ActivtyMainBinding>() {
         val builder = previewRequestBuilder
         val activeRect = cameraActiveArrayRect
         if (session == null || builder == null || activeRect == null) {
-            LogUtil.d(TAG, "applyZoom skip session=$session builder=$builder activeRect=$activeRect")
+            LogUtil.d(
+                TAG,
+                "applyZoom skip session=$session builder=$builder activeRect=$activeRect"
+            )
             return
         }
         val maxZoomValue = if (maxDigitalZoom <= 1f) 1f else maxDigitalZoom
@@ -2607,7 +2772,10 @@ class MainActivity : BaseActivity<ActivtyMainBinding>() {
                     isPinchZooming = true
                     pinchStartDistance = distanceBetweenFingers(event)
                     pinchStartZoom = currentZoom
-                    LogUtil.d(TAG, "handleTextureTouch pinch start distance=$pinchStartDistance zoom=$currentZoom")
+                    LogUtil.d(
+                        TAG,
+                        "handleTextureTouch pinch start distance=$pinchStartDistance zoom=$currentZoom"
+                    )
                 }
             }
 
@@ -2763,10 +2931,30 @@ class MainActivity : BaseActivity<ActivtyMainBinding>() {
         }
 
         // 海拔作为额外水印文案
-        val altitudeText = "海拔${info.altitude.toInt()}m"
+        val altitude = try {
+            LogUtil.e("测试: ${xxList.joinToString("\n")}")
+            xxList.firstOrNull { it.city.contains(info.city.toString()) }?.elevation ?: 0.0f
 
+        } catch (e: Exception) {
+            e.printStackTrace()
+            0.0f
+        }
+        val altitudeText = "海拔${altitude.toInt()}m"
+        currentLocationInfo!!.altitude = altitude.toDouble()
+
+        // 顶部水印文案更新为最新定位地址与海拔
         binding.tvWatermarkLocation.text = addressText
+        binding.tvWatermarkLocation.visibility = View.VISIBLE
         binding.tvWatermarkExtra.text = altitudeText
+        binding.tvWatermarkExtra.visibility = View.VISIBLE
+
+        // 相机预览水印布局同步更新地点与额外文案
+        watermarkLocationView?.text = addressText
+        watermarkLocationView?.visibility = View.VISIBLE
+        watermarkExtraView?.text = altitudeText
+        watermarkExtraView?.visibility = View.VISIBLE
+
+        // 成功获取定位后隐藏“开启定位”提示
         binding.locationTipContainer.visibility = View.GONE
         LogUtil.d(
             TAG,
@@ -2777,6 +2965,21 @@ class MainActivity : BaseActivity<ActivtyMainBinding>() {
             info.latitude.toString(),
             "15"
         )
+    }
+
+    val xxList by lazy {
+        try {
+            GsonTools.fromJsonList(readElevationJsonFromAssets(), ElevtionBean::class.java)
+        } catch (e: Exception) {
+            e.printStackTrace()
+            emptyList<ElevtionBean>()
+        }
+    }
+
+    private fun readElevationJsonFromAssets(): String {
+        return assets.open("city_elevation.json")
+            .bufferedReader()
+            .use { it.readText() }
     }
     //**********************定位相关结束*******************************//
 }

@@ -272,13 +272,22 @@ class WatermarkListPopup(
         }
         LogUtil.d(TAG, "updateWatermarkList currentCategory=$currentCategory size=${list.size}")
         watermarkAdapter.setList(list)
-        val defaultItem = list.firstOrNull()
-        if (defaultItem != null) {
-            selectedItemId = defaultItem.id
-            LogUtil.d(TAG, "updateWatermarkList default select id=${defaultItem.id}")
-            watermarkAdapter.setSelectedId(selectedItemId)
-            applyPreviewStyleForItem(defaultItem)
+        if (list.isEmpty()) {
+            LogUtil.d(TAG, "updateWatermarkList list is empty")
+            return
         }
+
+        // 优先使用主界面传入的当前水印模式；如果无效再退回列表第一个
+        val targetFromMainId = if (mCurMarkMode > 0) mCurMarkMode else -1
+        val targetItem = list.firstOrNull { it.id == targetFromMainId } ?: list.first()
+
+        selectedItemId = targetItem.id
+        LogUtil.d(
+            TAG,
+            "updateWatermarkList select id=$selectedItemId fromMainId=$targetFromMainId category=$currentCategory"
+        )
+        watermarkAdapter.setSelectedId(selectedItemId)
+        applyPreviewStyleForItem(targetItem)
     }
 
     private fun getTemplateIndexForItem(itemId: Int): Int? {
