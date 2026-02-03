@@ -480,25 +480,27 @@ class WatermarkListPopup(
                 val fraction = progress / 100f
                 val minScale = 0.8f
                 val maxScale = 1.3f
-                var scale = minScale + (maxScale - minScale) * fraction
+                val baseScale = minScale + (maxScale - minScale) * fraction
+                var finalScale = baseScale
                 val screenWidth = context.resources.displayMetrics.widthPixels
 
                 val performScale = {
+                    val currentWidth = root.width
                     // 限制缩放后的宽度不超过屏幕宽度
-                    if (root.width > 0) {
-                        if (root.width * scale > screenWidth) {
-                            scale = screenWidth.toFloat() / root.width
-                            LogUtil.d(TAG, "applyStyleToPreviewRoot limited scale from ${minScale + (maxScale - minScale) * fraction} to $scale due to screen width $screenWidth")
+                    if (currentWidth > 0) {
+                        if (currentWidth * baseScale > screenWidth) {
+                            finalScale = screenWidth.toFloat() / currentWidth
+                            LogUtil.d(TAG, "applyStyleToPreviewRoot baseScale=$baseScale limited to $finalScale because width=$currentWidth exceeds screenWidth=$screenWidth")
                         }
                     }
                     // 将缩放中心点设为左下角
                     root.pivotX = 0f
                     root.pivotY = root.height.toFloat()
-                    root.scaleX = scale
-                    root.scaleY = scale
+                    root.scaleX = finalScale
+                    root.scaleY = finalScale
                     LogUtil.d(
                         TAG,
-                        "applyStyleToPreviewRoot scale=$scale width=${root.width} height=${root.height} pivotX=${root.pivotX} pivotY=${root.pivotY}"
+                        "applyStyleToPreviewRoot progress=$progress finalScale=$finalScale width=$currentWidth height=${root.height} pivotX=${root.pivotX} pivotY=${root.pivotY}"
                     )
                 }
 
@@ -526,7 +528,7 @@ class WatermarkListPopup(
     }
 
     private fun setTextColorForAllTextViews(view: View?, color: Int) {
-        if (view == null) {
+        if (view == null || color == 0) {
             return
         }
         if (view is TextView) {

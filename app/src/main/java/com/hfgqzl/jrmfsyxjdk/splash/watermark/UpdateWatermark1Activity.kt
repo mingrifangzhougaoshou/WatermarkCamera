@@ -12,6 +12,7 @@ import com.dream.baselib.utils.LogUtil
 import com.dream.baselib.utils.MMKVUtils
 import com.hfgqzl.jrmfsyxjdk.R
 import com.hfgqzl.jrmfsyxjdk.databinding.ActivityWatermark1Binding
+import com.hfgqzl.jrmfsyxjdk.entry.waterEntry.GCMarkEntry
 import com.hfgqzl.jrmfsyxjdk.entry.waterEntry.SimpleMarkRntry
 import com.lxj.xpopup.XPopup
 
@@ -85,7 +86,7 @@ class UpdateWatermark1Activity : BaseActivity<ActivityWatermark1Binding>() {
         LogUtil.d(TAG, "initView")
         // 读取从水印列表弹窗传递过来的当前水印样式
         currentWatermarkMode = intent.getIntExtra(EXTRA_WATERMARK_MODE, 1)
-        LogUtil.d(TAG, "initView currentWatermarkMode=$currentWatermarkMode")
+        LogUtil.d(TAG, "initView: currentWatermarkMode=$currentWatermarkMode") // 添加关键 Log
         initPreviewSample()
         inflateDynamicWatermark()
         initOptionSample()
@@ -102,7 +103,15 @@ class UpdateWatermark1Activity : BaseActivity<ActivityWatermark1Binding>() {
             .format(java.util.Date(currentTimeMillis))
         previewTimeText = time
         previewDateText = date
-        previewTitleText = "工程记录"
+        
+        // 根据水印模式初始化默认标题
+        previewTitleText = when (currentWatermarkMode) {
+            18 -> "施工前"
+            19 -> "施工中"
+            20 -> "施工后"
+            else -> "工程记录"
+        }
+        
         previewProjectContentText = "请输入内容"
         previewProjectAreaText = ""
         previewLeaderText = ""
@@ -110,30 +119,26 @@ class UpdateWatermark1Activity : BaseActivity<ActivityWatermark1Binding>() {
         previewBuildUnitText = ""
         previewMonitorUnitText = ""
         previewDesignUnitText = ""
-        LogUtil.d(TAG, "initPreviewSample time=$time date=$date title=$previewTitleText")
+        LogUtil.d(TAG, "initPreviewSample: mode=$currentWatermarkMode time=$time date=$date title=$previewTitleText") // 添加 Log
     }
 
     // 根据水印模式计算对应布局
     private fun getLayoutResIdForWatermarkMode(mode: Int): Int {
+        // 计算模板索引，工程模式 ID 15-20 映射到 1-6
         val templateIndex = when {
-            mode in 1..8 -> mode
-            mode in 9..14 -> mode - 8
             mode in 15..20 -> mode - 14
-            mode in 21..26 -> mode - 20
             else -> 1
         }
-        return when {
-            mode in 15..20 -> {
-                when (templateIndex) {
-                    1 -> R.layout.layout_watermark_2_1
-                    2 -> R.layout.layout_watermark_2_2
-                    3 -> R.layout.layout_watermark_2_3
-                    4 -> R.layout.layout_watermark_2_4
-                    5 -> R.layout.layout_watermark_2_5
-                    6 -> R.layout.layout_watermark_2_6
-                    else -> R.layout.layout_watermark_2_1
-                }
-            }
+        LogUtil.d(TAG, "getLayoutResIdForWatermarkMode: mode=$mode templateIndex=$templateIndex")
+        
+        // 工程记录编辑页专用，仅处理模式 15-20
+        return when (templateIndex) {
+            1 -> R.layout.layout_watermark_2_1
+            2 -> R.layout.layout_watermark_2_2
+            3 -> R.layout.layout_watermark_2_3
+            4 -> R.layout.layout_watermark_2_4
+            5 -> R.layout.layout_watermark_2_5
+            6 -> R.layout.layout_watermark_2_6
             else -> R.layout.layout_watermark_2_1
         }
     }
@@ -141,12 +146,12 @@ class UpdateWatermark1Activity : BaseActivity<ActivityWatermark1Binding>() {
     // 加载当前样式对应的水印布局，并与示例数据联动
     private fun inflateDynamicWatermark() {
         val layoutResId = getLayoutResIdForWatermarkMode(currentWatermarkMode)
-        LogUtil.d(TAG, "inflateDynamicWatermark mode=$currentWatermarkMode layoutResId=$layoutResId")
+        LogUtil.d(TAG, "inflateDynamicWatermark: mode=$currentWatermarkMode layoutResId=$layoutResId") // 添加 Log
         val container = binding.flDynamicWatermark
         container.removeAllViews()
         val view = layoutInflater.inflate(layoutResId, container, false)
         val layoutParams = android.widget.FrameLayout.LayoutParams(
-            ViewGroup.LayoutParams.MATCH_PARENT,
+            ViewGroup.LayoutParams.WRAP_CONTENT,
             ViewGroup.LayoutParams.WRAP_CONTENT
         ).apply {
             gravity = Gravity.CENTER
@@ -289,6 +294,19 @@ class UpdateWatermark1Activity : BaseActivity<ActivityWatermark1Binding>() {
 
         binding.ivBack.setOnClickListener {
             LogUtil.d(TAG, "click ivBack finish WatermarkActivity")
+            finish()
+        }
+
+        binding.tvsave.setOnClickListener {
+            LogUtil.d(TAG, "点击保存：更新 GCMarkEntry，删除旧水印并保存新水印")
+            saveGCMarkEntry()
+            saveWatermarkConfig()
+
+            // 删除原水印配置，保存新的水印配置
+            val key = getSimpleMarkKey()
+            MMKVUtils.removeKey(key)
+            saveSimpleMarkStyle()
+
             finish()
         }
 
@@ -588,9 +606,6 @@ class UpdateWatermark1Activity : BaseActivity<ActivityWatermark1Binding>() {
         if (currentScaleProgress <= 0) {
             currentScaleProgress = 50
         }
-        if (currentTextColor == 0) {
-            currentTextColor = ContextCompat.getColor(this, android.R.color.white)
-        }
         binding.seekWatermarkScale.progress = currentScaleProgress
         applyCurrentStyleToPreview()
     }
@@ -604,24 +619,29 @@ class UpdateWatermark1Activity : BaseActivity<ActivityWatermark1Binding>() {
         val fraction = progress / 100f
         val minScale = 0.8f
         val maxScale = 1.3f
-        var scale = minScale + (maxScale - minScale) * fraction
+        val baseScale = minScale + (maxScale - minScale) * fraction
+        var finalScale = baseScale
         val screenWidth = resources.displayMetrics.widthPixels
 
         dynamicWatermarkView?.apply {
-            // 将缩放中心点设为左下角
+            // 使用 post 确保能够获取到正确的宽高
             post {
-                // 限制缩放后的宽度不超过屏幕宽度
-                if (width > 0) {
-                    if (width * scale > screenWidth) {
-                        scale = screenWidth.toFloat() / width
-                        LogUtil.d(TAG, "applyScaleToPreview limited scale from ${minScale + (maxScale - minScale) * fraction} to $scale due to screen width $screenWidth")
+                val currentWidth = width
+                if (currentWidth > 0) {
+                    // 限制缩放后的宽度不得超过屏幕宽度
+                    if (currentWidth * baseScale > screenWidth) {
+                        finalScale = screenWidth.toFloat() / currentWidth
+                        LogUtil.d(TAG, "applyScaleToPreview baseScale=$baseScale limited to $finalScale because width=$currentWidth exceeds screenWidth=$screenWidth")
                     }
                 }
-                pivotX = 0f
-                pivotY = height.toFloat()
-                scaleX = scale
-                scaleY = scale
-                LogUtil.d(TAG, "applyScaleToPreview scale=$scale width=$width height=$height pivotX=$pivotX pivotY=$pivotY")
+                
+                // 设置缩放中心点为中心
+                pivotX = width / 2f
+                pivotY = height / 2f
+                scaleX = finalScale
+                scaleY = finalScale
+                
+                LogUtil.d(TAG, "applyScaleToPreview progress=$progress finalScale=$finalScale width=$currentWidth height=$height pivotX=$pivotX pivotY=$pivotY")
             }
         }
     }
@@ -697,6 +717,29 @@ class UpdateWatermark1Activity : BaseActivity<ActivityWatermark1Binding>() {
         return "simple_mark_entry_$currentWatermarkMode"
     }
 
+    private fun getGCMarkKey(): String {
+        return "gc_mark_entry_$currentWatermarkMode"
+    }
+
+    /**
+     * 保存工程水印数据体 GCMarkEntry 到 SP
+     */
+    private fun saveGCMarkEntry() {
+        val entry = GCMarkEntry(
+            title = previewTitleText,
+            sgConten = previewProjectContentText,
+            sgArea = previewProjectAreaText,
+            leader = previewLeaderText,
+            supervisor = previewSupervisorText,
+            buildUnit = previewBuildUnitText,
+            monitorUnit = previewMonitorUnitText,
+            designUnit = previewDesignUnitText
+        )
+        val json = GsonTools.toJson(entry)
+        MMKVUtils.put(getGCMarkKey(), json)
+        LogUtil.d(TAG, "saveGCMarkEntry 模式=$currentWatermarkMode 数据=$json")
+    }
+
     private fun restoreSimpleMarkStyle() {
         val json = MMKVUtils.getString(getSimpleMarkKey())
         if (json.isNullOrBlank()) {
@@ -739,21 +782,28 @@ class UpdateWatermark1Activity : BaseActivity<ActivityWatermark1Binding>() {
         val key = getSimpleMarkKey()
         val weight = currentScaleProgress.toString()
         val colorS = currentTextColor.toString()
+
+        val weather = binding.tvWeatherValue.text?.toString().orEmpty()
+        val address = binding.tvLocationValue.text?.toString().orEmpty()
+        val lat = binding.tvLatLngValue.text?.toString().orEmpty()
+        val elevation = binding.tvAltitudeValue.text?.toString().orEmpty()
+        val remark = binding.tvRemarkValue.text?.toString().orEmpty()
+
         val existingJson = MMKVUtils.getString(key)
         if (existingJson.isNullOrBlank()) {
             val entry = SimpleMarkRntry(
                 id = currentWatermarkMode,
-                data = "",
-                time = "",
+                data = previewDateText,
+                time = previewTimeText,
                 week = "",
-                weather = "",
-                address = "",
-                lat = "",
-                isLatShow = false,
-                elevation = "",
-                isShowElevation = false,
-                remark = "",
-                isShowRemark = false,
+                weather = weather,
+                address = address,
+                lat = lat,
+                isLatShow = binding.ivLatLngIcon.isChecked,
+                elevation = elevation,
+                isShowElevation = binding.ivAltitudeIcon.isChecked,
+                remark = remark,
+                isShowRemark = binding.ivRemarkIcon.isChecked,
                 weight = weight,
                 colorS = colorS
             )
@@ -768,17 +818,17 @@ class UpdateWatermark1Activity : BaseActivity<ActivityWatermark1Binding>() {
                 LogUtil.d(TAG, "saveSimpleMarkStyle existing parse null, recreate")
                 val newEntry = SimpleMarkRntry(
                     id = currentWatermarkMode,
-                    data = "",
-                    time = "",
+                    data = previewDateText,
+                    time = previewTimeText,
                     week = "",
-                    weather = "",
-                    address = "",
-                    lat = "",
-                    isLatShow = false,
-                    elevation = "",
-                    isShowElevation = false,
-                    remark = "",
-                    isShowRemark = false,
+                    weather = weather,
+                    address = address,
+                    lat = lat,
+                    isLatShow = binding.ivLatLngIcon.isChecked,
+                    elevation = elevation,
+                    isShowElevation = binding.ivAltitudeIcon.isChecked,
+                    remark = remark,
+                    isShowRemark = binding.ivRemarkIcon.isChecked,
                     weight = weight,
                     colorS = colorS
                 )
@@ -789,6 +839,17 @@ class UpdateWatermark1Activity : BaseActivity<ActivityWatermark1Binding>() {
             }
             entry.weight = weight
             entry.colorS = colorS
+            entry.data = previewDateText
+            entry.time = previewTimeText
+            entry.weather = weather
+            entry.address = address
+            entry.lat = lat
+            entry.isLatShow = binding.ivLatLngIcon.isChecked
+            entry.elevation = elevation
+            entry.isShowElevation = binding.ivAltitudeIcon.isChecked
+            entry.remark = remark
+            entry.isShowRemark = binding.ivRemarkIcon.isChecked
+            
             val json = GsonTools.toJson(entry)
             MMKVUtils.put(key, json)
             LogUtil.d(TAG, "saveSimpleMarkStyle update mode=$currentWatermarkMode json=$json")
@@ -913,6 +974,36 @@ class UpdateWatermark1Activity : BaseActivity<ActivityWatermark1Binding>() {
 
     private fun restoreWatermarkConfig() {
         val prefix = "watermark_${currentWatermarkMode}_"
+
+        // 优先从 GCMarkEntry 数据体中恢复工程数据
+        val gcJson = MMKVUtils.getString(getGCMarkKey())
+        if (!gcJson.isNullOrBlank()) {
+            try {
+                val gcEntry = GsonTools.fromJson(gcJson, GCMarkEntry::class.java)
+                if (gcEntry != null) {
+                    previewTitleText = gcEntry.title
+                    previewProjectContentText = gcEntry.sgConten
+                    previewProjectAreaText = gcEntry.sgArea
+                    previewLeaderText = gcEntry.leader
+                    previewSupervisorText = gcEntry.supervisor
+                    previewBuildUnitText = gcEntry.buildUnit
+                    previewMonitorUnitText = gcEntry.monitorUnit
+                    previewDesignUnitText = gcEntry.designUnit
+
+                    binding.tvTitleValue.text = previewTitleText
+                    binding.tvProjectContentValue.text = if (previewProjectContentText.isBlank()) "请输入内容" else previewProjectContentText
+                    binding.tvProjectAreaValue.text = if (previewProjectAreaText.isBlank()) "点击添加" else previewProjectAreaText
+                    binding.tvLeaderValue.text = if (previewLeaderText.isBlank()) "点击添加" else previewLeaderText
+                    binding.tvSupervisorValue.text = if (previewSupervisorText.isBlank()) "点击添加" else previewSupervisorText
+                    binding.tvBuildUnitValue.text = if (previewBuildUnitText.isBlank()) "点击添加" else previewBuildUnitText
+                    binding.tvMonitorUnitValue.text = if (previewMonitorUnitText.isBlank()) "点击添加" else previewMonitorUnitText
+                    binding.tvDesignUnitValue.text = if (previewDesignUnitText.isBlank()) "点击添加" else previewDesignUnitText
+                    LogUtil.d(TAG, "restoreWatermarkConfig: 从 GCMarkEntry 恢复成功")
+                }
+            } catch (e: Exception) {
+                LogUtil.e(TAG, "restoreWatermarkConfig: 解析 GCMarkEntry 失败=${e.message}")
+            }
+        }
 
         val savedShowLatLng =
             MMKVUtils.getBoolean("${prefix}show_latlng", binding.ivLatLngIcon.isChecked)

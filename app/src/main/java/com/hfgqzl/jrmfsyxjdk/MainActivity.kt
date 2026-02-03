@@ -2636,18 +2636,19 @@ class MainActivity : BaseActivity<ActivtyMainBinding>() {
     /**
      * 根据缩放比例更新首页相机预览中的水印大小与锚点
      */
-    private fun applyWatermarkScale(scale: Float) {
+    private fun applyWatermarkScale(baseScale: Float) {
         val view = binding.llWatermarkContent
-        currentWatermarkScaleForCapture = scale
+        currentWatermarkScaleForCapture = baseScale
         val screenWidth = resources.displayMetrics.widthPixels
-        var finalScale = scale
+        var finalScale = baseScale
 
         val performScale = {
+            val currentWidth = view.width
             // 限制缩放后的宽度不超过屏幕宽度
-            if (view.width > 0) {
-                if (view.width * finalScale > screenWidth) {
-                    finalScale = screenWidth.toFloat() / view.width
-                    LogUtil.d(TAG, "applyWatermarkScale limited scale from $scale to $finalScale due to screen width $screenWidth")
+            if (currentWidth > 0) {
+                if (currentWidth * baseScale > screenWidth) {
+                    finalScale = screenWidth.toFloat() / currentWidth
+                    LogUtil.d(TAG, "applyWatermarkScale baseScale=$baseScale limited to $finalScale because width=$currentWidth exceeds screenWidth=$screenWidth")
                 }
             }
             // 将缩放中心点设为左下角
@@ -2657,7 +2658,7 @@ class MainActivity : BaseActivity<ActivtyMainBinding>() {
             view.scaleY = finalScale
             LogUtil.d(
                 TAG,
-                "applyWatermarkScale width=${view.width} height=${view.height} finalScale=$finalScale pivotX=${view.pivotX} pivotY=${view.pivotY}"
+                "applyWatermarkScale baseScale=$baseScale finalScale=$finalScale width=$currentWidth height=${view.height} pivotX=${view.pivotX} pivotY=${view.pivotY}"
             )
         }
 
@@ -2671,7 +2672,7 @@ class MainActivity : BaseActivity<ActivtyMainBinding>() {
     }
 
     private fun setTextColorForAllTextViews(view: View?, color: Int) {
-        if (view == null) {
+        if (view == null || color == 0) {
             return
         }
         if (view is TextView) {

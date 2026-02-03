@@ -104,7 +104,7 @@ class UpdateWatermark4Activity : BaseActivity<ActivityWatermark4Binding>() {
         container.removeAllViews()
         val view = layoutInflater.inflate(layoutResId, container, false)
         val layoutParams = android.widget.FrameLayout.LayoutParams(
-            ViewGroup.LayoutParams.MATCH_PARENT,
+            ViewGroup.LayoutParams.WRAP_CONTENT,
             ViewGroup.LayoutParams.WRAP_CONTENT
         ).apply {
             gravity = Gravity.CENTER
@@ -412,9 +412,6 @@ class UpdateWatermark4Activity : BaseActivity<ActivityWatermark4Binding>() {
         if (currentScaleProgress <= 0) {
             currentScaleProgress = 50
         }
-        if (currentTextColor == 0) {
-            currentTextColor = ContextCompat.getColor(this, android.R.color.white)
-        }
         binding.seekWatermarkScale.progress = currentScaleProgress
         applyCurrentStyleToPreview()
     }
@@ -430,24 +427,29 @@ class UpdateWatermark4Activity : BaseActivity<ActivityWatermark4Binding>() {
         val fraction = progress / 100f
         val minScale = 0.8f
         val maxScale = 1.3f
-        var scale = minScale + (maxScale - minScale) * fraction
+        val baseScale = minScale + (maxScale - minScale) * fraction
+        var finalScale = baseScale
         val screenWidth = resources.displayMetrics.widthPixels
         val view = dynamicWatermarkView
         if (view != null) {
-            // 将缩放中心点设为左下角
+            // 使用 post 确保能够获取到正确的宽高
             view.post {
-                // 限制缩放后的宽度不超过屏幕宽度
-                if (view.width > 0) {
-                    if (view.width * scale > screenWidth) {
-                        scale = screenWidth.toFloat() / view.width
-                        LogUtil.d(TAG, "applyScaleToPreview limited scale from ${minScale + (maxScale - minScale) * fraction} to $scale due to screen width $screenWidth")
+                val currentWidth = view.width
+                if (currentWidth > 0) {
+                    // 限制缩放后的宽度不得超过屏幕宽度
+                    if (currentWidth * baseScale > screenWidth) {
+                        finalScale = screenWidth.toFloat() / currentWidth
+                        LogUtil.d(TAG, "applyScaleToPreview baseScale=$baseScale limited to $finalScale because width=$currentWidth exceeds screenWidth=$screenWidth")
                     }
                 }
-                view.pivotX = 0f
-                view.pivotY = view.height.toFloat()
-                view.scaleX = scale
-                view.scaleY = scale
-                LogUtil.d(TAG, "applyScaleToPreview scale=$scale width=${view.width} height=${view.height} pivotX=${view.pivotX} pivotY=${view.pivotY}")
+                
+                // 设置缩放中心点为中心
+                view.pivotX = view.width / 2f
+                view.pivotY = view.height / 2f
+                view.scaleX = finalScale
+                view.scaleY = finalScale
+                
+                LogUtil.d(TAG, "applyScaleToPreview progress=$progress finalScale=$finalScale width=$currentWidth height=${view.height} pivotX=${view.pivotX} pivotY=${view.pivotY}")
             }
         } else {
             LogUtil.d(TAG, "applyScaleToPreview dynamicWatermarkView is null")
@@ -475,7 +477,7 @@ class UpdateWatermark4Activity : BaseActivity<ActivityWatermark4Binding>() {
 
     // 递归设置布局中所有 TextView 的颜色
     private fun setTextColorForAllTextViews(root: View?, color: Int) {
-        if (root == null) {
+        if (root == null || color == 0) {
             return
         }
         if (root is TextView) {

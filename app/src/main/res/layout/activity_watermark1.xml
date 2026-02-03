@@ -118,7 +118,8 @@
                         android:layout_height="wrap_content"
                         android:layout_gravity="center"
                         android:clipChildren="false"
-                        android:clipToPadding="false">
+                        android:clipToPadding="false"
+                        android:padding="50dp">
 
                     </FrameLayout>
 
