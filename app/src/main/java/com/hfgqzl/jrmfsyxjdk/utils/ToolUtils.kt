@@ -50,4 +50,15 @@ object ToolUtils {
             else -> ""
         }
     }
+
+    /**
+     * 将风向角度转换为中文风向描述（如：东南、西北）
+     */
+    fun getWindDirectionText(direction: Double): String {
+        // 归一化角度到 0~360 范围
+        val normalized = ((direction % 360) + 360) % 360
+        val directions = arrayOf("北", "东北", "东", "东南", "南", "西南", "西", "西北")
+        val index = ((normalized + 22.5) / 45.0).toInt() % directions.size
+        return directions[index]
+    }
 }

@@ -57,7 +57,7 @@
             android:textColor="@color/color_333333"
             android:textSize="@dimen/sp_14"/>
 
-        <TextView
+        <EditText
             android:id="@+id/et_input"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"

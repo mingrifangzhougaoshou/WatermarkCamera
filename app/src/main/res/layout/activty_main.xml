@@ -125,6 +125,7 @@
                         android:layout_marginTop="4dp"
                         android:ellipsize="end"
                         android:maxLines="2"
+                        android:text="暂无定位"
                         android:textColor="@android:color/white"
                         android:textSize="12sp" />
 

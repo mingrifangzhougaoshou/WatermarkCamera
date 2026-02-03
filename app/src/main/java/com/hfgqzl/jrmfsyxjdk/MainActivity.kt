@@ -55,6 +55,7 @@ import com.dream.baselib.ext.visible
 import com.dream.baselib.utils.MMKVUtils
 import com.dream.baselib.utils.GsonTools
 import com.dream.baselib.utils.PermissionUtils
+import com.dream.baselib.utils.SpUtil
 import com.dream.common.adn.AdManager
 import com.dream.senalib.advanced_popup.CenterPermissionStatementPopup
 import com.dream.senalib.advanced_popup.tools.quickShow
@@ -73,6 +74,7 @@ import com.hfgqzl.jrmfsyxjdk.utils.ToolUtils.speedToWindLevel
 import com.hfgqzl.jrmfsyxjdk.vm.MainViewModel
 import com.lxj.xpopup.XPopup
 import com.hfgqzl.jrmfsyxjdk.entry.waterEntry.SimpleMarkRntry
+import com.hfgqzl.jrmfsyxjdk.utils.ToolUtils.getWindDirectionText
 import java.util.Locale
 import kotlin.math.abs
 import kotlin.math.hypot
@@ -374,17 +376,6 @@ class MainActivity : BaseActivity<ActivtyMainBinding>() {
             MMKVUtils.put(SpContent.WEATHER_INFO, weatherJson)
             LogUtil.d(TAG, "observeData save WEATHER_INFO json=$weatherJson")
         }
-    }
-
-    /**
-     * 将风向角度转换为中文风向描述（如：东南、西北）
-     */
-    private fun getWindDirectionText(direction: Double): String {
-        // 归一化角度到 0~360 范围
-        val normalized = ((direction % 360) + 360) % 360
-        val directions = arrayOf("北", "东北", "东", "东南", "南", "西南", "西", "西北")
-        val index = ((normalized + 22.5) / 45.0).toInt() % directions.size
-        return directions[index]
     }
 
     override fun setListeners() {
@@ -2583,9 +2574,12 @@ class MainActivity : BaseActivity<ActivtyMainBinding>() {
                 val minScale = 0.8f
                 val maxScale = 1.3f
                 val scale = minScale + (maxScale - minScale) * fraction
-                root.scaleX = scale
-                root.scaleY = scale
-                LogUtil.d(TAG, "applyWatermarkStyleFromEntry scaleProgress=$progress scale=$scale")
+                binding.llWatermarkContent.scaleX = scale
+                binding.llWatermarkContent.scaleY = scale
+                LogUtil.d(
+                    TAG,
+                    "applyWatermarkStyleFromEntry scaleProgress=$progress scale=$scale"
+                )
             } catch (e: Exception) {
                 LogUtil.e(TAG, "applyWatermarkStyleFromEntry parse weight exception=${e.message}")
             }
@@ -2915,20 +2909,11 @@ class MainActivity : BaseActivity<ActivtyMainBinding>() {
         // 保存最近一次高德定位结果
         currentLocationInfo = info
 
-        // 优先拼接城市 + 区县 + 街道 + 门牌号
-        val cityPart = info.city ?: ""
-        val districtPart = info.district ?: ""
-        val streetPart = info.street ?: ""
-        val streetNumPart = info.streetNumber ?: ""
-        val builder = StringBuilder()
-        if (cityPart.isNotEmpty()) builder.append(cityPart)
-        if (districtPart.isNotEmpty()) builder.append(districtPart)
-        if (streetPart.isNotEmpty()) builder.append(streetPart)
-        if (streetNumPart.isNotEmpty()) builder.append(streetNumPart)
-        var addressText = builder.toString()
-        if (addressText.isEmpty()) {
-            addressText = info.address ?: "纬度:${info.latitude}, 经度:${info.longitude}"
-        }
+        // 使用统一的地点文案生成规则
+        val addressText = LocationHelper.formatLocationAddress(info)
+
+        // 构造经纬度文案，供水印编辑页默认展示
+        val latLngText = "纬度:${info.latitude}, 经度:${info.longitude}"
 
         // 海拔作为额外水印文案
         val altitude = try {
@@ -2941,6 +2926,10 @@ class MainActivity : BaseActivity<ActivtyMainBinding>() {
         }
         val altitudeText = "海拔${altitude.toInt()}m"
         currentLocationInfo!!.altitude = altitude.toDouble()
+
+        // 将最新的定位地址、经纬度和海拔文案持久化，供水印编辑页使用
+        SpUtil.putObject(SpContent.LOCATION_ADDRESS,currentLocationInfo)
+        LogUtil.d(TAG, "onLocationUpdated save latlng latLngText=$latLngText")
 
         // 顶部水印文案更新为最新定位地址与海拔
         binding.tvWatermarkLocation.text = addressText
@@ -2956,10 +2945,7 @@ class MainActivity : BaseActivity<ActivtyMainBinding>() {
 
         // 成功获取定位后隐藏“开启定位”提示
         binding.locationTipContainer.visibility = View.GONE
-        LogUtil.d(
-            TAG,
-            "onLocationUpdated address=$addressText altitude=${info.altitude}"
-        )
+        LogUtil.d(TAG, "onLocationUpdated address=$addressText altitude=${info.altitude}")
         mainViewModel.getWeatherDayList(
             info.longitude.toString(),
             info.latitude.toString(),

@@ -87,11 +87,11 @@
         <TextView
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:text="天气格式"
+            android:text="经纬度格式"
             android:textColor="@color/color_333333"/>
 
         <RelativeLayout
-            android:id="@+id/rl_weather1"
+            android:id="@+id/rl_lat1"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:paddingVertical="@dimen/dp_12"
@@ -104,7 +104,7 @@
                 android:textColor="@color/color_333333"/>
 
             <ImageView
-                android:id="@+id/iv_weather1"
+                android:id="@+id/iv_lat1"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:src="@drawable/icon_image_select"
@@ -113,7 +113,7 @@
         </RelativeLayout>
 
         <RelativeLayout
-            android:id="@+id/rl_weather2"
+            android:id="@+id/rl_lat2"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:paddingVertical="@dimen/dp_12"
@@ -126,7 +126,7 @@
                 android:textColor="@color/color_333333"/>
 
             <ImageView
-                android:id="@+id/iv_weather2"
+                android:id="@+id/iv_lat2"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:src="@drawable/icon_image_select"
@@ -135,7 +135,7 @@
 
         </RelativeLayout>
         <RelativeLayout
-            android:id="@+id/rl_weather3"
+            android:id="@+id/rl_lat3"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:paddingVertical="@dimen/dp_12"
@@ -148,7 +148,7 @@
                 android:textColor="@color/color_333333"/>
 
             <ImageView
-                android:id="@+id/iv_weather3"
+                android:id="@+id/iv_lat3"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:src="@drawable/icon_image_select"
@@ -157,7 +157,7 @@
 
         </RelativeLayout>
         <RelativeLayout
-            android:id="@+id/rl_weather4"
+            android:id="@+id/rl_lat4"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:paddingVertical="@dimen/dp_12"
@@ -170,51 +170,7 @@
                 android:textColor="@color/color_333333"/>
 
             <ImageView
-                android:id="@+id/iv_weather4"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:src="@drawable/icon_image_select"
-                android:layout_alignParentEnd="true"
-                android:visibility="gone"/>
-
-        </RelativeLayout>
-        <RelativeLayout
-            android:id="@+id/rl_weather5"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:paddingVertical="@dimen/dp_12"
-            android:layout_marginTop="@dimen/dp_8">
-
-            <TextView
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:text="晴 10°"
-                android:textColor="@color/color_333333"/>
-
-            <ImageView
-                android:id="@+id/iv_weather5"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:src="@drawable/icon_image_select"
-                android:layout_alignParentEnd="true"
-                android:visibility="gone"/>
-
-        </RelativeLayout>
-        <RelativeLayout
-            android:id="@+id/rl_weather6"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:paddingVertical="@dimen/dp_12"
-            android:layout_marginTop="@dimen/dp_8">
-
-            <TextView
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:text="晴 10°"
-                android:textColor="@color/color_333333"/>
-
-            <ImageView
-                android:id="@+id/iv_weather6"
+                android:id="@+id/iv_lat4"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:src="@drawable/icon_image_select"

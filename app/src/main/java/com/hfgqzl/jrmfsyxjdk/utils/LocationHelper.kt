@@ -20,6 +20,37 @@ class LocationHelper(private val context: Context) {
                 instance ?: LocationHelper(context.applicationContext).also { instance = it }
             }
         }
+
+        /**
+         * 统一的地点文案生成规则
+         */
+        fun formatLocationAddress(info: LocationInfo?): String {
+            if (info == null) {
+                return ""
+            }
+            val cityPart = info.city ?: ""
+            val districtPart = info.district ?: ""
+            val streetPart = info.street ?: ""
+            val streetNumPart = info.streetNumber ?: ""
+            val builder = StringBuilder()
+            if (cityPart.isNotEmpty()) {
+                builder.append(cityPart)
+            }
+            if (districtPart.isNotEmpty()) {
+                builder.append(districtPart)
+            }
+            if (streetPart.isNotEmpty()) {
+                builder.append(streetPart)
+            }
+            if (streetNumPart.isNotEmpty()) {
+                builder.append(streetNumPart)
+            }
+            var addressText = builder.toString()
+            if (addressText.isEmpty()) {
+                addressText = info.address ?: "纬度:${info.latitude}, 经度:${info.longitude}"
+            }
+            return addressText
+        }
     }
 
     private var locationClient: AMapLocationClient? = null

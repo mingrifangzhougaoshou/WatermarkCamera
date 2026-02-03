@@ -42,7 +42,7 @@
             android:layout_height="wrap_content"
             android:ellipsize="end"
             android:maxLines="2"
-            android:text="上海市人民广场"
+            android:text=""
             android:gravity="end"
             android:textColor="@android:color/white"
             android:textSize="12sp" />

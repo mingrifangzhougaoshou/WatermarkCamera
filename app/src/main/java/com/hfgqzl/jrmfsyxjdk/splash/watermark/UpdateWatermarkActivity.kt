@@ -1,23 +1,33 @@
 package com.hfgqzl.jrmfsyxjdk.splash.watermark
 
+import android.app.Activity
 import android.content.Intent
+import android.icu.util.Calendar
 import android.view.Gravity
 import android.view.View
 import android.view.ViewGroup
 import android.widget.SeekBar
 import android.widget.TextView
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.core.content.ContextCompat
 import com.dream.baselib.base.BaseActivity
 import com.dream.baselib.utils.LogUtil
 import com.dream.baselib.utils.GsonTools
 import com.dream.baselib.utils.MMKVUtils
+import com.dream.baselib.utils.SpUtil
+import com.dream.senalib.advanced_popup.time_select.BottomDateAndTimeSelectPopup
+import com.dream.senalib.advanced_popup.time_select.VisibilityConfig
+import com.dream.senalib.advanced_popup.tools.quickShow
 import com.hfgqzl.jrmfsyxjdk.R
 import com.hfgqzl.jrmfsyxjdk.databinding.ActivityWatermarkBinding
+import com.hfgqzl.jrmfsyxjdk.entry.WeatherInfo
 import com.hfgqzl.jrmfsyxjdk.entry.waterEntry.SimpleMarkRntry
 import com.hfgqzl.jrmfsyxjdk.splash.setting.ElevationActivity
 import com.hfgqzl.jrmfsyxjdk.splash.setting.LatActivity
 import com.hfgqzl.jrmfsyxjdk.splash.setting.RemarkActivity
 import com.hfgqzl.jrmfsyxjdk.splash.setting.UpdateWeatherActivity
+import com.hfgqzl.jrmfsyxjdk.utils.LocationHelper
+import com.hfgqzl.jrmfsyxjdk.utils.SpContent
 
 class UpdateWatermarkActivity : BaseActivity<ActivityWatermarkBinding>() {
 
@@ -51,6 +61,81 @@ class UpdateWatermarkActivity : BaseActivity<ActivityWatermarkBinding>() {
     private var currentScaleProgress: Int = 50
     private var currentTextColor: Int = 0
     private var isStyleTab: Boolean = false
+
+    // 海拔编辑结果回调
+    private val elevationEditLauncher =
+        registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
+            if (result.resultCode != Activity.RESULT_OK) {
+                LogUtil.d(TAG, "elevationEditLauncher canceled or resultCode=${result.resultCode}")
+                return@registerForActivityResult
+            }
+            val data = result.data
+            val value = data?.getStringExtra(ElevationActivity.EXTRA_RESULT_VALUE).orEmpty()
+            LogUtil.d(TAG, "elevationEditLauncher value=$value")
+            val displayText = if (value.isBlank()) {
+                "0m"
+            } else {
+                value
+            }
+            binding.tvAltitudeValue.text = displayText
+            // 勾选海拔显示开关并刷新预览
+            binding.ivAltitudeIcon.isChecked = true
+            updatePreviewVisibility()
+        }
+
+    // 备注编辑结果回调
+    private val remarkEditLauncher =
+        registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
+            if (result.resultCode != Activity.RESULT_OK) {
+                LogUtil.d(TAG, "remarkEditLauncher canceled or resultCode=${result.resultCode}")
+                return@registerForActivityResult
+            }
+            val data = result.data
+            val value = data?.getStringExtra(RemarkActivity.EXTRA_RESULT_VALUE).orEmpty()
+            LogUtil.d(TAG, "remarkEditLauncher value=$value")
+            val displayText = if (value.isBlank()) {
+                "点击添加"
+            } else {
+                value
+            }
+            binding.tvRemarkValue.text = displayText
+            // 有备注内容时默认勾选展示
+            binding.ivRemarkIcon.isChecked = value.isNotBlank()
+            updatePreviewVisibility()
+        }
+
+    // 天气编辑结果回调
+    private val weatherEditLauncher =
+        registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
+            if (result.resultCode != Activity.RESULT_OK) {
+                LogUtil.d(TAG, "weatherEditLauncher canceled or resultCode=${result.resultCode}")
+                return@registerForActivityResult
+            }
+            val data = result.data
+            val value = data?.getStringExtra(UpdateWeatherActivity.EXTRA_RESULT_VALUE).orEmpty()
+            LogUtil.d(TAG, "weatherEditLauncher value=$value")
+            if (value.isNotBlank()) {
+                binding.tvWeatherValue.text = value
+                updatePreviewVisibility()
+            }
+        }
+
+    // 经纬度编辑结果回调
+    private val latEditLauncher =
+        registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
+            if (result.resultCode != Activity.RESULT_OK) {
+                LogUtil.d(TAG, "latEditLauncher canceled or resultCode=${result.resultCode}")
+                return@registerForActivityResult
+            }
+            val data = result.data
+            val value = data?.getStringExtra(LatActivity.EXTRA_RESULT_VALUE).orEmpty()
+            LogUtil.d(TAG, "latEditLauncher value=$value")
+            if (value.isNotBlank()) {
+                binding.tvLatLngValue.text = value
+                binding.ivLatLngIcon.isChecked = true
+                updatePreviewVisibility()
+            }
+        }
 
     override fun outNavigationBars(): View? {
         return binding.root
@@ -117,28 +202,6 @@ class UpdateWatermarkActivity : BaseActivity<ActivityWatermarkBinding>() {
                     else -> R.layout.layout_watermark_1_1
                 }
             }
-            mode in 15..20 -> {
-                when (templateIndex) {
-                    1 -> R.layout.layout_watermark_2_1
-                    2 -> R.layout.layout_watermark_2_2
-                    3 -> R.layout.layout_watermark_2_3
-                    4 -> R.layout.layout_watermark_2_4
-                    5 -> R.layout.layout_watermark_2_5
-                    6 -> R.layout.layout_watermark_2_6
-                    else -> R.layout.layout_watermark_2_1
-                }
-            }
-            mode in 21..26 -> {
-                when (templateIndex) {
-                    1 -> R.layout.layout_watermark_3_1
-                    2 -> R.layout.layout_watermark_3_2
-                    3 -> R.layout.layout_watermark_3_3
-                    4 -> R.layout.layout_watermark_3_4
-                    5 -> R.layout.layout_watermark_3_5
-                    6 -> R.layout.layout_watermark_3_6
-                    else -> R.layout.layout_watermark_3_1
-                }
-            }
             else -> R.layout.layout_watermark_1
         }
     }
@@ -193,8 +256,7 @@ class UpdateWatermarkActivity : BaseActivity<ActivityWatermarkBinding>() {
         val dateTime = java.text.SimpleDateFormat("yyyy-MM-dd HH:mm", java.util.Locale.getDefault())
             .format(java.util.Date(currentTimeMillis))
 
-        // 天气、地点固定展示
-        binding.itemWeather.isEnabled = false
+        // 地点仅展示当前定位结果，暂不支持编辑
         binding.itemLocation.isEnabled = false
 
         // 经纬度、海拔、备注默认关闭
@@ -360,7 +422,11 @@ class UpdateWatermarkActivity : BaseActivity<ActivityWatermarkBinding>() {
         binding.itemWeather.setOnClickListener {
             LogUtil.d(TAG, "click itemWeather to UpdateWeatherActivity")
             val intent = Intent(this, UpdateWeatherActivity::class.java)
-            startActivity(intent)
+            intent.putExtra(
+                UpdateWeatherActivity.EXTRA_INITIAL_VALUE,
+                binding.tvWeatherValue.text?.toString().orEmpty()
+            )
+            weatherEditLauncher.launch(intent)
         }
 
         binding.itemLocation.setOnClickListener {
@@ -371,21 +437,41 @@ class UpdateWatermarkActivity : BaseActivity<ActivityWatermarkBinding>() {
         binding.itemLatLng.setOnClickListener {
             LogUtil.d(TAG, "click itemLatLng to LatActivity")
             val intent = Intent(this, LatActivity::class.java)
-            startActivity(intent)
+            intent.putExtra(
+                LatActivity.EXTRA_INITIAL_VALUE,
+                binding.tvLatLngValue.text?.toString().orEmpty()
+            )
+            latEditLauncher.launch(intent)
+        }
+
+        // 点击“修改时间”条目弹出时间选择弹窗，仅修改“修改时间”
+        binding.itemModifyTime.setOnClickListener {
+            LogUtil.d(TAG, "click itemModifyTime showTimeSelectPopup")
+            showTimeSelectPopup()
         }
 
         // 点击“海拔”行，跳转到海拔设置页
         binding.itemAltitude.setOnClickListener {
             LogUtil.d(TAG, "click itemAltitude to ElevationActivity")
             val intent = Intent(this, ElevationActivity::class.java)
-            startActivity(intent)
+            // 传入当前海拔文案，便于编辑
+            intent.putExtra(
+                ElevationActivity.EXTRA_INITIAL_VALUE,
+                binding.tvAltitudeValue.text?.toString().orEmpty()
+            )
+            elevationEditLauncher.launch(intent)
         }
 
         // 点击“备注”行，跳转到备注编辑页
         binding.itemRemark.setOnClickListener {
             LogUtil.d(TAG, "click itemRemark to RemarkActivity")
             val intent = Intent(this, RemarkActivity::class.java)
-            startActivity(intent)
+            // 传入当前备注文案，便于编辑
+            intent.putExtra(
+                RemarkActivity.EXTRA_INITIAL_VALUE,
+                binding.tvRemarkValue.text?.toString().orEmpty()
+            )
+            remarkEditLauncher.launch(intent)
         }
 
         // 仅点击 CheckBox 本身触发切换
@@ -503,7 +589,9 @@ class UpdateWatermarkActivity : BaseActivity<ActivityWatermarkBinding>() {
     private fun restoreSimpleMarkEntry() {
         val json = MMKVUtils.getString(getSimpleMarkKey())
         if (json.isNullOrBlank()) {
-            LogUtil.d(TAG, "restoreSimpleMarkEntry no data for mode=$currentWatermarkMode")
+            LogUtil.d(TAG, "restoreSimpleMarkEntry no data for mode=$currentWatermarkMode, use defaults")
+            // 无单独保存的水印配置时，优先使用定位天气信息，其次使用默认占位文案
+            applyWeatherAndLocationDefaultsWhenNoEntry()
             return
         }
         try {
@@ -563,6 +651,74 @@ class UpdateWatermarkActivity : BaseActivity<ActivityWatermarkBinding>() {
         }
     }
 
+    /**
+     * 当当前水印样式尚未有保存记录时，使用定位天气信息或默认占位文案初始化内容
+     */
+    private fun applyWeatherAndLocationDefaultsWhenNoEntry() {
+        // 天气优先使用 MainActivity 写入的 WEATHER_INFO
+        val weatherJson = MMKVUtils.getString(SpContent.WEATHER_INFO)
+        if (!weatherJson.isNullOrBlank()) {
+            try {
+                val info = GsonTools.fromJson(weatherJson, WeatherInfo::class.java)
+                if (info != null) {
+                    val builder = StringBuilder()
+                    if (!info.weather.isNullOrBlank()) {
+                        builder.append(info.weather)
+                    }
+                    if (!info.temperature.isNullOrBlank()) {
+                        if (builder.isNotEmpty()) builder.append(" ")
+                        builder.append(info.temperature)
+                    }
+                    val weatherDisplay = builder.toString()
+                    if (weatherDisplay.isNotBlank()) {
+                        binding.tvWeatherValue.text = weatherDisplay
+                    }
+                    LogUtil.d(
+                        TAG,
+                        "applyWeatherAndLocationDefaultsWhenNoEntry use WEATHER_INFO weather=${info.weather} temp=${info.temperature}"
+                    )
+                }
+            } catch (e: Exception) {
+                LogUtil.e(
+                    TAG,
+                    "applyWeatherAndLocationDefaultsWhenNoEntry parse WEATHER_INFO exception=${e.message}"
+                )
+                e.printStackTrace()
+            }
+        } else {
+            // 无天气缓存时展示“暂无”
+            binding.tvWeatherValue.text = "暂无"
+            LogUtil.d(TAG, "applyWeatherAndLocationDefaultsWhenNoEntry no WEATHER_INFO, use default weather=暂无")
+        }
+
+        // 定位相关字段：优先使用首页缓存的定位地址、经纬度与海拔，没有则使用占位文案
+        val savedAddress = SpUtil.getObject<LocationHelper.LocationInfo>(SpContent.LOCATION_ADDRESS)
+
+        if (savedAddress != null) {
+            val locationText = LocationHelper.formatLocationAddress(savedAddress)
+            binding.tvLocationValue.text = locationText
+            binding.tvAltitudeValue.text = "${savedAddress.altitude}米"
+            binding.tvLatLngValue.text = "${savedAddress.latitude}、${savedAddress.longitude}"
+            LogUtil.d(
+                TAG,
+                "applyWeatherAndLocationDefaultsWhenNoEntry use LOCATION_ADDRESS=$savedAddress locationText=$locationText"
+            )
+        } else {
+            binding.tvLocationValue.text = "请开启定位"
+            binding.tvAltitudeValue.text = "0m"
+            binding.tvLatLngValue.text = "暂无"
+            LogUtil.d(
+                TAG,
+                "applyWeatherAndLocationDefaultsWhenNoEntry no LOCATION_ADDRESS, use default location=请开启定位"
+            )
+        }
+
+        // 备注默认“点击添加”
+        binding.tvRemarkValue.text = "点击添加"
+
+        updatePreviewVisibility()
+    }
+
     private fun updatePreviewVisibility() {
         val showLatLng = binding.ivLatLngIcon.isChecked
         val showAltitude = binding.ivAltitudeIcon.isChecked
@@ -601,6 +757,49 @@ class UpdateWatermarkActivity : BaseActivity<ActivityWatermarkBinding>() {
 
     override fun showLoading() {
         LogUtil.d(TAG, "showLoading")
+    }
+
+    private fun showTimeSelectPopup() {
+        val config = VisibilityConfig().apply {
+            isShowSecond = false
+        }
+        val pop = BottomDateAndTimeSelectPopup(this, config)
+        pop.setBaseColor("#ffb400")
+        pop.setTaniVisibility(true)
+        pop.setOnConfirmClickListener { year, month, day, hour, min, second ->
+            val calendar = Calendar.getInstance()
+            calendar.set(Calendar.YEAR, year)
+            calendar.set(Calendar.MONTH, month - 1)
+            calendar.set(Calendar.DAY_OF_MONTH, day)
+            calendar.set(Calendar.HOUR_OF_DAY, hour)
+            calendar.set(Calendar.MINUTE, min)
+            calendar.set(Calendar.SECOND, 0)
+            // 选择时间后，仅更新“修改时间”，拍摄时间保持不变
+            val selectedTime = java.text.SimpleDateFormat(
+                "HH:mm",
+                java.util.Locale.getDefault()
+            ).format(calendar.time)
+            val selectedDate = java.text.SimpleDateFormat(
+                "yyyy-MM-dd E",
+                java.util.Locale.getDefault()
+            ).format(calendar.time)
+            val selectedDateTime = java.text.SimpleDateFormat(
+                "yyyy-MM-dd HH:mm",
+                java.util.Locale.getDefault()
+            ).format(calendar.time)
+
+            previewTimeText = selectedTime
+            previewDateText = selectedDate
+            binding.tvModifyTimeValue.text = selectedDateTime
+            dynamicTimeView?.text = previewTimeText
+            dynamicDateView?.text = previewDateText
+
+            LogUtil.d(
+                TAG,
+                "showTimeSelectPopup confirm time=$selectedTime date=$selectedDate dateTime=$selectedDateTime"
+            )
+        }
+        pop.quickShow(this)
     }
 
 }
