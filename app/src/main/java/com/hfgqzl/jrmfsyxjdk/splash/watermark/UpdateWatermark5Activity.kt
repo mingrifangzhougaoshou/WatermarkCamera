@@ -3,12 +3,16 @@ package com.hfgqzl.jrmfsyxjdk.splash.watermark
 import android.view.Gravity
 import android.view.View
 import android.view.ViewGroup
+import android.widget.SeekBar
 import android.widget.TextView
+import androidx.core.content.ContextCompat
 import com.dream.baselib.base.BaseActivity
+import com.dream.baselib.utils.GsonTools
 import com.dream.baselib.utils.LogUtil
 import com.dream.baselib.utils.MMKVUtils
 import com.hfgqzl.jrmfsyxjdk.R
 import com.hfgqzl.jrmfsyxjdk.databinding.ActivityWatermark5Binding
+import com.hfgqzl.jrmfsyxjdk.entry.waterEntry.SimpleMarkRntry
 import com.lxj.xpopup.XPopup
 
 class UpdateWatermark5Activity : BaseActivity<ActivityWatermark5Binding>() {
@@ -49,6 +53,11 @@ class UpdateWatermark5Activity : BaseActivity<ActivityWatermark5Binding>() {
     private var isProjectAreaEnabled: Boolean = false
     private var isLeaderEnabled: Boolean = false
 
+    // 样式编辑相关状态（水印缩放、颜色及当前是否为样式Tab）
+    private var currentScaleProgress: Int = 50
+    private var currentTextColor: Int = 0
+    private var isStyleTab: Boolean = false
+
     override fun outNavigationBars(): View? {
         return binding.root
     }
@@ -60,6 +69,8 @@ class UpdateWatermark5Activity : BaseActivity<ActivityWatermark5Binding>() {
         initPreviewSample()
         inflatePreviewWatermark()
         initOptionSample()
+        restoreSimpleMarkStyle()
+        initStylePanel()
     }
 
     private fun getLayoutResIdForWatermarkMode(mode: Int): Int {
@@ -184,6 +195,16 @@ class UpdateWatermark5Activity : BaseActivity<ActivityWatermark5Binding>() {
             finish()
         }
 
+        binding.tvTabContent.setOnClickListener {
+            LogUtil.d(TAG, "click tvTabContent")
+            switchToContentTab()
+        }
+
+        binding.tvTabStyle.setOnClickListener {
+            LogUtil.d(TAG, "click tvTabStyle")
+            switchToStyleTab()
+        }
+
         binding.tvModifyRefresh.setOnClickListener {
             val currentTimeMillis = System.currentTimeMillis()
             val dateTime =
@@ -259,6 +280,66 @@ class UpdateWatermark5Activity : BaseActivity<ActivityWatermark5Binding>() {
                 binding.tvLeaderValue.text = if (value.isBlank()) "点击添加" else value
                 applyLeaderToPreview()
             }
+        }
+
+        // 水印缩放进度监听
+        binding.seekWatermarkScale.setOnSeekBarChangeListener(object :
+            SeekBar.OnSeekBarChangeListener {
+            override fun onProgressChanged(seekBar: SeekBar?, progress: Int, fromUser: Boolean) {
+                currentScaleProgress = progress
+                applyScaleToPreview(progress)
+            }
+
+            override fun onStartTrackingTouch(seekBar: SeekBar?) {
+            }
+
+            override fun onStopTrackingTouch(seekBar: SeekBar?) {
+                LogUtil.d(TAG, "seekWatermarkScale stop progress=$currentScaleProgress")
+                saveSimpleMarkStyle()
+            }
+        })
+
+        // 颜色选择点击事件
+        binding.viewColorWhite.setOnClickListener {
+            val color = ContextCompat.getColor(this, android.R.color.white)
+            LogUtil.d(TAG, "click viewColorWhite")
+            applyTextColorToPreview(color)
+            saveSimpleMarkStyle()
+        }
+
+        binding.viewColorBlack.setOnClickListener {
+            val color = ContextCompat.getColor(this, android.R.color.black)
+            LogUtil.d(TAG, "click viewColorBlack")
+            applyTextColorToPreview(color)
+            saveSimpleMarkStyle()
+        }
+
+        binding.viewColorBlue.setOnClickListener {
+            val color = ContextCompat.getColor(this, R.color.color_288DFF)
+            LogUtil.d(TAG, "click viewColorBlue")
+            applyTextColorToPreview(color)
+            saveSimpleMarkStyle()
+        }
+
+        binding.viewColorYellow.setOnClickListener {
+            val color = ContextCompat.getColor(this, R.color.color_FF8C2A)
+            LogUtil.d(TAG, "click viewColorYellow")
+            applyTextColorToPreview(color)
+            saveSimpleMarkStyle()
+        }
+
+        binding.viewColorGreen.setOnClickListener {
+            val color = ContextCompat.getColor(this, R.color.teal_700)
+            LogUtil.d(TAG, "click viewColorGreen")
+            applyTextColorToPreview(color)
+            saveSimpleMarkStyle()
+        }
+
+        binding.viewColorRed.setOnClickListener {
+            val color = ContextCompat.getColor(this, R.color.purple_500)
+            LogUtil.d(TAG, "click viewColorRed")
+            applyTextColorToPreview(color)
+            saveSimpleMarkStyle()
         }
     }
 
@@ -442,6 +523,229 @@ class UpdateWatermark5Activity : BaseActivity<ActivityWatermark5Binding>() {
         val value = previewLeaderText
         if (value.isNotBlank()) {
             dynamicLeaderView?.text = "养护人： $value"
+        }
+    }
+
+    // 初始化样式面板默认值
+    private fun initStylePanel() {
+        if (currentScaleProgress <= 0) {
+            currentScaleProgress = 50
+        }
+        if (currentTextColor == 0) {
+            currentTextColor = ContextCompat.getColor(this, android.R.color.white)
+        }
+        binding.seekWatermarkScale.progress = currentScaleProgress
+        applyCurrentStyleToPreview()
+        LogUtil.d(
+            TAG,
+            "initStylePanel mode=$currentWatermarkMode progress=$currentScaleProgress color=$currentTextColor"
+        )
+    }
+
+    // 将当前样式状态应用到预览
+    private fun applyCurrentStyleToPreview() {
+        applyScaleToPreview(currentScaleProgress)
+        applyTextColorToPreview(currentTextColor)
+    }
+
+    // 根据进度条缩放水印整体
+    private fun applyScaleToPreview(progress: Int) {
+        val fraction = progress / 100f
+        val minScale = 0.8f
+        val maxScale = 1.3f
+        var scale = minScale + (maxScale - minScale) * fraction
+        val screenWidth = resources.displayMetrics.widthPixels
+
+        dynamicWatermarkView?.apply {
+            // 将缩放中心点设为左下角
+            post {
+                // 限制缩放后的宽度不超过屏幕宽度
+                if (width > 0) {
+                    if (width * scale > screenWidth) {
+                        scale = screenWidth.toFloat() / width
+                        LogUtil.d(TAG, "applyScaleToPreview limited scale from ${minScale + (maxScale - minScale) * fraction} to $scale due to screen width $screenWidth")
+                    }
+                }
+                pivotX = 0f
+                pivotY = height.toFloat()
+                scaleX = scale
+                scaleY = scale
+                LogUtil.d(TAG, "applyScaleToPreview scale=$scale width=$width height=$height pivotX=$pivotX pivotY=$pivotY")
+            }
+        }
+    }
+
+    // 应用文本颜色到预览中的所有文本
+    private fun applyTextColorToPreview(color: Int) {
+        if (color == 0) {
+            return
+        }
+        currentTextColor = color
+        dynamicTimeView?.setTextColor(color)
+        dynamicDateView?.setTextColor(color)
+        dynamicLocationView?.setTextColor(color)
+        dynamicLatLngView?.setTextColor(color)
+        dynamicAltitudeView?.setTextColor(color)
+        dynamicRemarkView?.setTextColor(color)
+        dynamicProjectContentView?.setTextColor(color)
+        dynamicProjectAreaView?.setTextColor(color)
+        dynamicLeaderView?.setTextColor(color)
+        setTextColorForAllTextViews(dynamicWatermarkView, color)
+        LogUtil.d(TAG, "applyTextColorToPreview color=$color")
+    }
+
+    // 递归设置布局中所有 TextView 的颜色
+    private fun setTextColorForAllTextViews(root: View?, color: Int) {
+        if (root == null) {
+            return
+        }
+        if (root is TextView) {
+            root.setTextColor(color)
+            return
+        }
+        if (root is ViewGroup) {
+            val childCount = root.childCount
+            for (i in 0 until childCount) {
+                setTextColorForAllTextViews(root.getChildAt(i), color)
+            }
+        }
+    }
+
+    // 切换到“编辑内容”标签
+    private fun switchToContentTab() {
+        if (!isStyleTab) {
+            return
+        }
+        isStyleTab = false
+        val selectedColor = ContextCompat.getColor(this, R.color.color_288DFF)
+        val normalColor = ContextCompat.getColor(this, R.color.color_999999)
+        binding.tvTabContent.setTextColor(selectedColor)
+        binding.tvTabStyle.setTextColor(normalColor)
+        binding.optionsContainer.visibility = View.VISIBLE
+        binding.styleOptionsContainer.visibility = View.GONE
+        LogUtil.d(TAG, "switchToContentTab")
+    }
+
+    // 切换到“水印样式”标签
+    private fun switchToStyleTab() {
+        if (isStyleTab) {
+            return
+        }
+        isStyleTab = true
+        val selectedColor = ContextCompat.getColor(this, R.color.color_288DFF)
+        val normalColor = ContextCompat.getColor(this, R.color.color_999999)
+        binding.tvTabContent.setTextColor(normalColor)
+        binding.tvTabStyle.setTextColor(selectedColor)
+        binding.optionsContainer.visibility = View.GONE
+        binding.styleOptionsContainer.visibility = View.VISIBLE
+        LogUtil.d(TAG, "switchToStyleTab")
+    }
+
+    // 生成当前模式对应的简单水印样式存储Key
+    private fun getSimpleMarkKey(): String {
+        return "simple_mark_style_mode_$currentWatermarkMode"
+    }
+
+    // 恢复简单水印样式配置
+    private fun restoreSimpleMarkStyle() {
+        val json = MMKVUtils.getString(getSimpleMarkKey())
+        if (json.isNullOrBlank()) {
+            LogUtil.d(TAG, "restoreSimpleMarkStyle no data for mode=$currentWatermarkMode")
+            return
+        }
+        try {
+            val entry = GsonTools.fromJson(json, SimpleMarkRntry::class.java)
+            if (entry == null) {
+                LogUtil.d(TAG, "restoreSimpleMarkStyle parse null mode=$currentWatermarkMode")
+                return
+            }
+            val savedScale = entry.weight
+            val savedColor = entry.colorS
+            try {
+                if (!savedScale.isNullOrBlank()) {
+                    currentScaleProgress = savedScale.toInt()
+                }
+            } catch (e: Exception) {
+                LogUtil.e(TAG, "restoreSimpleMarkStyle parse weight exception=${e.message}")
+            }
+            try {
+                if (!savedColor.isNullOrBlank()) {
+                    currentTextColor = savedColor.toInt()
+                }
+            } catch (e: Exception) {
+                LogUtil.e(TAG, "restoreSimpleMarkStyle parse colorS exception=${e.message}")
+            }
+            LogUtil.d(
+                TAG,
+                "restoreSimpleMarkStyle success mode=$currentWatermarkMode scale=$currentScaleProgress color=$currentTextColor"
+            )
+        } catch (e: Exception) {
+            LogUtil.e(TAG, "restoreSimpleMarkStyle exception=${e.message}")
+            e.printStackTrace()
+        }
+    }
+
+    // 保存简单水印样式配置
+    private fun saveSimpleMarkStyle() {
+        val key = getSimpleMarkKey()
+        val weight = currentScaleProgress.toString()
+        val colorS = currentTextColor.toString()
+        val existingJson = MMKVUtils.getString(key)
+        if (existingJson.isNullOrBlank()) {
+            val entry = SimpleMarkRntry(
+                id = currentWatermarkMode,
+                data = "",
+                time = "",
+                week = "",
+                weather = "",
+                address = "",
+                lat = "",
+                isLatShow = false,
+                elevation = "",
+                isShowElevation = false,
+                remark = "",
+                isShowRemark = false,
+                weight = weight,
+                colorS = colorS
+            )
+            val json = GsonTools.toJson(entry)
+            MMKVUtils.put(key, json)
+            LogUtil.d(TAG, "saveSimpleMarkStyle create mode=$currentWatermarkMode json=$json")
+            return
+        }
+        try {
+            val entry = GsonTools.fromJson(existingJson, SimpleMarkRntry::class.java)
+            if (entry == null) {
+                LogUtil.d(TAG, "saveSimpleMarkStyle existing parse null, recreate")
+                val newEntry = SimpleMarkRntry(
+                    id = currentWatermarkMode,
+                    data = "",
+                    time = "",
+                    week = "",
+                    weather = "",
+                    address = "",
+                    lat = "",
+                    isLatShow = false,
+                    elevation = "",
+                    isShowElevation = false,
+                    remark = "",
+                    isShowRemark = false,
+                    weight = weight,
+                    colorS = colorS
+                )
+                val json = GsonTools.toJson(newEntry)
+                MMKVUtils.put(key, json)
+                LogUtil.d(TAG, "saveSimpleMarkStyle recreate mode=$currentWatermarkMode json=$json")
+                return
+            }
+            entry.weight = weight
+            entry.colorS = colorS
+            val json = GsonTools.toJson(entry)
+            MMKVUtils.put(key, json)
+            LogUtil.d(TAG, "saveSimpleMarkStyle update mode=$currentWatermarkMode json=$json")
+        } catch (e: Exception) {
+            LogUtil.e(TAG, "saveSimpleMarkStyle exception=${e.message}")
+            e.printStackTrace()
         }
     }
 }

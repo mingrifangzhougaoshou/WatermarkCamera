@@ -30,6 +30,7 @@ import com.hfgqzl.jrmfsyxjdk.splash.watermark.UpdateWatermark4Activity
 import com.hfgqzl.jrmfsyxjdk.splash.watermark.UpdateWatermark5Activity
 import com.hfgqzl.jrmfsyxjdk.entry.waterEntry.SimpleMarkRntry
 import com.lxj.xpopup.core.BottomPopupView
+import com.lxj.xpopup.util.XPopupUtils
 
 
 class WatermarkListPopup(
@@ -378,7 +379,7 @@ class WatermarkListPopup(
             ViewGroup.LayoutParams.WRAP_CONTENT,
             ViewGroup.LayoutParams.WRAP_CONTENT
         ).apply {
-            gravity = Gravity.BOTTOM or Gravity.START
+            gravity = Gravity.BOTTOM
         }
         flPreviewWatermark.addView(view, layoutParams)
 
@@ -479,10 +480,35 @@ class WatermarkListPopup(
                 val fraction = progress / 100f
                 val minScale = 0.8f
                 val maxScale = 1.3f
-                val scale = minScale + (maxScale - minScale) * fraction
-                root.scaleX = scale
-                root.scaleY = scale
-                LogUtil.d(TAG, "applyStyleToPreviewRoot scaleProgress=$progress scale=$scale")
+                var scale = minScale + (maxScale - minScale) * fraction
+                val screenWidth = context.resources.displayMetrics.widthPixels
+
+                val performScale = {
+                    // 限制缩放后的宽度不超过屏幕宽度
+                    if (root.width > 0) {
+                        if (root.width * scale > screenWidth) {
+                            scale = screenWidth.toFloat() / root.width
+                            LogUtil.d(TAG, "applyStyleToPreviewRoot limited scale from ${minScale + (maxScale - minScale) * fraction} to $scale due to screen width $screenWidth")
+                        }
+                    }
+                    // 将缩放中心点设为左下角
+                    root.pivotX = 0f
+                    root.pivotY = root.height.toFloat()
+                    root.scaleX = scale
+                    root.scaleY = scale
+                    LogUtil.d(
+                        TAG,
+                        "applyStyleToPreviewRoot scale=$scale width=${root.width} height=${root.height} pivotX=${root.pivotX} pivotY=${root.pivotY}"
+                    )
+                }
+
+                if (root.width == 0 || root.height == 0) {
+                    root.post {
+                        performScale()
+                    }
+                } else {
+                    performScale()
+                }
             } catch (e: Exception) {
                 LogUtil.e(TAG, "applyStyleToPreviewRoot parse weight exception=${e.message}")
             }

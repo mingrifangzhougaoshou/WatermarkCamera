@@ -1,11 +1,11 @@
 <?xml version="1.0" encoding="utf-8"?>
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:id="@+id/llPreviewWatermark"
-    android:layout_width="@dimen/dp_230"
+    android:layout_width="wrap_content"
     android:layout_height="wrap_content"
     android:layout_gravity="bottom"
-    android:paddingBottom="@dimen/dp_20"
     android:orientation="vertical"
+    android:minWidth="@dimen/dp_230"
     android:background="@color/color_333333">
 
     <LinearLayout

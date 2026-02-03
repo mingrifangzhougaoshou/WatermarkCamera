@@ -11,6 +11,7 @@ import android.widget.TextView
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.core.content.ContextCompat
 import com.dream.baselib.base.BaseActivity
+import com.dream.baselib.ext.startActivityExt
 import com.dream.baselib.utils.LogUtil
 import com.dream.baselib.utils.GsonTools
 import com.dream.baselib.utils.MMKVUtils
@@ -22,6 +23,7 @@ import com.hfgqzl.jrmfsyxjdk.R
 import com.hfgqzl.jrmfsyxjdk.databinding.ActivityWatermarkBinding
 import com.hfgqzl.jrmfsyxjdk.entry.WeatherInfo
 import com.hfgqzl.jrmfsyxjdk.entry.waterEntry.SimpleMarkRntry
+import com.hfgqzl.jrmfsyxjdk.splash.location.ChooseLocationActivity
 import com.hfgqzl.jrmfsyxjdk.splash.setting.ElevationActivity
 import com.hfgqzl.jrmfsyxjdk.splash.setting.LatActivity
 import com.hfgqzl.jrmfsyxjdk.splash.setting.RemarkActivity
@@ -292,12 +294,26 @@ class UpdateWatermarkActivity : BaseActivity<ActivityWatermarkBinding>() {
         val fraction = progress / 100f
         val minScale = 0.8f
         val maxScale = 1.3f
-        val scale = minScale + (maxScale - minScale) * fraction
-        dynamicWatermarkView?.let {
-            it.scaleX = scale
-            it.scaleY = scale
+        var scale = minScale + (maxScale - minScale) * fraction
+        val screenWidth = resources.displayMetrics.widthPixels
+
+        dynamicWatermarkView?.apply {
+            // 将缩放中心点设为左下角
+            post {
+                // 限制缩放后的宽度不超过屏幕宽度
+                if (width > 0) {
+                    if (width * scale > screenWidth) {
+                        scale = screenWidth.toFloat() / width
+                        LogUtil.d(TAG, "applyScaleToPreview limited scale from ${minScale + (maxScale - minScale) * fraction} to $scale due to screen width $screenWidth")
+                    }
+                }
+                pivotX = 0f
+                pivotY = height.toFloat()
+                scaleX = scale
+                scaleY = scale
+                LogUtil.d(TAG, "applyScaleToPreview scale=$scale width=$width height=$height pivotX=$pivotX pivotY=$pivotY")
+            }
         }
-        LogUtil.d(TAG, "applyScaleToPreview progress=$progress scale=$scale")
     }
 
     private fun applyTextColorToPreview(color: Int) {
@@ -431,6 +447,7 @@ class UpdateWatermarkActivity : BaseActivity<ActivityWatermarkBinding>() {
 
         binding.itemLocation.setOnClickListener {
             LogUtil.d(TAG, "click itemLocation ignore, fixed enabled")
+            startActivityExt<ChooseLocationActivity>()
         }
 
         // 点击“经纬度”行，跳转到经纬度设置页
@@ -764,7 +781,7 @@ class UpdateWatermarkActivity : BaseActivity<ActivityWatermarkBinding>() {
             isShowSecond = false
         }
         val pop = BottomDateAndTimeSelectPopup(this, config)
-        pop.setBaseColor("#ffb400")
+        pop.setBaseColor("#F4F4F4")
         pop.setTaniVisibility(true)
         pop.setOnConfirmClickListener { year, month, day, hour, min, second ->
             val calendar = Calendar.getInstance()

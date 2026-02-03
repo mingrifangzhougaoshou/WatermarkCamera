@@ -74,6 +74,7 @@ import com.hfgqzl.jrmfsyxjdk.utils.ToolUtils.speedToWindLevel
 import com.hfgqzl.jrmfsyxjdk.vm.MainViewModel
 import com.lxj.xpopup.XPopup
 import com.hfgqzl.jrmfsyxjdk.entry.waterEntry.SimpleMarkRntry
+import com.hfgqzl.jrmfsyxjdk.splash.location.ChooseLocationActivity
 import com.hfgqzl.jrmfsyxjdk.utils.ToolUtils.getWindDirectionText
 import java.util.Locale
 import kotlin.math.abs
@@ -207,6 +208,7 @@ class MainActivity : BaseActivity<ActivtyMainBinding>() {
         }
     }
     private var currentWatermarkMode: Int = 1
+    private var currentWatermarkScaleForCapture: Float = 1f
     private var watermarkTimeView: TextView? = null
     private var watermarkDateView: TextView? = null
     private var watermarkLocationView: TextView? = null
@@ -609,6 +611,29 @@ class MainActivity : BaseActivity<ActivtyMainBinding>() {
             watermarkExtraView?.text = ""
             watermarkExtraView?.visibility = View.GONE
         }
+        binding.ivDingwei.setDebounceClickListener {
+            if (checkLocationPermission()) {
+                LogUtil.d(TAG, "requestLocationPermission already granted")
+                startActivityExt<ChooseLocationActivity>()
+            }else{
+                LogUtil.d(TAG, "requestLocationPermission launch")
+                PermissionUtils.requestLocationPermission(this) { list, agree ->
+                    if (list.size >= 1 || agree) {
+                        hasLocationPermission = true
+                        LogUtil.d(
+                            TAG,
+                            "locationPermissionLauncher hasLocationPermission=$hasLocationPermission"
+                        )
+                        updateLocationUi()
+                        if (hasLocationPermission) {
+                            requestLocationOnce()
+                        }
+                    }else{
+
+                    }
+                }
+            }
+        }
     }
 
     private fun setupPreviewTouchModule() {
@@ -991,6 +1016,7 @@ class MainActivity : BaseActivity<ActivtyMainBinding>() {
         val input = inputPath
         val watermark = watermarkFile.absolutePath
         val output = outputFile.absolutePath
+        val wmScale = currentWatermarkScaleForCapture.coerceAtLeast(0.1f)
 
         Thread {
             LogUtil.d(
@@ -1002,7 +1028,7 @@ class MainActivity : BaseActivity<ActivtyMainBinding>() {
                 "-i", input,
                 "-i", watermark,
                 "-filter_complex",
-                "[1:v]scale=iw*1.0:ih*1.0[wm];[0:v][wm]overlay=main_w*0.05:main_h*0.95-overlay_h",
+                "[1:v]scale=iw*$wmScale:ih*$wmScale[wm];[0:v][wm]overlay=main_w*0.05:main_h*0.95-overlay_h",
                 "-c:a", "copy",
                 output
             )
@@ -1067,6 +1093,10 @@ class MainActivity : BaseActivity<ActivtyMainBinding>() {
     private fun generateWatermarkImageFile(): java.io.File? {
         return try {
             val watermarkView = binding.llWatermarkContent
+            val originalScaleX = watermarkView.scaleX
+            val originalScaleY = watermarkView.scaleY
+            watermarkView.scaleX = 1f
+            watermarkView.scaleY = 1f
             if (watermarkView.width == 0 || watermarkView.height == 0) {
                 watermarkView.measure(
                     View.MeasureSpec.makeMeasureSpec(
@@ -1087,6 +1117,8 @@ class MainActivity : BaseActivity<ActivtyMainBinding>() {
             }
             if (watermarkView.width == 0 || watermarkView.height == 0) {
                 LogUtil.d(TAG, "generateWatermarkImageFile watermarkView size is zero")
+                watermarkView.scaleX = originalScaleX
+                watermarkView.scaleY = originalScaleY
                 return null
             }
             val bmp = Bitmap.createBitmap(
@@ -1096,6 +1128,8 @@ class MainActivity : BaseActivity<ActivtyMainBinding>() {
             )
             val canvas = Canvas(bmp)
             watermarkView.draw(canvas)
+            watermarkView.scaleX = originalScaleX
+            watermarkView.scaleY = originalScaleY
 
             val dir = java.io.File(cacheDir, "video_watermark")
             if (!dir.exists()) {
@@ -2103,6 +2137,10 @@ class MainActivity : BaseActivity<ActivtyMainBinding>() {
         var resultBitmap = originalBitmap
         try {
             val watermarkView = binding.llWatermarkContent
+            val originalScaleX = watermarkView.scaleX
+            val originalScaleY = watermarkView.scaleY
+            watermarkView.scaleX = 1f
+            watermarkView.scaleY = 1f
             if (watermarkView.width == 0 || watermarkView.height == 0) {
                 watermarkView.measure(
                     View.MeasureSpec.makeMeasureSpec(
@@ -2138,7 +2176,8 @@ class MainActivity : BaseActivity<ActivtyMainBinding>() {
             val resultCanvas = Canvas(result)
             resultCanvas.drawBitmap(resultBitmap, 0f, 0f, null)
 
-            val targetWidth = resultBitmap.width / 3f
+            val baseTargetWidth = resultBitmap.width / (3*2)
+            val targetWidth = baseTargetWidth * currentWatermarkScaleForCapture
             val rawWidth = watermarkView.width.toFloat().coerceAtLeast(1f)
             val scale = targetWidth / rawWidth
             val matrix = Matrix()
@@ -2152,6 +2191,8 @@ class MainActivity : BaseActivity<ActivtyMainBinding>() {
             resultCanvas.drawBitmap(viewBitmap, matrix, null)
 
             resultBitmap = result
+            watermarkView.scaleX = originalScaleX
+            watermarkView.scaleY = originalScaleY
             LogUtil.d(
                 TAG,
                 "addViewsToPhoto scale=$scale targetWidth=$targetWidth bitmapWidth=${resultBitmap.width}"
@@ -2574,12 +2615,8 @@ class MainActivity : BaseActivity<ActivtyMainBinding>() {
                 val minScale = 0.8f
                 val maxScale = 1.3f
                 val scale = minScale + (maxScale - minScale) * fraction
-                binding.llWatermarkContent.scaleX = scale
-                binding.llWatermarkContent.scaleY = scale
-                LogUtil.d(
-                    TAG,
-                    "applyWatermarkStyleFromEntry scaleProgress=$progress scale=$scale"
-                )
+                applyWatermarkScale(scale)
+                LogUtil.d(TAG, "applyWatermarkStyleFromEntry scaleProgress=$progress scale=$scale")
             } catch (e: Exception) {
                 LogUtil.e(TAG, "applyWatermarkStyleFromEntry parse weight exception=${e.message}")
             }
@@ -2593,6 +2630,43 @@ class MainActivity : BaseActivity<ActivtyMainBinding>() {
             } catch (e: Exception) {
                 LogUtil.e(TAG, "applyWatermarkStyleFromEntry parse colorS exception=${e.message}")
             }
+        }
+    }
+
+    /**
+     * 根据缩放比例更新首页相机预览中的水印大小与锚点
+     */
+    private fun applyWatermarkScale(scale: Float) {
+        val view = binding.llWatermarkContent
+        currentWatermarkScaleForCapture = scale
+        val screenWidth = resources.displayMetrics.widthPixels
+        var finalScale = scale
+
+        val performScale = {
+            // 限制缩放后的宽度不超过屏幕宽度
+            if (view.width > 0) {
+                if (view.width * finalScale > screenWidth) {
+                    finalScale = screenWidth.toFloat() / view.width
+                    LogUtil.d(TAG, "applyWatermarkScale limited scale from $scale to $finalScale due to screen width $screenWidth")
+                }
+            }
+            // 将缩放中心点设为左下角
+            view.pivotX = 0f
+            view.pivotY = view.height.toFloat()
+            view.scaleX = finalScale
+            view.scaleY = finalScale
+            LogUtil.d(
+                TAG,
+                "applyWatermarkScale width=${view.width} height=${view.height} finalScale=$finalScale pivotX=${view.pivotX} pivotY=${view.pivotY}"
+            )
+        }
+
+        if (view.width == 0 || view.height == 0) {
+            view.post {
+                performScale()
+            }
+        } else {
+            performScale()
         }
     }
 

@@ -140,249 +140,258 @@
 
             </LinearLayout>
 
-            <TextView
-                android:id="@+id/tvCity"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:layout_marginStart="16dp"
-                android:layout_marginTop="@dimen/dp_12"
-                android:layout_marginEnd="16dp"
-                android:text="合肥市 > 可设置省/市/区/镇"
-                android:textColor="@color/color_666666"
-                android:textSize="12sp" />
-
             <LinearLayout
-                android:id="@+id/llSearch"
+                android:id="@+id/ll_edit"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:layout_marginTop="@dimen/dp_12"
-                android:layout_marginHorizontal="16dp"
-                android:paddingHorizontal="@dimen/dp_5"
-                android:background="@drawable/shape_grey_10"
-                android:gravity="center_vertical">
+                android:orientation="vertical">
 
-                <ImageView
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:src="@drawable/icon_location_search"/>
-
-                <EditText
-                    android:id="@+id/etSearch"
+                <TextView
+                    android:id="@+id/tvCity"
                     android:layout_width="match_parent"
-                    android:layout_height="36dp"
-                    android:hint="搜索精确地址"
+                    android:layout_height="wrap_content"
+                    android:layout_marginStart="16dp"
+                    android:layout_marginTop="@dimen/dp_12"
+                    android:layout_marginEnd="16dp"
+                    android:text="合肥市 > 可设置省/市/区/镇"
+                    android:textColor="@color/color_666666"
+                    android:textSize="12sp" />
+
+                <LinearLayout
+                    android:id="@+id/llSearch"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="@dimen/dp_12"
+                    android:layout_marginHorizontal="16dp"
+                    android:paddingHorizontal="@dimen/dp_5"
                     android:background="@drawable/shape_grey_10"
-                    android:singleLine="true"
-                    android:textColor="@color/color_333333"
-                    android:textColorHint="@color/color_999999"
-                    android:textSize="14sp" />
-
-            </LinearLayout>
-
-            <LinearLayout
-                android:id="@+id/llTabRow"
-                android:layout_width="match_parent"
-                android:layout_height="48dp"
-                android:layout_marginTop="@dimen/dp_16"
-                android:gravity="center_vertical"
-                android:orientation="horizontal"
-                android:paddingStart="16dp"
-                android:paddingEnd="16dp">
-
-                <TextView
-                    android:id="@+id/tvTabNearby"
-                    android:layout_width="0dp"
-                    android:layout_height="match_parent"
-                    android:layout_weight="1"
-                    android:gravity="center"
-                    android:text="附近地址"
-                    android:textColor="@color/color_288DFF"
-                    android:textSize="14sp" />
-
-                <TextView
-                    android:id="@+id/tvTabFavorite"
-                    android:layout_width="0dp"
-                    android:layout_height="match_parent"
-                    android:layout_weight="1"
-                    android:gravity="center"
-                    android:text="收藏地址"
-                    android:textColor="@color/color_999999"
-                    android:textSize="14sp" />
-
-                <TextView
-                    android:id="@+id/tvTabRecent"
-                    android:layout_width="0dp"
-                    android:layout_height="match_parent"
-                    android:layout_weight="1"
-                    android:gravity="center"
-                    android:text="最近使用"
-                    android:textColor="@color/color_999999"
-                    android:textSize="14sp" />
-
-            </LinearLayout>
-
-            <View
-                android:layout_width="match_parent"
-                android:layout_height="0.5dp"
-                android:background="#EEEEEE" />
-
-            <LinearLayout
-                android:id="@+id/llLocationList"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:orientation="vertical"
-                android:paddingStart="16dp"
-                android:paddingEnd="16dp">
-
-                <RelativeLayout
-                    android:id="@+id/itemLocation1"
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:paddingTop="@dimen/dp_12"
-                    android:paddingBottom="@dimen/dp_12">
-
-                    <LinearLayout
-                        android:layout_width="match_parent"
-                        android:layout_height="wrap_content"
-                        android:layout_toStartOf="@id/ivSelected1"
-                        android:orientation="vertical">
-
-                        <TextView
-                            android:id="@+id/tvItemTitle1"
-                            android:layout_width="match_parent"
-                            android:layout_height="wrap_content"
-                            android:ellipsize="end"
-                            android:maxLines="1"
-                            android:text="合肥软件园二期"
-                            android:textColor="@color/color_333333"
-                            android:textSize="14sp" />
-
-                        <TextView
-                            android:id="@+id/tvItemSub1"
-                            android:layout_width="match_parent"
-                            android:layout_height="wrap_content"
-                            android:layout_marginTop="4dp"
-                            android:ellipsize="end"
-                            android:maxLines="1"
-                            android:text="云飞路与文曲路交叉口西北100米"
-                            android:textColor="@color/color_999999"
-                            android:textSize="12sp" />
-
-                    </LinearLayout>
+                    android:gravity="center_vertical">
 
                     <ImageView
-                        android:id="@+id/ivSelected1"
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
-                        android:layout_alignParentEnd="true"
-                        android:layout_centerVertical="true"
-                        android:src="@drawable/icon_image_select" />
+                        android:src="@drawable/icon_location_search"/>
 
-                </RelativeLayout>
+                    <EditText
+                        android:id="@+id/etSearch"
+                        android:layout_width="match_parent"
+                        android:layout_height="36dp"
+                        android:hint="搜索精确地址"
+                        android:background="@drawable/shape_grey_10"
+                        android:singleLine="true"
+                        android:textColor="@color/color_333333"
+                        android:textColorHint="@color/color_999999"
+                        android:textSize="14sp" />
+
+                </LinearLayout>
+
+                <LinearLayout
+                    android:id="@+id/llTabRow"
+                    android:layout_width="match_parent"
+                    android:layout_height="48dp"
+                    android:layout_marginTop="@dimen/dp_16"
+                    android:gravity="center_vertical"
+                    android:orientation="horizontal"
+                    android:paddingStart="16dp"
+                    android:paddingEnd="16dp">
+
+                    <TextView
+                        android:id="@+id/tvTabNearby"
+                        android:layout_width="0dp"
+                        android:layout_height="match_parent"
+                        android:layout_weight="1"
+                        android:gravity="center"
+                        android:text="附近地址"
+                        android:textColor="@color/color_288DFF"
+                        android:textSize="14sp" />
+
+                    <TextView
+                        android:id="@+id/tvTabFavorite"
+                        android:layout_width="0dp"
+                        android:layout_height="match_parent"
+                        android:layout_weight="1"
+                        android:gravity="center"
+                        android:text="收藏地址"
+                        android:textColor="@color/color_999999"
+                        android:textSize="14sp" />
+
+                    <TextView
+                        android:id="@+id/tvTabRecent"
+                        android:layout_width="0dp"
+                        android:layout_height="match_parent"
+                        android:layout_weight="1"
+                        android:gravity="center"
+                        android:text="最近使用"
+                        android:textColor="@color/color_999999"
+                        android:textSize="14sp" />
+
+                </LinearLayout>
 
                 <View
                     android:layout_width="match_parent"
                     android:layout_height="0.5dp"
                     android:background="#EEEEEE" />
 
-                <RelativeLayout
-                    android:id="@+id/itemLocation2"
+                <LinearLayout
+                    android:id="@+id/llLocationList"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:paddingTop="@dimen/dp_12"
-                    android:paddingBottom="@dimen/dp_12">
+                    android:orientation="vertical"
+                    android:paddingStart="16dp"
+                    android:paddingEnd="16dp">
 
-                    <LinearLayout
+                    <RelativeLayout
+                        android:id="@+id/itemLocation1"
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
-                        android:layout_toStartOf="@id/ivSelected2"
-                        android:orientation="vertical">
+                        android:paddingTop="@dimen/dp_12"
+                        android:paddingBottom="@dimen/dp_12">
 
-                        <TextView
-                            android:id="@+id/tvItemTitle2"
+                        <LinearLayout
                             android:layout_width="match_parent"
                             android:layout_height="wrap_content"
-                            android:ellipsize="end"
-                            android:maxLines="1"
-                            android:text="合肥软件园二期"
-                            android:textColor="@color/color_333333"
-                            android:textSize="14sp" />
+                            android:layout_toStartOf="@id/ivSelected1"
+                            android:orientation="vertical">
 
-                        <TextView
-                            android:id="@+id/tvItemSub2"
-                            android:layout_width="match_parent"
+                            <TextView
+                                android:id="@+id/tvItemTitle1"
+                                android:layout_width="match_parent"
+                                android:layout_height="wrap_content"
+                                android:ellipsize="end"
+                                android:maxLines="1"
+                                android:text="合肥软件园二期"
+                                android:textColor="@color/color_333333"
+                                android:textSize="14sp" />
+
+                            <TextView
+                                android:id="@+id/tvItemSub1"
+                                android:layout_width="match_parent"
+                                android:layout_height="wrap_content"
+                                android:layout_marginTop="4dp"
+                                android:ellipsize="end"
+                                android:maxLines="1"
+                                android:text="云飞路与文曲路交叉口西北100米"
+                                android:textColor="@color/color_999999"
+                                android:textSize="12sp" />
+
+                        </LinearLayout>
+
+                        <ImageView
+                            android:id="@+id/ivSelected1"
+                            android:layout_width="wrap_content"
                             android:layout_height="wrap_content"
-                            android:layout_marginTop="4dp"
-                            android:ellipsize="end"
-                            android:maxLines="1"
-                            android:text="云飞路与文曲路交叉口西北100米"
-                            android:textColor="@color/color_999999"
-                            android:textSize="12sp" />
+                            android:layout_alignParentEnd="true"
+                            android:layout_centerVertical="true"
+                            android:src="@drawable/icon_image_select" />
 
-                    </LinearLayout>
+                    </RelativeLayout>
 
-                    <ImageView
-                        android:id="@+id/ivSelected2"
-                        android:layout_width="wrap_content"
-                        android:layout_height="wrap_content"
-                        android:layout_alignParentEnd="true"
-                        android:layout_centerVertical="true"
-                        android:src="@drawable/icon_image_select"
-                        android:visibility="gone" />
+                    <View
+                        android:layout_width="match_parent"
+                        android:layout_height="0.5dp"
+                        android:background="#EEEEEE" />
 
-                </RelativeLayout>
-
-                <View
-                    android:layout_width="match_parent"
-                    android:layout_height="0.5dp"
-                    android:background="#EEEEEE" />
-
-                <RelativeLayout
-                    android:id="@+id/itemLocation3"
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:paddingTop="@dimen/dp_12"
-                    android:paddingBottom="@dimen/dp_12">
-
-                    <LinearLayout
+                    <RelativeLayout
+                        android:id="@+id/itemLocation2"
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
-                        android:layout_toStartOf="@id/ivSelected3"
-                        android:orientation="vertical">
+                        android:paddingTop="@dimen/dp_12"
+                        android:paddingBottom="@dimen/dp_12">
 
-                        <TextView
-                            android:id="@+id/tvItemTitle3"
+                        <LinearLayout
                             android:layout_width="match_parent"
                             android:layout_height="wrap_content"
-                            android:ellipsize="end"
-                            android:maxLines="1"
-                            android:text="合肥软件园二期"
-                            android:textColor="@color/color_333333"
-                            android:textSize="14sp" />
+                            android:layout_toStartOf="@id/ivSelected2"
+                            android:orientation="vertical">
 
-                        <TextView
-                            android:id="@+id/tvItemSub3"
-                            android:layout_width="match_parent"
+                            <TextView
+                                android:id="@+id/tvItemTitle2"
+                                android:layout_width="match_parent"
+                                android:layout_height="wrap_content"
+                                android:ellipsize="end"
+                                android:maxLines="1"
+                                android:text="合肥软件园二期"
+                                android:textColor="@color/color_333333"
+                                android:textSize="14sp" />
+
+                            <TextView
+                                android:id="@+id/tvItemSub2"
+                                android:layout_width="match_parent"
+                                android:layout_height="wrap_content"
+                                android:layout_marginTop="4dp"
+                                android:ellipsize="end"
+                                android:maxLines="1"
+                                android:text="云飞路与文曲路交叉口西北100米"
+                                android:textColor="@color/color_999999"
+                                android:textSize="12sp" />
+
+                        </LinearLayout>
+
+                        <ImageView
+                            android:id="@+id/ivSelected2"
+                            android:layout_width="wrap_content"
                             android:layout_height="wrap_content"
-                            android:layout_marginTop="4dp"
-                            android:ellipsize="end"
-                            android:maxLines="1"
-                            android:text="云飞路与文曲路交叉口西北100米"
-                            android:textColor="@color/color_999999"
-                            android:textSize="12sp" />
+                            android:layout_alignParentEnd="true"
+                            android:layout_centerVertical="true"
+                            android:src="@drawable/icon_image_select"
+                            android:visibility="gone" />
 
-                    </LinearLayout>
+                    </RelativeLayout>
 
-                    <ImageView
-                        android:id="@+id/ivSelected3"
-                        android:layout_width="wrap_content"
+                    <View
+                        android:layout_width="match_parent"
+                        android:layout_height="0.5dp"
+                        android:background="#EEEEEE" />
+
+                    <RelativeLayout
+                        android:id="@+id/itemLocation3"
+                        android:layout_width="match_parent"
                         android:layout_height="wrap_content"
-                        android:layout_alignParentEnd="true"
-                        android:layout_centerVertical="true"
-                        android:src="@drawable/icon_image_select"
-                        android:visibility="gone" />
+                        android:paddingTop="@dimen/dp_12"
+                        android:paddingBottom="@dimen/dp_12">
 
-                </RelativeLayout>
+                        <LinearLayout
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:layout_toStartOf="@id/ivSelected3"
+                            android:orientation="vertical">
+
+                            <TextView
+                                android:id="@+id/tvItemTitle3"
+                                android:layout_width="match_parent"
+                                android:layout_height="wrap_content"
+                                android:ellipsize="end"
+                                android:maxLines="1"
+                                android:text="合肥软件园二期"
+                                android:textColor="@color/color_333333"
+                                android:textSize="14sp" />
+
+                            <TextView
+                                android:id="@+id/tvItemSub3"
+                                android:layout_width="match_parent"
+                                android:layout_height="wrap_content"
+                                android:layout_marginTop="4dp"
+                                android:ellipsize="end"
+                                android:maxLines="1"
+                                android:text="云飞路与文曲路交叉口西北100米"
+                                android:textColor="@color/color_999999"
+                                android:textSize="12sp" />
+
+                        </LinearLayout>
+
+                        <ImageView
+                            android:id="@+id/ivSelected3"
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:layout_alignParentEnd="true"
+                            android:layout_centerVertical="true"
+                            android:src="@drawable/icon_image_select"
+                            android:visibility="gone" />
+
+                    </RelativeLayout>
+
+                </LinearLayout>
+
 
             </LinearLayout>
 

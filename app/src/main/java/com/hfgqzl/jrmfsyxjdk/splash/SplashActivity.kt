@@ -3,6 +3,7 @@ package com.hfgqzl.jrmfsyxjdk.splash
 import android.content.Intent
 import androidx.lifecycle.lifecycleScope
 import com.amap.api.location.AMapLocationClient
+import com.amap.apis.utils.core.api.AMapUtilCoreApi
 import com.dream.baselib.base.BaseActivity
 import com.dream.baselib.ext.startActivityExt
 import com.dream.baselib.utils.LogUtil
@@ -50,6 +51,7 @@ class SplashActivity : BaseActivity<ActivitySplashBinding>() {
 
             AMapLocationClient.updatePrivacyShow(this, true, true)
             AMapLocationClient.updatePrivacyAgree(this, true)
+            AMapUtilCoreApi.setCollectInfoEnable(false);
         }
     }
     private fun showFullScreenAd(){
