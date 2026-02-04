@@ -13,6 +13,8 @@ import com.amap.api.services.poisearch.PoiResultV2
 import com.amap.api.services.poisearch.PoiSearchV2
 import com.dream.baselib.base.BaseActivity
 import com.dream.baselib.ext.gone
+import com.dream.baselib.ext.setDebounceClickListener
+import com.dream.baselib.ext.startActivityExt
 import com.dream.baselib.ext.toast
 import com.dream.baselib.utils.LogUtil
 import com.dream.baselib.utils.SpUtil
@@ -99,66 +101,69 @@ class ChooseLocationActivity : BaseActivity<ActivityChooseLocationBinding>(),Poi
     override fun setListeners() {
         LogUtil.d(TAG, "setListeners")
 
-        binding.ivBack.setOnClickListener {
+        binding.ivBack.setDebounceClickListener {
             LogUtil.d(TAG, "click ivBack finish ChooseLocationActivity")
             finish()
         }
 
-        binding.tvRefresh.setOnClickListener {
+        binding.tvRefresh.setDebounceClickListener {
             LogUtil.d(TAG, "click tvRefresh request refresh location")
         }
 
-        binding.tvEditLocation.setOnClickListener {
+        binding.tvEditLocation.setDebounceClickListener {
             LogUtil.d(TAG, "click tvEditLocation edit current location")
             val intent = Intent(this, SetAddressActivity::class.java)
             setAddressLauncher.launch(intent)
         }
 
         binding.apply {
-            tvLock.setOnClickListener {
+            tvLock.setDebounceClickListener {
                 LogUtil.d(TAG, "click tvLock")
                 //锁定
                 llEdit.gone()
             }
         }
 
-        binding.tvCollect.setOnClickListener {
+        binding.tvCollect.setDebounceClickListener {
             LogUtil.d(TAG, "click tvCollect")
         }
 
-        binding.tvTabNearby.setOnClickListener {
+        binding.tvTabNearby.setDebounceClickListener {
             LogUtil.d(TAG, "click tvTabNearby")
             updateTabSelection(0)
         }
 
-        binding.tvTabFavorite.setOnClickListener {
+        binding.tvTabFavorite.setDebounceClickListener {
             LogUtil.d(TAG, "click tvTabFavorite")
             updateTabSelection(1)
         }
 
-        binding.tvTabRecent.setOnClickListener {
+        binding.tvTabRecent.setDebounceClickListener {
             LogUtil.d(TAG, "click tvTabRecent")
             updateTabSelection(2)
         }
 
-        binding.itemLocation1.setOnClickListener {
+        binding.itemLocation1.setDebounceClickListener {
             LogUtil.d(TAG, "click itemLocation1")
             updateItemSelection(1)
         }
 
-        binding.itemLocation2.setOnClickListener {
+        binding.itemLocation2.setDebounceClickListener {
             LogUtil.d(TAG, "click itemLocation2")
             updateItemSelection(2)
         }
 
-        binding.itemLocation3.setOnClickListener {
+        binding.itemLocation3.setDebounceClickListener {
             LogUtil.d(TAG, "click itemLocation3")
             updateItemSelection(3)
         }
 
-        binding.tvFinish.setOnClickListener {
+        binding.tvFinish.setDebounceClickListener {
             LogUtil.d(TAG, "click tvFinish complete choose location")
             finish()
+        }
+        binding.tvCity.setDebounceClickListener { 
+            startActivityExt<SetAddressActivity>()
         }
     }
 

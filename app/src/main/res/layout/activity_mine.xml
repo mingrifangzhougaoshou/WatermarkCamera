@@ -52,29 +52,35 @@
                     android:layout_alignParentStart="true"
                     android:src="@mipmap/icon_logo"/>
 
-
-                <TextView
-                    android:id="@+id/tvLogin"
+                <LinearLayout
                     android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
+                    android:layout_height="60dp"
+                    android:layout_centerVertical="true"
+                    android:orientation="vertical"
+                    android:gravity="center_vertical"
                     android:layout_alignTop="@id/ivAvatar"
                     android:layout_toEndOf="@id/ivAvatar"
-                    android:layout_marginStart="12dp"
-                    android:text="点击登录"
-                    android:textColor="@color/color_333333"
-                    android:textSize="18sp"
-                    android:textStyle="bold" />
+                    android:layout_marginStart="12dp">
 
-                <TextView
-                    android:id="@+id/tvLoginDesc"
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:layout_below="@id/tvLogin"
-                    android:layout_alignStart="@id/tvLogin"
-                    android:layout_marginTop="4dp"
-                    android:text="登录享受更多权限"
-                    android:textColor="#999999"
-                    android:textSize="12sp" />
+                    <TextView
+                        android:id="@+id/tvLogin"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:text="点击登录"
+                        android:textColor="@color/color_333333"
+                        android:textSize="18sp"
+                        android:textStyle="bold" />
+
+                    <TextView
+                        android:id="@+id/tvLoginDesc"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:text="登录享受更多权限"
+                        android:textColor="#999999"
+                        android:textSize="12sp" />
+
+
+                </LinearLayout>
 
                 <TextView
                     android:id="@+id/tvUserId"
@@ -243,10 +249,11 @@
 
                         </LinearLayout>
 
-                        <androidx.appcompat.widget.SwitchCompat
+                        <CheckBox
                             android:id="@+id/switchBurstMode"
                             android:layout_width="wrap_content"
-                            android:layout_height="wrap_content" />
+                            android:layout_height="wrap_content"
+                            android:button="@drawable/check_boc_select"/>
 
                     </LinearLayout>
 
@@ -288,10 +295,11 @@
 
                         </LinearLayout>
 
-                        <androidx.appcompat.widget.SwitchCompat
+                        <CheckBox
                             android:id="@+id/switchSaveOriginal"
                             android:layout_width="wrap_content"
-                            android:layout_height="wrap_content" />
+                            android:layout_height="wrap_content"
+                            android:button="@drawable/check_boc_select"/>
 
                     </LinearLayout>
 
@@ -318,10 +326,11 @@
                             android:textColor="@color/color_333333"
                             android:textSize="14sp" />
 
-                        <androidx.appcompat.widget.SwitchCompat
+                        <CheckBox
                             android:id="@+id/switchLogoWatermark"
                             android:layout_width="wrap_content"
-                            android:layout_height="wrap_content" />
+                            android:layout_height="wrap_content"
+                            android:button="@drawable/check_boc_select"/>
 
                     </LinearLayout>
 
@@ -348,10 +357,11 @@
                             android:textColor="@color/color_333333"
                             android:textSize="14sp" />
 
-                        <androidx.appcompat.widget.SwitchCompat
+                        <CheckBox
                             android:id="@+id/switchShutterSound"
                             android:layout_width="wrap_content"
-                            android:layout_height="wrap_content" />
+                            android:layout_height="wrap_content"
+                            android:button="@drawable/check_boc_select"/>
 
                     </LinearLayout>
 
@@ -378,10 +388,12 @@
                             android:textColor="@color/color_333333"
                             android:textSize="14sp" />
 
-                        <androidx.appcompat.widget.SwitchCompat
+                        <CheckBox
                             android:id="@+id/switchGridLine"
                             android:layout_width="wrap_content"
-                            android:layout_height="wrap_content" />
+                            android:layout_height="wrap_content"
+                            android:button="@drawable/check_boc_select"/>
+
 
                     </LinearLayout>
 

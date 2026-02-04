@@ -82,6 +82,7 @@
             android:id="@+id/cameraPreviewContainer"
             android:layout_width="match_parent"
             android:layout_height="match_parent"
+            android:layout_gravity="bottom|center_horizontal"
             android:clipChildren="false"
             android:clipToPadding="false"
             android:visibility="visible">

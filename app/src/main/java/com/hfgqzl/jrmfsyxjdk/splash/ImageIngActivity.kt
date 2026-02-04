@@ -443,6 +443,34 @@ class ImageIngActivity : BaseActivity<ActivityImageIngBinding>() {
         }
     }
 
+    private fun recordRecentWatermark(mode: Int) {
+        if (mode <= 0) return
+
+        val recentJson = MMKVUtils.getString(SpContent.RECENT_WATERMARKS)
+        val recentList = if (recentJson.isNullOrBlank()) {
+            mutableListOf<Int>()
+        } else {
+            try {
+                GsonTools.fromJson(recentJson, Array<Int>::class.java).toMutableList()
+            } catch (e: Exception) {
+                mutableListOf()
+            }
+        }
+
+        // 如果已存在，先移除再加到最前面
+        recentList.remove(mode)
+        recentList.add(0, mode)
+
+        // 最多保留 10 个
+        if (recentList.size > 10) {
+            recentList.removeAt(recentList.size - 1)
+        }
+
+        val newJson = GsonTools.toJson(recentList)
+        MMKVUtils.put(SpContent.RECENT_WATERMARKS, newJson)
+        LogUtil.d(TAG, "recordRecentWatermark mode=$mode recentList=$newJson")
+    }
+
     override fun showLoading() {
         LogUtil.d(TAG, "showLoading")
     }
@@ -507,6 +535,15 @@ class ImageIngActivity : BaseActivity<ActivityImageIngBinding>() {
      * 多图模式：批量渲染并保存到缓存
      */
     private fun renderAndSaveMultiImages() {
+        // 记录所有使用的水印
+        val usedModes = mutableSetOf<Int>()
+        imageUris.indices.forEach { i ->
+            usedModes.add(imageWatermarkConfigs[i] ?: currentMarkMode)
+        }
+        usedModes.forEach { mode ->
+            if (mode != -1) recordRecentWatermark(mode)
+        }
+
         lifecycleScope.launch {
             showLoading()
             val cachedPaths = withContext(Dispatchers.IO) {
@@ -553,21 +590,29 @@ class ImageIngActivity : BaseActivity<ActivityImageIngBinding>() {
     }
 
     /**
-     * 单图模式：渲染并保存到相册
+     * 单图模式：直接保存当前预览的水印图
      */
     private fun saveSingleImage() {
+        val index = getCurrentIndex()
+        val mode = imageWatermarkConfigs[index] ?: currentMarkMode
+        LogUtil.d(TAG, "saveSingleImage index=$index mode=$mode")
+        if (mode == -1) {
+            Toast.makeText(this, "未选择水印", Toast.LENGTH_SHORT).show()
+            return
+        }
+
+        recordRecentWatermark(mode)
+
         lifecycleScope.launch {
             showLoading()
             val success = withContext(Dispatchers.IO) {
                 try {
-                    val index = getCurrentIndex()
                     val uri = imageUris[index]
                     val inputStream = contentResolver.openInputStream(uri)
                     val originalBitmap = BitmapFactory.decodeStream(inputStream)
                     inputStream?.close()
 
                     if (originalBitmap != null) {
-                        val mode = imageWatermarkConfigs[index] ?: currentMarkMode
                         val resultBitmap = renderWatermarkOnBitmap(originalBitmap, mode)
                         
                         // 保存到缓存临时文件

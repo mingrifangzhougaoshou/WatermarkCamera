@@ -399,6 +399,16 @@ class MainActivity : BaseActivity<ActivtyMainBinding>() {
         //定位
         setupLocationModule()
         setupPreviewTouchModule()
+
+        // 监听预览容器尺寸变化，确保水印和预览比例始终正确对齐底部
+        binding.flPreviewContainer.addOnLayoutChangeListener { _, left, top, right, bottom, oldLeft, oldTop, oldRight, oldBottom ->
+            if (left != oldLeft || top != oldTop || right != oldRight || bottom != oldBottom) {
+                val newW = right - left
+                val newH = bottom - top
+                LogUtil.d(TAG, "flPreviewContainer layout changed: ${newW}x${newH}")
+                applyPreviewRatio()
+            }
+        }
     }
 
     private fun setupCameraSettingModule() {
@@ -1050,6 +1060,8 @@ class MainActivity : BaseActivity<ActivtyMainBinding>() {
                         TAG,
                         "startVideoWatermarkTask saveVideoToGallery success pathOrUri=$savedPathOrUri"
                     )
+                    // 记录最近使用的水印
+                    recordRecentWatermark()
                     if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
                         val outputFile = java.io.File(output)
                         if (outputFile.exists()) {
@@ -1631,6 +1643,10 @@ class MainActivity : BaseActivity<ActivtyMainBinding>() {
                                 null,
                                 null
                             )
+                            // 预览会话配置完成后，确保比例和位置正确
+                            runOnUiThread {
+                                applyPreviewRatio()
+                            }
                         } catch (e: CameraAccessException) {
                             LogUtil.e(
                                 TAG,
@@ -1737,6 +1753,10 @@ class MainActivity : BaseActivity<ActivtyMainBinding>() {
                         super.onCaptureCompleted(session, request, result)
                         LogUtil.d(TAG, "takePicture onCaptureCompleted mode=$lastCaptureMode")
                         createCameraPreviewSession()
+                        // 拍完照重启预览后，重新应用比例和位置，防止水印位置跳动
+                        runOnUiThread {
+                            applyPreviewRatio()
+                        }
                         if (lastCaptureMode != EnumUtils.ShootMode.STITCH) {
                             Toast.makeText(this@MainActivity, "照片已保存", Toast.LENGTH_SHORT)
                                 .show()
@@ -1772,6 +1792,8 @@ class MainActivity : BaseActivity<ActivtyMainBinding>() {
                     handleStitchCapturedBitmap(bitmap)
                 } else {
                     saveBitmapToGallery(bitmap)
+                    // 记录最近使用的水印
+                    recordRecentWatermark()
                     bitmap.recycle()
                     runOnUiThread {
                         Toast.makeText(this, "照片已保存", Toast.LENGTH_SHORT).show()
@@ -1814,6 +1836,8 @@ class MainActivity : BaseActivity<ActivtyMainBinding>() {
             val result = composeStitchResultBitmap()
             if (result != null) {
                 saveBitmapToGallery(result)
+                // 记录最近使用的水印
+                recordRecentWatermark()
                 result.recycle()
                 runOnUiThread {
                     Toast.makeText(this, "已合成并保存拼接照片", Toast.LENGTH_SHORT).show()
@@ -2377,6 +2401,38 @@ class MainActivity : BaseActivity<ActivtyMainBinding>() {
     }
 
     /**
+     * 记录最近使用的水印 ID
+     */
+    private fun recordRecentWatermark() {
+        val mode = currentWatermarkMode
+        if (mode <= 0) return
+
+        val recentJson = MMKVUtils.getString(SpContent.RECENT_WATERMARKS)
+        val recentList = if (recentJson.isNullOrBlank()) {
+            mutableListOf<Int>()
+        } else {
+            try {
+                GsonTools.fromJson(recentJson, Array<Int>::class.java).toMutableList()
+            } catch (e: Exception) {
+                mutableListOf()
+            }
+        }
+
+        // 如果已存在，先移除再加到最前面
+        recentList.remove(mode)
+        recentList.add(0, mode)
+
+        // 最多保留 10 个
+        if (recentList.size > 10) {
+            recentList.removeAt(recentList.size - 1)
+        }
+
+        val newJson = GsonTools.toJson(recentList)
+        MMKVUtils.put(SpContent.RECENT_WATERMARKS, newJson)
+        LogUtil.d(TAG, "recordRecentWatermark mode=$mode recentList=$newJson")
+    }
+
+    /**
      * 切换前后摄像头
      */
     private fun switchCamera() {
@@ -2417,24 +2473,6 @@ class MainActivity : BaseActivity<ActivtyMainBinding>() {
         binding.tvWatermarkDate.text = date
         watermarkTimeView?.text = time
         watermarkDateView?.text = date
-        // 根据高德定位信息更新额外水印文案（优先显示海拔）
-        val locationInfo = currentLocationInfo
-        if (hasLocationPermission && locationInfo != null) {
-            val altitudeText = "海拔${locationInfo.altitude.toInt()}m"
-            binding.tvWatermarkExtra.text = altitudeText
-            LogUtil.d(TAG, "refreshWatermarkTexts use altitude altitude=${locationInfo.altitude}")
-            watermarkExtraView?.text = altitudeText
-        } else {
-            // 未开启定位权限或暂无定位结果时，不展示天气文案
-            binding.tvWatermarkExtra.text = ""
-            binding.tvWatermarkExtra.visibility = View.GONE
-            watermarkExtraView?.text = ""
-            watermarkExtraView?.visibility = View.GONE
-            LogUtil.d(
-                TAG,
-                "refreshWatermarkTexts hide weather because no location permission or location info"
-            )
-        }
     }
 
     /**
@@ -2718,9 +2756,11 @@ class MainActivity : BaseActivity<ActivtyMainBinding>() {
         // 将预览区域改为底部对齐，这样水印相对于屏幕底部的距离在不同比例下保持一致
         params.gravity = Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL
         binding.cameraPreviewContainer.layoutParams = params
+        binding.cameraPreviewContainer.requestLayout()
+
         LogUtil.d(
             TAG,
-            "applyPreviewRatio ratio=$currentPreviewRatio container=($containerWidth,$containerHeight) target=($targetWidth,$targetHeight)"
+            "applyPreviewRatio ratio=$currentPreviewRatio container=($containerWidth,$containerHeight) target=($targetWidth,$targetHeight) gravity=BOTTOM"
         )
         // 更新预览变换，防止变形
         updateTransform(targetWidth, targetHeight)
@@ -2970,8 +3010,6 @@ class MainActivity : BaseActivity<ActivtyMainBinding>() {
         // 相机预览水印布局同步更新地点与额外文案
         watermarkLocationView?.text = addressText
         watermarkLocationView?.visibility = View.VISIBLE
-        watermarkExtraView?.text = altitudeText
-        watermarkExtraView?.visibility = View.VISIBLE
 
         // 成功获取定位后隐藏“开启定位”提示
         binding.locationTipContainer.visibility = View.GONE

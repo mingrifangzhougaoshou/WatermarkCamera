@@ -29,32 +29,60 @@ object ToolUtils {
     fun addWatermarkToBitmap(
         originalBitmap: Bitmap,
         watermarkView: View,
-        containerWidth: Int = 0, // 如果为0，则内部使用 REFERENCE_WIDTH
+        containerWidth: Int = 0,
         scaleFactor: Float = 1.0f
     ): Bitmap {
         var resultBitmap = originalBitmap
         try {
+            // 记录水印视图原始缩放，导出时统一按 1 倍绘制
             val originalScaleX = watermarkView.scaleX
             val originalScaleY = watermarkView.scaleY
             watermarkView.scaleX = 1f
             watermarkView.scaleY = 1f
-            
-            // 使用固定的参考宽度进行测量，以实现“按图片大小衡量”
-            // 这样无论屏幕多大，水印内部的布局（如文字换行）都是一致的
-            val measureWidth = if (containerWidth > 0) containerWidth else REFERENCE_WIDTH.toInt()
-            
-            // 确保视图已测量
-            if (watermarkView.width == 0 || watermarkView.height == 0 || watermarkView.width != measureWidth) {
+
+            // 参考宽度用于控制“水印占整张图片的比例”，不强制改变当前视图在界面上的宽度
+            val referenceWidth =
+                if (containerWidth > 0) containerWidth else REFERENCE_WIDTH.toInt()
+
+            val needMeasure = watermarkView.width == 0 || watermarkView.height == 0
+            LogUtil.d(
+                "ToolUtils",
+                "addWatermarkToBitmap start bw=${originalBitmap.width}x${originalBitmap.height} " +
+                        "view=${watermarkView.width}x${watermarkView.height} containerWidth=$containerWidth " +
+                        "referenceWidth=$referenceWidth needMeasure=$needMeasure scaleFactor=$scaleFactor"
+            )
+
+            // 仅在尚未布局完成时做一次离屏测量，避免破坏主界面的布局位置
+            if (needMeasure) {
+                val measureWidth = referenceWidth
                 watermarkView.measure(
                     View.MeasureSpec.makeMeasureSpec(measureWidth, View.MeasureSpec.EXACTLY),
                     View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED)
                 )
-                watermarkView.layout(0, 0, watermarkView.measuredWidth, watermarkView.measuredHeight)
+                watermarkView.layout(
+                    0,
+                    0,
+                    watermarkView.measuredWidth,
+                    watermarkView.measuredHeight
+                )
+                LogUtil.d(
+                    "ToolUtils",
+                    "addWatermarkToBitmap measure view=${watermarkView.measuredWidth}x${watermarkView.measuredHeight}"
+                )
+            }
+
+            val viewWidth = watermarkView.measuredWidth
+            val viewHeight = watermarkView.measuredHeight
+            if (viewWidth <= 0 || viewHeight <= 0) {
+                LogUtil.e("ToolUtils", "addWatermarkToBitmap invalid view size $viewWidth x $viewHeight")
+                watermarkView.scaleX = originalScaleX
+                watermarkView.scaleY = originalScaleY
+                return resultBitmap
             }
 
             val viewBitmap = Bitmap.createBitmap(
-                watermarkView.measuredWidth,
-                watermarkView.measuredHeight,
+                viewWidth,
+                viewHeight,
                 Bitmap.Config.ARGB_8888
             )
             val canvas = Canvas(viewBitmap)
@@ -69,14 +97,14 @@ object ToolUtils {
             resultCanvas.drawBitmap(resultBitmap, 0f, 0f, null)
 
             // 计算缩放比例：使水印在原图上的比例与在参考宽度下的比例一致
-            // 比例 = (原图宽度 / 参考宽度) * 缩放系数
-            val scale = (resultBitmap.width.toFloat() / measureWidth.toFloat()) * scaleFactor
-            
+            // scale = (原图宽度 / 参考宽度) * 控制滑杆缩放系数
+            val scale = (resultBitmap.width.toFloat() / referenceWidth.toFloat()) * scaleFactor
+
             val matrix = Matrix()
             matrix.postScale(scale, scale)
 
-            val scaledHeight = watermarkView.measuredHeight * scale
-            val posX = resultBitmap.width * 0.05f // 边距 5%
+            val scaledHeight = viewHeight * scale
+            val posX = resultBitmap.width * 0.05f
             val posY = resultBitmap.height - scaledHeight - resultBitmap.height * 0.05f
 
             matrix.postTranslate(posX, posY)
@@ -84,10 +112,16 @@ object ToolUtils {
 
             resultBitmap = result
             viewBitmap.recycle()
-            
-            // 还原视图状态
+
+            // 还原视图状态，保证主界面的水印预览不被导出逻辑影响
             watermarkView.scaleX = originalScaleX
             watermarkView.scaleY = originalScaleY
+
+            LogUtil.d(
+                "ToolUtils",
+                "addWatermarkToBitmap done result=${resultBitmap.width}x${resultBitmap.height} " +
+                        "view=$viewWidth x $viewHeight scale=$scale pos=($posX,$posY)"
+            )
         } catch (e: Exception) {
             LogUtil.e("ToolUtils", "addWatermarkToBitmap exception=${e.message}")
         }

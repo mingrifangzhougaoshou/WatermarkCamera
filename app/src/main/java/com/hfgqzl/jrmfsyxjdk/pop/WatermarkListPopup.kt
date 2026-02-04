@@ -21,6 +21,7 @@ import com.hfgqzl.jrmfsyxjdk.R
 import com.hfgqzl.jrmfsyxjdk.adapter.WatermarkListAdapter
 import com.hfgqzl.jrmfsyxjdk.entry.StatusItem
 import com.hfgqzl.jrmfsyxjdk.utils.DataUtils
+import com.hfgqzl.jrmfsyxjdk.utils.SpContent
 import com.hfgqzl.jrmfsyxjdk.utils.GridSpacingItemDecoration
 import com.hfgqzl.jrmfsyxjdk.splash.watermark.UpdateWatermarkActivity
 import com.hfgqzl.jrmfsyxjdk.splash.watermark.UpdateWatermark1Activity
@@ -76,6 +77,7 @@ class WatermarkListPopup(
     private val watermarkAdapter = WatermarkListAdapter()
     private var currentCategory: Int = -1
     private var selectedItemId: Int = -1
+    private var isRecentMode: Boolean = false
 
     override fun getImplLayoutId(): Int {
         return R.layout.popup_watermark_list
@@ -132,10 +134,11 @@ class WatermarkListPopup(
             if (view.id == R.id.iv_edit && item != null) {
                 LogUtil.d(
                     TAG,
-                    "click edit item id=${item.id} category=$currentCategory position=$position"
+                    "click edit item id=${item.id} category=$currentCategory isRecent=$isRecentMode position=$position"
                 )
-                // 根据当前分类和条目序号，跳转到不同的编辑页面
-                val intent = when (currentCategory) {
+                val category = if (isRecentMode) getCategoryForItem(item.id) else currentCategory
+                // 根据分类和条目序号，跳转到不同的编辑页面
+                val intent = when (category) {
                     // 通用&考勤打卡：统一使用通用编辑页
                     CATEGORY_COMMON, CATEGORY_CHECKIN -> {
                         Intent(context, UpdateWatermarkActivity::class.java).apply {
@@ -212,7 +215,7 @@ class WatermarkListPopup(
                 }
                 LogUtil.d(
                     TAG,
-                    "start edit activity=${intent.component} mode=${item.id} category=$currentCategory"
+                    "start edit activity=${intent.component} mode=${item.id} category=$category"
                 )
                 context.startActivity(intent)
             }
@@ -266,6 +269,20 @@ class WatermarkListPopup(
     }
 
     private fun updateWatermarkList() {
+        if (isRecentMode) {
+            val recentList = loadRecentWatermarks()
+            LogUtil.d(TAG, "updateWatermarkList recent mode size=${recentList.size}")
+            watermarkAdapter.setList(recentList)
+            if (recentList.isEmpty()) {
+                return
+            }
+            val targetItem = recentList.firstOrNull { it.id == mCurMarkMode } ?: recentList.first()
+            selectedItemId = targetItem.id
+            watermarkAdapter.setSelectedId(selectedItemId)
+            applyPreviewStyleForItem(targetItem)
+            return
+        }
+
         val list: List<StatusItem> = when (currentCategory) {
             CATEGORY_COMMON -> DataUtils.nomberWMList
             CATEGORY_CHECKIN -> DataUtils.daWMList
@@ -293,6 +310,22 @@ class WatermarkListPopup(
         applyPreviewStyleForItem(targetItem)
     }
 
+    private fun loadRecentWatermarks(): List<StatusItem> {
+        val recentJson = MMKVUtils.getString(SpContent.RECENT_WATERMARKS)
+        if (recentJson.isNullOrBlank()) return emptyList()
+
+        return try {
+            val recentIds = GsonTools.fromJson(recentJson, Array<Int>::class.java)
+            val allWatermarks = DataUtils.nomberWMList + DataUtils.daWMList + DataUtils.gongWMList + DataUtils.wuWMList
+            recentIds.mapNotNull { id ->
+                allWatermarks.find { it.id == id }
+            }
+        } catch (e: Exception) {
+            LogUtil.e(TAG, "loadRecentWatermarks error: ${e.message}")
+            emptyList()
+        }
+    }
+
     private fun getTemplateIndexForItem(itemId: Int): Int? {
         // 根据水印模式 id 计算模板序号，统一映射到 1-6 模板
         return when {
@@ -304,10 +337,21 @@ class WatermarkListPopup(
         }
     }
 
+    private fun getCategoryForItem(itemId: Int): Int {
+        return when (itemId) {
+            in 1..8 -> CATEGORY_COMMON
+            in 9..14 -> CATEGORY_CHECKIN
+            in 15..20 -> CATEGORY_PROJECT
+            in 21..26 -> CATEGORY_PROPERTY
+            else -> CATEGORY_COMMON
+        }
+    }
+
     private fun getLayoutResIdForItem(item: StatusItem): Int {
-        // 按当前分类和模板序号选择对应的水印布局
+        // 按分类和模板序号选择对应的水印布局
         val templateIndex = getTemplateIndexForItem(item.id)
-        return when (currentCategory) {
+        val category = if (isRecentMode) getCategoryForItem(item.id) else currentCategory
+        return when (category) {
             CATEGORY_COMMON -> {
                 when (templateIndex) {
                     1 -> R.layout.layout_watermark_1
@@ -367,7 +411,7 @@ class WatermarkListPopup(
                 }
             }
             else -> {
-                LogUtil.d(TAG, "getLayoutResIdForItem unknown category=$currentCategory id=${item.id}")
+                LogUtil.d(TAG, "getLayoutResIdForItem unknown category=$category id=${item.id}")
                 R.layout.layout_watermark_1
             }
         }
@@ -540,11 +584,18 @@ class WatermarkListPopup(
     }
 
     fun updateTopTab(selectedAll: Boolean) {
+        isRecentMode = !selectedAll
         val selectedColor = ContextCompat.getColor(context, R.color.color_288DFF)
         val normalColor = ContextCompat.getColor(context, R.color.color_999999)
         tvTabAll.setTextColor(if (selectedAll) selectedColor else normalColor)
         tvTabRecent.setTextColor(if (selectedAll) normalColor else selectedColor)
-        LogUtil.d(TAG, "updateTopTab selectedAll=$selectedAll")
+
+        // 切换全部分类 tab 的可见性
+        val llCategoryTabs = findViewById<View>(R.id.llCategoryTabs)
+        llCategoryTabs.visibility = if (selectedAll) View.VISIBLE else View.GONE
+
+        LogUtil.d(TAG, "updateTopTab selectedAll=$selectedAll isRecentMode=$isRecentMode")
+        updateWatermarkList()
     }
 
     override fun doAfterShow() {
