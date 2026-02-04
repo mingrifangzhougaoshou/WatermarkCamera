@@ -13,6 +13,7 @@ import com.dream.baselib.utils.MMKVUtils
 import com.hfgqzl.jrmfsyxjdk.R
 import com.hfgqzl.jrmfsyxjdk.databinding.ActivityWatermark4Binding
 import com.hfgqzl.jrmfsyxjdk.entry.waterEntry.SimpleMarkRntry
+import com.hfgqzl.jrmfsyxjdk.utils.ToolUtils
 import com.lxj.xpopup.XPopup
 
 class UpdateWatermark4Activity : BaseActivity<ActivityWatermark4Binding>() {
@@ -36,10 +37,12 @@ class UpdateWatermark4Activity : BaseActivity<ActivityWatermark4Binding>() {
     private var dynamicProjectContentView: TextView? = null
     private var dynamicProjectAreaView: TextView? = null
     private var dynamicLeaderView: TextView? = null
+    private var dynamicTitleView: TextView? = null
     private var dynamicOtherContainer: View? = null
     private var dynamicLatLngContainer: View? = null
     private var dynamicAltitudeContainer: View? = null
     private var dynamicRemarkContainer: View? = null
+    private var dynamicHeaderView: View? = null
 
     // 当前示例时间和检查字段文案
     private var previewTimeText: String = ""
@@ -47,11 +50,13 @@ class UpdateWatermark4Activity : BaseActivity<ActivityWatermark4Binding>() {
     private var previewProjectContentText: String = ""
     private var previewProjectAreaText: String = ""
     private var previewLeaderText: String = ""
+    private var previewTitleText: String = "消防检查"
 
     // 检查字段是否在预览中展示
     private var isProjectContentEnabled: Boolean = false
     private var isProjectAreaEnabled: Boolean = false
     private var isLeaderEnabled: Boolean = false
+    private var isTitleEnabled: Boolean = true
 
     // 样式编辑相关状态
     private var currentScaleProgress: Int = 50
@@ -121,6 +126,11 @@ class UpdateWatermark4Activity : BaseActivity<ActivityWatermark4Binding>() {
         dynamicProjectContentView = view.findViewById(R.id.tvPreviewNo)
         dynamicProjectAreaView = view.findViewById(R.id.tvPreviewArea)
         dynamicLeaderView = view.findViewById(R.id.tvPreviewContent)
+        dynamicTitleView = view.findViewById(R.id.tvHeaderTitle)
+        if (dynamicTitleView == null) {
+            // 兼容 layout_watermark_3_4 的标题结构
+            dynamicTitleView = view.findViewById(R.id.tv_name)
+        }
         dynamicOtherContainer = view.findViewById(R.id.ll_other)
         dynamicLatLngContainer = view.findViewById(R.id.ll_jwd)
         dynamicAltitudeContainer = view.findViewById(R.id.ll_hb)
@@ -154,30 +164,89 @@ class UpdateWatermark4Activity : BaseActivity<ActivityWatermark4Binding>() {
         LogUtil.d(TAG, "initPreviewSample time=$time date=$date")
     }
 
+    // 初始化选项预览状态
     private fun initOptionSample() {
+        // 获取当前时间用于默认展示
         val currentTimeMillis = System.currentTimeMillis()
         val dateTime = java.text.SimpleDateFormat("yyyy-MM-dd HH:mm", java.util.Locale.getDefault())
             .format(java.util.Date(currentTimeMillis))
 
-        binding.itemWeather.isEnabled = false
-        binding.itemLocation.isEnabled = false
-
+        // 默认配置
+        // 经纬度、海拔、备注、天气、地点等默认开启状态
+        binding.ivShootTimeIcon.isChecked = true
+        binding.ivWeatherIcon.isChecked = true
+        binding.ivLocationIcon.isChecked = true
         binding.ivLatLngIcon.isChecked = false
         binding.ivAltitudeIcon.isChecked = false
         binding.ivRemarkIcon.isChecked = false
 
+        // 默认关闭项目内容、区域、负责人等编辑项
         isProjectContentEnabled = false
         isProjectAreaEnabled = false
         isLeaderEnabled = false
         binding.ivProjectContentIcon.isChecked = false
         binding.ivProjectAreaIcon.isChecked = false
         binding.ivLeaderIcon.isChecked = false
-        binding.ivSupervisorIcon.isChecked = false
+        
+        // 标题默认开启
+        isTitleEnabled = true
+        binding.ivTitleIcon.isChecked = true
 
         binding.tvShootTimeValue.text = dateTime
         binding.tvModifyTimeValue.text = dateTime
-        LogUtil.d(TAG, "initOptionSample dateTime=$dateTime")
+        LogUtil.d(TAG, "initOptionSample default dateTime=$dateTime")
 
+        // 根据不同的水印模式应用强制显示逻辑
+        if (currentWatermarkMode == 24) {
+            // ID 24 (样式3-4): 标题不显示，时间，检查项目，检查人，地点常显 (可修改不可隐藏)
+            isTitleEnabled = false
+            binding.ivTitleIcon.isChecked = false
+            binding.itemTitle.visibility = View.GONE
+
+            isProjectContentEnabled = true
+            binding.ivProjectContentIcon.isChecked = true
+            binding.ivProjectContentIcon.isEnabled = false
+
+            isLeaderEnabled = true
+            binding.ivLeaderIcon.isChecked = true
+            binding.ivLeaderIcon.isEnabled = false
+
+            // 地点常显
+            binding.ivLocationIcon.isChecked = true
+            binding.ivLocationIcon.isEnabled = false
+            
+            // 时间常显
+            binding.ivShootTimeIcon.isChecked = true
+            binding.ivShootTimeIcon.isEnabled = false
+
+            LogUtil.d(TAG, "initOptionSample applied ID 24 rules: title hidden, projectContent/leader/location/time forced")
+        } else if (currentWatermarkMode == 25) {
+            // ID 25 (样式3-5): 标题常显(默认消防检查)，时间，检查区域，检查人常显 (可修改不可隐藏)
+            isTitleEnabled = true
+            binding.ivTitleIcon.isChecked = true
+            binding.ivTitleIcon.isEnabled = false
+            previewTitleText = "消防检查"
+            binding.tvTitleValue.text = "消防检查"
+
+            isProjectAreaEnabled = true
+            binding.ivProjectAreaIcon.isChecked = true
+            binding.ivProjectAreaIcon.isEnabled = false
+
+            isLeaderEnabled = true
+            binding.ivLeaderIcon.isChecked = true
+            binding.ivLeaderIcon.isEnabled = false
+
+            // 时间常显
+            binding.ivShootTimeIcon.isChecked = true
+            binding.ivShootTimeIcon.isEnabled = false
+
+            LogUtil.d(TAG, "initOptionSample applied ID 25 rules: title(消防检查)/projectArea/leader/time forced")
+        } else {
+            // 其他模式默认隐藏标题编辑项
+            binding.itemTitle.visibility = View.GONE
+        }
+
+        // 恢复之前保存的配置 (如果有的话)
         restoreWatermarkConfig()
     }
 
@@ -215,12 +284,42 @@ class UpdateWatermark4Activity : BaseActivity<ActivityWatermark4Binding>() {
             LogUtil.d(TAG, "click tvModifyRefresh newTime=$dateTime")
         }
 
+        binding.ivTitleIcon.setOnCheckedChangeListener { _, isChecked ->
+            isTitleEnabled = isChecked
+            LogUtil.d(TAG, "check ivTitleIcon isChecked=$isChecked")
+            updatePreviewVisibility()
+        }
+        binding.itemTitle.setOnClickListener {
+            LogUtil.d(TAG, "click itemTitle")
+            val current = binding.tvTitleValue.text?.toString().orEmpty()
+            showCheckFieldInputDialog("标题", current) { value ->
+                previewTitleText = value
+                binding.tvTitleValue.text = if (value.isBlank()) "消防检查" else value
+                applyTitleToPreview()
+            }
+        }
+
+        binding.ivShootTimeIcon.setOnCheckedChangeListener { _, isChecked ->
+            LogUtil.d(TAG, "check ivShootTimeIcon isChecked=$isChecked")
+            updatePreviewVisibility()
+        }
+
+        binding.ivWeatherIcon.setOnCheckedChangeListener { _, isChecked ->
+            LogUtil.d(TAG, "check ivWeatherIcon isChecked=$isChecked")
+            updatePreviewVisibility()
+        }
+
+        binding.ivLocationIcon.setOnCheckedChangeListener { _, isChecked ->
+            LogUtil.d(TAG, "check ivLocationIcon isChecked=$isChecked")
+            updatePreviewVisibility()
+        }
+
         binding.itemWeather.setOnClickListener {
-            LogUtil.d(TAG, "click itemWeather ignore, fixed enabled")
+            LogUtil.d(TAG, "click itemWeather")
         }
 
         binding.itemLocation.setOnClickListener {
-            LogUtil.d(TAG, "click itemLocation ignore, fixed enabled")
+            LogUtil.d(TAG, "click itemLocation")
         }
 
         binding.ivLatLngIcon.setOnCheckedChangeListener { _, isChecked ->
@@ -283,14 +382,6 @@ class UpdateWatermark4Activity : BaseActivity<ActivityWatermark4Binding>() {
             }
         }
 
-        binding.itemSupervisor.setOnClickListener {
-            LogUtil.d(TAG, "click itemSupervisor")
-            val current = binding.tvSupervisorValue.text?.toString().orEmpty()
-            showCheckFieldInputDialog("巡检人", current) { value ->
-                binding.tvSupervisorValue.text = if (value.isBlank()) "点击添加" else value
-            }
-        }
-
         binding.seekWatermarkScale.setOnSeekBarChangeListener(object :
             SeekBar.OnSeekBarChangeListener {
             override fun onProgressChanged(seekBar: SeekBar?, progress: Int, fromUser: Boolean) {
@@ -302,51 +393,44 @@ class UpdateWatermark4Activity : BaseActivity<ActivityWatermark4Binding>() {
             }
 
             override fun onStopTrackingTouch(seekBar: SeekBar?) {
-                LogUtil.d(TAG, "seekWatermarkScale stop progress=$currentScaleProgress")
-                saveSimpleMarkStyle()
+                LogUtil.d(TAG, "seekWatermarkScale stop progress=$currentScaleProgress 仅更新预览不保存")
             }
         })
 
         binding.viewColorWhite.setOnClickListener {
             val color = ContextCompat.getColor(this, android.R.color.white)
-            LogUtil.d(TAG, "click viewColorWhite")
+            LogUtil.d(TAG, "click viewColorWhite 仅更新预览颜色不保存")
             applyTextColorToPreview(color)
-            saveSimpleMarkStyle()
         }
 
         binding.viewColorBlack.setOnClickListener {
             val color = ContextCompat.getColor(this, android.R.color.black)
-            LogUtil.d(TAG, "click viewColorBlack")
+            LogUtil.d(TAG, "click viewColorBlack 仅更新预览颜色不保存")
             applyTextColorToPreview(color)
-            saveSimpleMarkStyle()
         }
 
         binding.viewColorBlue.setOnClickListener {
             val color = ContextCompat.getColor(this, R.color.color_288DFF)
-            LogUtil.d(TAG, "click viewColorBlue")
+            LogUtil.d(TAG, "click viewColorBlue 仅更新预览颜色不保存")
             applyTextColorToPreview(color)
-            saveSimpleMarkStyle()
         }
 
         binding.viewColorYellow.setOnClickListener {
             val color = ContextCompat.getColor(this, R.color.color_FF8C2A)
-            LogUtil.d(TAG, "click viewColorYellow")
+            LogUtil.d(TAG, "click viewColorYellow 仅更新预览颜色不保存")
             applyTextColorToPreview(color)
-            saveSimpleMarkStyle()
         }
 
         binding.viewColorGreen.setOnClickListener {
-            val color = ContextCompat.getColor(this, R.color.teal_700)
-            LogUtil.d(TAG, "click viewColorGreen")
+            val color = ContextCompat.getColor(this, R.color.color_1CCC54)
+            LogUtil.d(TAG, "click viewColorGreen 仅更新预览颜色不保存")
             applyTextColorToPreview(color)
-            saveSimpleMarkStyle()
         }
 
         binding.viewColorRed.setOnClickListener {
-            val color = ContextCompat.getColor(this, R.color.purple_500)
-            LogUtil.d(TAG, "click viewColorRed")
+            val color = ContextCompat.getColor(this, R.color.color_EA2D2D)
+            LogUtil.d(TAG, "click viewColorRed 仅更新预览颜色不保存")
             applyTextColorToPreview(color)
-            saveSimpleMarkStyle()
         }
     }
 
@@ -354,40 +438,59 @@ class UpdateWatermark4Activity : BaseActivity<ActivityWatermark4Binding>() {
         LogUtil.d(TAG, "showLoading")
     }
 
+    // 更新预览水印的可见性及文本内容
     private fun updatePreviewVisibility() {
+        val showShootTime = binding.ivShootTimeIcon.isChecked
+        val showWeather = binding.ivWeatherIcon.isChecked
+        val showLocation = binding.ivLocationIcon.isChecked
         val showLatLng = binding.ivLatLngIcon.isChecked
         val showAltitude = binding.ivAltitudeIcon.isChecked
         val showRemark = binding.ivRemarkIcon.isChecked
         val showProjectContent = isProjectContentEnabled
         val showProjectArea = isProjectAreaEnabled
         val showLeader = isLeaderEnabled
+        val showTitle = isTitleEnabled
 
         val locationText = binding.tvLocationValue.text?.toString().orEmpty()
         val latLngText = binding.tvLatLngValue.text?.toString().orEmpty()
         val altitudeText = binding.tvAltitudeValue.text?.toString().orEmpty()
         val remarkText = binding.tvRemarkValue.text?.toString().orEmpty()
+        val weatherText = binding.tvWeatherValue.text?.toString().orEmpty()
 
-        dynamicLocationView?.text = locationText
-        dynamicLatLngView?.text = latLngText
-        dynamicAltitudeView?.text = altitudeText
-        dynamicRemarkView?.text = remarkText
+        // 设置预览文本并添加前缀
+        dynamicLocationView?.text = "地点： $locationText"
+        dynamicLatLngView?.text = if (latLngText.startsWith("经纬度：")) latLngText else "经纬度： $latLngText"
+        dynamicAltitudeView?.text = if (altitudeText.startsWith("海拔：")) altitudeText else "海拔： $altitudeText"
+        dynamicRemarkView?.text = if (remarkText.startsWith("备注：")) remarkText else "备注： $remarkText"
+        // 气温/天气
+        // 如果 layout_watermark_3_4/5 有天气字段，可以在这里设置
 
-        dynamicTimeView?.visibility = View.VISIBLE
-        dynamicDateView?.visibility = View.VISIBLE
+        // 时间和日期始终显示（或者根据 showShootTime）
+        // ID 24/25 要求时间常显，所以我们可以根据 showShootTime 控制，而在 initOptionSample 中强制 showShootTime = true
+        dynamicTimeView?.visibility = if (showShootTime) View.VISIBLE else View.GONE
+        dynamicDateView?.visibility = if (showShootTime) View.VISIBLE else View.GONE
 
+        // 应用各字段到预览
+        applyTitleToPreview()
         applyProjectContentToPreview()
         applyProjectAreaToPreview()
         applyLeaderToPreview()
 
-        dynamicLocationView?.visibility = View.VISIBLE
+        // 控制标题容器显隐
+        dynamicHeaderView?.visibility = if (showTitle) View.VISIBLE else View.GONE
+
+        // 控制地点、经纬度、海拔、备注显隐
+        dynamicLocationView?.visibility = if (showLocation) View.VISIBLE else View.GONE
         dynamicLatLngView?.visibility = if (showLatLng) View.VISIBLE else View.GONE
         dynamicAltitudeView?.visibility = if (showAltitude) View.VISIBLE else View.GONE
         dynamicRemarkView?.visibility = if (showRemark) View.VISIBLE else View.GONE
 
+        // 控制对应的容器显隐（如果布局中有容器的话）
         dynamicLatLngContainer?.visibility = if (showLatLng) View.VISIBLE else View.GONE
         dynamicAltitudeContainer?.visibility = if (showAltitude) View.VISIBLE else View.GONE
         dynamicRemarkContainer?.visibility = if (showRemark) View.VISIBLE else View.GONE
 
+        // 控制检查项目、区域、人显隐
         dynamicProjectContentView?.visibility =
             if (showProjectContent && dynamicProjectContentView != null) View.VISIBLE else View.GONE
         dynamicProjectAreaView?.visibility =
@@ -395,16 +498,15 @@ class UpdateWatermark4Activity : BaseActivity<ActivityWatermark4Binding>() {
         dynamicLeaderView?.visibility =
             if (showLeader && dynamicLeaderView != null) View.VISIBLE else View.GONE
 
+        // 如果经纬度、海拔、备注任一显示，则显示“其他信息”容器
         val anyExtraVisible = showLatLng || showAltitude || showRemark
         dynamicOtherContainer?.visibility = if (anyExtraVisible) View.VISIBLE else View.GONE
 
         LogUtil.d(
             TAG,
-            "updatePreviewVisibility latlng=$showLatLng altitude=$showAltitude remark=$showRemark " +
+            "updatePreviewVisibility mode=$currentWatermarkMode title=$showTitle location=$showLocation latlng=$showLatLng altitude=$showAltitude remark=$showRemark " +
                 "content=$showProjectContent area=$showProjectArea leader=$showLeader anyExtraVisible=$anyExtraVisible"
         )
-
-        saveWatermarkConfig()
     }
 
     // 初始化样式面板默认值
@@ -424,36 +526,7 @@ class UpdateWatermark4Activity : BaseActivity<ActivityWatermark4Binding>() {
 
     // 根据进度条缩放水印整体
     private fun applyScaleToPreview(progress: Int) {
-        val fraction = progress / 100f
-        val minScale = 0.8f
-        val maxScale = 1.3f
-        val baseScale = minScale + (maxScale - minScale) * fraction
-        var finalScale = baseScale
-        val screenWidth = resources.displayMetrics.widthPixels
-        val view = dynamicWatermarkView
-        if (view != null) {
-            // 使用 post 确保能够获取到正确的宽高
-            view.post {
-                val currentWidth = view.width
-                if (currentWidth > 0) {
-                    // 限制缩放后的宽度不得超过屏幕宽度
-                    if (currentWidth * baseScale > screenWidth) {
-                        finalScale = screenWidth.toFloat() / currentWidth
-                        LogUtil.d(TAG, "applyScaleToPreview baseScale=$baseScale limited to $finalScale because width=$currentWidth exceeds screenWidth=$screenWidth")
-                    }
-                }
-                
-                // 设置缩放中心点为中心
-                view.pivotX = view.width / 2f
-                view.pivotY = view.height / 2f
-                view.scaleX = finalScale
-                view.scaleY = finalScale
-                
-                LogUtil.d(TAG, "applyScaleToPreview progress=$progress finalScale=$finalScale width=$currentWidth height=${view.height} pivotX=${view.pivotX} pivotY=${view.pivotY}")
-            }
-        } else {
-            LogUtil.d(TAG, "applyScaleToPreview dynamicWatermarkView is null")
-        }
+        ToolUtils.applyWatermarkScale(dynamicWatermarkView, progress, TAG)
     }
 
     // 应用文本颜色到预览中的所有文本
@@ -632,21 +705,36 @@ class UpdateWatermark4Activity : BaseActivity<ActivityWatermark4Binding>() {
 
     private fun saveWatermarkConfig() {
         val prefix = "watermark_${currentWatermarkMode}_"
+        MMKVUtils.put("${prefix}show_title", isTitleEnabled)
+        MMKVUtils.put("${prefix}show_shoot_time", binding.ivShootTimeIcon.isChecked)
+        MMKVUtils.put("${prefix}show_weather", binding.ivWeatherIcon.isChecked)
+        MMKVUtils.put("${prefix}show_location", binding.ivLocationIcon.isChecked)
         MMKVUtils.put("${prefix}show_latlng", binding.ivLatLngIcon.isChecked)
         MMKVUtils.put("${prefix}show_altitude", binding.ivAltitudeIcon.isChecked)
         MMKVUtils.put("${prefix}show_remark", binding.ivRemarkIcon.isChecked)
         MMKVUtils.put("${prefix}enable_project_content", isProjectContentEnabled)
         MMKVUtils.put("${prefix}enable_project_area", isProjectAreaEnabled)
         MMKVUtils.put("${prefix}enable_leader", isLeaderEnabled)
+        MMKVUtils.put("${prefix}project_title", previewTitleText)
         MMKVUtils.put("${prefix}project_content", previewProjectContentText)
         MMKVUtils.put("${prefix}project_area", previewProjectAreaText)
         MMKVUtils.put("${prefix}leader", previewLeaderText)
         LogUtil.d(TAG, "saveWatermarkConfig mode=$currentWatermarkMode")
     }
 
+    // 恢复简单水印配置 (显隐状态和文案)
     private fun restoreWatermarkConfig() {
         val prefix = "watermark_${currentWatermarkMode}_"
 
+        // 从 MMKV 恢复显隐状态
+        val savedShowTitle =
+            MMKVUtils.getBoolean("${prefix}show_title", isTitleEnabled)
+        val savedShowShootTime =
+            MMKVUtils.getBoolean("${prefix}show_shoot_time", true)
+        val savedShowWeather =
+            MMKVUtils.getBoolean("${prefix}show_weather", true)
+        val savedShowLocation =
+            MMKVUtils.getBoolean("${prefix}show_location", true)
         val savedShowLatLng =
             MMKVUtils.getBoolean("${prefix}show_latlng", binding.ivLatLngIcon.isChecked)
         val savedShowAltitude =
@@ -654,10 +742,16 @@ class UpdateWatermark4Activity : BaseActivity<ActivityWatermark4Binding>() {
         val savedShowRemark =
             MMKVUtils.getBoolean("${prefix}show_remark", binding.ivRemarkIcon.isChecked)
 
+        isTitleEnabled = savedShowTitle
+        binding.ivTitleIcon.isChecked = savedShowTitle
+        binding.ivShootTimeIcon.isChecked = savedShowShootTime
+        binding.ivWeatherIcon.isChecked = savedShowWeather
+        binding.ivLocationIcon.isChecked = savedShowLocation
         binding.ivLatLngIcon.isChecked = savedShowLatLng
         binding.ivAltitudeIcon.isChecked = savedShowAltitude
         binding.ivRemarkIcon.isChecked = savedShowRemark
 
+        // 恢复内容字段使能状态
         val savedProjectContentEnabled =
             MMKVUtils.getBoolean("${prefix}enable_project_content", isProjectContentEnabled)
         val savedProjectAreaEnabled =
@@ -671,6 +765,14 @@ class UpdateWatermark4Activity : BaseActivity<ActivityWatermark4Binding>() {
         binding.ivProjectContentIcon.isChecked = savedProjectContentEnabled
         binding.ivProjectAreaIcon.isChecked = savedProjectAreaEnabled
         binding.ivLeaderIcon.isChecked = savedLeaderEnabled
+
+        // 恢复保存的文本内容
+        MMKVUtils.getString("${prefix}project_title")?.let { value ->
+            if (value.isNotBlank()) {
+                previewTitleText = value
+                binding.tvTitleValue.text = value
+            }
+        }
 
         MMKVUtils.getString("${prefix}project_content")?.let { value ->
             if (value.isNotBlank()) {
@@ -695,14 +797,63 @@ class UpdateWatermark4Activity : BaseActivity<ActivityWatermark4Binding>() {
 
         LogUtil.d(
             TAG,
-            "restoreWatermarkConfig mode=$currentWatermarkMode showLatLng=$savedShowLatLng " +
-                "showAltitude=$savedShowAltitude showRemark=$savedShowRemark " +
+            "restoreWatermarkConfig success mode=$currentWatermarkMode title=$savedShowTitle " +
+                "time=$savedShowShootTime weather=$savedShowWeather location=$savedShowLocation " +
+                "latlng=$savedShowLatLng altitude=$savedShowAltitude remark=$savedShowRemark " +
                 "contentEnabled=$savedProjectContentEnabled areaEnabled=$savedProjectAreaEnabled leaderEnabled=$savedLeaderEnabled"
         )
 
+        // 关键逻辑：重新应用强制设置，防止恢复的值覆盖了特定模式下的强制规则 (常显/不可隐藏)
+        if (currentWatermarkMode == 24) {
+            // ID 24: 标题不显示，时间，检查项目，检查人，地点常显
+            isTitleEnabled = false
+            binding.ivTitleIcon.isChecked = false
+            binding.itemTitle.visibility = View.GONE
+            
+            isProjectContentEnabled = true
+            binding.ivProjectContentIcon.isChecked = true
+            binding.ivProjectContentIcon.isEnabled = false
+            
+            isLeaderEnabled = true
+            binding.ivLeaderIcon.isChecked = true
+            binding.ivLeaderIcon.isEnabled = false
+
+            binding.ivLocationIcon.isChecked = true
+            binding.ivLocationIcon.isEnabled = false
+
+            binding.ivShootTimeIcon.isChecked = true
+            binding.ivShootTimeIcon.isEnabled = false
+            
+            LogUtil.d(TAG, "restoreWatermarkConfig re-applied ID 24 forced rules")
+        } else if (currentWatermarkMode == 25) {
+            // ID 25: 标题常显，时间，检查区域，检查人常显
+            isTitleEnabled = true
+            binding.ivTitleIcon.isChecked = true
+            binding.ivTitleIcon.isEnabled = false
+            
+            isProjectAreaEnabled = true
+            binding.ivProjectAreaIcon.isChecked = true
+            binding.ivProjectAreaIcon.isEnabled = false
+            
+            isLeaderEnabled = true
+            binding.ivLeaderIcon.isChecked = true
+            binding.ivLeaderIcon.isEnabled = false
+
+            binding.ivShootTimeIcon.isChecked = true
+            binding.ivShootTimeIcon.isEnabled = false
+            
+            LogUtil.d(TAG, "restoreWatermarkConfig re-applied ID 25 forced rules")
+        } else {
+            // 非 24/25 模式隐藏标题编辑项
+            binding.itemTitle.visibility = View.GONE
+        }
+
+        // 应用恢复的内容到预览
+        applyTitleToPreview()
         applyProjectContentToPreview()
         applyProjectAreaToPreview()
         applyLeaderToPreview()
+        // 更新整体预览可见性
         updatePreviewVisibility()
     }
 
@@ -727,14 +878,20 @@ class UpdateWatermark4Activity : BaseActivity<ActivityWatermark4Binding>() {
             .show()
     }
 
+    private fun applyTitleToPreview() {
+        if (dynamicTitleView == null) {
+            return
+        }
+        val value = previewTitleText
+        dynamicTitleView?.text = if (value.isBlank()) "消防检查" else value
+    }
+
     private fun applyProjectContentToPreview() {
         if (dynamicProjectContentView == null) {
             return
         }
         val value = previewProjectContentText
-        if (value.isNotBlank()) {
-            dynamicProjectContentView?.text = "检查项目： $value"
-        }
+        dynamicProjectContentView?.text = "检查项目： ${if (value.isBlank()) "请输入检查项目" else value}"
     }
 
     private fun applyProjectAreaToPreview() {
@@ -742,9 +899,7 @@ class UpdateWatermark4Activity : BaseActivity<ActivityWatermark4Binding>() {
             return
         }
         val value = previewProjectAreaText
-        if (value.isNotBlank()) {
-            dynamicProjectAreaView?.text = "检查区域： $value"
-        }
+        dynamicProjectAreaView?.text = "检查区域： ${if (value.isBlank()) "请输入检查区域" else value}"
     }
 
     private fun applyLeaderToPreview() {
@@ -752,8 +907,6 @@ class UpdateWatermark4Activity : BaseActivity<ActivityWatermark4Binding>() {
             return
         }
         val value = previewLeaderText
-        if (value.isNotBlank()) {
-            dynamicLeaderView?.text = "检查人： $value"
-        }
+        dynamicLeaderView?.text = "检查人： ${if (value.isBlank()) "请输入检查人" else value}"
     }
 }

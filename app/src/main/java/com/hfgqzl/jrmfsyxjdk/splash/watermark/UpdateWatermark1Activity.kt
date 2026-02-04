@@ -106,6 +106,7 @@ class UpdateWatermark1Activity : BaseActivity<ActivityWatermark1Binding>() {
         
         // 根据水印模式初始化默认标题
         previewTitleText = when (currentWatermarkMode) {
+            17->"班组电工统计"
             18 -> "施工前"
             19 -> "施工中"
             20 -> "施工后"
@@ -473,51 +474,44 @@ class UpdateWatermark1Activity : BaseActivity<ActivityWatermark1Binding>() {
             }
 
             override fun onStopTrackingTouch(seekBar: SeekBar?) {
-                LogUtil.d(TAG, "seekWatermarkScale stop progress=$currentScaleProgress")
-                saveSimpleMarkStyle()
+                LogUtil.d(TAG, "seekWatermarkScale stop progress=$currentScaleProgress 仅更新预览不保存")
             }
         })
 
         binding.viewColorWhite.setOnClickListener {
             val color = ContextCompat.getColor(this, android.R.color.white)
-            LogUtil.d(TAG, "click viewColorWhite")
+            LogUtil.d(TAG, "click viewColorWhite 仅更新预览颜色不保存")
             applyTextColorToPreview(color)
-            saveSimpleMarkStyle()
         }
 
         binding.viewColorBlack.setOnClickListener {
             val color = ContextCompat.getColor(this, android.R.color.black)
-            LogUtil.d(TAG, "click viewColorBlack")
+            LogUtil.d(TAG, "click viewColorBlack 仅更新预览颜色不保存")
             applyTextColorToPreview(color)
-            saveSimpleMarkStyle()
         }
 
         binding.viewColorBlue.setOnClickListener {
             val color = ContextCompat.getColor(this, R.color.color_288DFF)
-            LogUtil.d(TAG, "click viewColorBlue")
+            LogUtil.d(TAG, "click viewColorBlue 仅更新预览颜色不保存")
             applyTextColorToPreview(color)
-            saveSimpleMarkStyle()
         }
 
         binding.viewColorYellow.setOnClickListener {
             val color = ContextCompat.getColor(this, R.color.color_FF8C2A)
-            LogUtil.d(TAG, "click viewColorYellow")
+            LogUtil.d(TAG, "click viewColorYellow 仅更新预览颜色不保存")
             applyTextColorToPreview(color)
-            saveSimpleMarkStyle()
         }
 
         binding.viewColorGreen.setOnClickListener {
-            val color = ContextCompat.getColor(this, R.color.teal_700)
-            LogUtil.d(TAG, "click viewColorGreen")
+            val color = ContextCompat.getColor(this, R.color.color_1CCC54)
+            LogUtil.d(TAG, "click viewColorGreen 仅更新预览颜色不保存")
             applyTextColorToPreview(color)
-            saveSimpleMarkStyle()
         }
 
         binding.viewColorRed.setOnClickListener {
-            val color = ContextCompat.getColor(this, R.color.purple_500)
-            LogUtil.d(TAG, "click viewColorRed")
+            val color = ContextCompat.getColor(this, R.color.color_EA2D2D)
+            LogUtil.d(TAG, "click viewColorRed 仅更新预览颜色不保存")
             applyTextColorToPreview(color)
-            saveSimpleMarkStyle()
         }
     }
 
@@ -597,8 +591,6 @@ class UpdateWatermark1Activity : BaseActivity<ActivityWatermark1Binding>() {
                     "latlng=$showLatLng altitude=$showAltitude remark=$showRemark " +
                     "anyExtraVisible=$anyExtraVisible"
         )
-
-        saveWatermarkConfig()
     }
 
     // 初始化样式面板默认值

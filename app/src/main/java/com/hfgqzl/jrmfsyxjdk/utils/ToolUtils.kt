@@ -1,7 +1,9 @@
 package com.hfgqzl.jrmfsyxjdk.utils
 
+import android.view.View
 import com.dream.baselib.utils.GlideUtils
 import com.dream.baselib.utils.GlobalUtils
+import com.dream.baselib.utils.LogUtil
 
 object ToolUtils {
 
@@ -60,5 +62,45 @@ object ToolUtils {
         val directions = arrayOf("北", "东北", "东", "东南", "南", "西南", "西", "西北")
         val index = ((normalized + 22.5) / 45.0).toInt() % directions.size
         return directions[index]
+    }
+
+    /**
+     * 应用统一的水印缩放逻辑：
+     * - 进度区间 0~100，映射到缩放比例 0.8f ~ 1.3f
+     * - 以视图中心作为缩放中心点，保证居中缩放
+     * - 限制缩放后的宽度不超过屏幕宽度
+     */
+    fun applyWatermarkScale(view: View?, progress: Int, logTag: String = "WatermarkScale") {
+        if (view == null) {
+            LogUtil.d(logTag, "applyWatermarkScale view is null")
+            return
+        }
+        val fraction = progress / 100f
+        val minScale = 0.8f
+        val maxScale = 1.3f
+        val baseScale = minScale + (maxScale - minScale) * fraction
+        var finalScale = baseScale
+        val screenWidth = GlobalUtils.globalContext.resources.displayMetrics.widthPixels
+
+        view.post {
+            val currentWidth = view.width
+            if (currentWidth > 0) {
+                if (currentWidth * baseScale > screenWidth) {
+                    finalScale = screenWidth.toFloat() / currentWidth
+                    LogUtil.d(
+                        logTag,
+                        "applyWatermarkScale baseScale=$baseScale limited to $finalScale because width=$currentWidth exceeds screenWidth=$screenWidth"
+                    )
+                }
+            }
+            view.pivotX = view.width / 2f
+            view.pivotY = view.height / 2f
+            view.scaleX = finalScale
+            view.scaleY = finalScale
+            LogUtil.d(
+                logTag,
+                "applyWatermarkScale progress=$progress finalScale=$finalScale width=$currentWidth height=${view.height} pivotX=${view.pivotX} pivotY=${view.pivotY}"
+            )
+        }
     }
 }

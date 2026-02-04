@@ -31,6 +31,7 @@
         android:layout_width="80dp"
         android:layout_height="28dp"
         android:src="@drawable/icon_pic_edit"
+        android:visibility="gone"
         app:layout_constraintTop_toTopOf="@id/iv_cover"
         app:layout_constraintBottom_toBottomOf="@id/iv_cover"
         app:layout_constraintStart_toStartOf="@id/iv_cover"

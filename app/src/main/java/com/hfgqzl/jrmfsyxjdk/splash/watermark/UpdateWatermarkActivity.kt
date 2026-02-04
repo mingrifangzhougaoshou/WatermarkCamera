@@ -545,13 +545,13 @@ class UpdateWatermarkActivity : BaseActivity<ActivityWatermarkBinding>() {
         }
 
         binding.viewColorGreen.setOnClickListener {
-            val color = ContextCompat.getColor(this, R.color.teal_700)
+            val color = ContextCompat.getColor(this, R.color.color_1CCC54)
             LogUtil.d(TAG, "click viewColorGreen")
             applyTextColorToPreview(color)
         }
 
         binding.viewColorRed.setOnClickListener {
-            val color = ContextCompat.getColor(this, R.color.purple_500)
+            val color = ContextCompat.getColor(this, R.color.color_EA2D2D)
             LogUtil.d(TAG, "click viewColorRed")
             applyTextColorToPreview(color)
         }
@@ -780,7 +780,7 @@ class UpdateWatermarkActivity : BaseActivity<ActivityWatermarkBinding>() {
             isShowSecond = false
         }
         val pop = BottomDateAndTimeSelectPopup(this, config)
-        pop.setBaseColor("#F4F4F4")
+        pop.setBaseColor("#0C73E0")
         pop.setTaniVisibility(true)
         pop.setOnConfirmClickListener { year, month, day, hour, min, second ->
             val calendar = Calendar.getInstance()

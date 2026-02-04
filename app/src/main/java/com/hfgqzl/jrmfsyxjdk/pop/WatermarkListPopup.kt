@@ -462,6 +462,16 @@ class WatermarkListPopup(
         val anyExtraVisible = showLat || showAltitude || showRemark
         otherContainer?.visibility = if (anyExtraVisible) View.VISIBLE else View.GONE
 
+        // 对于 21 号物业巡检水印，问题描述字段（tvPreviewProblem）展示 entry.remark
+        if (mode == 21) {
+            val tvExtra = root.findViewById<TextView?>(R.id.tvPreviewProblem)
+            if (tvExtra != null) {
+                val remark = if (entry.remark.isNotBlank()) entry.remark else "输入问题备注"
+                tvExtra.text = "问题描述： $remark"
+                LogUtil.d(TAG, "applySimpleMarkEntryToPreview mode=21 override tvPreviewExtra with remark=$remark")
+            }
+        }
+
         applyStyleToPreviewRoot(root, entry)
 
         LogUtil.d(

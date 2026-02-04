@@ -94,7 +94,8 @@
                 android:layout_marginTop="@dimen/dp_4"
                 android:text="检查区域：请输入检查区域"
                 android:textColor="@android:color/white"
-                android:textSize="13sp" />
+                android:textSize="13sp"
+                android:visibility="visible" />
 
             <TextView
                 android:id="@+id/tvPreviewContent"
@@ -103,7 +104,8 @@
                 android:layout_marginTop="@dimen/dp_4"
                 android:text="检查人：请输入检查人"
                 android:textColor="@android:color/white"
-                android:textSize="13sp" />
+                android:textSize="13sp"
+                android:visibility="visible" />
 
             <TextView
                 android:id="@+id/tvPreviewLocation"

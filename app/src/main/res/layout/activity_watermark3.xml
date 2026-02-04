@@ -116,7 +116,7 @@
                     <FrameLayout
                         android:id="@+id/flDynamicWatermark"
                         android:layout_width="wrap_content"
-                        android:layout_height="wrap_content"
+                        android:layout_height="match_parent"
                         android:layout_gravity="center"
                         android:clipChildren="false"
                         android:clipToPadding="false">
@@ -157,11 +157,11 @@
                 android:paddingStart="16dp"
                 android:paddingEnd="16dp">
 
-                <CheckBox
+                <ImageView
                     android:id="@+id/ivTitleIcon"
                     android:layout_width="42dp"
                     android:layout_height="24dp"
-                    android:button="@drawable/check_boc_select" />
+                    android:src="@drawable/icon_xx_none" />
 
                 <TextView
                     android:layout_width="0dp"
@@ -553,11 +553,11 @@
                 android:paddingStart="16dp"
                 android:paddingEnd="16dp">
 
-                <ImageView
+                <CheckBox
                     android:id="@+id/ivWeatherIcon"
                     android:layout_width="42dp"
                     android:layout_height="24dp"
-                    android:src="@drawable/icon_xx_none" />
+                    android:button="@drawable/check_boc_select" />
 
                 <TextView
                     android:layout_width="0dp"
@@ -592,11 +592,11 @@
                 android:paddingStart="16dp"
                 android:paddingEnd="16dp">
 
-                <ImageView
+                <CheckBox
                     android:id="@+id/ivLocationIcon"
                     android:layout_width="42dp"
                     android:layout_height="24dp"
-                    android:src="@drawable/icon_xx_none" />
+                    android:button="@drawable/check_boc_select" />
 
                 <TextView
                     android:layout_width="0dp"
@@ -611,7 +611,7 @@
                     android:id="@+id/tvLocationValue"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
-                    android:text="合肥市软件产业园二期"
+                    android:text=""
                     android:textColor="@color/color_666666"
                     android:textSize="12sp" />
 
@@ -650,7 +650,7 @@
                     android:id="@+id/tvLatLngValue"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
-                    android:text="68.686868°E, 68.686868°N"
+                    android:text=""
                     android:textColor="@color/color_666666"
                     android:textSize="12sp" />
 
@@ -689,7 +689,7 @@
                     android:id="@+id/tvAltitudeValue"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
-                    android:text="16米"
+                    android:text="0米"
                     android:textColor="@color/color_666666"
                     android:textSize="12sp" />
 
@@ -728,7 +728,7 @@
                     android:id="@+id/tvRemarkValue"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
-                    android:text="超级无敌帅"
+                    android:text="请输入备注"
                     android:textColor="@color/color_666666"
                     android:textSize="12sp" />
 
