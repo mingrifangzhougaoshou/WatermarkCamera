@@ -57,15 +57,34 @@
             android:textColor="@color/color_333333"
             android:textSize="@dimen/sp_14"/>
 
-        <TextView
-            android:id="@+id/et_input"
+        <LinearLayout
             android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:background="@drawable/shape_grey_10"
-            android:layout_marginTop="@dimen/dp_10"
-            android:hint="请输入内容"
-            android:textSize="@dimen/sp_16"
-            android:padding="@dimen/dp_10"/>
+            android:layout_height="wrap_content">
+
+            <EditText
+                android:id="@+id/et_lat"
+                android:layout_width="0dp"
+                android:layout_weight="1"
+                android:layout_height="wrap_content"
+                android:background="@drawable/shape_grey_10"
+                android:layout_marginTop="@dimen/dp_10"
+                android:hint="请输入内容"
+                android:textSize="@dimen/sp_16"
+                android:padding="@dimen/dp_10"
+                android:layout_marginEnd="@dimen/dp_20"/>
+
+            <EditText
+                android:id="@+id/et_lng"
+                android:layout_width="0dp"
+                android:layout_weight="1"
+                android:layout_height="wrap_content"
+                android:background="@drawable/shape_grey_10"
+                android:layout_marginTop="@dimen/dp_10"
+                android:hint="请输入内容"
+                android:textSize="@dimen/sp_16"
+                android:padding="@dimen/dp_10"/>
+
+        </LinearLayout>
 
         <TextView
             android:layout_width="wrap_content"
@@ -98,6 +117,7 @@
             android:layout_marginTop="@dimen/dp_8">
 
             <TextView
+                android:id="@+id/tv_lat1"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:text="晴 10°"
@@ -120,6 +140,7 @@
             android:layout_marginTop="@dimen/dp_8">
 
             <TextView
+                android:id="@+id/tv_lat2"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:text="晴 10°"
@@ -142,6 +163,7 @@
             android:layout_marginTop="@dimen/dp_8">
 
             <TextView
+                android:id="@+id/tv_lat3"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:text="晴 10°"
@@ -164,6 +186,7 @@
             android:layout_marginTop="@dimen/dp_8">
 
             <TextView
+                android:id="@+id/tv_lat4"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:text="晴 10°"

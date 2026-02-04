@@ -774,7 +774,7 @@ class UpdateWatermark3Activity : BaseActivity<ActivityWatermark3Binding>() {
 
     // 根据进度条缩放水印整体
     private fun applyScaleToPreview(progress: Int) {
-        ToolUtils.applyWatermarkScale(dynamicWatermarkView, progress, TAG)
+        ToolUtils.applyWatermarkScale(dynamicWatermarkView, progress, logTag = TAG)
     }
 
     // 应用文本颜色到预览中的所有文本

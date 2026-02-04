@@ -42,6 +42,10 @@ class SelectImageActivity : BaseActivity<ActivitySelectImageBinding>() {
     private var isLoadingPage: Boolean = false
     private var loadJob: Job? = null
 
+    override fun outNavigationBars(): View? {
+        return binding.root
+    }
+
     override fun initView() {
         LogUtil.d(TAG, "initView")
         setupRecyclerView()

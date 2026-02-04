@@ -5,7 +5,6 @@
     android:layout_height="wrap_content"
     android:layout_gravity="bottom"
     android:paddingBottom="@dimen/dp_20"
-    android:background="#333333"
     android:orientation="vertical">
 
     <LinearLayout

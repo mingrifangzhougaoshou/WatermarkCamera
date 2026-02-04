@@ -6,6 +6,8 @@ import android.view.View
 import com.dream.baselib.base.BaseActivity
 import com.dream.baselib.utils.LogUtil
 import com.hfgqzl.jrmfsyxjdk.databinding.ActivityElevationBinding
+import com.hfgqzl.jrmfsyxjdk.utils.LocationHelper
+import com.hfgqzl.jrmfsyxjdk.utils.SpContent
 
 /**
  * 海拔修改页

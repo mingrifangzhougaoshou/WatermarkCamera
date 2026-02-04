@@ -712,7 +712,7 @@ class UpdateWatermark2Activity : BaseActivity<ActivityWatermark2Binding>() {
 
     private fun applyScaleToPreview(progress: Int) {
         // 统一水印缩放实现，避免各页面重复代码和行为差异
-        ToolUtils.applyWatermarkScale(dynamicWatermarkView, progress, TAG)
+        ToolUtils.applyWatermarkScale(dynamicWatermarkView, progress, logTag = TAG)
     }
 
     // 应用文本颜色到预览中的所有文本，参考 UpdateWatermarkActivity 并补充物业字段

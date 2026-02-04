@@ -14,6 +14,7 @@ import com.hfgqzl.jrmfsyxjdk.R
 import com.hfgqzl.jrmfsyxjdk.databinding.ActivityWatermark1Binding
 import com.hfgqzl.jrmfsyxjdk.entry.waterEntry.GCMarkEntry
 import com.hfgqzl.jrmfsyxjdk.entry.waterEntry.SimpleMarkRntry
+import com.hfgqzl.jrmfsyxjdk.utils.ToolUtils
 import com.lxj.xpopup.XPopup
 
 class UpdateWatermark1Activity : BaseActivity<ActivityWatermark1Binding>() {
@@ -608,34 +609,12 @@ class UpdateWatermark1Activity : BaseActivity<ActivityWatermark1Binding>() {
     }
 
     private fun applyScaleToPreview(progress: Int) {
-        val fraction = progress / 100f
-        val minScale = 0.8f
-        val maxScale = 1.3f
-        val baseScale = minScale + (maxScale - minScale) * fraction
-        var finalScale = baseScale
-        val screenWidth = resources.displayMetrics.widthPixels
-
-        dynamicWatermarkView?.apply {
-            // 使用 post 确保能够获取到正确的宽高
-            post {
-                val currentWidth = width
-                if (currentWidth > 0) {
-                    // 限制缩放后的宽度不得超过屏幕宽度
-                    if (currentWidth * baseScale > screenWidth) {
-                        finalScale = screenWidth.toFloat() / currentWidth
-                        LogUtil.d(TAG, "applyScaleToPreview baseScale=$baseScale limited to $finalScale because width=$currentWidth exceeds screenWidth=$screenWidth")
-                    }
-                }
-                
-                // 设置缩放中心点为中心
-                pivotX = width / 2f
-                pivotY = height / 2f
-                scaleX = finalScale
-                scaleY = finalScale
-                
-                LogUtil.d(TAG, "applyScaleToPreview progress=$progress finalScale=$finalScale width=$currentWidth height=$height pivotX=$pivotX pivotY=$pivotY")
-            }
-        }
+        // 统一使用公共缩放方法，保持居中缩放
+        ToolUtils.applyWatermarkScale(
+            view = dynamicWatermarkView,
+            progress = progress,
+            logTag = TAG
+        )
     }
 
     private fun applyTextColorToPreview(color: Int) {

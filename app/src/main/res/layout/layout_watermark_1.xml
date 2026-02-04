@@ -5,8 +5,7 @@
     android:layout_height="wrap_content"
     android:layout_gravity="bottom"
     android:orientation="vertical"
-    android:minWidth="@dimen/dp_230"
-    android:background="@color/color_333333">
+    android:minWidth="@dimen/dp_230">
 
     <LinearLayout
         android:layout_width="match_parent"

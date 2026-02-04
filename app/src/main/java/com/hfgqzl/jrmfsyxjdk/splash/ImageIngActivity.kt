@@ -1,9 +1,22 @@
 package com.hfgqzl.jrmfsyxjdk.splash
 
+import android.content.Intent
 import android.net.Uri
+import android.graphics.BitmapFactory
+import android.graphics.Bitmap
+import com.dream.baselib.utils.GlobalUtils
+import java.io.File
+import androidx.lifecycle.lifecycleScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import android.view.Gravity
 import android.view.View
 import android.view.ViewGroup
+import android.widget.FrameLayout
 import android.widget.ImageView
+import android.widget.LinearLayout
+import android.widget.TextView
 import android.widget.Toast
 import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.recyclerview.widget.PagerSnapHelper
@@ -12,8 +25,22 @@ import com.bumptech.glide.Glide
 import com.bumptech.glide.load.engine.DiskCacheStrategy
 import com.bumptech.glide.request.RequestOptions
 import com.dream.baselib.base.BaseActivity
+import com.dream.baselib.utils.GsonTools
 import com.dream.baselib.utils.LogUtil
+import com.dream.baselib.utils.MMKVUtils
+import com.dream.baselib.utils.SpUtil
+import com.hfgqzl.jrmfsyxjdk.R
 import com.hfgqzl.jrmfsyxjdk.databinding.ActivityImageIngBinding
+import com.hfgqzl.jrmfsyxjdk.entry.WeatherInfo
+import com.hfgqzl.jrmfsyxjdk.entry.waterEntry.SimpleMarkRntry
+import com.hfgqzl.jrmfsyxjdk.pop.WatermarkListPopup
+import com.hfgqzl.jrmfsyxjdk.utils.LocationHelper
+import com.hfgqzl.jrmfsyxjdk.utils.SpContent
+import com.hfgqzl.jrmfsyxjdk.utils.ToolUtils
+import com.lxj.xpopup.XPopup
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
 
 class ImageIngActivity : BaseActivity<ActivityImageIngBinding>() {
 
@@ -24,6 +51,24 @@ class ImageIngActivity : BaseActivity<ActivityImageIngBinding>() {
     }
 
     private val imageUris = mutableListOf<Uri>()
+    private var isMultiMode = false
+    private var currentMarkMode = 1 // 默认使用 ID 为 1 的水印，同步首页默认值
+
+    // 用于存储每张图片对应的独立水印配置
+    private val imageWatermarkConfigs = mutableMapOf<Int, Int>()
+
+    private var previewTime: String = ""
+    private var previewDate: String = ""
+    private var previewLocation: String = ""
+    private var previewExtra: String = ""
+    private var previewLat: String = ""
+    private var previewAltitude: String = ""
+
+    private var llPreviewWatermark: LinearLayout? = null
+    private var tvPreviewTime: TextView? = null
+    private var tvPreviewDate: TextView? = null
+    private var tvPreviewLocation: TextView? = null
+    private var tvPreviewExtra: TextView? = null
 
     private val glideOptions: RequestOptions by lazy {
         RequestOptions()
@@ -44,9 +89,80 @@ class ImageIngActivity : BaseActivity<ActivityImageIngBinding>() {
         setupRecyclerView()
     }
 
+    private fun updateUIMode() {
+        isMultiMode = imageUris.size > 1
+        LogUtil.d(TAG, "updateUIMode isMultiMode=$isMultiMode size=${imageUris.size}")
+        if (isMultiMode) {
+            binding.btnSave.text = "下一步"
+            binding.bottomBar.visibility = View.GONE
+            binding.llMultiBottomBar.visibility = View.VISIBLE
+            // 多图模式显示第二张图
+            if (imageUris.size >= 2) {
+                binding.rvPreviewPager.scrollToPosition(1)
+                updateWatermarkPreviewForCurrentIndex()
+            }
+        } else {
+            binding.btnSave.text = "保存"
+            binding.bottomBar.visibility = View.VISIBLE
+            binding.llMultiBottomBar.visibility = View.GONE
+            // 单图模式显示第一张图
+            binding.rvPreviewPager.scrollToPosition(0)
+            updateWatermarkPreviewForCurrentIndex()
+        }
+    }
+
     override fun initData() {
         LogUtil.d(TAG, "initData")
+        syncWatermarkData()
         loadFromIntent()
+        updateUIMode()
+    }
+
+    /**
+     * 同步首页水印数据，包括地区、时间、天气、海拔、经纬度等
+     */
+    private fun syncWatermarkData() {
+        LogUtil.d(TAG, "syncWatermarkData start")
+        val currentTimeMillis = System.currentTimeMillis()
+        // 1. 同步时间，使用与首页一致的格式
+        previewTime = SimpleDateFormat("HH:mm", Locale.getDefault()).format(Date(currentTimeMillis))
+        previewDate = SimpleDateFormat("yyyy-MM-dd E", Locale.getDefault()).format(Date(currentTimeMillis))
+
+        // 2. 从持久化存储中获取最新的定位数据（由首页定位模块保存）
+        val locationInfo = SpUtil.getObject<LocationHelper.LocationInfo>(SpContent.LOCATION_ADDRESS)
+        if (locationInfo != null) {
+            // 使用统一的地址格式化工具生成详细地址文案
+            previewLocation = LocationHelper.formatLocationAddress(locationInfo)
+            
+            // 构造经纬度显示文案
+            previewLat = "纬度:${locationInfo.latitude}, 经度:${locationInfo.longitude}"
+        } else {
+            // 无定位信息时的默认兜底显示
+            previewLocation = "未开启定位"
+            previewExtra = ""
+            previewLat = ""
+            previewAltitude = ""
+            LogUtil.d(TAG, "syncWatermarkData location sync failed: no location info")
+        }
+
+        // 3. 如果海拔等额外信息为空，则尝试同步天气数据（由首页天气模块保存）
+        if (previewExtra.isEmpty()) {
+            val weatherJson = MMKVUtils.getString(SpContent.WEATHER_INFO)
+            if (!weatherJson.isNullOrBlank()) {
+                try {
+                    val weatherInfo = GsonTools.fromJson(weatherJson, WeatherInfo::class.java)
+                    if (weatherInfo != null) {
+                        // 组装天气和温度文案
+                        previewExtra = "${weatherInfo.weather} ${weatherInfo.temperature}"
+                        LogUtil.d(TAG, "syncWatermarkData weather sync success: $previewExtra")
+                    }
+                } catch (e: Exception) {
+                    LogUtil.e(TAG, "syncWatermarkData parse weather error: ${e.message}")
+                }
+            }
+        }
+
+        LogUtil.d(TAG, "syncWatermarkData finish: time=$previewTime, date=$previewDate, location=$previewLocation, extra=$previewExtra, lat=$previewLat")
     }
 
     override fun observeData() {
@@ -61,9 +177,36 @@ class ImageIngActivity : BaseActivity<ActivityImageIngBinding>() {
             finish()
         }
 
+        binding.btnSave.setOnClickListener {
+            val index = getCurrentIndex()
+            LogUtil.d(TAG, "click btnSave currentIndex=$index isMultiMode=$isMultiMode")
+            if (isMultiMode) {
+                // 多图模式：渲染所有图片并保存到缓存，然后跳转
+                renderAndSaveMultiImages()
+            } else {
+                // 单图模式：直接保存当前预览的水印图
+                saveSingleImage()
+            }
+        }
+
         binding.btnAddWatermark.setOnClickListener {
             LogUtil.d(TAG, "click btnAddWatermark currentIndex=${getCurrentIndex()}")
-            Toast.makeText(this, "添加水印功能待接入", Toast.LENGTH_SHORT).show()
+            showWatermarkPopup()
+        }
+
+        binding.btnWatermarkPopup.setOnClickListener {
+            LogUtil.d(TAG, "click btnWatermarkPopup currentIndex=${getCurrentIndex()}")
+            showWatermarkPopup()
+        }
+
+        binding.btnApplyToAll.setOnClickListener {
+            LogUtil.d(TAG, "click btnApplyToAll currentMarkMode=$currentMarkMode")
+            if (currentMarkMode != -1) {
+                for (i in imageUris.indices) {
+                    imageWatermarkConfigs[i] = currentMarkMode
+                }
+                Toast.makeText(this, "已应用到全部照片", Toast.LENGTH_SHORT).show()
+            }
         }
 
         binding.btnShare.setOnClickListener {
@@ -73,16 +216,228 @@ class ImageIngActivity : BaseActivity<ActivityImageIngBinding>() {
 
         binding.btnDelete.setOnClickListener {
             val index = getCurrentIndex()
-            LogUtil.d(TAG, "click btnDelete currentIndex=$index size=${imageUris.size}")
-            if (index in imageUris.indices) {
-                imageUris.removeAt(index)
-                previewAdapter.notifyItemRemoved(index)
-                previewAdapter.notifyItemRangeChanged(index, imageUris.size - index)
-                if (imageUris.isEmpty()) {
-                    Toast.makeText(this, "没有更多图片", Toast.LENGTH_SHORT).show()
-                    finish()
+            LogUtil.d(TAG, "click btnDelete currentIndex=$index size=${imageUris.size} isMultiMode=$isMultiMode")
+            if (isMultiMode) {
+                if (index in imageUris.indices) {
+                    imageUris.removeAt(index)
+                    imageWatermarkConfigs.remove(index)
+                    // 重新映射剩余配置
+                    val newConfigs = mutableMapOf<Int, Int>()
+                    imageWatermarkConfigs.forEach { (key, value) ->
+                        if (key > index) newConfigs[key - 1] = value
+                        else if (key < index) newConfigs[key] = value
+                    }
+                    imageWatermarkConfigs.clear()
+                    imageWatermarkConfigs.putAll(newConfigs)
+
+                    previewAdapter.notifyItemRemoved(index)
+                    previewAdapter.notifyItemRangeChanged(index, imageUris.size - index)
+                    if (imageUris.isEmpty()) {
+                        Toast.makeText(this, "没有更多图片", Toast.LENGTH_SHORT).show()
+                        finish()
+                    } else {
+                        updateWatermarkPreviewForCurrentIndex()
+                    }
+                }
+            } else {
+                // 单图模式删除直接退出
+                finish()
+            }
+        }
+
+        binding.rvPreviewPager.addOnScrollListener(object : RecyclerView.OnScrollListener() {
+            override fun onScrollStateChanged(recyclerView: RecyclerView, newState: Int) {
+                super.onScrollStateChanged(recyclerView, newState)
+                if (newState == RecyclerView.SCROLL_STATE_IDLE) {
+                    val index = getCurrentIndex()
+                    LogUtil.d(TAG, "onScrollStateChanged idle index=$index")
+                    updateWatermarkPreviewForCurrentIndex()
                 }
             }
+        })
+    }
+
+    private fun showWatermarkPopup() {
+        XPopup.Builder(this)
+            .asCustom(
+                WatermarkListPopup(
+                    this,
+                    currentMarkMode,
+                    true,
+                    previewTime,
+                    previewDate,
+                    previewLocation,
+                    previewExtra
+                ).apply {
+                    setOnItemClickListener { mode ->
+                        LogUtil.d(TAG, "onItemClick mode=$mode")
+                        currentMarkMode = mode
+                        imageWatermarkConfigs[getCurrentIndex()] = mode
+                        updateWatermarkPreviewForCurrentIndex()
+                    }
+                }
+            ).show()
+    }
+
+    private fun updateWatermarkPreviewForCurrentIndex() {
+        val index = getCurrentIndex()
+        val mode = imageWatermarkConfigs[index] ?: currentMarkMode
+        LogUtil.d(TAG, "updateWatermarkPreviewForCurrentIndex index=$index mode=$mode")
+        if (mode != -1) {
+            applyWatermarkToPreview(mode)
+        } else {
+            binding.flWatermarkContainer.removeAllViews()
+        }
+    }
+
+    private fun applyWatermarkToPreview(mode: Int) {
+        val layoutResId = getLayoutResIdForMode(mode)
+        LogUtil.d(TAG, "applyWatermarkToPreview mode=$mode layoutResId=$layoutResId")
+        inflatePreviewLayout(layoutResId)
+        applySimpleMarkEntryToPreview(mode)
+    }
+
+    private fun getLayoutResIdForMode(mode: Int): Int {
+        // 这里简化逻辑，默认使用 common 分类，以后可以根据需求扩展
+        return when (mode) {
+            1 -> R.layout.layout_watermark_1
+            2 -> R.layout.layout_watermark_2
+            3 -> R.layout.layout_watermark_3
+            4 -> R.layout.layout_watermark_4
+            5 -> R.layout.layout_watermark_5
+            6 -> R.layout.layout_watermark_6
+            7 -> R.layout.layout_watermark_7
+            8 -> R.layout.layout_watermark_8
+            9 -> R.layout.layout_watermark_1_1
+            10 -> R.layout.layout_watermark_1_2
+            11 -> R.layout.layout_watermark_1_3
+            12 -> R.layout.layout_watermark_1_4
+            13 -> R.layout.layout_watermark_1_5
+            14 -> R.layout.layout_watermark_1_6
+            15 -> R.layout.layout_watermark_2_1
+            16 -> R.layout.layout_watermark_2_2
+            17 -> R.layout.layout_watermark_2_3
+            18 -> R.layout.layout_watermark_2_4
+            19 -> R.layout.layout_watermark_2_5
+            20 -> R.layout.layout_watermark_2_6
+            21 -> R.layout.layout_watermark_3_1
+            22 -> R.layout.layout_watermark_3_2
+            23 -> R.layout.layout_watermark_3_3
+            24 -> R.layout.layout_watermark_3_4
+            25 -> R.layout.layout_watermark_3_5
+            26 -> R.layout.layout_watermark_3_6
+            else -> R.layout.layout_watermark_1
+        }
+    }
+
+    private fun inflatePreviewLayout(layoutResId: Int) {
+        binding.flWatermarkContainer.removeAllViews()
+        val view = View.inflate(this, layoutResId, null)
+        val layoutParams = FrameLayout.LayoutParams(
+            ViewGroup.LayoutParams.WRAP_CONTENT,
+            ViewGroup.LayoutParams.WRAP_CONTENT
+        ).apply {
+            gravity = Gravity.BOTTOM
+        }
+        binding.flWatermarkContainer.addView(view, layoutParams)
+
+        llPreviewWatermark = view.findViewById(R.id.llPreviewWatermark)
+        tvPreviewTime = view.findViewById(R.id.tvPreviewTime)
+        tvPreviewDate = view.findViewById(R.id.tvPreviewDate)
+        tvPreviewLocation = view.findViewById(R.id.tvPreviewLocation)
+        tvPreviewExtra = view.findViewById(R.id.tvPreviewExtra)
+
+        tvPreviewTime?.text = previewTime
+        tvPreviewDate?.text = previewDate
+        tvPreviewLocation?.text = previewLocation
+        tvPreviewExtra?.text = previewExtra
+    }
+
+    /**
+     * 应用水印配置到预览视图
+     */
+    private fun applySimpleMarkEntryToPreview(mode: Int) {
+        // 加载该水印模式对应的配置（包含显隐状态、样式等）
+        val entry = loadSimpleMarkEntryForMode(mode) ?: return
+        val root = llPreviewWatermark ?: return
+
+        // 获取布局中的各个功能性容器
+        val otherContainer = root.findViewById<View?>(R.id.ll_other)
+        val latLngContainer = root.findViewById<View?>(R.id.ll_jwd)
+        val altitudeContainer = root.findViewById<View?>(R.id.ll_hb)
+        val remarkContainer = root.findViewById<View?>(R.id.ll_bz)
+
+        // 获取显示文案的 TextView
+        val latView = root.findViewById<TextView?>(R.id.tv_jw)
+        val altitudeView = root.findViewById<TextView?>(R.id.tv_hb)
+        val remarkView = root.findViewById<TextView?>(R.id.tv_bz)
+
+        // 优先使用同步自首页的最新定位/海拔数据，如果为空则回退到 entry 中保存的静态数据
+        val displayLat = if (previewLat.isNotBlank()) previewLat else entry.lat
+        val displayAltitude = if (previewAltitude.isNotBlank()) previewAltitude else entry.elevation
+
+        // 判断各模块是否需要显示：配置开启且文案不为空
+        val showLat = entry.isLatShow && displayLat.isNotBlank()
+        val showAltitude = entry.isShowElevation && displayAltitude.isNotBlank()
+        val showRemark = entry.isShowRemark && entry.remark.isNotBlank()
+
+        // 更新文案显示
+        latView?.text = displayLat
+        altitudeView?.text = displayAltitude
+        remarkView?.text = entry.remark
+
+        // 更新各容器的可见性
+        latLngContainer?.visibility = if (showLat) View.VISIBLE else View.GONE
+        altitudeContainer?.visibility = if (showAltitude) View.VISIBLE else View.GONE
+        remarkContainer?.visibility = if (showRemark) View.VISIBLE else View.GONE
+
+        // 如果经纬度、海拔或备注有任意一个显示，则显示外层容器
+        val anyExtraVisible = showLat || showAltitude || showRemark
+        otherContainer?.visibility = if (anyExtraVisible) View.VISIBLE else View.GONE
+
+        // 针对特定模式（如问题描述模式）的特殊处理
+        if (mode == 21) {
+            val tvExtra = root.findViewById<TextView?>(R.id.tvPreviewProblem)
+            if (tvExtra != null) {
+                val remark = if (entry.remark.isNotBlank()) entry.remark else "输入问题备注"
+                tvExtra.text = "问题描述： $remark"
+            }
+        }
+
+        // 应用缩放比例样式
+        val weightValue = entry.weight
+        if (!weightValue.isNullOrBlank()) {
+            try {
+                val progress = weightValue.toInt()
+                ToolUtils.applyWatermarkScale(
+                    view = root,
+                    progress = progress,
+                    useBottomLeftPivot = true,
+                    logTag = TAG
+                )
+            } catch (e: Exception) {
+                LogUtil.e(TAG, "applyStyleToPreviewRoot parse weight exception=${e.message}")
+            }
+        }
+    }
+
+    /**
+     * 从 MMKV 加载指定模式的水印配置信息
+     */
+    private fun loadSimpleMarkEntryForMode(mode: Int): SimpleMarkRntry? {
+        val key = "simple_mark_entry_$mode"
+        val json = MMKVUtils.getString(key)
+        if (json.isNullOrBlank()) {
+            LogUtil.d(TAG, "loadSimpleMarkEntryForMode empty for mode=$mode")
+            return null
+        }
+        return try {
+            val entry = GsonTools.fromJson(json, SimpleMarkRntry::class.java)
+            LogUtil.d(TAG, "loadSimpleMarkEntryForMode success: mode=$mode")
+            entry
+        } catch (e: Exception) {
+            LogUtil.e(TAG, "loadSimpleMarkEntryForMode error: ${e.message}")
+            null
         }
     }
 
@@ -102,6 +457,15 @@ class ImageIngActivity : BaseActivity<ActivityImageIngBinding>() {
         snapHelper.attachToRecyclerView(binding.rvPreviewPager)
 
         LogUtil.d(TAG, "setupRecyclerView complete")
+    }
+
+    /**
+     * 获取当前正在预览的图片索引
+     */
+    private fun getCurrentIndex(): Int {
+        val layoutManager = binding.rvPreviewPager.layoutManager as? LinearLayoutManager
+        val index = layoutManager?.findFirstVisibleItemPosition() ?: 0
+        return if (index < 0) 0 else index
     }
 
     private fun loadFromIntent() {
@@ -137,10 +501,152 @@ class ImageIngActivity : BaseActivity<ActivityImageIngBinding>() {
         LogUtil.d(TAG, "loadFromIntent finish size=${imageUris.size}")
     }
 
-    private fun getCurrentIndex(): Int {
-        val manager = binding.rvPreviewPager.layoutManager as? LinearLayoutManager
-        val position = manager?.findFirstVisibleItemPosition() ?: 0
-        return position.coerceIn(0, imageUris.size.coerceAtLeast(1) - 1)
+    /**
+     * 多图模式：批量渲染并保存到缓存
+     */
+    private fun renderAndSaveMultiImages() {
+        lifecycleScope.launch {
+            showLoading()
+            val cachedPaths = withContext(Dispatchers.IO) {
+                val paths = ArrayList<String>()
+                imageUris.forEachIndexed { index, uri ->
+                    try {
+                        // 1. 加载原图
+                        val inputStream = contentResolver.openInputStream(uri)
+                        val originalBitmap = BitmapFactory.decodeStream(inputStream)
+                        inputStream?.close()
+
+                        if (originalBitmap != null) {
+                            // 2. 获取水印模式并渲染
+                            val mode = imageWatermarkConfigs[index] ?: currentMarkMode
+                            val resultBitmap = renderWatermarkOnBitmap(originalBitmap, mode)
+                            
+                            // 3. 保存到缓存
+                            val cachedPath = ToolUtils.saveBitmapToCache(
+                                this@ImageIngActivity,
+                                resultBitmap,
+                                "multi_wm_${System.currentTimeMillis()}_$index.jpg"
+                            )
+                            cachedPath?.let { paths.add(it) }
+                            
+                            originalBitmap.recycle()
+                            resultBitmap.recycle()
+                        }
+                    } catch (e: Exception) {
+                        LogUtil.e(TAG, "renderAndSaveMultiImages error at index $index: ${e.message}")
+                    }
+                }
+                paths
+            }
+            hideLoading()
+            
+            if (cachedPaths.isNotEmpty()) {
+                val intent = Intent(this@ImageIngActivity, ImageResultActivity::class.java)
+                intent.putStringArrayListExtra(ImageResultActivity.EXTRA_IMAGE_PATHS, cachedPaths)
+                startActivity(intent)
+            } else {
+                Toast.makeText(this@ImageIngActivity, "图片处理失败", Toast.LENGTH_SHORT).show()
+            }
+        }
+    }
+
+    /**
+     * 单图模式：渲染并保存到相册
+     */
+    private fun saveSingleImage() {
+        lifecycleScope.launch {
+            showLoading()
+            val success = withContext(Dispatchers.IO) {
+                try {
+                    val index = getCurrentIndex()
+                    val uri = imageUris[index]
+                    val inputStream = contentResolver.openInputStream(uri)
+                    val originalBitmap = BitmapFactory.decodeStream(inputStream)
+                    inputStream?.close()
+
+                    if (originalBitmap != null) {
+                        val mode = imageWatermarkConfigs[index] ?: currentMarkMode
+                        val resultBitmap = renderWatermarkOnBitmap(originalBitmap, mode)
+                        
+                        // 保存到缓存临时文件
+                        val tempPath = ToolUtils.saveBitmapToCache(
+                            this@ImageIngActivity,
+                            resultBitmap,
+                            "single_wm_${System.currentTimeMillis()}.jpg"
+                        )
+                        
+                        // 同步到相册
+                        if (tempPath != null) {
+                            ToolUtils.saveImageToGallery(this@ImageIngActivity, tempPath)
+                        }
+                        
+                        originalBitmap.recycle()
+                        resultBitmap.recycle()
+                        true
+                    } else false
+                } catch (e: Exception) {
+                    LogUtil.e(TAG, "saveSingleImage error: ${e.message}")
+                    false
+                }
+            }
+            hideLoading()
+            if (success) {
+                Toast.makeText(this@ImageIngActivity, "已保存到相册", Toast.LENGTH_SHORT).show()
+                finish()
+            } else {
+                Toast.makeText(this@ImageIngActivity, "保存失败", Toast.LENGTH_SHORT).show()
+            }
+        }
+    }
+
+    /**
+     * 将水印渲染到位图上
+     */
+    private suspend fun renderWatermarkOnBitmap(originalBitmap: Bitmap, mode: Int): Bitmap {
+        return withContext(Dispatchers.Main) {
+            // 临时创建一个用于渲染的水印布局
+            val layoutResId = getLayoutResIdForMode(mode)
+            val watermarkView = View.inflate(this@ImageIngActivity, layoutResId, null)
+            
+            // 填充数据
+            watermarkView.findViewById<TextView>(R.id.tvPreviewTime)?.text = previewTime
+            watermarkView.findViewById<TextView>(R.id.tvPreviewDate)?.text = previewDate
+            watermarkView.findViewById<TextView>(R.id.tvPreviewLocation)?.text = previewLocation
+            watermarkView.findViewById<TextView>(R.id.tvPreviewExtra)?.text = previewExtra
+
+            // 应用高级配置（经纬度、海拔、备注等）
+            val entry = loadSimpleMarkEntryForMode(mode)
+            if (entry != null) {
+                val displayLat = if (previewLat.isNotBlank()) previewLat else entry.lat
+                val displayAltitude = if (previewAltitude.isNotBlank()) previewAltitude else entry.elevation
+                
+                watermarkView.findViewById<TextView>(R.id.tv_jw)?.text = displayLat
+                watermarkView.findViewById<TextView>(R.id.tv_hb)?.text = displayAltitude
+                watermarkView.findViewById<TextView>(R.id.tv_bz)?.text = entry.remark
+
+                watermarkView.findViewById<View>(R.id.ll_jwd)?.visibility = if (entry.isLatShow && displayLat.isNotBlank()) View.VISIBLE else View.GONE
+                watermarkView.findViewById<View>(R.id.ll_hb)?.visibility = if (entry.isShowElevation && displayAltitude.isNotBlank()) View.VISIBLE else View.GONE
+                watermarkView.findViewById<View>(R.id.ll_bz)?.visibility = if (entry.isShowRemark && entry.remark.isNotBlank()) View.VISIBLE else View.GONE
+                
+                val anyExtra = (entry.isLatShow && displayLat.isNotBlank()) || 
+                               (entry.isShowElevation && displayAltitude.isNotBlank()) || 
+                               (entry.isShowRemark && entry.remark.isNotBlank())
+                watermarkView.findViewById<View>(R.id.ll_other)?.visibility = if (anyExtra) View.VISIBLE else View.GONE
+            }
+
+            // 获取预览时的缩放进度
+            val weightProgress = try { entry?.weight?.toInt() ?: 100 } catch (e: Exception) { 100 }
+            val scaleFactor = (0.8f + (1.3f - 0.8f) * (weightProgress / 100f))
+
+            // 使用 ToolUtils 合成。传入 0 表示使用 ToolUtils 内部定义的标准参考宽度 (1080px)，
+            // 从而实现“按图片大小衡量”而不再受不同手机屏幕大小影响。
+            ToolUtils.addWatermarkToBitmap(
+                originalBitmap,
+                watermarkView,
+                0,
+                scaleFactor
+            )
+        }
     }
 
     private class PreviewImageAdapter(
@@ -154,6 +660,7 @@ class ImageIngActivity : BaseActivity<ActivityImageIngBinding>() {
                     ViewGroup.LayoutParams.MATCH_PARENT,
                     ViewGroup.LayoutParams.MATCH_PARENT
                 )
+                scaleType = ImageView.ScaleType.CENTER_CROP
                 adjustViewBounds = true
             }
             return ImageViewHolder(imageView)

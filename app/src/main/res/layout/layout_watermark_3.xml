@@ -5,7 +5,6 @@
     android:layout_height="wrap_content"
     android:layout_gravity="bottom"
     android:gravity="center_horizontal"
-    android:background="#333333"
     android:orientation="vertical"
     android:paddingBottom="@dimen/dp_20">
 

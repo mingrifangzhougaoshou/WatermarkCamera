@@ -68,6 +68,7 @@ import com.hfgqzl.jrmfsyxjdk.entry.WeatherInfo
 import com.hfgqzl.jrmfsyxjdk.utils.EnumUtils
 import com.hfgqzl.jrmfsyxjdk.utils.LocationHelper
 import com.hfgqzl.jrmfsyxjdk.utils.SpContent
+import com.hfgqzl.jrmfsyxjdk.utils.ToolUtils
 import com.hfgqzl.jrmfsyxjdk.utils.ToolUtils.dpToPx
 import com.hfgqzl.jrmfsyxjdk.utils.ToolUtils.apiTypeToTennkiStr
 import com.hfgqzl.jrmfsyxjdk.utils.ToolUtils.speedToWindLevel
@@ -2134,74 +2135,14 @@ class MainActivity : BaseActivity<ActivtyMainBinding>() {
      * 将水印视图叠加到图片上
      */
     private fun addViewsToPhoto(originalBitmap: Bitmap): Bitmap {
-        var resultBitmap = originalBitmap
-        try {
-            val watermarkView = binding.llWatermarkContent
-            val originalScaleX = watermarkView.scaleX
-            val originalScaleY = watermarkView.scaleY
-            watermarkView.scaleX = 1f
-            watermarkView.scaleY = 1f
-            if (watermarkView.width == 0 || watermarkView.height == 0) {
-                watermarkView.measure(
-                    View.MeasureSpec.makeMeasureSpec(
-                        binding.flWatermark.width,
-                        View.MeasureSpec.AT_MOST
-                    ),
-                    View.MeasureSpec.makeMeasureSpec(
-                        binding.flWatermark.height,
-                        View.MeasureSpec.AT_MOST
-                    )
-                )
-                watermarkView.layout(
-                    0,
-                    0,
-                    watermarkView.measuredWidth,
-                    watermarkView.measuredHeight
-                )
-            }
-
-            val viewBitmap = Bitmap.createBitmap(
-                watermarkView.width,
-                watermarkView.height,
-                Bitmap.Config.ARGB_8888
-            )
-            val canvas = Canvas(viewBitmap)
-            watermarkView.draw(canvas)
-
-            val result = Bitmap.createBitmap(
-                resultBitmap.width,
-                resultBitmap.height,
-                Bitmap.Config.ARGB_8888
-            )
-            val resultCanvas = Canvas(result)
-            resultCanvas.drawBitmap(resultBitmap, 0f, 0f, null)
-
-            val baseTargetWidth = resultBitmap.width / (3*2)
-            val targetWidth = baseTargetWidth * currentWatermarkScaleForCapture
-            val rawWidth = watermarkView.width.toFloat().coerceAtLeast(1f)
-            val scale = targetWidth / rawWidth
-            val matrix = Matrix()
-            matrix.postScale(scale, scale)
-
-            val scaledHeight = watermarkView.height * scale
-            val posX = resultBitmap.width * 0.05f
-            val posY = resultBitmap.height - scaledHeight - resultBitmap.height * 0.05f
-
-            matrix.postTranslate(posX, posY)
-            resultCanvas.drawBitmap(viewBitmap, matrix, null)
-
-            resultBitmap = result
-            watermarkView.scaleX = originalScaleX
-            watermarkView.scaleY = originalScaleY
-            LogUtil.d(
-                TAG,
-                "addViewsToPhoto scale=$scale targetWidth=$targetWidth bitmapWidth=${resultBitmap.width}"
-            )
-        } catch (e: Exception) {
-            LogUtil.e(TAG, "addViewsToPhoto exception=${e.message}")
-            e.printStackTrace()
-        }
-        return resultBitmap
+        // 使用 ToolUtils 统一方法。传入 0 表示使用标准参考宽度 (1080px)，
+        // 确保拍照保存的水印大小只与图片分辨率有关，而与当前手机屏幕分辨率无关。
+        return ToolUtils.addWatermarkToBitmap(
+            originalBitmap = originalBitmap,
+            watermarkView = binding.llWatermarkContent,
+            containerWidth = 0,
+            scaleFactor = currentWatermarkScaleForCapture
+        )
     }
 
     /**
@@ -2611,12 +2552,19 @@ class MainActivity : BaseActivity<ActivtyMainBinding>() {
         if (!weightValue.isNullOrBlank()) {
             try {
                 val progress = weightValue.toInt()
+                // 统一使用 ToolUtils 中的缩放方法，保持与预览弹窗一致的左下角缩放
+                ToolUtils.applyWatermarkScale(
+                    view = binding.llWatermarkContent,
+                    progress = progress,
+                    useBottomLeftPivot = true,
+                    logTag = TAG
+                )
+                // 更新捕获时使用的比例值
                 val fraction = progress / 100f
                 val minScale = 0.8f
                 val maxScale = 1.3f
-                val scale = minScale + (maxScale - minScale) * fraction
-                applyWatermarkScale(scale)
-                LogUtil.d(TAG, "applyWatermarkStyleFromEntry scaleProgress=$progress scale=$scale")
+                currentWatermarkScaleForCapture = minScale + (maxScale - minScale) * fraction
+                LogUtil.d(TAG, "applyWatermarkStyleFromEntry progress=$progress captureScale=$currentWatermarkScaleForCapture")
             } catch (e: Exception) {
                 LogUtil.e(TAG, "applyWatermarkStyleFromEntry parse weight exception=${e.message}")
             }
@@ -2630,44 +2578,6 @@ class MainActivity : BaseActivity<ActivtyMainBinding>() {
             } catch (e: Exception) {
                 LogUtil.e(TAG, "applyWatermarkStyleFromEntry parse colorS exception=${e.message}")
             }
-        }
-    }
-
-    /**
-     * 根据缩放比例更新首页相机预览中的水印大小与锚点
-     */
-    private fun applyWatermarkScale(baseScale: Float) {
-        val view = binding.llWatermarkContent
-        currentWatermarkScaleForCapture = baseScale
-        val screenWidth = resources.displayMetrics.widthPixels
-        var finalScale = baseScale
-
-        val performScale = {
-            val currentWidth = view.width
-            // 限制缩放后的宽度不超过屏幕宽度
-            if (currentWidth > 0) {
-                if (currentWidth * baseScale > screenWidth) {
-                    finalScale = screenWidth.toFloat() / currentWidth
-                    LogUtil.d(TAG, "applyWatermarkScale baseScale=$baseScale limited to $finalScale because width=$currentWidth exceeds screenWidth=$screenWidth")
-                }
-            }
-            // 将缩放中心点设为左下角
-            view.pivotX = 0f
-            view.pivotY = view.height.toFloat()
-            view.scaleX = finalScale
-            view.scaleY = finalScale
-            LogUtil.d(
-                TAG,
-                "applyWatermarkScale baseScale=$baseScale finalScale=$finalScale width=$currentWidth height=${view.height} pivotX=${view.pivotX} pivotY=${view.pivotY}"
-            )
-        }
-
-        if (view.width == 0 || view.height == 0) {
-            view.post {
-                performScale()
-            }
-        } else {
-            performScale()
         }
     }
 

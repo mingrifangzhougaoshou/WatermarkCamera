@@ -8,7 +8,11 @@ import android.widget.RelativeLayout
 import android.widget.TextView
 import com.dream.baselib.base.BaseActivity
 import com.dream.baselib.utils.LogUtil
+import com.dream.baselib.utils.SpUtil
 import com.hfgqzl.jrmfsyxjdk.databinding.ActivityLatBinding
+import com.hfgqzl.jrmfsyxjdk.entry.LatEntry
+import com.hfgqzl.jrmfsyxjdk.utils.LocationHelper
+import com.hfgqzl.jrmfsyxjdk.utils.SpContent
 
 class LatActivity : BaseActivity<ActivityLatBinding>() {
 
@@ -19,6 +23,7 @@ class LatActivity : BaseActivity<ActivityLatBinding>() {
     }
 
     private var optionViews: List<Pair<RelativeLayout, ImageView>> = emptyList()
+    val curLocation = SpUtil.getObject<LocationHelper.LocationInfo>(SpContent.LOCATION_ADDRESS)
 
     override fun outNavigationBars(): View? {
         return binding.root
@@ -33,13 +38,15 @@ class LatActivity : BaseActivity<ActivityLatBinding>() {
             binding.rlLat4 to binding.ivLat4
         )
 
-        val initial = intent.getStringExtra(EXTRA_INITIAL_VALUE).orEmpty()
-        binding.etInput.text = initial
+        if (curLocation!=null){
+            binding.etLat.setText("${curLocation.latitude}")
+            binding.etLng.setText("${curLocation.longitude}")
+        }
 
         // 根据保存的经纬度文案构造几种展示格式
-        val formats = buildLatFormats(initial)
+        val formats = buildLatFormats()
         applyLatFormatsToUi(formats)
-        updateSelectedOption(initial)
+        updateSelectedOption(formats)
     }
 
     override fun initData() {
@@ -64,18 +71,18 @@ class LatActivity : BaseActivity<ActivityLatBinding>() {
                 val textView = layout.getChildAt(0) as? TextView
                 val text = textView?.text?.toString().orEmpty()
                 LogUtil.d(TAG, "click lat option index=$index text=$text")
-                binding.etInput.text = text
-                updateSelectedOption(text)
+//                binding.etInput.text = text
+//                updateSelectedOption(text)
             }
         }
 
         binding.tvFinish.setOnClickListener {
-            val result = binding.etInput.text?.toString()?.trim().orEmpty()
-            LogUtil.d(TAG, "click tvFinish resultText=$result")
-            val intent = Intent().apply {
-                putExtra(EXTRA_RESULT_VALUE, result)
-            }
-            setResult(Activity.RESULT_OK, intent)
+//            val result = binding.etInput.text?.toString()?.trim().orEmpty()
+//            LogUtil.d(TAG, "click tvFinish resultText=$result")
+//            val intent = Intent().apply {
+//                putExtra(EXTRA_RESULT_VALUE, result)
+//            }
+//            setResult(Activity.RESULT_OK, intent)
             finish()
         }
     }
@@ -84,14 +91,14 @@ class LatActivity : BaseActivity<ActivityLatBinding>() {
         LogUtil.d(TAG, "showLoading")
     }
 
-    private fun buildLatFormats(raw: String): List<String> {
-        if (raw.isBlank()) {
-            return listOf("暂无")
-        }
-        // 这里假设原始经纬度字符串已经是规范格式，例如 “68.686868°E, 68.686868°N”
+    private fun buildLatFormats(): List<String> {
         val list = mutableListOf<String>()
-        list.add(raw)
-        // 可以根据需要追加其他展示形式，这里仅简单返回原始值为主
+        if (curLocation!=null){
+            list.add("${curLocation.latitude}°E,${curLocation.longitude}°N")
+            list.add("${curLocation.latitude}E,${curLocation.longitude}N")
+            list.add("东经${curLocation.latitude},北纬${curLocation.longitude}")
+            list.add("${curLocation.latitude},${curLocation.longitude}")
+        }
         return list
     }
 
@@ -106,7 +113,8 @@ class LatActivity : BaseActivity<ActivityLatBinding>() {
         }
     }
 
-    private fun updateSelectedOption(selectedText: String) {
+    private fun updateSelectedOption(formats: List<String>) {
+        val selectedText = formats[0]
         optionViews.forEach { (_, icon) ->
             icon.visibility = View.GONE
         }

@@ -1,11 +1,165 @@
 package com.hfgqzl.jrmfsyxjdk.utils
 
+import android.content.ContentValues
+import android.content.Context
+import android.graphics.Bitmap
+import android.graphics.Canvas
+import android.graphics.Matrix
+import android.media.MediaScannerConnection
+import android.net.Uri
+import android.os.Build
+import android.os.Environment
+import android.provider.MediaStore
 import android.view.View
 import com.dream.baselib.utils.GlideUtils
 import com.dream.baselib.utils.GlobalUtils
 import com.dream.baselib.utils.LogUtil
+import java.io.File
+import java.io.FileOutputStream
 
 object ToolUtils {
+
+    private const val REFERENCE_WIDTH = 1080f
+
+    /**
+     * 将水印渲染到位图上
+     * 按照图片大小衡量水印大小，使用固定的参考宽度 (1080px) 进行布局和缩放计算，
+     * 确保在不同分辨率的图片和不同尺寸的屏幕上，水印所占图片的比例保持一致。
+     */
+    fun addWatermarkToBitmap(
+        originalBitmap: Bitmap,
+        watermarkView: View,
+        containerWidth: Int = 0, // 如果为0，则内部使用 REFERENCE_WIDTH
+        scaleFactor: Float = 1.0f
+    ): Bitmap {
+        var resultBitmap = originalBitmap
+        try {
+            val originalScaleX = watermarkView.scaleX
+            val originalScaleY = watermarkView.scaleY
+            watermarkView.scaleX = 1f
+            watermarkView.scaleY = 1f
+            
+            // 使用固定的参考宽度进行测量，以实现“按图片大小衡量”
+            // 这样无论屏幕多大，水印内部的布局（如文字换行）都是一致的
+            val measureWidth = if (containerWidth > 0) containerWidth else REFERENCE_WIDTH.toInt()
+            
+            // 确保视图已测量
+            if (watermarkView.width == 0 || watermarkView.height == 0 || watermarkView.width != measureWidth) {
+                watermarkView.measure(
+                    View.MeasureSpec.makeMeasureSpec(measureWidth, View.MeasureSpec.EXACTLY),
+                    View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED)
+                )
+                watermarkView.layout(0, 0, watermarkView.measuredWidth, watermarkView.measuredHeight)
+            }
+
+            val viewBitmap = Bitmap.createBitmap(
+                watermarkView.measuredWidth,
+                watermarkView.measuredHeight,
+                Bitmap.Config.ARGB_8888
+            )
+            val canvas = Canvas(viewBitmap)
+            watermarkView.draw(canvas)
+
+            val result = Bitmap.createBitmap(
+                resultBitmap.width,
+                resultBitmap.height,
+                Bitmap.Config.ARGB_8888
+            )
+            val resultCanvas = Canvas(result)
+            resultCanvas.drawBitmap(resultBitmap, 0f, 0f, null)
+
+            // 计算缩放比例：使水印在原图上的比例与在参考宽度下的比例一致
+            // 比例 = (原图宽度 / 参考宽度) * 缩放系数
+            val scale = (resultBitmap.width.toFloat() / measureWidth.toFloat()) * scaleFactor
+            
+            val matrix = Matrix()
+            matrix.postScale(scale, scale)
+
+            val scaledHeight = watermarkView.measuredHeight * scale
+            val posX = resultBitmap.width * 0.05f // 边距 5%
+            val posY = resultBitmap.height - scaledHeight - resultBitmap.height * 0.05f
+
+            matrix.postTranslate(posX, posY)
+            resultCanvas.drawBitmap(viewBitmap, matrix, null)
+
+            resultBitmap = result
+            viewBitmap.recycle()
+            
+            // 还原视图状态
+            watermarkView.scaleX = originalScaleX
+            watermarkView.scaleY = originalScaleY
+        } catch (e: Exception) {
+            LogUtil.e("ToolUtils", "addWatermarkToBitmap exception=${e.message}")
+        }
+        return resultBitmap
+    }
+
+    /**
+     * 保存 Bitmap 到缓存目录
+     */
+    fun saveBitmapToCache(context: Context, bitmap: Bitmap, fileName: String): String? {
+        val cacheDir = File(context.cacheDir, "watermark_images")
+        if (!cacheDir.exists()) cacheDir.mkdirs()
+        val file = File(cacheDir, fileName)
+        return try {
+            FileOutputStream(file).use { out ->
+                bitmap.compress(Bitmap.CompressFormat.JPEG, 90, out)
+            }
+            file.absolutePath
+        } catch (e: Exception) {
+            LogUtil.e("ToolUtils", "saveBitmapToCache error: ${e.message}")
+            null
+        }
+    }
+
+    /**
+     * 将图片文件保存/同步到系统相册
+     */
+    fun saveImageToGallery(context: Context, filePath: String): String? {
+        val file = File(filePath)
+        if (!file.exists()) return null
+        
+        return if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+            val values = ContentValues().apply {
+                put(MediaStore.MediaColumns.DISPLAY_NAME, "Watermark_${System.currentTimeMillis()}.jpg")
+                put(MediaStore.MediaColumns.MIME_TYPE, "image/jpeg")
+                put(MediaStore.MediaColumns.RELATIVE_PATH, Environment.DIRECTORY_PICTURES + "/WatermarkCamera")
+                put(MediaStore.MediaColumns.IS_PENDING, 1)
+            }
+
+            val resolver = context.contentResolver
+            val uri = resolver.insert(MediaStore.Images.Media.EXTERNAL_CONTENT_URI, values)
+            try {
+                uri?.let {
+                    resolver.openOutputStream(it)?.use { out ->
+                        file.inputStream().use { input -> input.copyTo(out) }
+                    }
+                    values.clear()
+                    values.put(MediaStore.MediaColumns.IS_PENDING, 0)
+                    resolver.update(uri, values, null, null)
+                    uri.toString()
+                }
+            } catch (e: Exception) {
+                LogUtil.e("ToolUtils", "saveImageToGallery Q error: ${e.message}")
+                null
+            }
+        } else {
+            val galleryDir = Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_PICTURES)
+            val destFile = File(galleryDir, "WatermarkCamera/${file.name}")
+            if (!destFile.parentFile.exists()) destFile.parentFile.mkdirs()
+            
+            try {
+                file.inputStream().use { input ->
+                    destFile.outputStream().use { out -> input.copyTo(out) }
+                }
+                MediaScannerConnection.scanFile(context, arrayOf(destFile.absolutePath), arrayOf("image/jpeg"), null)
+                destFile.absolutePath
+            } catch (e: Exception) {
+                LogUtil.e("ToolUtils", "saveImageToGallery legacy error: ${e.message}")
+                null
+            }
+        }
+    }
 
     fun dpToPx(dp: Int): Int {
         val density = GlobalUtils.globalContext.resources.displayMetrics.density
@@ -67,10 +221,15 @@ object ToolUtils {
     /**
      * 应用统一的水印缩放逻辑：
      * - 进度区间 0~100，映射到缩放比例 0.8f ~ 1.3f
-     * - 以视图中心作为缩放中心点，保证居中缩放
+     * - 可选设置缩放中心点，默认为中心缩放
      * - 限制缩放后的宽度不超过屏幕宽度
      */
-    fun applyWatermarkScale(view: View?, progress: Int, logTag: String = "WatermarkScale") {
+    fun applyWatermarkScale(
+        view: View?,
+        progress: Int,
+        useBottomLeftPivot: Boolean = false,
+        logTag: String = "WatermarkScale"
+    ) {
         if (view == null) {
             LogUtil.d(logTag, "applyWatermarkScale view is null")
             return
@@ -79,13 +238,17 @@ object ToolUtils {
         val minScale = 0.8f
         val maxScale = 1.3f
         val baseScale = minScale + (maxScale - minScale) * fraction
-        var finalScale = baseScale
+        
+        // 为了实现“按图片大小衡量”且在不同手机上预览一致：
+        // 预览时的缩放比例需要乘以 (当前屏幕宽度 / 标准参考宽度)
         val screenWidth = GlobalUtils.globalContext.resources.displayMetrics.widthPixels
+        var finalScale = baseScale * (screenWidth.toFloat() / REFERENCE_WIDTH)
 
         view.post {
             val currentWidth = view.width
+            // 如果缩放后的宽度超过了屏幕，进行限宽处理
             if (currentWidth > 0) {
-                if (currentWidth * baseScale > screenWidth) {
+                if (currentWidth * finalScale > screenWidth) {
                     finalScale = screenWidth.toFloat() / currentWidth
                     LogUtil.d(
                         logTag,
@@ -93,13 +256,18 @@ object ToolUtils {
                     )
                 }
             }
-            view.pivotX = view.width / 2f
-            view.pivotY = view.height / 2f
+            if (useBottomLeftPivot) {
+                view.pivotX = 0f
+                view.pivotY = view.height.toFloat()
+            } else {
+                view.pivotX = view.width / 2f
+                view.pivotY = view.height / 2f
+            }
             view.scaleX = finalScale
             view.scaleY = finalScale
             LogUtil.d(
                 logTag,
-                "applyWatermarkScale progress=$progress finalScale=$finalScale width=$currentWidth height=${view.height} pivotX=${view.pivotX} pivotY=${view.pivotY}"
+                "applyWatermarkScale progress=$progress finalScale=$finalScale width=$currentWidth height=${view.height} useBottomLeftPivot=$useBottomLeftPivot pivotX=${view.pivotX} pivotY=${view.pivotY}"
             )
         }
     }

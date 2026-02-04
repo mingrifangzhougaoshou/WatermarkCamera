@@ -29,6 +29,7 @@ import com.hfgqzl.jrmfsyxjdk.splash.watermark.UpdateWatermark3Activity
 import com.hfgqzl.jrmfsyxjdk.splash.watermark.UpdateWatermark4Activity
 import com.hfgqzl.jrmfsyxjdk.splash.watermark.UpdateWatermark5Activity
 import com.hfgqzl.jrmfsyxjdk.entry.waterEntry.SimpleMarkRntry
+import com.hfgqzl.jrmfsyxjdk.utils.ToolUtils
 import com.lxj.xpopup.core.BottomPopupView
 import com.lxj.xpopup.util.XPopupUtils
 
@@ -487,40 +488,13 @@ class WatermarkListPopup(
         if (!weightValue.isNullOrBlank()) {
             try {
                 val progress = weightValue.toInt()
-                val fraction = progress / 100f
-                val minScale = 0.8f
-                val maxScale = 1.3f
-                val baseScale = minScale + (maxScale - minScale) * fraction
-                var finalScale = baseScale
-                val screenWidth = context.resources.displayMetrics.widthPixels
-
-                val performScale = {
-                    val currentWidth = root.width
-                    // 限制缩放后的宽度不超过屏幕宽度
-                    if (currentWidth > 0) {
-                        if (currentWidth * baseScale > screenWidth) {
-                            finalScale = screenWidth.toFloat() / currentWidth
-                            LogUtil.d(TAG, "applyStyleToPreviewRoot baseScale=$baseScale limited to $finalScale because width=$currentWidth exceeds screenWidth=$screenWidth")
-                        }
-                    }
-                    // 将缩放中心点设为左下角
-                    root.pivotX = 0f
-                    root.pivotY = root.height.toFloat()
-                    root.scaleX = finalScale
-                    root.scaleY = finalScale
-                    LogUtil.d(
-                        TAG,
-                        "applyStyleToPreviewRoot progress=$progress finalScale=$finalScale width=$currentWidth height=${root.height} pivotX=${root.pivotX} pivotY=${root.pivotY}"
-                    )
-                }
-
-                if (root.width == 0 || root.height == 0) {
-                    root.post {
-                        performScale()
-                    }
-                } else {
-                    performScale()
-                }
+                // 统一使用公共缩放方法，保持左下角缩放锚点
+                ToolUtils.applyWatermarkScale(
+                    view = root,
+                    progress = progress,
+                    useBottomLeftPivot = true,
+                    logTag = TAG
+                )
             } catch (e: Exception) {
                 LogUtil.e(TAG, "applyStyleToPreviewRoot parse weight exception=${e.message}")
             }
