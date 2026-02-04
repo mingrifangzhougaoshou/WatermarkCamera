@@ -119,7 +119,7 @@ class MainActivity : BaseActivity<ActivtyMainBinding>() {
     private var textureViewWidth: Int = 0
     private var textureViewHeight: Int = 0
     private var isFrontCamera: Boolean = false
-    private var isFlashOn: Boolean = false
+    private var currentFlashMode: EnumUtils.FlashMode = EnumUtils.FlashMode.OFF
     private var hasFlashUnit: Boolean = false
     private var previewRequestBuilder: CaptureRequest.Builder? = null
     private var cameraViewInitialized: Boolean = false
@@ -415,7 +415,7 @@ class MainActivity : BaseActivity<ActivtyMainBinding>() {
                 switchQuickZoomLevel()
             }
             ivFlash.setOnClickListener {
-                LogUtil.d(TAG, "click ivFlash isFlashOn=$isFlashOn")
+                LogUtil.d(TAG, "click ivFlash currentFlashMode=$currentFlashMode")
                 toggleFlash()
             }
             btnRequestCameraPermission.setOnClickListener {
@@ -1598,16 +1598,31 @@ class MainActivity : BaseActivity<ActivtyMainBinding>() {
                                 CaptureRequest.CONTROL_AE_MODE,
                                 CaptureRequest.CONTROL_AE_MODE_ON
                             )
-                            if (isFlashOn) {
-                                builder.set(
-                                    CaptureRequest.FLASH_MODE,
-                                    CaptureRequest.FLASH_MODE_TORCH
-                                )
-                            } else {
-                                builder.set(
-                                    CaptureRequest.FLASH_MODE,
-                                    CaptureRequest.FLASH_MODE_OFF
-                                )
+                            when (currentFlashMode) {
+                                EnumUtils.FlashMode.ON -> {
+                                    builder.set(
+                                        CaptureRequest.FLASH_MODE,
+                                        CaptureRequest.FLASH_MODE_TORCH
+                                    )
+                                }
+
+                                EnumUtils.FlashMode.AUTO -> {
+                                    builder.set(
+                                        CaptureRequest.CONTROL_AE_MODE,
+                                        CaptureRequest.CONTROL_AE_MODE_ON_AUTO_FLASH
+                                    )
+                                    builder.set(
+                                        CaptureRequest.FLASH_MODE,
+                                        CaptureRequest.FLASH_MODE_OFF
+                                    )
+                                }
+
+                                EnumUtils.FlashMode.OFF -> {
+                                    builder.set(
+                                        CaptureRequest.FLASH_MODE,
+                                        CaptureRequest.FLASH_MODE_OFF
+                                    )
+                                }
                             }
 
                             val previewRequest = builder.build()
@@ -1651,28 +1666,39 @@ class MainActivity : BaseActivity<ActivtyMainBinding>() {
             Toast.makeText(this, "相机未初始化", Toast.LENGTH_SHORT).show()
             return
         }
-        isFlashOn = !isFlashOn
+
+        // 切换模式: OFF -> ON -> AUTO -> OFF
+        currentFlashMode = when (currentFlashMode) {
+            EnumUtils.FlashMode.OFF -> EnumUtils.FlashMode.ON
+            EnumUtils.FlashMode.ON -> EnumUtils.FlashMode.AUTO
+            EnumUtils.FlashMode.AUTO -> EnumUtils.FlashMode.OFF
+        }
+
         try {
-            if (isFlashOn) {
-                builder.set(
-                    CaptureRequest.CONTROL_AE_MODE,
-                    CaptureRequest.CONTROL_AE_MODE_ON
-                )
-                builder.set(
-                    CaptureRequest.FLASH_MODE,
-                    CaptureRequest.FLASH_MODE_TORCH
-                )
-            } else {
-                builder.set(
-                    CaptureRequest.FLASH_MODE,
-                    CaptureRequest.FLASH_MODE_OFF
-                )
-                builder.set(
-                    CaptureRequest.CONTROL_AE_MODE,
-                    CaptureRequest.CONTROL_AE_MODE_ON
-                )
+            when (currentFlashMode) {
+                EnumUtils.FlashMode.ON -> {
+                    builder.set(CaptureRequest.CONTROL_AE_MODE, CaptureRequest.CONTROL_AE_MODE_ON)
+                    builder.set(CaptureRequest.FLASH_MODE, CaptureRequest.FLASH_MODE_TORCH)
+                    binding.ivFlash.setImageResource(R.drawable.icon_bpbp_sgd_kq)
+                }
+
+                EnumUtils.FlashMode.AUTO -> {
+                    builder.set(
+                        CaptureRequest.CONTROL_AE_MODE,
+                        CaptureRequest.CONTROL_AE_MODE_ON_AUTO_FLASH
+                    )
+                    builder.set(CaptureRequest.FLASH_MODE, CaptureRequest.FLASH_MODE_OFF)
+                    binding.ivFlash.setImageResource(R.drawable.icon_bpbp_sgd_zd)
+                }
+
+                EnumUtils.FlashMode.OFF -> {
+                    builder.set(CaptureRequest.CONTROL_AE_MODE, CaptureRequest.CONTROL_AE_MODE_ON)
+                    builder.set(CaptureRequest.FLASH_MODE, CaptureRequest.FLASH_MODE_OFF)
+                    binding.ivFlash.setImageResource(R.drawable.icon_bpbp_sgd_gb)
+                }
             }
             session.setRepeatingRequest(builder.build(), null, null)
+            LogUtil.d(TAG, "toggleFlash success mode=$currentFlashMode")
         } catch (e: CameraAccessException) {
             LogUtil.e(TAG, "toggleFlash CameraAccessException=${e.message}")
             e.printStackTrace()
@@ -2303,38 +2329,51 @@ class MainActivity : BaseActivity<ActivtyMainBinding>() {
         val currentPreviewSize = previewSize ?: return
         if (viewWidth <= 0 || viewHeight <= 0) return
 
-        val viewRect = RectF(0f, 0f, viewWidth.toFloat(), viewHeight.toFloat())
-        val bufferRect =
-            if (fixedPreviewRotationDegrees == 90 || fixedPreviewRotationDegrees == 270) {
-                RectF(
-                    0f,
-                    0f,
-                    currentPreviewSize.height.toFloat(),
-                    currentPreviewSize.width.toFloat()
-                )
-            } else {
-                RectF(
-                    0f,
-                    0f,
-                    currentPreviewSize.width.toFloat(),
-                    currentPreviewSize.height.toFloat()
-                )
-            }
-
-        val centerX = viewRect.centerX()
-        val centerY = viewRect.centerY()
-        bufferRect.offset(centerX - bufferRect.centerX(), centerY - bufferRect.centerY())
-
         val matrix = Matrix()
-        matrix.setRectToRect(viewRect, bufferRect, Matrix.ScaleToFit.CENTER)
-        val scale = max(
-            viewWidth.toFloat() / bufferRect.width(),
-            viewHeight.toFloat() / bufferRect.height()
-        )
-        matrix.postScale(scale, scale, centerX, centerY)
-        matrix.postRotate(fixedPreviewRotationDegrees.toFloat(), centerX, centerY)
+
+        // 预览尺寸通常是横向的 (e.g. 1440x1080 for 4:3)
+        val pWidth = currentPreviewSize.width.toFloat()
+        val pHeight = currentPreviewSize.height.toFloat()
+
+        // 视图尺寸 (e.g. 1080x1080)
+        val vWidth = viewWidth.toFloat()
+        val vHeight = viewHeight.toFloat()
+
+        // 在竖屏模式下，预览内容的宽高需要调换
+        // 大多数 Android 设备传感器是横向的，竖屏显示时 buffer 实际上是旋转了 90 度的
+        val rotatedPWidth = pHeight
+        val rotatedPHeight = pWidth
+
+        val previewAspectRatio = rotatedPWidth / rotatedPHeight
+        val viewAspectRatio = vWidth / vHeight
+
+        val scaleX: Float
+        val scaleY: Float
+
+        if (viewAspectRatio > previewAspectRatio) {
+            // 视图比预览更宽（例如 1:1 视图 vs 3:4 预览）
+            // 默认拉伸会造成纵向压扁感。我们需要放大高度来恢复比例并填满视图（Center Crop）
+            scaleX = 1f
+            scaleY = viewAspectRatio / previewAspectRatio
+        } else {
+            // 视图比预览更窄（例如 9:16 视图 vs 3:4 预览）
+            // 默认拉伸会造成纵向拉伸感。我们需要放大宽度来恢复比例并填满视图（Center Crop）
+            scaleX = previewAspectRatio / viewAspectRatio
+            scaleY = 1f
+        }
+
+        matrix.setScale(scaleX, scaleY, vWidth / 2f, vHeight / 2f)
+
+        // 保持原有的旋转逻辑（如果 fixedPreviewRotationDegrees 不为 0）
+        if (fixedPreviewRotationDegrees != 0) {
+            matrix.postRotate(fixedPreviewRotationDegrees.toFloat(), vWidth / 2f, vHeight / 2f)
+        }
 
         binding.textureView.setTransform(matrix)
+        LogUtil.d(
+            TAG,
+            "updateTransform view=${vWidth}x${vHeight} preview=${rotatedPWidth}x${rotatedPHeight} ratio(v/p)=($viewAspectRatio/$previewAspectRatio) scale=($scaleX,$scaleY)"
+        )
     }
 
     /**
@@ -2676,12 +2715,15 @@ class MainActivity : BaseActivity<ActivtyMainBinding>() {
         val params = binding.cameraPreviewContainer.layoutParams as FrameLayout.LayoutParams
         params.width = targetWidth
         params.height = targetHeight
-        params.gravity = Gravity.CENTER
+        // 将预览区域改为底部对齐，这样水印相对于屏幕底部的距离在不同比例下保持一致
+        params.gravity = Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL
         binding.cameraPreviewContainer.layoutParams = params
         LogUtil.d(
             TAG,
             "applyPreviewRatio ratio=$currentPreviewRatio container=($containerWidth,$containerHeight) target=($targetWidth,$targetHeight)"
         )
+        // 更新预览变换，防止变形
+        updateTransform(targetWidth, targetHeight)
     }
 
     /**

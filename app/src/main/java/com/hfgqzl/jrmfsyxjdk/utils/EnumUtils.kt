@@ -28,4 +28,13 @@ object EnumUtils {
         TRIPLE,
         QUAD
     }
+
+    /**
+     * 闪光灯模式
+     */
+    enum class FlashMode {
+        OFF,
+        ON,
+        AUTO
+    }
 }

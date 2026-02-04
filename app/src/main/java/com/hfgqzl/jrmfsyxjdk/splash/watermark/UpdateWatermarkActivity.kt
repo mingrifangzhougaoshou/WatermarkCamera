@@ -438,7 +438,7 @@ class UpdateWatermarkActivity : BaseActivity<ActivityWatermarkBinding>() {
             val curLocation = SpUtil.getObject<LocationHelper.LocationInfo>(SpContent.LOCATION_ADDRESS)
             if (curLocation!=null){
                 val intent = Intent(this, LatActivity::class.java)
-                elevationEditLauncher.launch(intent)
+                latEditLauncher.launch(intent)
             }else{
                 "请先开启定位".toast()
             }

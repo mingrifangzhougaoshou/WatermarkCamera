@@ -26,7 +26,6 @@ class LatActivity : BaseActivity<ActivityLatBinding>() {
         const val EXTRA_RESULT_VALUE = "extra_result_value"
     }
 
-    private var optionViews: List<Pair<RelativeLayout, ImageView>> = emptyList()
     val curLocation = SpUtil.getObject<LocationHelper.LocationInfo>(SpContent.LOCATION_ADDRESS)
 
     override fun outNavigationBars(): View? {
@@ -35,12 +34,6 @@ class LatActivity : BaseActivity<ActivityLatBinding>() {
 
     override fun initView() {
         LogUtil.d(TAG, "initView")
-        optionViews = listOf(
-            binding.rlLat1 to binding.ivLat1,
-            binding.rlLat2 to binding.ivLat2,
-            binding.rlLat3 to binding.ivLat3,
-            binding.rlLat4 to binding.ivLat4
-        )
 
         if (curLocation!=null){
             binding.etLat.setText("${curLocation.latitude}")
@@ -85,7 +78,7 @@ class LatActivity : BaseActivity<ActivityLatBinding>() {
                 etLat.setText("${curLocation?.latitude}E")
                 etLng.setText("${curLocation?.longitude}N")
             }
-            rlLat2.setDebounceClickListener {
+            rlLat3.setDebounceClickListener {
                 ivLat3.visible()
                 ivLat1.gone()
                 ivLat2.gone()
@@ -93,7 +86,7 @@ class LatActivity : BaseActivity<ActivityLatBinding>() {
                 etLat.setText("东经${curLocation?.latitude}")
                 etLng.setText("北纬${curLocation?.longitude}")
             }
-            rlLat2.setDebounceClickListener {
+            rlLat4.setDebounceClickListener {
                 ivLat4.visible()
                 ivLat1.gone()
                 ivLat3.gone()
@@ -132,13 +125,11 @@ class LatActivity : BaseActivity<ActivityLatBinding>() {
     }
 
     private fun applyLatFormatsToUi(formats: List<String>) {
-        optionViews.forEachIndexed { index, pair ->
-            val layout = pair.first
-            val icon = pair.second
-            val textView = layout.getChildAt(0) as? TextView
-            val text = formats.getOrNull(index).orEmpty()
-            textView?.text = text
-            icon.visibility = if (index == 0 && text.isNotBlank()) View.VISIBLE else View.GONE
+        binding.apply {
+            tvLat1.setText(formats[0])
+            tvLat2.setText(formats[1])
+            tvLat3.setText(formats[2])
+            tvLat4.setText(formats[3])
         }
     }
 }
