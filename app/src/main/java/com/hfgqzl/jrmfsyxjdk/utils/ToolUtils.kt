@@ -219,15 +219,19 @@ object ToolUtils {
     }
 
     /**
-     * 应用统一的水印缩放逻辑：
-     * - 进度区间 0~100，映射到缩放比例 0.8f ~ 1.3f
-     * - 可选设置缩放中心点，默认为中心缩放
-     * - 限制缩放后的宽度不超过屏幕宽度
+     * 应用水印缩放比例到视图上
+     * @param view 需要缩放的视图
+     * @param progress 缩放进度 (0-100)
+     * @param useBottomLeftPivot 是否以左下角为缩放中心点
+     * @param useBenchmark 是否使用标准参考宽度 (1080px) 进行缩放补偿。
+     *                     如果为 true，则预览效果将与基于 1080px 基准的导出一致。
+     *                     如果为 false，则为原生的屏幕测量缩放。
      */
     fun applyWatermarkScale(
         view: View?,
         progress: Int,
         useBottomLeftPivot: Boolean = false,
+        useBenchmark: Boolean = false,
         logTag: String = "WatermarkScale"
     ) {
         if (view == null) {
@@ -239,10 +243,14 @@ object ToolUtils {
         val maxScale = 1.3f
         val baseScale = minScale + (maxScale - minScale) * fraction
         
-        // 为了实现“按图片大小衡量”且在不同手机上预览一致：
-        // 预览时的缩放比例需要乘以 (当前屏幕宽度 / 标准参考宽度)
         val screenWidth = GlobalUtils.globalContext.resources.displayMetrics.widthPixels
-        var finalScale = baseScale * (screenWidth.toFloat() / REFERENCE_WIDTH)
+        var finalScale = if (useBenchmark) {
+            // 使用 1080px 基准模式：预览缩放需要乘以 (当前屏幕宽度 / 标准参考宽度)
+            baseScale * (screenWidth.toFloat() / REFERENCE_WIDTH)
+        } else {
+            // 使用屏幕测量模式：预览缩放直接使用基础比例
+            baseScale
+        }
 
         view.post {
             val currentWidth = view.width

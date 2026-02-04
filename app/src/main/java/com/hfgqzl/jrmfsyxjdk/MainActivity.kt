@@ -664,7 +664,8 @@ class MainActivity : BaseActivity<ActivtyMainBinding>() {
             timeText,
             dateText,
             locationText,
-            extraText
+            extraText,
+            useBenchmark = false
         )
         popup.setOnItemClickListener { mode ->
             LogUtil.d(TAG, "showWatermarkListPopup onItemClick mode=$mode")
@@ -2135,12 +2136,12 @@ class MainActivity : BaseActivity<ActivtyMainBinding>() {
      * 将水印视图叠加到图片上
      */
     private fun addViewsToPhoto(originalBitmap: Bitmap): Bitmap {
-        // 使用 ToolUtils 统一方法。传入 0 表示使用标准参考宽度 (1080px)，
-        // 确保拍照保存的水印大小只与图片分辨率有关，而与当前手机屏幕分辨率无关。
+        // MainActivity 使用“屏幕测量”模式。传入 flWatermark.width 作为参考宽度，
+        // 确保拍照保存的水印大小与用户在屏幕预览中看到的比例完全一致。
         return ToolUtils.addWatermarkToBitmap(
             originalBitmap = originalBitmap,
             watermarkView = binding.llWatermarkContent,
-            containerWidth = 0,
+            containerWidth = binding.flWatermark.width,
             scaleFactor = currentWatermarkScaleForCapture
         )
     }
@@ -2553,10 +2554,12 @@ class MainActivity : BaseActivity<ActivtyMainBinding>() {
             try {
                 val progress = weightValue.toInt()
                 // 统一使用 ToolUtils 中的缩放方法，保持与预览弹窗一致的左下角缩放
+                // MainActivity 明确使用“屏幕测量”模式，不使用 1080px 基准补偿
                 ToolUtils.applyWatermarkScale(
                     view = binding.llWatermarkContent,
                     progress = progress,
                     useBottomLeftPivot = true,
+                    useBenchmark = false,
                     logTag = TAG
                 )
                 // 更新捕获时使用的比例值

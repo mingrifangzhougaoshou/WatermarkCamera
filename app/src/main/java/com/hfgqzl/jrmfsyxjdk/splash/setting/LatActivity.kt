@@ -7,8 +7,12 @@ import android.widget.ImageView
 import android.widget.RelativeLayout
 import android.widget.TextView
 import com.dream.baselib.base.BaseActivity
+import com.dream.baselib.ext.gone
+import com.dream.baselib.ext.setDebounceClickListener
+import com.dream.baselib.ext.visible
 import com.dream.baselib.utils.LogUtil
 import com.dream.baselib.utils.SpUtil
+import com.hfgqzl.jrmfsyxjdk.R
 import com.hfgqzl.jrmfsyxjdk.databinding.ActivityLatBinding
 import com.hfgqzl.jrmfsyxjdk.entry.LatEntry
 import com.hfgqzl.jrmfsyxjdk.utils.LocationHelper
@@ -46,7 +50,6 @@ class LatActivity : BaseActivity<ActivityLatBinding>() {
         // 根据保存的经纬度文案构造几种展示格式
         val formats = buildLatFormats()
         applyLatFormatsToUi(formats)
-        updateSelectedOption(formats)
     }
 
     override fun initData() {
@@ -65,24 +68,50 @@ class LatActivity : BaseActivity<ActivityLatBinding>() {
             finish()
         }
 
-        optionViews.forEachIndexed { index, pair ->
-            val layout = pair.first
-            layout.setOnClickListener {
-                val textView = layout.getChildAt(0) as? TextView
-                val text = textView?.text?.toString().orEmpty()
-                LogUtil.d(TAG, "click lat option index=$index text=$text")
-//                binding.etInput.text = text
-//                updateSelectedOption(text)
+        binding.apply {
+            rlLat1.setDebounceClickListener {
+                ivLat1.visible()
+                ivLat2.gone()
+                ivLat3.gone()
+                ivLat4.gone()
+                etLat.setText("${curLocation?.latitude}°E")
+                etLng.setText("${curLocation?.longitude}°N")
+            }
+            rlLat2.setDebounceClickListener {
+                ivLat2.visible()
+                ivLat1.gone()
+                ivLat3.gone()
+                ivLat4.gone()
+                etLat.setText("${curLocation?.latitude}E")
+                etLng.setText("${curLocation?.longitude}N")
+            }
+            rlLat2.setDebounceClickListener {
+                ivLat3.visible()
+                ivLat1.gone()
+                ivLat2.gone()
+                ivLat4.gone()
+                etLat.setText("东经${curLocation?.latitude}")
+                etLng.setText("北纬${curLocation?.longitude}")
+            }
+            rlLat2.setDebounceClickListener {
+                ivLat4.visible()
+                ivLat1.gone()
+                ivLat3.gone()
+                ivLat2.gone()
+                etLat.setText("${curLocation?.latitude}")
+                etLng.setText("${curLocation?.longitude}")
             }
         }
 
         binding.tvFinish.setOnClickListener {
-//            val result = binding.etInput.text?.toString()?.trim().orEmpty()
-//            LogUtil.d(TAG, "click tvFinish resultText=$result")
-//            val intent = Intent().apply {
-//                putExtra(EXTRA_RESULT_VALUE, result)
-//            }
-//            setResult(Activity.RESULT_OK, intent)
+            val r = binding.etLat.text?.toString()?.trim().orEmpty()
+            val r2 = binding.etLng.text?.toString()?.trim().orEmpty()
+            val result = "${r},${r2}"
+            LogUtil.d(TAG, "click tvFinish resultText=$result")
+            val intent = Intent().apply {
+                putExtra(EXTRA_RESULT_VALUE, result)
+            }
+            setResult(Activity.RESULT_OK, intent)
             finish()
         }
     }
@@ -110,23 +139,6 @@ class LatActivity : BaseActivity<ActivityLatBinding>() {
             val text = formats.getOrNull(index).orEmpty()
             textView?.text = text
             icon.visibility = if (index == 0 && text.isNotBlank()) View.VISIBLE else View.GONE
-        }
-    }
-
-    private fun updateSelectedOption(formats: List<String>) {
-        val selectedText = formats[0]
-        optionViews.forEach { (_, icon) ->
-            icon.visibility = View.GONE
-        }
-        if (selectedText.isBlank()) {
-            return
-        }
-        optionViews.forEach { (layout, icon) ->
-            val textView = layout.getChildAt(0) as? TextView
-            val text = textView?.text?.toString().orEmpty()
-            if (text == selectedText) {
-                icon.visibility = View.VISIBLE
-            }
         }
     }
 }

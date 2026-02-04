@@ -267,7 +267,8 @@ class ImageIngActivity : BaseActivity<ActivityImageIngBinding>() {
                     previewTime,
                     previewDate,
                     previewLocation,
-                    previewExtra
+                    previewExtra,
+                    useBenchmark = true
                 ).apply {
                     setOnItemClickListener { mode ->
                         LogUtil.d(TAG, "onItemClick mode=$mode")
@@ -413,6 +414,7 @@ class ImageIngActivity : BaseActivity<ActivityImageIngBinding>() {
                     view = root,
                     progress = progress,
                     useBottomLeftPivot = true,
+                    useBenchmark = true,
                     logTag = TAG
                 )
             } catch (e: Exception) {

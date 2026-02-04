@@ -41,7 +41,8 @@ class WatermarkListPopup(
     private val previewTime: String,
     private val previewDate: String,
     private val previewLocation: String,
-    private val previewExtra: String
+    private val previewExtra: String,
+    private val useBenchmark: Boolean = false
 ) : BottomPopupView(context) {
 
     companion object {
@@ -493,6 +494,7 @@ class WatermarkListPopup(
                     view = root,
                     progress = progress,
                     useBottomLeftPivot = true,
+                    useBenchmark = useBenchmark,
                     logTag = TAG
                 )
             } catch (e: Exception) {
