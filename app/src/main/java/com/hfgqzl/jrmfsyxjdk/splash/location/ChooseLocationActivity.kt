@@ -27,6 +27,7 @@ import com.dream.baselib.utils.LogUtil
 import com.dream.baselib.utils.MMKVUtils
 import com.dream.baselib.utils.PermissionUtils
 import com.dream.baselib.utils.SpUtil
+import com.dream.common.adn.AdManager
 import com.hfgqzl.jrmfsyxjdk.R
 import com.hfgqzl.jrmfsyxjdk.adapter.LocationAdapter
 import com.hfgqzl.jrmfsyxjdk.databinding.ActivityChooseLocationBinding
@@ -133,6 +134,8 @@ class ChooseLocationActivity : BaseActivity<ActivityChooseLocationBinding>(),
     }
 
     override fun initView() {
+        AdManager.showHalfScreenAd("ad_choose_address_half",this)
+        
         LogUtil.d(TAG, "initView")
         binding.tvTitle.text = "选择地点"
         initRecyclerView()

@@ -67,6 +67,9 @@
             android:name=".splash.MineActivity"
             android:exported="false" />
         <activity
+            android:name=".splash.MineNoneActivity"
+            android:exported="false" />
+        <activity
             android:name=".MainActivity"
             android:exported="false" />
         <activity

@@ -29,6 +29,7 @@ import android.util.Size
 import android.util.SparseIntArray
 import android.view.Gravity
 import android.view.MotionEvent
+import android.view.OrientationEventListener
 import android.view.Surface
 import android.view.TextureView
 import android.view.View
@@ -67,8 +68,10 @@ import com.hfgqzl.jrmfsyxjdk.pop.WatermarkListPopup
 import com.hfgqzl.jrmfsyxjdk.pop.WatermarkMiniPop
 import com.hfgqzl.jrmfsyxjdk.service.CountdownServiceConnector
 import com.hfgqzl.jrmfsyxjdk.splash.MineActivity
+import com.hfgqzl.jrmfsyxjdk.splash.MineNoneActivity
 import com.hfgqzl.jrmfsyxjdk.splash.SelectImageActivity
 import com.hfgqzl.jrmfsyxjdk.splash.location.ChooseLocationActivity
+import com.hfgqzl.jrmfsyxjdk.splash.vip.VipShowActivity
 import com.hfgqzl.jrmfsyxjdk.utils.DataUtils
 import com.hfgqzl.jrmfsyxjdk.utils.EnumUtils
 import com.hfgqzl.jrmfsyxjdk.utils.LocationHelper
@@ -78,6 +81,7 @@ import com.hfgqzl.jrmfsyxjdk.utils.ToolUtils.apiTypeToTennkiStr
 import com.hfgqzl.jrmfsyxjdk.utils.ToolUtils.dpToPx
 import com.hfgqzl.jrmfsyxjdk.utils.ToolUtils.getWindDirectionText
 import com.hfgqzl.jrmfsyxjdk.utils.ToolUtils.speedToWindLevel
+import com.hfgqzl.jrmfsyxjdk.utils.VipHelper
 import com.hfgqzl.jrmfsyxjdk.vm.MainViewModel
 import com.lxj.xpopup.XPopup
 import com.manager.AccountManager
@@ -145,6 +149,10 @@ class MainActivity : BaseActivity<ActivtyMainBinding>() {
     private var isPinchZooming: Boolean = false
     private var pinchStartDistance: Float = 0f
     private var pinchStartZoom: Float = 1f
+
+    private var orientationListener: OrientationEventListener? = null
+    private var deviceOrientationDegrees: Int = 0
+    private var lastCaptureRotation: Int = 0
 
     /**
      * 对焦相关
@@ -233,6 +241,11 @@ class MainActivity : BaseActivity<ActivtyMainBinding>() {
     private var watermarkLocationView: TextView? = null
     private var watermarkExtraView: TextView? = null
 
+    private var currentWatermarkTimeStr: String = ""
+    private var currentWatermarkDateStr: String = ""
+    private var currentWatermarkLocationStr: String = "暂无定位"
+    private var currentWatermarkExtraStr: String = ""
+
     /**
      * 记录当前应用的拍照分辨率，用于比对更新
      */
@@ -318,6 +331,35 @@ class MainActivity : BaseActivity<ActivtyMainBinding>() {
      * 初始化页面视图
      */
     override fun initView() {
+        orientationListener = object : OrientationEventListener(this) {
+            override fun onOrientationChanged(orientation: Int) {
+                if (orientation == ORIENTATION_UNKNOWN) return
+                val newDegrees = when {
+                    orientation in 45..134 -> 90
+                    orientation in 135..224 -> 180
+                    orientation in 225..314 -> 270
+                    else -> 0
+                }
+                if (newDegrees != deviceOrientationDegrees) {
+                    deviceOrientationDegrees = newDegrees
+                    LogUtil.d(
+                        TAG,
+                        "orientationListener changed raw=$orientation degrees=$deviceOrientationDegrees"
+                    )
+                    updatePreviewWatermarkPosition(deviceOrientationDegrees)
+                }
+            }
+        }
+        if (orientationListener?.canDetectOrientation() == true) {
+            orientationListener?.enable()
+            LogUtil.d(TAG, "orientationListener enable success")
+        } else {
+            LogUtil.d(TAG, "orientationListener canDetectOrientation=false")
+            orientationListener = null
+        }
+
+        updatePreviewWatermarkPosition(deviceOrientationDegrees)
+
         // 设置API Key
         val extInfo = AdManager.queryExtInfo("amap_key")
         LogUtil.e("高德key   $extInfo")
@@ -377,8 +419,7 @@ class MainActivity : BaseActivity<ActivtyMainBinding>() {
             } else {
                 "${temp}℃"
             }
-            binding.tvWatermarkExtra.text = extraText
-            binding.tvWatermarkExtra.visibility = View.VISIBLE
+            currentWatermarkExtraStr = extraText
             watermarkExtraView?.text = extraText
             watermarkExtraView?.visibility = View.VISIBLE
             LogUtil.d(TAG, "observeData update tvWatermarkExtra text=$extraText")
@@ -445,7 +486,11 @@ class MainActivity : BaseActivity<ActivtyMainBinding>() {
     private fun setupCameraSettingModule() {
         binding.apply {
             ivMine.setDebounceClickListener {
-                startActivityExt<MineActivity>()
+                if (AdManager.isReviewMode()) {
+                    startActivityExt<MineNoneActivity>()
+                } else {
+                    startActivityExt<MineActivity>()
+                }
             }
             tvRatio11.setOnClickListener {
                 LogUtil.d(TAG, "click tv_ratio_11 currentPreviewRatio=$currentPreviewRatio")
@@ -680,11 +725,10 @@ class MainActivity : BaseActivity<ActivtyMainBinding>() {
             )
             // 用户主动关闭定位引导，不再弹出提示，同时水印中展示“未开启定位”且不展示天气
             binding.locationTipContainer.visibility = View.GONE
-            binding.tvWatermarkLocation.visibility = View.VISIBLE
-            binding.tvWatermarkLocation.text = "未开启定位"
-            binding.tvWatermarkExtra.text = ""
-            binding.tvWatermarkExtra.visibility = View.GONE
-            watermarkLocationView?.text = binding.tvWatermarkLocation.text
+            currentWatermarkLocationStr = "未开启定位"
+            currentWatermarkExtraStr = ""
+            watermarkLocationView?.visibility = View.VISIBLE
+            watermarkLocationView?.text = currentWatermarkLocationStr
             watermarkExtraView?.text = ""
             watermarkExtraView?.visibility = View.GONE
         }
@@ -822,10 +866,10 @@ class MainActivity : BaseActivity<ActivtyMainBinding>() {
      */
     private fun showWatermarkListPopup() {
         val isWatermarkVisible = binding.flWatermark.visibility == View.VISIBLE
-        val timeText = binding.tvWatermarkTime.text?.toString().orEmpty()
-        val dateText = binding.tvWatermarkDate.text?.toString().orEmpty()
-        val locationText = binding.tvWatermarkLocation.text?.toString().orEmpty()
-        val extraText = binding.tvWatermarkExtra.text?.toString().orEmpty()
+        val timeText = currentWatermarkTimeStr
+        val dateText = currentWatermarkDateStr
+        val locationText = currentWatermarkLocationStr
+        val extraText = currentWatermarkExtraStr
         LogUtil.d(
             TAG,
             "showWatermarkListPopup isWatermarkVisible=$isWatermarkVisible currentWatermarkMode=$currentWatermarkMode time=$timeText date=$dateText location=$locationText extra=$extraText"
@@ -1543,8 +1587,6 @@ class MainActivity : BaseActivity<ActivtyMainBinding>() {
         if (!hasCameraPermission) {
             // 相机权限未开启时不展示定位引导，同时隐藏地点与天气
             binding.locationTipContainer.visibility = View.GONE
-            binding.tvWatermarkLocation.visibility = View.GONE
-            binding.tvWatermarkExtra.visibility = View.GONE
             watermarkLocationView?.visibility = View.GONE
             watermarkExtraView?.visibility = View.GONE
             return
@@ -1553,14 +1595,11 @@ class MainActivity : BaseActivity<ActivtyMainBinding>() {
         if (hasLocationPermission) {
             // 已开启定位权限：隐藏提示，展示地点，天气交由后续逻辑控制
             binding.locationTipContainer.visibility = View.GONE
-            binding.tvWatermarkLocation.visibility = View.VISIBLE
             watermarkLocationView?.visibility = View.VISIBLE
         } else {
             // 未开启定位权限：展示引导，不展示地点与天气
             binding.locationTipContainer.visibility = View.VISIBLE
             binding.tvLocationTip.text = "开启定位权限，水印可显示地点"
-            binding.tvWatermarkLocation.visibility = View.GONE
-            binding.tvWatermarkExtra.visibility = View.GONE
             watermarkLocationView?.visibility = View.GONE
             watermarkExtraView?.visibility = View.GONE
         }
@@ -1977,6 +2016,7 @@ class MainActivity : BaseActivity<ActivtyMainBinding>() {
             captureRequestBuilder?.addTarget(imageReader.surface)
 
             val rotation = windowManager.defaultDisplay.rotation
+            lastCaptureRotation = deviceOrientationDegrees
             captureRequestBuilder?.set(
                 CaptureRequest.JPEG_ORIENTATION,
                 orientations.get(rotation)
@@ -2445,11 +2485,49 @@ class MainActivity : BaseActivity<ActivtyMainBinding>() {
                 TAG,
                 "addViewsToPhoto add main watermark flWatermarkWidth=${binding.flWatermark.width}"
             )
+            val alignRightMain: Boolean
+            val alignBottomMain: Boolean
+            when (lastCaptureRotation) {
+                0 -> {
+                    alignRightMain = false
+                    alignBottomMain = true
+                }
+                90 -> {
+                    alignRightMain = true
+                    alignBottomMain = true
+                }
+                180 -> {
+                    alignRightMain = true
+                    alignBottomMain = false
+                }
+                270 -> {
+                    alignRightMain = false
+                    alignBottomMain = false
+                }
+                else -> {
+                    alignRightMain = false
+                    alignBottomMain = true
+                }
+            }
+            // 获取当前水印的预览旋转角度，用于拍照时保持一致
+            val watermarkRotation = when (deviceOrientationDegrees) {
+                90 -> -90f          // 手机右边朝下横着：逆时针 90°
+                270 -> 90f          // 手机左边朝下横着：顺时针 90°
+                else -> deviceOrientationDegrees.toFloat()
+            }
+
+            LogUtil.d(
+                TAG,
+                "addViewsToPhoto main watermark rotation=$lastCaptureRotation alignRight=$alignRightMain alignBottom=$alignBottomMain watermarkRotation=$watermarkRotation"
+            )
             resultBitmap = ToolUtils.addWatermarkToBitmap(
                 originalBitmap = resultBitmap,
                 watermarkView = binding.llWatermarkContent,
                 containerWidth = binding.flWatermark.width,
-                scaleFactor = currentWatermarkScaleForCapture
+                scaleFactor = currentWatermarkScaleForCapture,
+                rotation = watermarkRotation,
+                alignRight = alignRightMain,
+                alignBottom = alignBottomMain
             )
         } else {
             LogUtil.d(TAG, "addViewsToPhoto skip main watermark because flWatermark is gone")
@@ -2765,8 +2843,8 @@ class MainActivity : BaseActivity<ActivtyMainBinding>() {
             .format(java.util.Date(currentTimeMillis))
         val date = java.text.SimpleDateFormat("yyyy-MM-dd E", java.util.Locale.getDefault())
             .format(java.util.Date(currentTimeMillis))
-        binding.tvWatermarkTime.text = time
-        binding.tvWatermarkDate.text = date
+        currentWatermarkTimeStr = time
+        currentWatermarkDateStr = date
         watermarkTimeView?.text = time
         watermarkDateView?.text = date
     }
@@ -2854,10 +2932,10 @@ class MainActivity : BaseActivity<ActivtyMainBinding>() {
         watermarkLocationView = view.findViewById(R.id.tvPreviewLocation)
         watermarkExtraView = view.findViewById(R.id.tvPreviewExtra)
 
-        watermarkTimeView?.text = binding.tvWatermarkTime.text
-        watermarkDateView?.text = binding.tvWatermarkDate.text
-        watermarkLocationView?.text = binding.tvWatermarkLocation.text
-        watermarkExtraView?.text = binding.tvWatermarkExtra.text
+        watermarkTimeView?.text = currentWatermarkTimeStr
+        watermarkDateView?.text = currentWatermarkDateStr
+        watermarkLocationView?.text = currentWatermarkLocationStr
+        watermarkExtraView?.text = currentWatermarkExtraStr
         applySimpleMarkEntryToWatermarkLayout(mode, view)
     }
 
@@ -2975,6 +3053,11 @@ class MainActivity : BaseActivity<ActivtyMainBinding>() {
 
     override fun onResume() {
         super.onResume()
+        if (orientationListener != null) {
+            orientationListener?.enable()
+            LogUtil.d(TAG, "onResume enable orientationListener")
+        }
+        updatePreviewWatermarkPosition(deviceOrientationDegrees)
         
         // 网格线设置，直接和 cameraPreviewContainer 保持同一个容器，尺寸天然一致
         val gridLineEnabled = MMKVUtils.getBoolean("SETTING_GRID_LINE", false)
@@ -3003,8 +3086,7 @@ class MainActivity : BaseActivity<ActivtyMainBinding>() {
         if (savedLocation != null) {
             val addressText = LocationHelper.formatLocationAddress(savedLocation)
             binding.locationTipContainer.visibility = View.GONE
-            binding.tvWatermarkLocation.visibility = View.VISIBLE
-            binding.tvWatermarkLocation.text = addressText
+            currentWatermarkLocationStr = addressText
             watermarkLocationView?.text = addressText
             watermarkLocationView?.visibility = View.VISIBLE
             LogUtil.d(
@@ -3114,6 +3196,10 @@ class MainActivity : BaseActivity<ActivtyMainBinding>() {
     override fun onPause() {
         super.onPause()
         LogUtil.d(TAG, "onPause close camera")
+        if (orientationListener != null) {
+            orientationListener?.disable()
+            LogUtil.d(TAG, "onPause disable orientationListener")
+        }
         if (isVideoRecording) {
             LogUtil.d(TAG, "onPause stopVideoRecording because activity paused")
             stopVideoRecording()
@@ -3134,6 +3220,94 @@ class MainActivity : BaseActivity<ActivtyMainBinding>() {
         super.onDestroy()
         mediaActionSound.release()
         LogUtil.d(TAG, "onDestroy release mediaActionSound")
+    }
+
+    private fun updatePreviewWatermarkPosition(orientationDegrees: Int) {
+        val watermarkView = binding.llWatermarkContent
+        val lp = watermarkView.layoutParams as FrameLayout.LayoutParams
+
+        // 使用固定的 TOP|START，配合 Translation 手动定位，避免 Gravity 与 Rotation 叠加产生偏移
+        if (lp.gravity != (Gravity.TOP or Gravity.START)) {
+            lp.gravity = Gravity.TOP or Gravity.START
+            lp.setMargins(0, 0, 0, 0)
+            watermarkView.layoutParams = lp
+        }
+
+        watermarkView.post {
+            val parent = binding.flWatermark
+            val parentWidth = parent.width.toFloat()
+            val parentHeight = parent.height.toFloat()
+            val viewWidth = watermarkView.width.toFloat()
+            val viewHeight = watermarkView.height.toFloat()
+
+            if (parentWidth <= 0f || parentHeight <= 0f || viewWidth <= 0f || viewHeight <= 0f) {
+                LogUtil.d(TAG, "updatePreviewWatermarkPosition skip: invalid size")
+                return@post
+            }
+
+            val margin = 15 * resources.displayMetrics.density
+
+            // 恢复原始比例，不缩放
+            watermarkView.scaleX = 1f
+            watermarkView.scaleY = 1f
+
+            val rotation: Float
+            val pivotX: Float
+            val pivotY: Float
+            val transX: Float
+            val transY: Float
+
+            when (orientationDegrees) {
+                0 -> { // 竖屏：左下角
+                    rotation = 0f
+                    pivotX = 0f
+                    pivotY = viewHeight
+                    transX = margin
+                    transY = parentHeight - viewHeight - margin
+                }
+                90 -> { // 右横屏（右边朝下）：右下角，逆时针旋转 90 度（贴着右侧）
+                    rotation = -90f
+                    pivotX = viewWidth
+                    pivotY = viewHeight
+                    transX = parentWidth - viewWidth - margin
+                    transY = parentHeight - viewHeight - margin
+                }
+                180 -> { // 倒挂竖屏：右上角，旋转 180 度
+                    rotation = 180f
+                    pivotX = viewWidth / 2f
+                    pivotY = viewHeight / 2f
+                    transX = parentWidth - viewWidth - margin
+                    transY = margin
+                }
+                270 -> { // 左横屏（左边朝下）：左上角，顺时针旋转 90 度（贴着左侧）
+                    rotation = 90f
+                    pivotX = 0f
+                    pivotY = 0f
+                    transX = margin
+                    transY = margin
+                }
+                else -> {
+                    rotation = 0f
+                    pivotX = 0f
+                    pivotY = viewHeight
+                    transX = margin
+                    transY = parentHeight - viewHeight - margin
+                }
+            }
+
+            watermarkView.pivotX = pivotX
+            watermarkView.pivotY = pivotY
+            watermarkView.rotation = rotation
+            watermarkView.translationX = transX
+            watermarkView.translationY = transY
+
+            LogUtil.d(
+                TAG,
+                "updatePreviewWatermarkPosition [FixedPos] degrees=$orientationDegrees rotation=$rotation " +
+                        "pivot=($pivotX,$pivotY) trans=($transX,$transY) view=(${viewWidth.toInt()}x${viewHeight.toInt()}) " +
+                        "parent=(${parentWidth.toInt()}x${parentHeight.toInt()})"
+            )
+        }
     }
 
     /**
@@ -3174,7 +3348,7 @@ class MainActivity : BaseActivity<ActivtyMainBinding>() {
         val params = binding.cameraPreviewContainer.layoutParams as FrameLayout.LayoutParams
         params.width = targetWidth
         params.height = targetHeight
-        params.gravity = Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL
+        params.gravity = Gravity.CENTER
         binding.cameraPreviewContainer.layoutParams = params
         binding.cameraPreviewContainer.requestLayout()
 
@@ -3340,15 +3514,15 @@ class MainActivity : BaseActivity<ActivtyMainBinding>() {
         SpUtil.putObject(SpContent.LOCATION_ADDRESS,currentLocationInfo)
         LogUtil.d(TAG, "onLocationUpdated save latlng latLngText=$latLngText")
 
-        // 顶部水印文案更新为最新定位地址与海拔
-        binding.tvWatermarkLocation.text = addressText
-        binding.tvWatermarkLocation.visibility = View.VISIBLE
-        binding.tvWatermarkExtra.text = altitudeText
-        binding.tvWatermarkExtra.visibility = View.VISIBLE
+        // 保存文案
+        currentWatermarkLocationStr = addressText
+        currentWatermarkExtraStr = altitudeText
 
         // 相机预览水印布局同步更新地点与额外文案
         watermarkLocationView?.text = addressText
         watermarkLocationView?.visibility = View.VISIBLE
+        watermarkExtraView?.text = altitudeText
+        watermarkExtraView?.visibility = View.VISIBLE
 
         // 成功获取定位后隐藏“开启定位”提示
         binding.locationTipContainer.visibility = View.GONE

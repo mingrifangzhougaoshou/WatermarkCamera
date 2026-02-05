@@ -98,6 +98,8 @@ class MineActivity : BaseActivity<ActivityMineBinding>() {
     }
 
     override fun initData() {
+        AdManager.showHalfScreenAd("ad_mine_half",this)
+
         serviceConnector = CountdownServiceConnector(this)
         serviceConnector.bindService()
         lifecycleScope.launch {

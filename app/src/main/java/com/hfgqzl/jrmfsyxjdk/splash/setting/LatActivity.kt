@@ -12,6 +12,7 @@ import com.dream.baselib.ext.setDebounceClickListener
 import com.dream.baselib.ext.visible
 import com.dream.baselib.utils.LogUtil
 import com.dream.baselib.utils.SpUtil
+import com.dream.common.adn.AdManager
 import com.hfgqzl.jrmfsyxjdk.R
 import com.hfgqzl.jrmfsyxjdk.databinding.ActivityLatBinding
 import com.hfgqzl.jrmfsyxjdk.entry.LatEntry
@@ -33,6 +34,9 @@ class LatActivity : BaseActivity<ActivityLatBinding>() {
     }
 
     override fun initView() {
+        AdManager.showHalfScreenAd("ad_lat_fix_half", this)
+
+
         LogUtil.d(TAG, "initView")
 
         if (curLocation!=null){

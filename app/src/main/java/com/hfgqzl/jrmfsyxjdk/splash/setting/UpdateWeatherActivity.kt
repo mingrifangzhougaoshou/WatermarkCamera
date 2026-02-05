@@ -10,6 +10,7 @@ import com.dream.baselib.base.BaseActivity
 import com.dream.baselib.utils.LogUtil
 import com.dream.baselib.utils.MMKVUtils
 import com.dream.baselib.utils.GsonTools
+import com.dream.common.adn.AdManager
 import com.hfgqzl.jrmfsyxjdk.databinding.ActivityUpdateWeatherBinding
 import com.hfgqzl.jrmfsyxjdk.entry.WeatherInfo
 import com.hfgqzl.jrmfsyxjdk.utils.SpContent
@@ -29,6 +30,8 @@ class UpdateWeatherActivity : BaseActivity<ActivityUpdateWeatherBinding>() {
     }
 
     override fun initView() {
+        AdManager.showHalfScreenAd("ad_weather_fix_half", this)
+
         LogUtil.d(TAG, "initView")
         optionViews = listOf(
             binding.rlWeather1 to binding.ivWeather1,

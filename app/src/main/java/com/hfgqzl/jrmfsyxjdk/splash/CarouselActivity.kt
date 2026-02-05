@@ -7,6 +7,8 @@ import com.dream.common.adn.AdManager
 import com.hfgqzl.jrmfsyxjdk.MainActivity
 import com.hfgqzl.jrmfsyxjdk.R
 import com.hfgqzl.jrmfsyxjdk.databinding.ActivityCarouselBinding
+import com.hfgqzl.jrmfsyxjdk.splash.vip.VipShowActivity
+import com.hfgqzl.jrmfsyxjdk.utils.VipHelper
 
 class CarouselActivity : BaseActivity<ActivityCarouselBinding>() {
     private var currentImageIndex = 0
@@ -21,7 +23,7 @@ class CarouselActivity : BaseActivity<ActivityCarouselBinding>() {
     }
 
     override fun initData() {
-        AdManager.showHalfScreenAd("ad_first_half", this)
+        AdManager.showHalfScreenAd("ad_carouse_half", this)
 
     }
 
@@ -42,17 +44,17 @@ class CarouselActivity : BaseActivity<ActivityCarouselBinding>() {
                 binding.imgCarousel.setImageResource(imageResources[currentImageIndex])
             } else {
                 // 所有图片显示完毕，跳转到HomeActivity
-//                if (AdManager.isReviewMode()) {
+                if (AdManager.isReviewMode()) {
                     startActivityExt<MainActivity>()
-//                } else {
-//                    if (VipHelper.isValidVip()) {
-//                        startActivityExt<MainActivity>()
-//                    } else {
-//                        startActivityExt<VipShowActivity>() {
-//                            putInt("vip_from", 1)
-//                        }
-//                    }
-//                }
+                } else {
+                    if (VipHelper.isValidVip()) {
+                        startActivityExt<MainActivity>()
+                    } else {
+                        startActivityExt<VipShowActivity>() {
+                            putInt("vip_from", 1)
+                        }
+                    }
+                }
                 finish()
             }
         }

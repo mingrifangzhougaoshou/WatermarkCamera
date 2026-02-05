@@ -31,17 +31,21 @@ object ToolUtils {
         watermarkView: View,
         containerWidth: Int = 0,
         scaleFactor: Float = 1.0f,
+        rotation: Float = 0f,
         alignRight: Boolean = false,
+        alignBottom: Boolean = true,
         offsetX: Float = 0f,
         offsetY: Float = 0f
     ): Bitmap {
         var resultBitmap = originalBitmap
         try {
-            // 记录水印视图原始缩放，导出时统一按 1 倍绘制
+            // 记录水印视图原始缩放和旋转，导出时统一按 1 倍绘制，旋转由 Matrix 控制
             val originalScaleX = watermarkView.scaleX
             val originalScaleY = watermarkView.scaleY
+            val originalRotation = watermarkView.rotation
             watermarkView.scaleX = 1f
             watermarkView.scaleY = 1f
+            watermarkView.rotation = 0f
 
             // 参考宽度用于控制“水印占整张图片的比例”，不强制改变当前视图在界面上的宽度
             val referenceWidth =
@@ -104,10 +108,25 @@ object ToolUtils {
             val scale = (resultBitmap.width.toFloat() / referenceWidth.toFloat()) * scaleFactor
 
             val matrix = Matrix()
+            // 1. 缩放
             matrix.postScale(scale, scale)
+
+            // 2. 旋转 (在缩放之后旋转，确保旋转中心正确)
+            if (rotation != 0f) {
+                // 以水印左上角 (0,0) 为旋转中心，旋转后需要根据旋转角度重新计算宽高偏移
+                matrix.postRotate(rotation)
+            }
 
             val scaledWidth = viewWidth * scale
             val scaledHeight = viewHeight * scale
+
+            // 根据旋转调整实际占用的宽高
+            val (finalWatermarkWidth, finalWatermarkHeight) = when (rotation) {
+                90f, -90f, 270f -> scaledHeight to scaledWidth
+                180f, -180f -> scaledWidth to scaledHeight
+                else -> scaledWidth to scaledHeight
+            }
+
             val marginX = resultBitmap.width * 0.05f
             val marginY = resultBitmap.height * 0.05f
 
@@ -115,12 +134,33 @@ object ToolUtils {
             val dx = offsetX * offsetScale
             val dy = offsetY * offsetScale
 
-            val posX = if (alignRight) {
-                resultBitmap.width - scaledWidth - marginX + dx
+            var posX = if (alignRight) {
+                resultBitmap.width - finalWatermarkWidth - marginX + dx
             } else {
                 marginX + dx
             }
-            val posY = resultBitmap.height - scaledHeight - marginY - dy
+            var posY = if (alignBottom) {
+                resultBitmap.height - finalWatermarkHeight - marginY - dy
+            } else {
+                marginY + dy
+            }
+
+            // 如果旋转了，Matrix 的平移需要考虑旋转后的坐标原点偏移
+            when (rotation) {
+                90f -> {
+                    // 顺时针 90 度：原 (0,0) 到了 (height, 0)
+                    posX += finalWatermarkWidth
+                }
+                -90f, 270f -> {
+                    // 逆时针 90 度：原 (0,0) 到了 (0, width)
+                    posY += finalWatermarkHeight
+                }
+                180f, -180f -> {
+                    // 180 度：原 (0,0) 到了 (width, height)
+                    posX += finalWatermarkWidth
+                    posY += finalWatermarkHeight
+                }
+            }
 
             matrix.postTranslate(posX, posY)
             resultCanvas.drawBitmap(viewBitmap, matrix, null)
@@ -131,11 +171,12 @@ object ToolUtils {
             // 还原视图状态，保证主界面的水印预览不被导出逻辑影响
             watermarkView.scaleX = originalScaleX
             watermarkView.scaleY = originalScaleY
+            watermarkView.rotation = originalRotation
 
             LogUtil.d(
                 "ToolUtils",
                 "addWatermarkToBitmap done result=${resultBitmap.width}x${resultBitmap.height} " +
-                        "view=$viewWidth x $viewHeight scale=$scale pos=($posX,$posY) alignRight=$alignRight " +
+                        "view=$viewWidth x $viewHeight scale=$scale rotation=$rotation pos=($posX,$posY) alignRight=$alignRight alignBottom=$alignBottom " +
                         "offsetX=$offsetX offsetY=$offsetY"
             )
         } catch (e: Exception) {

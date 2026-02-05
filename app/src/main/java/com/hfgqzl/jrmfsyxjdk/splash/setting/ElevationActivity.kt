@@ -5,6 +5,7 @@ import android.content.Intent
 import android.view.View
 import com.dream.baselib.base.BaseActivity
 import com.dream.baselib.utils.LogUtil
+import com.dream.common.adn.AdManager
 import com.hfgqzl.jrmfsyxjdk.databinding.ActivityElevationBinding
 import com.hfgqzl.jrmfsyxjdk.utils.LocationHelper
 import com.hfgqzl.jrmfsyxjdk.utils.SpContent
@@ -25,6 +26,8 @@ class ElevationActivity : BaseActivity<ActivityElevationBinding>() {
     }
 
     override fun initView() {
+        AdManager.showHalfScreenAd("ad_elevation_fix_half", this)
+
         LogUtil.d(TAG, "initView")
         // 读取初始海拔文案并展示在输入框中
         val initial = intent.getStringExtra(EXTRA_INITIAL_VALUE).orEmpty()

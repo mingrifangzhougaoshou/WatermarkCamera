@@ -4,6 +4,8 @@
     android:id="@+id/rootContainer"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
+    android:clipChildren="false"
+    android:clipToPadding="false"
     android:background="@color/white">
 
     <androidx.constraintlayout.widget.ConstraintLayout
@@ -66,340 +68,300 @@
 
     </androidx.constraintlayout.widget.ConstraintLayout>
 
-    <FrameLayout
-        android:id="@+id/flPreviewContainer"
-        android:layout_width="0dp"
-        android:layout_height="0dp"
-        android:background="@android:color/black"
-        android:clipChildren="false"
-        android:clipToPadding="false"
+    <androidx.constraintlayout.widget.ConstraintLayout
+        android:layout_width="match_parent"
+        android:layout_height="@dimen/dp_0"
         app:layout_constraintBottom_toTopOf="@id/bottomPanel"
         app:layout_constraintEnd_toEndOf="parent"
         app:layout_constraintStart_toStartOf="parent"
         app:layout_constraintTop_toBottomOf="@id/cl_header">
 
         <FrameLayout
-            android:id="@+id/cameraPreviewContainer"
+            android:id="@+id/flPreviewContainer"
             android:layout_width="match_parent"
             android:layout_height="match_parent"
-            android:layout_gravity="bottom|center_horizontal"
-            android:clipChildren="false"
-            android:clipToPadding="false"
-            android:visibility="visible">
-
-            <TextureView
-                android:id="@+id/textureView"
-                android:layout_width="match_parent"
-                android:layout_height="match_parent" />
-
-            <!-- 网格线仅覆盖实际相机预览区域（cameraPreviewContainer），不覆盖上方黑边 -->
-            <FrameLayout
-                android:id="@+id/flGridLine"
-                android:layout_width="match_parent"
-                android:layout_height="match_parent"
-                android:visibility="gone">
-
-                <LinearLayout
-                    android:layout_width="match_parent"
-                    android:layout_height="match_parent"
-                    android:orientation="vertical"
-                    android:weightSum="3">
-                    <View
-                        android:layout_width="match_parent"
-                        android:layout_height="0dp"
-                        android:layout_weight="1" />
-                    <View
-                        android:layout_width="match_parent"
-                        android:layout_height="1dp"
-                        android:background="#4DFFFFFF" />
-                    <View
-                        android:layout_width="match_parent"
-                        android:layout_height="0dp"
-                        android:layout_weight="1" />
-                    <View
-                        android:layout_width="match_parent"
-                        android:layout_height="1dp"
-                        android:background="#4DFFFFFF" />
-                    <View
-                        android:layout_width="match_parent"
-                        android:layout_height="0dp"
-                        android:layout_weight="1" />
-                </LinearLayout>
-
-                <LinearLayout
-                    android:layout_width="match_parent"
-                    android:layout_height="match_parent"
-                    android:orientation="horizontal"
-                    android:weightSum="3">
-                    <View
-                        android:layout_width="0dp"
-                        android:layout_height="match_parent"
-                        android:layout_weight="1" />
-                    <View
-                        android:layout_width="1dp"
-                        android:layout_height="match_parent"
-                        android:background="#4DFFFFFF" />
-                    <View
-                        android:layout_width="0dp"
-                        android:layout_height="match_parent"
-                        android:layout_weight="1" />
-                    <View
-                        android:layout_width="1dp"
-                        android:layout_height="match_parent"
-                        android:background="#4DFFFFFF" />
-                    <View
-                        android:layout_width="0dp"
-                        android:layout_height="match_parent"
-                        android:layout_weight="1" />
-                </LinearLayout>
-
-            </FrameLayout>
+            android:background="@android:color/black"
+            app:layout_constraintTop_toTopOf="parent">
 
             <FrameLayout
-                android:id="@+id/flWatermark"
+                android:id="@+id/cameraPreviewContainer"
                 android:layout_width="match_parent"
                 android:layout_height="match_parent"
-                android:clipChildren="false"
-                android:clipToPadding="false">
+                android:layout_gravity="center"
+                android:visibility="visible">
 
-                <LinearLayout
-                    android:id="@+id/llWatermarkContent"
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:layout_gravity="bottom|start"
-                    android:layout_marginStart="10dp"
-                    android:layout_marginBottom="16dp"
-                    android:orientation="vertical">
+                <TextureView
+                    android:id="@+id/textureView"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content" />
 
-                    <TextView
-                        android:id="@+id/tvWatermarkTime"
-                        android:layout_width="wrap_content"
-                        android:layout_height="wrap_content"
-                        android:text="12:36"
-                        android:textColor="@android:color/white"
-                        android:textSize="28sp" />
-
-                    <TextView
-                        android:id="@+id/tvWatermarkDate"
-                        android:layout_width="wrap_content"
-                        android:layout_height="wrap_content"
-                        android:layout_marginTop="3dp"
-                        android:text="2025-10-26 周五"
-                        android:textColor="@android:color/white"
-                        android:textSize="12sp" />
-
-                    <TextView
-                        android:id="@+id/tvWatermarkLocation"
-                        android:layout_width="wrap_content"
-                        android:layout_height="wrap_content"
-                        android:layout_marginTop="3dp"
-                        android:ellipsize="end"
-                        android:maxLines="2"
-                        android:text="暂无定位"
-                        android:textColor="@android:color/white"
-                        android:textSize="12sp" />
-
-                    <TextView
-                        android:id="@+id/tvWatermarkExtra"
-                        android:layout_width="wrap_content"
-                        android:layout_height="wrap_content"
-                        android:layout_marginTop="3dp"
-                        android:text="多云 26℃"
-                        android:textColor="@android:color/white"
-                        android:textSize="12sp" />
-
-                </LinearLayout>
-
+                <!-- 网格线仅覆盖实际相机预览区域（cameraPreviewContainer），不覆盖上方黑边 -->
                 <FrameLayout
-                    android:id="@+id/flZoomContainer"
-                    android:layout_width="48dp"
-                    android:layout_height="200dp"
-                    android:layout_gravity="center_vertical|end"
-                    android:layout_marginEnd="16dp">
+                    android:id="@+id/flGridLine"
+                    android:layout_width="match_parent"
+                    android:layout_height="match_parent"
+                    android:visibility="gone">
 
-                    <View
-                        android:id="@+id/viewZoomTrack"
-                        android:layout_width="2dp"
+                    <LinearLayout
+                        android:layout_width="match_parent"
                         android:layout_height="match_parent"
-                        android:layout_gravity="center_horizontal"
-                        android:background="#40FFFFFF"
-                        android:visibility="gone"/>
+                        android:orientation="vertical"
+                        android:weightSum="3">
+                        <View
+                            android:layout_width="match_parent"
+                            android:layout_height="0dp"
+                            android:layout_weight="1" />
+                        <View
+                            android:layout_width="match_parent"
+                            android:layout_height="1dp"
+                            android:background="#4DFFFFFF" />
+                        <View
+                            android:layout_width="match_parent"
+                            android:layout_height="0dp"
+                            android:layout_weight="1" />
+                        <View
+                            android:layout_width="match_parent"
+                            android:layout_height="1dp"
+                            android:background="#4DFFFFFF" />
+                        <View
+                            android:layout_width="match_parent"
+                            android:layout_height="0dp"
+                            android:layout_weight="1" />
+                    </LinearLayout>
 
-                    <TextView
-                        android:id="@+id/tvZoom10x"
-                        android:layout_width="wrap_content"
-                        android:layout_height="wrap_content"
-                        android:layout_gravity="top|center_horizontal"
-                        android:layout_marginTop="4dp"
-                        android:text="10X"
-                        android:textColor="#80FFFFFF"
-                        android:textSize="10sp"
-                        android:visibility="gone" />
-
-                    <TextView
-                        android:id="@+id/tvZoom2x"
-                        android:layout_width="wrap_content"
-                        android:layout_height="wrap_content"
-                        android:layout_gravity="center"
-                        android:text="2X"
-                        android:textColor="#80FFFFFF"
-                        android:textSize="10sp"
-                        android:visibility="gone" />
-
-                    <TextView
-                        android:id="@+id/tvZoom1x"
-                        android:layout_width="wrap_content"
-                        android:layout_height="wrap_content"
-                        android:layout_gravity="bottom|center_horizontal"
-                        android:layout_marginBottom="4dp"
-                        android:text="1X"
-                        android:textColor="#80FFFFFF"
-                        android:textSize="10sp"
-                        android:visibility="gone" />
-
-                    <TextView
-                        android:id="@+id/tvZoomRatio"
-                        android:layout_width="40dp"
-                        android:layout_height="40dp"
-                        android:layout_gravity="center_vertical|end"
-                        android:background="@drawable/shape_blue_100"
-                        android:gravity="center"
-                        android:text="1.0x"
-                        android:textColor="@android:color/white"
-                        android:textSize="12sp" />
+                    <LinearLayout
+                        android:layout_width="match_parent"
+                        android:layout_height="match_parent"
+                        android:orientation="horizontal"
+                        android:weightSum="3">
+                        <View
+                            android:layout_width="0dp"
+                            android:layout_height="match_parent"
+                            android:layout_weight="1" />
+                        <View
+                            android:layout_width="1dp"
+                            android:layout_height="match_parent"
+                            android:background="#4DFFFFFF" />
+                        <View
+                            android:layout_width="0dp"
+                            android:layout_height="match_parent"
+                            android:layout_weight="1" />
+                        <View
+                            android:layout_width="1dp"
+                            android:layout_height="match_parent"
+                            android:background="#4DFFFFFF" />
+                        <View
+                            android:layout_width="0dp"
+                            android:layout_height="match_parent"
+                            android:layout_weight="1" />
+                    </LinearLayout>
 
                 </FrameLayout>
 
-                <TextView
-                    android:id="@+id/tvTimerCountdown"
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:layout_gravity="center"
-                    android:text="3"
-                    android:textColor="@android:color/white"
-                    android:textSize="64sp"
-                    android:visibility="gone" />
+                <FrameLayout
+                    android:id="@+id/flWatermark"
+                    android:layout_width="match_parent"
+                    android:layout_height="match_parent">
 
-                <LinearLayout
-                    android:id="@+id/ll_stitch_preview"
-                    android:layout_width="@dimen/dp_30"
-                    android:layout_height="@dimen/dp_90"
-                    android:layout_gravity="center"
-                    android:background="@drawable/shape_letter_white"
-                    android:gravity="center_horizontal"
-                    android:orientation="vertical">
+                    <LinearLayout
+                        android:id="@+id/llWatermarkContent"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:layout_gravity="bottom|start"
+                        android:orientation="vertical">
 
-                    <View
-                        android:id="@+id/view_segment_1"
-                        android:layout_width="match_parent"
-                        android:layout_height="0dp"
-                        android:layout_weight="1"
-                        android:background="#3871FF" />
+                    </LinearLayout>
 
-                    <View
-                        android:id="@+id/view_segment_2"
-                        android:layout_width="match_parent"
-                        android:layout_height="0dp"
-                        android:layout_marginVertical="@dimen/dp_1"
-                        android:layout_weight="1"
-                        android:background="#80DDEAF3" />
+                    <FrameLayout
+                        android:id="@+id/flZoomContainer"
+                        android:layout_width="48dp"
+                        android:layout_height="200dp"
+                        android:layout_gravity="center_vertical|end"
+                        android:layout_marginEnd="16dp">
 
-                    <View
-                        android:id="@+id/view_segment_3"
-                        android:layout_width="match_parent"
-                        android:layout_height="0dp"
-                        android:layout_weight="1"
-                        android:background="#80DDEAF3" />
+                        <View
+                            android:id="@+id/viewZoomTrack"
+                            android:layout_width="2dp"
+                            android:layout_height="match_parent"
+                            android:layout_gravity="center_horizontal"
+                            android:background="#40FFFFFF"
+                            android:visibility="gone"/>
 
-                </LinearLayout>
+                        <TextView
+                            android:id="@+id/tvZoom10x"
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:layout_gravity="top|center_horizontal"
+                            android:layout_marginTop="4dp"
+                            android:text="10X"
+                            android:textColor="#80FFFFFF"
+                            android:textSize="10sp"
+                            android:visibility="gone" />
+
+                        <TextView
+                            android:id="@+id/tvZoom2x"
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:layout_gravity="center"
+                            android:text="2X"
+                            android:textColor="#80FFFFFF"
+                            android:textSize="10sp"
+                            android:visibility="gone" />
+
+                        <TextView
+                            android:id="@+id/tvZoom1x"
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:layout_gravity="bottom|center_horizontal"
+                            android:layout_marginBottom="4dp"
+                            android:text="1X"
+                            android:textColor="#80FFFFFF"
+                            android:textSize="10sp"
+                            android:visibility="gone" />
+
+                        <TextView
+                            android:id="@+id/tvZoomRatio"
+                            android:layout_width="40dp"
+                            android:layout_height="40dp"
+                            android:layout_gravity="center_vertical|end"
+                            android:background="@drawable/shape_blue_100"
+                            android:gravity="center"
+                            android:text="1.0x"
+                            android:textColor="@android:color/white"
+                            android:textSize="12sp" />
+
+                    </FrameLayout>
+
+                    <TextView
+                        android:id="@+id/tvTimerCountdown"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:layout_gravity="center"
+                        android:text="3"
+                        android:textColor="@android:color/white"
+                        android:textSize="64sp"
+                        android:visibility="gone" />
+
+                    <LinearLayout
+                        android:id="@+id/ll_stitch_preview"
+                        android:layout_width="@dimen/dp_30"
+                        android:layout_height="@dimen/dp_90"
+                        android:layout_gravity="center"
+                        android:background="@drawable/shape_letter_white"
+                        android:gravity="center_horizontal"
+                        android:orientation="vertical">
+
+                        <View
+                            android:id="@+id/view_segment_1"
+                            android:layout_width="match_parent"
+                            android:layout_height="0dp"
+                            android:layout_weight="1"
+                            android:background="#3871FF" />
+
+                        <View
+                            android:id="@+id/view_segment_2"
+                            android:layout_width="match_parent"
+                            android:layout_height="0dp"
+                            android:layout_marginVertical="@dimen/dp_1"
+                            android:layout_weight="1"
+                            android:background="#80DDEAF3" />
+
+                        <View
+                            android:id="@+id/view_segment_3"
+                            android:layout_width="match_parent"
+                            android:layout_height="0dp"
+                            android:layout_weight="1"
+                            android:background="#80DDEAF3" />
+
+                    </LinearLayout>
+
+                </FrameLayout>
 
             </FrameLayout>
 
-        </FrameLayout>
+            <LinearLayout
+                android:id="@+id/cameraPermissionContainer"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_gravity="center"
+                android:gravity="center_horizontal"
+                android:orientation="vertical">
 
-        <LinearLayout
-            android:id="@+id/cameraPermissionContainer"
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:layout_gravity="center"
-            android:gravity="center_horizontal"
-            android:orientation="vertical">
+                <ImageView
+                    android:id="@+id/ivCameraPermissionIcon"
+                    android:layout_width="40dp"
+                    android:layout_height="40dp"
+                    android:src="@mipmap/icon_logo" />
+
+                <TextView
+                    android:id="@+id/tvCameraPermissionHint"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="12dp"
+                    android:text="开启相机权限使用拍摄功能"
+                    android:textColor="@android:color/white"
+                    android:textSize="14sp" />
+
+                <Button
+                    android:id="@+id/btnRequestCameraPermission"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="16dp"
+                    android:background="@drawable/shape_blue_10"
+                    android:paddingStart="24dp"
+                    android:paddingEnd="24dp"
+                    android:text="开启相机权限"
+                    android:textColor="@android:color/white" />
+
+            </LinearLayout>
+
+            <FrameLayout
+                android:id="@+id/rl_mini"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_gravity="end|bottom"
+                android:layout_marginEnd="@dimen/dp_20"
+                android:layout_marginBottom="@dimen/dp_20"/>
 
             <ImageView
-                android:id="@+id/ivCameraPermissionIcon"
-                android:layout_width="40dp"
-                android:layout_height="40dp"
-                android:src="@mipmap/icon_logo" />
-
-            <TextView
-                android:id="@+id/tvCameraPermissionHint"
+                android:id="@+id/iv_moban"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:layout_marginTop="12dp"
-                android:text="开启相机权限使用拍摄功能"
-                android:textColor="@android:color/white"
-                android:textSize="14sp" />
+                android:layout_marginEnd="@dimen/dp_15"
+                android:layout_marginBottom="@dimen/dp_100"
+                android:src="@drawable/icon_home_pb"
+                android:visibility="gone"
+                android:layout_gravity="end|bottom"/>
 
-            <Button
-                android:id="@+id/btnRequestCameraPermission"
+            <LinearLayout
+                android:id="@+id/ll_dingwei"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:layout_marginTop="16dp"
-                android:background="@drawable/shape_blue_10"
-                android:paddingStart="24dp"
-                android:paddingEnd="24dp"
-                android:text="开启相机权限"
-                android:textColor="@android:color/white" />
+                android:layout_gravity="end|bottom"
+                android:visibility="visible"
+                android:layout_marginBottom="@dimen/dp_40"
+                android:layout_marginEnd="@dimen/dp_20"
+                android:orientation="vertical"
+                android:gravity="center_horizontal">
 
-        </LinearLayout>
+                <ImageView
+                    android:id="@+id/iv_dingwei"
+                    android:layout_width="@dimen/dp_35"
+                    android:layout_height="@dimen/dp_35"
+                    android:src="@drawable/icon_sy_location" />
 
-    </FrameLayout>
+                <TextView
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:text="定位"
+                    android:textColor="@color/white"/>
 
-    <FrameLayout
-        android:id="@+id/rl_mini"
-        android:layout_width="wrap_content"
-        android:layout_height="wrap_content"
-        app:layout_constraintBottom_toBottomOf="@id/flPreviewContainer"
-        app:layout_constraintEnd_toEndOf="parent"
-        android:layout_marginEnd="@dimen/dp_20"
-        android:layout_marginBottom="@dimen/dp_20"/>
+            </LinearLayout>
 
-    <ImageView
-        android:id="@+id/iv_moban"
-        android:layout_width="wrap_content"
-        android:layout_height="wrap_content"
-        android:layout_marginEnd="@dimen/dp_15"
-        android:layout_marginBottom="@dimen/dp_10"
-        android:src="@drawable/icon_home_pb"
-        android:visibility="gone"
-        app:layout_constraintEnd_toEndOf="parent"
-        app:layout_constraintBottom_toTopOf="@id/ll_dingwei"/>
+        </FrameLayout>
 
-    <LinearLayout
-        android:id="@+id/ll_dingwei"
-        android:layout_width="wrap_content"
-        android:layout_height="wrap_content"
-        app:layout_constraintBottom_toBottomOf="@id/flPreviewContainer"
-        android:visibility="visible"
-        app:layout_constraintEnd_toEndOf="parent"
-        android:layout_marginBottom="@dimen/dp_40"
-        android:layout_marginEnd="@dimen/dp_20"
-        android:orientation="vertical"
-        android:gravity="center_horizontal">
+    </androidx.constraintlayout.widget.ConstraintLayout>
 
-        <ImageView
-            android:id="@+id/iv_dingwei"
-            android:layout_width="@dimen/dp_35"
-            android:layout_height="@dimen/dp_35"
-            android:src="@drawable/icon_sy_location" />
-
-        <TextView
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:text="定位"
-            android:textColor="@color/white"/>
-
-    </LinearLayout>
 
     <LinearLayout
         android:id="@+id/locationTipContainer"

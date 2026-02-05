@@ -5,6 +5,7 @@ import android.content.Intent
 import android.view.View
 import com.dream.baselib.base.BaseActivity
 import com.dream.baselib.utils.LogUtil
+import com.dream.common.adn.AdManager
 import com.hfgqzl.jrmfsyxjdk.databinding.ActivitySetAddressBinding
 
 class SetAddressActivity : BaseActivity<ActivitySetAddressBinding>() {
@@ -23,6 +24,7 @@ class SetAddressActivity : BaseActivity<ActivitySetAddressBinding>() {
     private var selectedIndex: Int = 0
 
     override fun initView() {
+        AdManager.showHalfScreenAd("ad_set_location_half",this)
         LogUtil.d(TAG, "initView")
         binding.tvTitle.text = "设置地址显示"
         loadAddressOptions()

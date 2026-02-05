@@ -14,6 +14,7 @@ import androidx.recyclerview.widget.RecyclerView
 import com.bumptech.glide.Glide
 import com.dream.baselib.base.BaseActivity
 import com.dream.baselib.utils.LogUtil
+import com.dream.common.adn.AdManager
 import com.hfgqzl.jrmfsyxjdk.R
 import com.hfgqzl.jrmfsyxjdk.adapter.SelectImageAdapter
 import com.hfgqzl.jrmfsyxjdk.databinding.ActivitySelectImageBinding
@@ -47,6 +48,8 @@ class SelectImageActivity : BaseActivity<ActivitySelectImageBinding>() {
     }
 
     override fun initView() {
+        AdManager.showHalfScreenAd("ad_album_half",this)
+
         LogUtil.d(TAG, "initView")
         setupRecyclerView()
         updateModeUi()

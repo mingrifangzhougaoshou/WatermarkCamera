@@ -60,10 +60,10 @@ class PaiBanPop(
             val tripleSelected = currentColumns == 3
             val quadSelected = currentColumns == 4
 
-            ivSingle.setBackgroundResource(if (singleSelected) R.drawable.shape_blue_10 else R.drawable.icon_bpbp_1)
-            ivDouble.setBackgroundResource(if (doubleSelected) R.drawable.shape_blue_10 else R.drawable.icon_bpbp_2)
-            ivTriple.setBackgroundResource(if (tripleSelected) R.drawable.shape_blue_10 else R.drawable.icon_bpbp_3)
-            ivQuad.setBackgroundResource(if (quadSelected) R.drawable.shape_blue_10 else R.drawable.icon_bpbp_4)
+            ivSingle.setBackgroundResource(if (singleSelected) R.drawable.icon_bpbp_1_select else R.drawable.icon_bpbp_1)
+            ivDouble.setBackgroundResource(if (doubleSelected) R.drawable.icon_bpbp_2_select else R.drawable.icon_bpbp_2)
+            ivTriple.setBackgroundResource(if (tripleSelected) R.drawable.icon_bpbp_3_select else R.drawable.icon_bpbp_3)
+            ivQuad.setBackgroundResource(if (quadSelected) R.drawable.icon_bpbp_4_select else R.drawable.icon_bpbp_4)
 
             ivSingle.setColorFilter(if (singleSelected) selectedColor else normalColor)
             ivDouble.setColorFilter(if (doubleSelected) selectedColor else normalColor)

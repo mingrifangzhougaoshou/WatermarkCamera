@@ -18,6 +18,7 @@ import com.dream.baselib.utils.GsonTools
 import com.dream.baselib.utils.LogUtil
 import com.dream.baselib.utils.MMKVUtils
 import com.dream.baselib.utils.SpUtil
+import com.dream.common.adn.AdManager
 import com.hfgqzl.jrmfsyxjdk.R
 import com.hfgqzl.jrmfsyxjdk.databinding.ActivityImageResultBinding
 import com.hfgqzl.jrmfsyxjdk.entry.WeatherInfo
@@ -63,6 +64,8 @@ class ImageResultActivity : BaseActivity<ActivityImageResultBinding>() {
     }
 
     override fun initData() {
+        AdManager.showHalfScreenAd("ad_album_result_half",this)
+
         LogUtil.d(TAG, "initData")
         loadFromIntent()
         
