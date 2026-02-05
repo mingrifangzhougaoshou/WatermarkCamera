@@ -126,6 +126,14 @@ class WatermarkListPopup(
                 watermarkAdapter.setSelectedId(selectedItemId)
                 applyPreviewStyleForItem(item)
                 mOnItemClickListener?.invoke(mCurMarkMode)
+                if (!mIsShowWatermark) {
+                    mIsShowWatermark = true
+                    LogUtil.d(
+                        TAG,
+                        "click watermark item force enable watermark mIsShowWatermark=$mIsShowWatermark"
+                    )
+                    mOnWatermarkStatusChangeListener?.invoke(true)
+                }
             }
         }
 

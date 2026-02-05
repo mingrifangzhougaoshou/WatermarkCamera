@@ -91,13 +91,17 @@ class SetAddressActivity : BaseActivity<ActivitySetAddressBinding>() {
     }
 
     private fun buildOptionsFromLocation(info: LocationHelper.LocationInfo): List<String> {
+        // 解析定位信息中的行政区划与街道信息
         val province = info.province ?: ""
         val city = info.city ?: ""
         val district = info.district ?: ""
         val street = info.street ?: ""
         val streetNumber = info.streetNumber ?: ""
 
+        // 市区地址（不带省，例如：合肥市蜀山区软件开发园二期）
         val fullWithoutProvince = LocationHelper.formatLocationAddress(info)
+
+        // 省市区地址（带省，例如：安徽省合肥市蜀山区软件开发园二期）
         val fullWithProvinceBuilder = StringBuilder()
         if (province.isNotEmpty()) {
             fullWithProvinceBuilder.append(province)
@@ -120,31 +124,43 @@ class SetAddressActivity : BaseActivity<ActivitySetAddressBinding>() {
             fullWithoutProvince
         }
 
+        // 按需求顺序构建六行内容：
+        // 第一行：市
+        // 第二行：区
+        // 第三行：省市
+        // 第四行：市区
+        // 第五行：市区地址（不带省）
+        // 第六行：省市区地址（带省）
         val list = mutableListOf<String>()
+
+        // 第一行：市
         if (city.isNotEmpty()) {
             list.add(city)
         }
+        // 第二行：区
         if (district.isNotEmpty()) {
             list.add(district)
         }
+        // 第三行：省市
         if (province.isNotEmpty() && city.isNotEmpty()) {
             list.add(province + city)
         }
+        // 第四行：市区
         if (city.isNotEmpty() && district.isNotEmpty()) {
             list.add(city + district)
         }
+        // 第五行：市区地址（不带省）
         if (fullWithoutProvince.isNotEmpty()) {
             list.add(fullWithoutProvince)
         }
+        // 第六行：省市区地址（带省）
         if (fullWithProvince.isNotEmpty() && fullWithProvince != fullWithoutProvince) {
             list.add(fullWithProvince)
         }
-        if (list.isEmpty()) {
-            list.add(fullWithoutProvince)
-        }
-        val distinctList = list.distinct()
-        LogUtil.d(TAG, "buildOptionsFromLocation options=$distinctList")
-        return distinctList
+
+        val result = list.filter { it.isNotEmpty() }.distinct()
+        LogUtil.d(TAG, "buildOptionsFromLocation final options=$result")
+        return result
     }
 
     private fun bindOptionsToViews() {

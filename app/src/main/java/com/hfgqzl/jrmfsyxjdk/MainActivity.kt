@@ -7,8 +7,14 @@ import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.ImageFormat
 import android.graphics.Matrix
-import android.graphics.RectF
+import android.graphics.Rect
 import android.graphics.SurfaceTexture
+import android.hardware.camera2.CameraAccessException
+import android.hardware.camera2.CameraCaptureSession
+import android.hardware.camera2.CameraCharacteristics
+import android.hardware.camera2.CameraDevice
+import android.hardware.camera2.CameraManager
+import android.hardware.camera2.CaptureRequest
 import android.media.Image
 import android.media.ImageReader
 import android.media.MediaRecorder
@@ -20,67 +26,59 @@ import android.os.Looper
 import android.provider.MediaStore
 import android.util.Size
 import android.util.SparseIntArray
+import android.view.Gravity
+import android.view.MotionEvent
 import android.view.Surface
 import android.view.TextureView
-import android.view.MotionEvent
-import android.view.Gravity
 import android.view.View
-import android.widget.Toast
+import android.view.ViewGroup
 import android.widget.FrameLayout
+import android.widget.LinearLayout
+import android.widget.TextView
+import android.widget.Toast
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.activity.viewModels
 import androidx.core.app.ActivityCompat
 import androidx.core.content.ContextCompat
-import com.dream.baselib.base.BaseActivity
-import com.dream.baselib.utils.LogUtil
-import com.hfgqzl.jrmfsyxjdk.databinding.ActivtyMainBinding
-import android.hardware.camera2.CameraAccessException
-import android.hardware.camera2.CameraCaptureSession
-import android.hardware.camera2.CameraCharacteristics
-import android.hardware.camera2.CameraDevice
-import android.hardware.camera2.CameraManager
-import android.hardware.camera2.CaptureRequest
-import android.graphics.Rect
-import android.graphics.drawable.GradientDrawable
-import android.view.ViewGroup
-import android.widget.TextView
-import androidx.activity.viewModels
-import androidx.core.content.ContentProviderCompat.requireContext
 import com.amap.api.location.AMapLocationClient
 import com.arthenica.mobileffmpeg.Config
 import com.arthenica.mobileffmpeg.FFmpeg
+import com.dream.baselib.base.BaseActivity
 import com.dream.baselib.ext.setDebounceClickListener
 import com.dream.baselib.ext.startActivityExt
 import com.dream.baselib.ext.toast
 import com.dream.baselib.ext.visible
-import com.dream.baselib.utils.MMKVUtils
 import com.dream.baselib.utils.GsonTools
+import com.dream.baselib.utils.LogUtil
+import com.dream.baselib.utils.MMKVUtils
 import com.dream.baselib.utils.PermissionUtils
 import com.dream.baselib.utils.SpUtil
 import com.dream.common.adn.AdManager
 import com.dream.senalib.advanced_popup.CenterPermissionStatementPopup
 import com.dream.senalib.advanced_popup.tools.quickShow
+import com.hfgqzl.jrmfsyxjdk.databinding.ActivtyMainBinding
 import com.hfgqzl.jrmfsyxjdk.entry.ElevtionBean
+import com.hfgqzl.jrmfsyxjdk.entry.WeatherInfo
+import com.hfgqzl.jrmfsyxjdk.entry.waterEntry.SimpleMarkRntry
 import com.hfgqzl.jrmfsyxjdk.pop.PaiBanPop
 import com.hfgqzl.jrmfsyxjdk.pop.WatermarkListPopup
+import com.hfgqzl.jrmfsyxjdk.pop.WatermarkMiniPop
 import com.hfgqzl.jrmfsyxjdk.splash.MineActivity
 import com.hfgqzl.jrmfsyxjdk.splash.SelectImageActivity
-import com.hfgqzl.jrmfsyxjdk.entry.WeatherInfo
+import com.hfgqzl.jrmfsyxjdk.splash.location.ChooseLocationActivity
+import com.hfgqzl.jrmfsyxjdk.utils.DataUtils
 import com.hfgqzl.jrmfsyxjdk.utils.EnumUtils
 import com.hfgqzl.jrmfsyxjdk.utils.LocationHelper
 import com.hfgqzl.jrmfsyxjdk.utils.SpContent
 import com.hfgqzl.jrmfsyxjdk.utils.ToolUtils
-import com.hfgqzl.jrmfsyxjdk.utils.ToolUtils.dpToPx
 import com.hfgqzl.jrmfsyxjdk.utils.ToolUtils.apiTypeToTennkiStr
+import com.hfgqzl.jrmfsyxjdk.utils.ToolUtils.dpToPx
+import com.hfgqzl.jrmfsyxjdk.utils.ToolUtils.getWindDirectionText
 import com.hfgqzl.jrmfsyxjdk.utils.ToolUtils.speedToWindLevel
 import com.hfgqzl.jrmfsyxjdk.vm.MainViewModel
 import com.lxj.xpopup.XPopup
-import com.hfgqzl.jrmfsyxjdk.entry.waterEntry.SimpleMarkRntry
-import com.hfgqzl.jrmfsyxjdk.splash.location.ChooseLocationActivity
-import com.hfgqzl.jrmfsyxjdk.utils.ToolUtils.getWindDirectionText
 import java.util.Locale
 import kotlin.math.abs
-import kotlin.math.hypot
-import kotlin.math.max
 import kotlin.math.roundToInt
 import kotlin.math.sqrt
 
@@ -301,11 +299,11 @@ class MainActivity : BaseActivity<ActivtyMainBinding>() {
 
         LogUtil.d(TAG, "initView")
         initModeTabs()
-        setupFocusView()
         checkCameraPermission()
         binding.flPreviewContainer.post {
             applyPreviewRatio()
         }
+        initMiniWatermarkFromSettings()
     }
 
     /**
@@ -427,6 +425,26 @@ class MainActivity : BaseActivity<ActivtyMainBinding>() {
             ivFlash.setOnClickListener {
                 LogUtil.d(TAG, "click ivFlash currentFlashMode=$currentFlashMode")
                 toggleFlash()
+            }
+            rlMini.setOnClickListener {
+                LogUtil.d(TAG, "click rlMini show mini watermark popup")
+                val isLogoEnabled = MMKVUtils.getBoolean(DataUtils.RIGHT_LOGO, false)
+                if (!isLogoEnabled) {
+                    "请先在设置中开启右下角logo水印".toast()
+                    LogUtil.d(TAG, "click rlMini but RIGHT_LOGO is disabled")
+                    return@setOnClickListener
+                }
+                XPopup.Builder(this@MainActivity)
+                    .isDestroyOnDismiss(true)
+                    .asCustom(
+                        WatermarkMiniPop(
+                            this@MainActivity
+                        ) {
+                            LogUtil.d(TAG, "WatermarkMiniPop onConfigChanged callback")
+                            initMiniWatermarkFromSettings()
+                        }
+                    )
+                    .show()
             }
             btnRequestCameraPermission.setOnClickListener {
                 LogUtil.d(TAG, "click btnRequestCameraPermission")
@@ -648,10 +666,10 @@ class MainActivity : BaseActivity<ActivtyMainBinding>() {
     }
 
     private fun setupPreviewTouchModule() {
-        binding.textureView.setOnTouchListener { _, event ->
-            handleTextureTouch(event)
-            true
-        }
+//        binding.textureView.setOnTouchListener { _, event ->
+//            handleTextureTouch(event)
+//            true
+//        }
     }
 
     /**
@@ -2186,14 +2204,58 @@ class MainActivity : BaseActivity<ActivtyMainBinding>() {
      * 将水印视图叠加到图片上
      */
     private fun addViewsToPhoto(originalBitmap: Bitmap): Bitmap {
-        // MainActivity 使用“屏幕测量”模式。传入 flWatermark.width 作为参考宽度，
-        // 确保拍照保存的水印大小与用户在屏幕预览中看到的比例完全一致。
-        return ToolUtils.addWatermarkToBitmap(
-            originalBitmap = originalBitmap,
-            watermarkView = binding.llWatermarkContent,
-            containerWidth = binding.flWatermark.width,
-            scaleFactor = currentWatermarkScaleForCapture
-        )
+        var resultBitmap = originalBitmap
+        // 叠加大水印
+        if (binding.flWatermark.visibility == View.VISIBLE) {
+            LogUtil.d(
+                TAG,
+                "addViewsToPhoto add main watermark flWatermarkWidth=${binding.flWatermark.width}"
+            )
+            resultBitmap = ToolUtils.addWatermarkToBitmap(
+                originalBitmap = resultBitmap,
+                watermarkView = binding.llWatermarkContent,
+                containerWidth = binding.flWatermark.width,
+                scaleFactor = currentWatermarkScaleForCapture
+            )
+        } else {
+            LogUtil.d(TAG, "addViewsToPhoto skip main watermark because flWatermark is gone")
+        }
+
+        // 叠加右下角 mini 水印
+        val isMiniEnabled = MMKVUtils.getBoolean(DataUtils.RIGHT_LOGO, false)
+        val hasMiniView = binding.rlMini.visibility == View.VISIBLE && binding.rlMini.childCount > 0
+        if (isMiniEnabled && hasMiniView) {
+            val sizeProgress = MMKVUtils.getInt(DataUtils.MINI_SIZE_PROGRESS, 50)
+            val offsetX = MMKVUtils.getInt(DataUtils.MINI_OFFSET_X, 0).toFloat()
+            val offsetY = MMKVUtils.getInt(DataUtils.MINI_OFFSET_Y, 0).toFloat()
+            val fraction = sizeProgress / 100f
+            val minScale = 0.8f
+            val maxScale = 1.3f
+            val miniScaleFactor = minScale + (maxScale - minScale) * fraction
+            val miniContainerWidth = binding.root.width
+            LogUtil.d(
+                TAG,
+                "addViewsToPhoto add mini watermark enabled=$isMiniEnabled hasMiniView=$hasMiniView " +
+                        "sizeProgress=$sizeProgress miniScaleFactor=$miniScaleFactor miniContainerWidth=$miniContainerWidth " +
+                        "offsetX=$offsetX offsetY=$offsetY"
+            )
+            resultBitmap = ToolUtils.addWatermarkToBitmap(
+                originalBitmap = resultBitmap,
+                watermarkView = binding.rlMini,
+                containerWidth = miniContainerWidth,
+                scaleFactor = miniScaleFactor,
+                alignRight = true,
+                offsetX = offsetX,
+                offsetY = offsetY
+            )
+        } else {
+            LogUtil.d(
+                TAG,
+                "addViewsToPhoto skip mini watermark enabled=$isMiniEnabled hasMiniView=$hasMiniView"
+            )
+        }
+
+        return resultBitmap
     }
 
     /**
@@ -2689,11 +2751,106 @@ class MainActivity : BaseActivity<ActivtyMainBinding>() {
             LogUtil.d(TAG, "onResume reapplyWatermarkLayoutForMode mode=$currentWatermarkMode")
             applyWatermarkLayoutForMode(currentWatermarkMode)
         }
+        initMiniWatermarkFromSettings()
         // 重新进入页面时，如果已拥有定位权限，则主动请求一次最新定位
         if (hasLocationPermission) {
             LogUtil.d(TAG, "onResume auto requestLocationOnce with permission")
             requestLocationOnce()
         }
+    }
+
+    /**
+     * 根据设置初始化右下角mini水印
+     */
+    private fun initMiniWatermarkFromSettings() {
+        val isLogoEnabled = MMKVUtils.getBoolean(DataUtils.RIGHT_LOGO, false)
+        LogUtil.d(TAG, "initMiniWatermarkFromSettings isLogoEnabled=$isLogoEnabled")
+        val container = binding.rlMini
+        container.removeAllViews()
+        if (isLogoEnabled) {
+            val styleIndex = MMKVUtils.getInt(DataUtils.MINI_STYLE_INDEX, 1)
+            val layoutRes = when (styleIndex) {
+                2 -> R.layout.layout_mini_2
+                3 -> R.layout.layout_mini_3
+                4 -> R.layout.layout_mini_4
+                else -> R.layout.layout_mini_1
+            }
+            LogUtil.d(TAG, "initMiniWatermarkFromSettings styleIndex=$styleIndex layoutRes=$layoutRes")
+            val view = layoutInflater.inflate(layoutRes, container, false)
+            applyMiniAntiFakeConfig(view)
+            container.addView(view)
+            container.visibility = View.VISIBLE
+            applyMiniSizeAndAlpha(container)
+            applyMiniPositionOffset()
+        } else {
+            container.visibility = View.GONE
+        }
+    }
+
+    /**
+     * 应用mini水印的防伪配置
+     */
+    private fun applyMiniAntiFakeConfig(view: View) {
+        val antiEnabled = MMKVUtils.getBoolean(DataUtils.MINI_ANTIFAKE_ENABLED, true)
+        val rawTitle = MMKVUtils.getString(DataUtils.MINI_ANTIFAKE_TITLE)
+        val rawCode = MMKVUtils.getString(DataUtils.MINI_ANTIFAKE_CODE)
+        val title = if (rawTitle.isNullOrBlank()) "防伪" else rawTitle
+        val code = if (rawCode.isNullOrBlank()) "1234567890" else rawCode
+        val llFw = view.findViewById<LinearLayout?>(R.id.ll_fw)
+        val tvTitle = view.findViewById<TextView?>(R.id.tv_fw_title)
+        val tvCode = view.findViewById<TextView?>(R.id.tv_fw_code)
+        LogUtil.d(
+            TAG,
+            "applyMiniAntiFakeConfig enabled=$antiEnabled title=$title code=$code hasLlFw=${llFw != null}"
+        )
+        if (llFw == null) {
+            return
+        }
+        if (!antiEnabled) {
+            llFw.visibility = View.GONE
+            return
+        }
+        llFw.visibility = View.VISIBLE
+        tvTitle?.text = title
+        tvCode?.text = code
+    }
+
+    /**
+     * 应用mini水印的缩放和透明度
+     */
+    private fun applyMiniSizeAndAlpha(view: View) {
+        val sizeProgress = MMKVUtils.getInt(DataUtils.MINI_SIZE_PROGRESS, 50)
+        val alphaProgress = MMKVUtils.getInt(DataUtils.MINI_ALPHA_PROGRESS, 100)
+        LogUtil.d(
+            TAG,
+            "applyMiniSizeAndAlpha sizeProgress=$sizeProgress alphaProgress=$alphaProgress"
+        )
+        ToolUtils.applyWatermarkScale(
+            view = view,
+            progress = sizeProgress,
+            useBottomLeftPivot = false,
+            useBenchmark = false,
+            logTag = "${TAG}_MiniScale"
+        )
+        val alpha = (alphaProgress.coerceIn(0, 100)) / 100f
+        view.alpha = alpha
+    }
+
+    /**
+     * 应用mini水印的位置偏移
+     */
+    private fun applyMiniPositionOffset() {
+        val offsetY = MMKVUtils.getInt(DataUtils.MINI_OFFSET_Y, 0)
+        val offsetX = MMKVUtils.getInt(DataUtils.MINI_OFFSET_X, 0)
+        val density = resources.displayMetrics.density
+        val translationX = offsetX * density
+        val translationY = offsetY * density
+        binding.rlMini.translationX = translationX
+        binding.rlMini.translationY = -translationY
+        LogUtil.d(
+            TAG,
+            "applyMiniPositionOffset offsetX=$offsetX offsetY=$offsetY translationX=$translationX translationY=${-translationY}"
+        )
     }
 
     override fun onPause() {
@@ -2819,82 +2976,6 @@ class MainActivity : BaseActivity<ActivtyMainBinding>() {
     }
 
     /**
-     * 处理 TextureView 上的触摸事件：持续变焦 + 双指变焦 + 对焦
-     */
-    private fun handleTextureTouch(event: MotionEvent) {
-        when (event.actionMasked) {
-            MotionEvent.ACTION_DOWN -> {
-                isScrollZooming = false
-                isPinchZooming = false
-                touchDownX = event.x
-                touchDownY = event.y
-                lastTouchDownTime = System.currentTimeMillis()
-            }
-
-            MotionEvent.ACTION_POINTER_DOWN -> {
-                if (event.pointerCount >= 2) {
-                    isPinchZooming = true
-                    pinchStartDistance = distanceBetweenFingers(event)
-                    pinchStartZoom = currentZoom
-                    LogUtil.d(
-                        TAG,
-                        "handleTextureTouch pinch start distance=$pinchStartDistance zoom=$currentZoom"
-                    )
-                }
-            }
-
-            MotionEvent.ACTION_MOVE -> {
-                if (isPinchZooming && event.pointerCount >= 2) {
-                    val newDistance = distanceBetweenFingers(event)
-                    if (pinchStartDistance > 0f) {
-                        val scaleFactor = newDistance / pinchStartDistance
-                        val targetZoom = pinchStartZoom * scaleFactor
-                        applyZoom(targetZoom)
-                    }
-                } else if (event.pointerCount == 1) {
-                    val x = event.x
-                    val y = event.y
-                    val dy = y - touchDownY
-                    val absDy = abs(dy)
-                    val viewWidth = binding.textureView.width.toFloat()
-                    val inZoomArea = x > viewWidth * 0.7f
-                    if (!isScrollZooming && inZoomArea && absDy > 20 * resources.displayMetrics.density) {
-                        isScrollZooming = true
-                        scrollZoomStartY = touchDownY
-                        scrollZoomStartZoom = currentZoom
-                        LogUtil.d(TAG, "handleTextureTouch start scroll zoom")
-                    }
-                    if (isScrollZooming && inZoomArea) {
-                        val height = binding.textureView.height.coerceAtLeast(1)
-                        val deltaPercent = (scrollZoomStartY - y) / height
-                        val targetZoom = scrollZoomStartZoom + deltaPercent * (maxDigitalZoom - 1f)
-                        applyZoom(targetZoom)
-                    }
-                }
-            }
-
-            MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
-                if (!isPinchZooming && !isScrollZooming) {
-                    val upX = event.x
-                    val upY = event.y
-                    val moveDistance = hypot(
-                        (upX - touchDownX).toDouble(),
-                        (upY - touchDownY).toDouble()
-                    )
-                    val duration = System.currentTimeMillis() - lastTouchDownTime
-                    val tapSlopPx = 20 * resources.displayMetrics.density
-                    if (moveDistance < tapSlopPx && duration < 300) {
-                        LogUtil.d(TAG, "handleTextureTouch tap focus at x=$upX y=$upY")
-                        showFocusAt(upX, upY)
-                    }
-                }
-                isScrollZooming = false
-                isPinchZooming = false
-            }
-        }
-    }
-
-    /**
      * 计算双指间距离
      */
     private fun distanceBetweenFingers(event: MotionEvent): Float {
@@ -2902,50 +2983,6 @@ class MainActivity : BaseActivity<ActivtyMainBinding>() {
         val dx = event.getX(0) - event.getX(1)
         val dy = event.getY(0) - event.getY(1)
         return sqrt(dx * dx + dy * dy)
-    }
-
-    /**
-     * 初始化对焦框样式
-     */
-    private fun setupFocusView() {
-        val drawable = GradientDrawable().apply {
-            shape = GradientDrawable.RECTANGLE
-            setColor(0x00000000)
-            val strokeWidth = (2 * resources.displayMetrics.density).toInt()
-            setStroke(strokeWidth, 0xFFFFFFFF.toInt())
-            cornerRadius = 4f * resources.displayMetrics.density
-        }
-        binding.focusView.background = drawable
-        binding.focusView.visibility = View.GONE
-    }
-
-    /**
-     * 在指定坐标显示对焦框动画
-     */
-    private fun showFocusAt(x: Float, y: Float) {
-        val focusView = binding.focusView
-        val size = if (focusView.width > 0) focusView.width else focusView.layoutParams.width
-        val half = size / 2f
-        val params = focusView.layoutParams as FrameLayout.LayoutParams
-        params.leftMargin = (x - half).toInt().coerceAtLeast(0)
-        params.topMargin = (y - half).toInt().coerceAtLeast(0)
-        focusView.layoutParams = params
-        focusView.visibility = View.VISIBLE
-        focusView.alpha = 1f
-        focusView.scaleX = 1f
-        focusView.scaleY = 1f
-        focusView.animate()
-            .scaleX(0.7f)
-            .scaleY(0.7f)
-            .alpha(0f)
-            .setDuration(800)
-            .withEndAction {
-                focusView.visibility = View.GONE
-                focusView.alpha = 1f
-                focusView.scaleX = 1f
-                focusView.scaleY = 1f
-            }
-            .start()
     }
 
     //**********************定位相关开始*******************************//

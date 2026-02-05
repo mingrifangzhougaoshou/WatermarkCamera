@@ -1,0 +1,58 @@
+package com.hfgqzl.jrmfsyxjdk.adapter
+
+import android.view.View
+import android.widget.ImageView
+import android.widget.TextView
+import androidx.core.content.ContextCompat
+import com.chad.library.adapter.base.BaseQuickAdapter
+import com.chad.library.adapter.base.viewholder.BaseViewHolder
+import com.dream.baselib.utils.LogUtil
+import com.hfgqzl.jrmfsyxjdk.R
+import com.hfgqzl.jrmfsyxjdk.entry.LocationItem
+
+class LocationAdapter :
+    BaseQuickAdapter<LocationItem, BaseViewHolder>(R.layout.item_location) {
+
+    companion object {
+        private const val TAG = "LocationAdapter"
+    }
+
+    private var selectedIndex: Int = -1
+    private val favoriteItems = mutableListOf<LocationItem>()
+
+    fun setSelectedIndex(index: Int) {
+        selectedIndex = index
+        LogUtil.d(TAG, "setSelectedIndex index=$index")
+        notifyDataSetChanged()
+    }
+
+    fun updateFavorites(favorites: List<LocationItem>) {
+        favoriteItems.clear()
+        favoriteItems.addAll(favorites)
+        LogUtil.d(TAG, "updateFavorites size=${favoriteItems.size}")
+        notifyDataSetChanged()
+    }
+
+    override fun convert(holder: BaseViewHolder, item: LocationItem) {
+        val tvTitle = holder.getView<TextView>(R.id.tv_title)
+        val tvSubTitle = holder.getView<TextView>(R.id.tv_sub_title)
+        val ivSelected = holder.getView<ImageView>(R.id.iv_selected)
+        val ivFavorite = holder.getView<ImageView>(R.id.iv_favorite)
+        tvTitle.text = item.title
+        tvSubTitle.text = item.subTitle
+
+        val position = holder.adapterPosition
+        val isSelected = position == selectedIndex
+        ivSelected.visibility = if (isSelected) View.VISIBLE else View.INVISIBLE
+
+        val isFavorite = favoriteItems.any {
+            it.title == item.title && it.subTitle == item.subTitle
+        }
+        val favoriteColor = if (isFavorite) {
+            ContextCompat.getColor(context, R.color.color_288DFF)
+        } else {
+            ContextCompat.getColor(context, R.color.color_999999)
+        }
+        ivFavorite.setColorFilter(favoriteColor)
+    }
+}

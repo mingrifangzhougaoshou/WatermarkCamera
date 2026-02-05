@@ -61,7 +61,7 @@
         android:layout_height="wrap_content"
         android:background="@color/white"
         android:orientation="vertical"
-        android:paddingBottom="16dp"
+        android:paddingBottom="10dp"
         app:layout_constraintBottom_toBottomOf="parent">
 
         <LinearLayout
@@ -157,51 +157,53 @@
                     <LinearLayout
                         android:id="@+id/itemWatermarkRealCamera"
                         android:layout_width="0dp"
-                        android:layout_height="72dp"
+                        android:layout_height="wrap_content"
                         android:layout_marginEnd="8dp"
                         android:layout_weight="1"
-                        android:background="#FFDDDDDD"
+                        android:background="@drawable/shape_blue_line_10"
                         android:gravity="center"
+                        android:padding="2dp"
                         android:orientation="vertical">
 
-                        <TextView
-                            android:layout_width="wrap_content"
+                        <ImageView
+                            android:layout_width="match_parent"
                             android:layout_height="wrap_content"
-                            android:text="真实相机"
-                            android:textColor="@color/color_333333"
-                            android:textSize="14sp" />
+                            android:src="@drawable/icon_mini_1"
+                            android:scaleType="fitXY"/>
 
-                        <TextView
-                            android:layout_width="wrap_content"
-                            android:layout_height="wrap_content"
-                            android:layout_marginTop="4dp"
-                            android:text="实时修改"
-                            android:textColor="@color/color_666666"
-                            android:textSize="12sp" />
+<!--                        <TextView-->
+<!--                            android:layout_width="wrap_content"-->
+<!--                            android:layout_height="wrap_content"-->
+<!--                            android:layout_marginTop="4dp"-->
+<!--                            android:text="实时修改"-->
+<!--                            android:textColor="@color/color_666666"-->
+<!--                            android:textSize="12sp" />-->
 
                     </LinearLayout>
 
                     <LinearLayout
                         android:id="@+id/itemWatermarkRealShoot"
                         android:layout_width="0dp"
-                        android:layout_height="72dp"
+                        android:layout_height="wrap_content"
                         android:layout_weight="1"
-                        android:background="#FFDDDDDD"
+                        android:background="@drawable/shape_blue_line_10"
                         android:gravity="center"
+                        android:padding="2dp"
                         android:orientation="vertical">
 
                         <ImageView
-                            android:layout_width="24dp"
-                            android:layout_height="24dp"
-                            android:src="@drawable/ic_wm_close" />
-
-                        <TextView
-                            android:layout_width="wrap_content"
+                            android:layout_width="match_parent"
                             android:layout_height="wrap_content"
-                            android:layout_marginTop="4dp"
-                            android:text="100%实拍"
-                            android:textColor="@color/color_666666"
-                            android:textSize="12sp" />
+                            android:src="@drawable/icon_mini_2"
+                            android:scaleType="fitXY"/>
+
+<!--                        <TextView-->
+<!--                            android:layout_width="wrap_content"-->
+<!--                            android:layout_height="wrap_content"-->
+<!--                            android:layout_marginTop="4dp"-->
+<!--                            android:text="100%实拍"-->
+<!--                            android:textColor="@color/color_666666"-->
+<!--                            android:textSize="12sp" />-->
 
                     </LinearLayout>
 
@@ -217,59 +219,61 @@
                     <LinearLayout
                         android:id="@+id/itemWatermarkTodayTime"
                         android:layout_width="0dp"
-                        android:layout_height="72dp"
+                        android:layout_height="wrap_content"
                         android:layout_marginEnd="8dp"
                         android:layout_weight="1"
-                        android:background="#FFDDDDDD"
+                        android:background="@drawable/shape_blue_line_10"
                         android:gravity="center"
+                        android:padding="2dp"
                         android:orientation="vertical">
 
-                        <TextView
-                            android:layout_width="wrap_content"
-                            android:layout_height="wrap_content"
-                            android:text="今日水印"
-                            android:textColor="@color/color_333333"
-                            android:textSize="14sp" />
 
-                        <TextView
-                            android:layout_width="wrap_content"
+                        <ImageView
+                            android:layout_width="match_parent"
                             android:layout_height="wrap_content"
-                            android:layout_marginTop="4dp"
-                            android:background="@drawable/shape_blue_100"
-                            android:paddingHorizontal="6dp"
-                            android:paddingVertical="2dp"
-                            android:text="真实时间"
-                            android:textColor="@android:color/white"
-                            android:textSize="10sp" />
+                            android:src="@drawable/icon_mini_4"
+                            android:scaleType="fitXY"/>
+
+<!--                        <TextView-->
+<!--                            android:layout_width="wrap_content"-->
+<!--                            android:layout_height="wrap_content"-->
+<!--                            android:layout_marginTop="4dp"-->
+<!--                            android:background="@drawable/shape_blue_100"-->
+<!--                            android:paddingHorizontal="6dp"-->
+<!--                            android:paddingVertical="2dp"-->
+<!--                            android:text="真实时间"-->
+<!--                            android:textColor="@android:color/white"-->
+<!--                            android:textSize="10sp" />-->
 
                     </LinearLayout>
 
                     <LinearLayout
                         android:id="@+id/itemWatermarkCamera"
                         android:layout_width="0dp"
-                        android:layout_height="72dp"
+                        android:layout_height="wrap_content"
                         android:layout_weight="1"
-                        android:background="#FFDDDDDD"
+                        android:background="@drawable/shape_blue_line_10"
                         android:gravity="center"
+                        android:padding="2dp"
                         android:orientation="vertical">
 
-                        <TextView
-                            android:layout_width="wrap_content"
-                            android:layout_height="wrap_content"
-                            android:text="100%真实"
-                            android:textColor="@color/color_333333"
-                            android:textSize="14sp" />
 
-                        <TextView
-                            android:layout_width="wrap_content"
+                        <ImageView
+                            android:layout_width="match_parent"
                             android:layout_height="wrap_content"
-                            android:layout_marginTop="4dp"
-                            android:background="@drawable/shape_blue_100"
-                            android:paddingHorizontal="6dp"
-                            android:paddingVertical="2dp"
-                            android:text="水印相机"
-                            android:textColor="@android:color/white"
-                            android:textSize="10sp" />
+                            android:src="@drawable/icon_mini_3"
+                            android:scaleType="fitXY"/>
+
+<!--                        <TextView-->
+<!--                            android:layout_width="wrap_content"-->
+<!--                            android:layout_height="wrap_content"-->
+<!--                            android:layout_marginTop="4dp"-->
+<!--                            android:background="@drawable/shape_blue_100"-->
+<!--                            android:paddingHorizontal="6dp"-->
+<!--                            android:paddingVertical="2dp"-->
+<!--                            android:text="水印相机"-->
+<!--                            android:textColor="@android:color/white"-->
+<!--                            android:textSize="10sp" />-->
 
                     </LinearLayout>
 
@@ -378,12 +382,14 @@
                     android:gravity="center_vertical"
                     android:orientation="horizontal">
 
-                    <TextView
+                    <EditText
+                        android:id="@+id/etAntiFakeTitle"
                         android:layout_width="wrap_content"
                         android:layout_height="match_parent"
                         android:background="#FFEEEEEE"
                         android:gravity="center"
                         android:paddingHorizontal="12dp"
+                        android:singleLine="true"
                         android:text="防伪"
                         android:textColor="@color/color_333333"
                         android:textSize="14sp" />
@@ -396,7 +402,7 @@
                         android:layout_weight="1"
                         android:background="#FFF5F5F5"
                         android:gravity="center_vertical"
-                        android:hint="6234568600"
+                        android:hint="1234567890"
                         android:inputType="number"
                         android:paddingHorizontal="8dp"
                         android:singleLine="true"
@@ -408,69 +414,6 @@
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
                         android:layout_marginStart="8dp" />
-
-                </LinearLayout>
-
-                <LinearLayout
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:layout_marginTop="16dp"
-                    android:gravity="center_vertical"
-                    android:orientation="horizontal">
-
-                    <TextView
-                        android:layout_width="wrap_content"
-                        android:layout_height="wrap_content"
-                        android:text="移动"
-                        android:textColor="@color/color_333333"
-                        android:textSize="14sp" />
-
-                    <LinearLayout
-                        android:layout_width="wrap_content"
-                        android:layout_height="wrap_content"
-                        android:layout_marginStart="16dp"
-                        android:orientation="horizontal">
-
-                        <TextView
-                            android:id="@+id/btnMoveLeft"
-                            android:layout_width="32dp"
-                            android:layout_height="32dp"
-                            android:background="#FFEEEEEE"
-                            android:gravity="center"
-                            android:text="←"
-                            android:textColor="@color/color_333333" />
-
-                        <TextView
-                            android:id="@+id/btnMoveUp"
-                            android:layout_width="32dp"
-                            android:layout_height="32dp"
-                            android:layout_marginStart="8dp"
-                            android:background="#FFEEEEEE"
-                            android:gravity="center"
-                            android:text="↑"
-                            android:textColor="@color/color_333333" />
-
-                        <TextView
-                            android:id="@+id/btnMoveRight"
-                            android:layout_width="32dp"
-                            android:layout_height="32dp"
-                            android:layout_marginStart="8dp"
-                            android:background="#FFEEEEEE"
-                            android:gravity="center"
-                            android:text="→"
-                            android:textColor="@color/color_333333" />
-
-                        <TextView
-                            android:id="@+id/btnMoveDown"
-                            android:layout_width="32dp"
-                            android:layout_height="32dp"
-                            android:layout_marginStart="8dp"
-                            android:background="#FFEEEEEE"
-                            android:gravity="center"
-                            android:text="↓"
-                            android:textColor="@color/color_333333" />
-
-                    </LinearLayout>
 
                 </LinearLayout>
 

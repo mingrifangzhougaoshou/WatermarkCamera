@@ -30,7 +30,10 @@ object ToolUtils {
         originalBitmap: Bitmap,
         watermarkView: View,
         containerWidth: Int = 0,
-        scaleFactor: Float = 1.0f
+        scaleFactor: Float = 1.0f,
+        alignRight: Boolean = false,
+        offsetX: Float = 0f,
+        offsetY: Float = 0f
     ): Bitmap {
         var resultBitmap = originalBitmap
         try {
@@ -103,9 +106,21 @@ object ToolUtils {
             val matrix = Matrix()
             matrix.postScale(scale, scale)
 
+            val scaledWidth = viewWidth * scale
             val scaledHeight = viewHeight * scale
-            val posX = resultBitmap.width * 0.05f
-            val posY = resultBitmap.height - scaledHeight - resultBitmap.height * 0.05f
+            val marginX = resultBitmap.width * 0.05f
+            val marginY = resultBitmap.height * 0.05f
+
+            val offsetScale = resultBitmap.width.toFloat() / REFERENCE_WIDTH
+            val dx = offsetX * offsetScale
+            val dy = offsetY * offsetScale
+
+            val posX = if (alignRight) {
+                resultBitmap.width - scaledWidth - marginX + dx
+            } else {
+                marginX + dx
+            }
+            val posY = resultBitmap.height - scaledHeight - marginY - dy
 
             matrix.postTranslate(posX, posY)
             resultCanvas.drawBitmap(viewBitmap, matrix, null)
@@ -120,7 +135,8 @@ object ToolUtils {
             LogUtil.d(
                 "ToolUtils",
                 "addWatermarkToBitmap done result=${resultBitmap.width}x${resultBitmap.height} " +
-                        "view=$viewWidth x $viewHeight scale=$scale pos=($posX,$posY)"
+                        "view=$viewWidth x $viewHeight scale=$scale pos=($posX,$posY) alignRight=$alignRight " +
+                        "offsetX=$offsetX offsetY=$offsetY"
             )
         } catch (e: Exception) {
             LogUtil.e("ToolUtils", "addWatermarkToBitmap exception=${e.message}")

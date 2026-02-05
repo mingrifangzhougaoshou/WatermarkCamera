@@ -86,7 +86,6 @@
                         android:layout_toStartOf="@id/ivCheck1"
                         android:ellipsize="end"
                         android:maxLines="1"
-                        android:text="合肥市"
                         android:textColor="@color/color_333333"
                         android:textSize="14sp" />
 
@@ -119,7 +118,6 @@
                         android:layout_toStartOf="@id/ivCheck2"
                         android:ellipsize="end"
                         android:maxLines="1"
-                        android:text="蜀山区"
                         android:textColor="@color/color_333333"
                         android:textSize="14sp" />
 
@@ -153,7 +151,6 @@
                         android:layout_toStartOf="@id/ivCheck3"
                         android:ellipsize="end"
                         android:maxLines="1"
-                        android:text="安徽省合肥市"
                         android:textColor="@color/color_333333"
                         android:textSize="14sp" />
 
@@ -187,7 +184,6 @@
                         android:layout_toStartOf="@id/ivCheck4"
                         android:ellipsize="end"
                         android:maxLines="1"
-                        android:text="合肥市蜀山区"
                         android:textColor="@color/color_333333"
                         android:textSize="14sp" />
 
@@ -221,7 +217,6 @@
                         android:layout_toStartOf="@id/ivCheck5"
                         android:ellipsize="end"
                         android:maxLines="1"
-                        android:text="合肥市蜀山区软件开发园二期"
                         android:textColor="@color/color_333333"
                         android:textSize="14sp" />
 
@@ -255,7 +250,6 @@
                         android:layout_toStartOf="@id/ivCheck6"
                         android:ellipsize="end"
                         android:maxLines="1"
-                        android:text="安徽省合肥市蜀山区软件开发园二期"
                         android:textColor="@color/color_333333"
                         android:textSize="14sp" />
 

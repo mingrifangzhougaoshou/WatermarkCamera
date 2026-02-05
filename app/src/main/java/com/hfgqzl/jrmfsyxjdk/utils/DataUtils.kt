@@ -27,6 +27,13 @@ object DataUtils {
         StatusItem(23,R.drawable.icon_wygl_3,false),StatusItem(24,R.drawable.icon_wygl_4,false),
         StatusItem(25,R.drawable.icon_wygl_5,false),StatusItem(26,R.drawable.icon_wygl_6,false),)
 
+    /**
+     * mini小水印数据
+     */
+    val miniList = listOf(
+        StatusItem(100,R.drawable.icon_mini_1,false),StatusItem(101,R.drawable.icon_mini_2,false),
+        StatusItem(102,R.drawable.icon_mini_3,false),StatusItem(103,R.drawable.icon_mini_4,false)
+    )
 
     /**
      *相机设置
@@ -43,5 +50,25 @@ object DataUtils {
     var PHOTO_RESOLUTION = "photo_resolution"
     //6、水印方向
     var WATERMARK_DIRECTION = "watermark_direction"
+
+    /**
+     * mini小水印配置
+     */
+    // 当前mini样式索引：1-4
+    var MINI_STYLE_INDEX = "mini_style_index"
+    // mini水印缩放进度：0-100
+    var MINI_SIZE_PROGRESS = "mini_size_progress"
+    // mini水印透明度进度：0-100
+    var MINI_ALPHA_PROGRESS = "mini_alpha_progress"
+    // 是否显示防伪行
+    var MINI_ANTIFAKE_ENABLED = "mini_antifake_enabled"
+    // 防伪标题
+    var MINI_ANTIFAKE_TITLE = "mini_antifake_title"
+    // 防伪码数字
+    var MINI_ANTIFAKE_CODE = "mini_antifake_code"
+    // 竖直方向偏移，单位dp，可正可负
+    var MINI_OFFSET_Y = "mini_offset_y"
+    // 水平方向偏移，单位dp，可正可负
+    var MINI_OFFSET_X = "mini_offset_x"
 
 }

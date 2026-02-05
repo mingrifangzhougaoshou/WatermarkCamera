@@ -15,6 +15,7 @@ import com.dream.common.privacy.PrivacyManager
 import com.dream.common.utils.AndroidIdHelper
 import com.hfgqzl.jrmfsyxjdk.R
 import com.hfgqzl.jrmfsyxjdk.databinding.ActivityMineBinding
+import com.hfgqzl.jrmfsyxjdk.service.CountdownServiceConnector
 import com.hfgqzl.jrmfsyxjdk.utils.DataUtils
 import com.manager.AccountManager
 
@@ -29,6 +30,10 @@ class MineActivity : BaseActivity<ActivityMineBinding>() {
         // 网格线依然使用本地 key
         private const val KEY_GRID_LINE = "SETTING_GRID_LINE"
     }
+
+    private lateinit var serviceConnector: CountdownServiceConnector
+    private var countdownId: String = ""
+    private var countdownInitialized: Boolean = false
 
     override fun outNavigationBars(): View? {
         return binding.root

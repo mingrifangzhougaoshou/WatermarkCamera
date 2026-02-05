@@ -63,8 +63,9 @@
 
                 <ImageView
                     android:id="@+id/viewStitchPatternSingle"
-                    android:layout_width="40dp"
-                    android:layout_height="40dp" />
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:src="@drawable/icon_bpbp_1"/>
 
                 <TextView
                     android:id="@+id/tvStitchPatternSingle"
@@ -87,8 +88,9 @@
 
                 <ImageView
                     android:id="@+id/viewStitchPatternDouble"
-                    android:layout_width="40dp"
-                    android:layout_height="40dp" />
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:src="@drawable/icon_bpbp_2"/>
 
                 <TextView
                     android:id="@+id/tvStitchPatternDouble"
@@ -111,8 +113,9 @@
 
                 <ImageView
                     android:id="@+id/viewStitchPatternTriple"
-                    android:layout_width="40dp"
-                    android:layout_height="40dp" />
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:src="@drawable/icon_bpbp_3" />
 
                 <TextView
                     android:id="@+id/tvStitchPatternTriple"
@@ -135,8 +138,9 @@
 
                 <ImageView
                     android:id="@+id/viewStitchPatternQuad"
-                    android:layout_width="40dp"
-                    android:layout_height="40dp" />
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:src="@drawable/icon_bpbp_4" />
 
                 <TextView
                     android:id="@+id/tvStitchPatternQuad"
