@@ -5,16 +5,18 @@ import android.content.Intent
 import android.view.View
 import com.dream.baselib.base.BaseActivity
 import com.dream.baselib.utils.LogUtil
-import com.dream.baselib.utils.SpUtil
 import com.hfgqzl.jrmfsyxjdk.databinding.ActivitySetAddressBinding
-import com.hfgqzl.jrmfsyxjdk.utils.LocationHelper
-import com.hfgqzl.jrmfsyxjdk.utils.SpContent
 
 class SetAddressActivity : BaseActivity<ActivitySetAddressBinding>() {
 
     companion object {
         private const val TAG = "SetAddressActivity"
         const val EXTRA_SELECTED_ADDRESS = "extra_selected_address"
+        const val EXTRA_CURRENT_ADDRESS = "extra_current_address"
+        const val EXTRA_PROVINCE = "extra_province"
+        const val EXTRA_CITY = "extra_city"
+        const val EXTRA_DISTRICT = "extra_district"
+        const val EXTRA_DETAIL_ADDRESS = "extra_detail_address"
     }
 
     private val optionList = mutableListOf<String>()
@@ -24,7 +26,6 @@ class SetAddressActivity : BaseActivity<ActivitySetAddressBinding>() {
         LogUtil.d(TAG, "initView")
         binding.tvTitle.text = "设置地址显示"
         loadAddressOptions()
-        updateSelection(0)
     }
 
     override fun initData() {
@@ -73,94 +74,98 @@ class SetAddressActivity : BaseActivity<ActivitySetAddressBinding>() {
         LogUtil.d(TAG, "showLoading")
     }
 
-    private fun loadAddressOptions() {
-        val locationInfo =
-            SpUtil.getObject<LocationHelper.LocationInfo>(SpContent.LOCATION_ADDRESS)
-        if (locationInfo == null) {
-            LogUtil.d(TAG, "loadAddressOptions locationInfo is null")
-            optionList.clear()
-            optionList.add("暂无定位信息")
-            bindOptionsToViews()
-            return
+    // 构造完整的地址描述，并处理前缀重复的情况
+    private fun buildFullAddress(vararg parts: String): String {
+        val builder = StringBuilder()
+        for (part in parts) {
+            val trimmed = part.trim()
+            if (trimmed.isEmpty()) continue
+            
+            val current = builder.toString()
+            if (current.isEmpty()) {
+                builder.append(trimmed)
+            } else {
+                // 如果当前已有内容，且新部分不包含已有内容的末尾，或者已有内容不包含新部分的开头，则拼接
+                // 这里的逻辑比较简单：如果新部分已经以当前内容结尾，或者新部分已经包含了当前内容，就不重复拼接
+                if (!trimmed.startsWith(current) && !current.endsWith(trimmed)) {
+                    // 检查是否有重叠
+                    val overlap = findOverlap(current, trimmed)
+                    builder.append(trimmed.substring(overlap))
+                } else if (trimmed.length > current.length && trimmed.startsWith(current)) {
+                    builder.setLength(0)
+                    builder.append(trimmed)
+                }
+            }
         }
-        LogUtil.d(TAG, "loadAddressOptions locationInfo=$locationInfo")
-        val options = buildOptionsFromLocation(locationInfo)
-        optionList.clear()
-        optionList.addAll(options)
-        bindOptionsToViews()
+        return builder.toString()
     }
 
-    private fun buildOptionsFromLocation(info: LocationHelper.LocationInfo): List<String> {
-        // 解析定位信息中的行政区划与街道信息
-        val province = info.province ?: ""
-        val city = info.city ?: ""
-        val district = info.district ?: ""
-        val street = info.street ?: ""
-        val streetNumber = info.streetNumber ?: ""
+    private fun findOverlap(s1: String, s2: String): Int {
+        val minLen = minOf(s1.length, s2.length)
+        for (len in minLen downTo 1) {
+            if (s1.endsWith(s2.substring(0, len))) {
+                return len
+            }
+        }
+        return 0
+    }
 
-        // 市区地址（不带省，例如：合肥市蜀山区软件开发园二期）
-        val fullWithoutProvince = LocationHelper.formatLocationAddress(info)
+    private fun loadAddressOptions() {
+        val currentAddress = intent.getStringExtra(EXTRA_CURRENT_ADDRESS).orEmpty()
+        val province = intent.getStringExtra(EXTRA_PROVINCE).orEmpty()
+        val city = intent.getStringExtra(EXTRA_CITY).orEmpty()
+        val district = intent.getStringExtra(EXTRA_DISTRICT).orEmpty()
+        val detailAddress = intent.getStringExtra(EXTRA_DETAIL_ADDRESS).orEmpty()
 
-        // 省市区地址（带省，例如：安徽省合肥市蜀山区软件开发园二期）
-        val fullWithProvinceBuilder = StringBuilder()
-        if (province.isNotEmpty()) {
-            fullWithProvinceBuilder.append(province)
-        }
-        if (city.isNotEmpty()) {
-            fullWithProvinceBuilder.append(city)
-        }
-        if (district.isNotEmpty()) {
-            fullWithProvinceBuilder.append(district)
-        }
-        if (street.isNotEmpty()) {
-            fullWithProvinceBuilder.append(street)
-        }
-        if (streetNumber.isNotEmpty()) {
-            fullWithProvinceBuilder.append(streetNumber)
-        }
-        val fullWithProvince = if (fullWithProvinceBuilder.isNotEmpty()) {
-            fullWithProvinceBuilder.toString()
-        } else {
-            fullWithoutProvince
-        }
+        optionList.clear()
 
-        // 按需求顺序构建六行内容：
-        // 第一行：市
-        // 第二行：区
-        // 第三行：省市
-        // 第四行：市区
-        // 第五行：市区地址（不带省）
-        // 第六行：省市区地址（带省）
-        val list = mutableListOf<String>()
-
-        // 第一行：市
-        if (city.isNotEmpty()) {
-            list.add(city)
-        }
-        // 第二行：区
-        if (district.isNotEmpty()) {
-            list.add(district)
-        }
-        // 第三行：省市
+        // 1. 市
+        if (city.isNotEmpty()) optionList.add(city)
+        // 2. 区
+        if (district.isNotEmpty()) optionList.add(district)
+        // 3. 省市
         if (province.isNotEmpty() && city.isNotEmpty()) {
-            list.add(province + city)
+            optionList.add(buildFullAddress(province, city))
         }
-        // 第四行：市区
+        // 4. 市区
         if (city.isNotEmpty() && district.isNotEmpty()) {
-            list.add(city + district)
+            optionList.add(buildFullAddress(city, district))
         }
-        // 第五行：市区地址（不带省）
-        if (fullWithoutProvince.isNotEmpty()) {
-            list.add(fullWithoutProvince)
-        }
-        // 第六行：省市区地址（带省）
-        if (fullWithProvince.isNotEmpty() && fullWithProvince != fullWithoutProvince) {
-            list.add(fullWithProvince)
+        // 5. 市区地址（不带省）
+        val fullWithoutProvince = buildFullAddress(city, district, detailAddress)
+        if (fullWithoutProvince.isNotEmpty()) optionList.add(fullWithoutProvince)
+        // 6. 省市区地址（带省）
+        val fullWithProvince = buildFullAddress(province, city, district, detailAddress)
+        if (fullWithProvince.isNotEmpty()) optionList.add(fullWithProvince)
+
+        // 7. 当前地址（如果不在列表中且有效）
+        if (currentAddress.isNotEmpty() && !optionList.contains(currentAddress) && currentAddress != "暂无定位信息") {
+            optionList.add(0, currentAddress)
         }
 
-        val result = list.filter { it.isNotEmpty() }.distinct()
-        LogUtil.d(TAG, "buildOptionsFromLocation final options=$result")
-        return result
+        val distinctOptions = optionList.filter { it.isNotEmpty() && it != "暂无定位信息" }.distinct()
+        optionList.clear()
+        optionList.addAll(distinctOptions)
+
+        if (optionList.isEmpty()) {
+            optionList.add("暂无定位信息")
+        }
+
+        bindOptionsToViews()
+
+        // 默认选中当前正在使用的那个，如果没匹配上，选中第一项
+        val index = if (currentAddress.isNotEmpty()) {
+            val found = optionList.indexOf(currentAddress)
+            if (found >= 0) found else 0
+        } else {
+            0
+        }
+        updateSelection(index)
+
+        LogUtil.d(
+            TAG,
+            "loadAddressOptions province=$province city=$city district=$district detail=$detailAddress options=$optionList"
+        )
     }
 
     private fun bindOptionsToViews() {

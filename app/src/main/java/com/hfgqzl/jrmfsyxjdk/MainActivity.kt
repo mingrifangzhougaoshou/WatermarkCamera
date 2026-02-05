@@ -17,6 +17,7 @@ import android.hardware.camera2.CameraManager
 import android.hardware.camera2.CaptureRequest
 import android.media.Image
 import android.media.ImageReader
+import android.media.MediaActionSound
 import android.media.MediaRecorder
 import android.media.MediaScannerConnection
 import android.os.Build
@@ -40,6 +41,7 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.viewModels
 import androidx.core.app.ActivityCompat
 import androidx.core.content.ContextCompat
+import androidx.lifecycle.lifecycleScope
 import com.amap.api.location.AMapLocationClient
 import com.arthenica.mobileffmpeg.Config
 import com.arthenica.mobileffmpeg.FFmpeg
@@ -63,6 +65,7 @@ import com.hfgqzl.jrmfsyxjdk.entry.waterEntry.SimpleMarkRntry
 import com.hfgqzl.jrmfsyxjdk.pop.PaiBanPop
 import com.hfgqzl.jrmfsyxjdk.pop.WatermarkListPopup
 import com.hfgqzl.jrmfsyxjdk.pop.WatermarkMiniPop
+import com.hfgqzl.jrmfsyxjdk.service.CountdownServiceConnector
 import com.hfgqzl.jrmfsyxjdk.splash.MineActivity
 import com.hfgqzl.jrmfsyxjdk.splash.SelectImageActivity
 import com.hfgqzl.jrmfsyxjdk.splash.location.ChooseLocationActivity
@@ -77,6 +80,8 @@ import com.hfgqzl.jrmfsyxjdk.utils.ToolUtils.getWindDirectionText
 import com.hfgqzl.jrmfsyxjdk.utils.ToolUtils.speedToWindLevel
 import com.hfgqzl.jrmfsyxjdk.vm.MainViewModel
 import com.lxj.xpopup.XPopup
+import com.manager.AccountManager
+import kotlinx.coroutines.launch
 import java.util.Locale
 import kotlin.math.abs
 import kotlin.math.roundToInt
@@ -103,6 +108,11 @@ class MainActivity : BaseActivity<ActivtyMainBinding>() {
      * 相机是否初始化完成
      */
     private var cameraReady: Boolean = false
+
+    /**
+     * 相机是否正在打开中，避免重复调用导致 ERROR_MAX_CAMERAS_IN_USE
+     */
+    private var isOpeningCamera: Boolean = false
 
     /**
      * Camera2 相关对象
@@ -162,6 +172,16 @@ class MainActivity : BaseActivity<ActivtyMainBinding>() {
     private var videoElapsedSeconds: Int = 0
 
     /**
+     * 倒计时
+     */
+    private lateinit var serviceConnector: CountdownServiceConnector
+
+    /**
+     * 拍照声音
+     */
+    private val mediaActionSound = MediaActionSound()
+
+    /**
      * 视频录制计时
      */
     private val videoTimerHandler = Handler(Looper.getMainLooper())
@@ -212,6 +232,11 @@ class MainActivity : BaseActivity<ActivtyMainBinding>() {
     private var watermarkDateView: TextView? = null
     private var watermarkLocationView: TextView? = null
     private var watermarkExtraView: TextView? = null
+
+    /**
+     * 记录当前应用的拍照分辨率，用于比对更新
+     */
+    private var lastAppliedResolution: String? = null
 
     /**
      * 延时拍照相关
@@ -272,6 +297,14 @@ class MainActivity : BaseActivity<ActivtyMainBinding>() {
      */
     override fun initData() {
         LogUtil.d(TAG, "initData")
+        // 初始化Service连接器
+        serviceConnector = CountdownServiceConnector(this)
+        serviceConnector.bindService()
+
+        lifecycleScope.launch {
+            DataUtils.Flag.goodInfo = AccountManager.vipGoodsInfo()
+        }
+
         cameraManager = getSystemService(CAMERA_SERVICE) as CameraManager
         refreshWatermarkTexts()
         applyWatermarkLayoutForMode(currentWatermarkMode)
@@ -1502,6 +1535,26 @@ class MainActivity : BaseActivity<ActivtyMainBinding>() {
      */
     private fun openCamera() {
         try {
+            if (isOpeningCamera) {
+                LogUtil.d(TAG, "openCamera skip because isOpeningCamera=true")
+                return
+            }
+            isOpeningCamera = true
+
+            // 如果相机已打开且分辨率未变，则无需重新打开
+            val savedRes = MMKVUtils.getString(DataUtils.PHOTO_RESOLUTION)
+            if (cameraDevice != null && lastAppliedResolution == savedRes) {
+                LogUtil.d(TAG, "openCamera skip, already opened with same resolution")
+                isOpeningCamera = false
+                return
+            }
+
+            // 关闭现有会话和设备以便重新初始化
+            cameraCaptureSession?.close()
+            cameraCaptureSession = null
+            cameraDevice?.close()
+            cameraDevice = null
+
             cameraId = if (isFrontCamera) {
                 cameraManager.cameraIdList.firstOrNull { id ->
                     cameraManager.getCameraCharacteristics(id)
@@ -1528,14 +1581,47 @@ class MainActivity : BaseActivity<ActivtyMainBinding>() {
             )
             currentZoom = 1f
 
-            val streamConfigurationMap = characteristics.get(
-                CameraCharacteristics.SCALER_STREAM_CONFIGURATION_MAP
-            ) ?: return
+            val streamConfigurationMap =
+                characteristics.get(CameraCharacteristics.SCALER_STREAM_CONFIGURATION_MAP)
+            if (streamConfigurationMap == null) {
+                LogUtil.e(TAG, "openCamera streamConfigurationMap is null")
+                isOpeningCamera = false
+                return
+            }
 
-            val outputSizes =
-                streamConfigurationMap.getOutputSizes(SurfaceTexture::class.java) ?: return
-            val selectedPreviewSize = outputSizes.maxByOrNull { it.width * it.height } ?: return
+            val outputSizes = streamConfigurationMap.getOutputSizes(ImageFormat.JPEG)
+            if (outputSizes == null || outputSizes.isEmpty()) {
+                LogUtil.e(TAG, "openCamera outputSizes is null or empty")
+                isOpeningCamera = false
+                return
+            }
+
+            // 解析设置的分辨率，如 "高清 (2560*1920)" -> 2560, 1920
+            val resolutionStr = MMKVUtils.getString(DataUtils.PHOTO_RESOLUTION, "高清 (2560*1920)")
+            lastAppliedResolution = resolutionStr
+
+            var targetW = 2560
+            var targetH = 1920
+            try {
+                val matchResult = Regex("\\((\\d+)\\*(\\d+)\\)").find(resolutionStr!!)
+                if (matchResult != null) {
+                    targetW = matchResult.groupValues[1].toInt()
+                    targetH = matchResult.groupValues[2].toInt()
+                }
+            } catch (e: Exception) {
+                LogUtil.e(TAG, "parse resolution error: ${e.message}")
+            }
+
+            // 寻找最匹配的分辨率
+            val selectedPreviewSize = outputSizes.minByOrNull {
+                Math.abs(it.width - targetW) + Math.abs(it.height - targetH)
+            } ?: outputSizes[0]
+
             previewSize = selectedPreviewSize
+            LogUtil.d(
+                TAG,
+                "openCamera target=$targetW*$targetH selected=${selectedPreviewSize.width}*${selectedPreviewSize.height}"
+            )
 
             binding.textureView.surfaceTexture?.setDefaultBufferSize(
                 selectedPreviewSize.width,
@@ -1566,30 +1652,49 @@ class MainActivity : BaseActivity<ActivtyMainBinding>() {
                 ) != PackageManager.PERMISSION_GRANTED
             ) {
                 LogUtil.d(TAG, "openCamera permission not granted")
+                isOpeningCamera = false
                 return
             }
 
             cameraManager.openCamera(cameraId, object : CameraDevice.StateCallback() {
                 override fun onOpened(camera: CameraDevice) {
                     LogUtil.d(TAG, "onOpened camera")
+                    isOpeningCamera = false
                     cameraDevice = camera
                     createCameraPreviewSession()
                 }
 
                 override fun onDisconnected(camera: CameraDevice) {
                     LogUtil.d(TAG, "onDisconnected camera")
+                    isOpeningCamera = false
+                    cameraReady = false
                     camera.close()
                     cameraDevice = null
                 }
 
                 override fun onError(camera: CameraDevice, error: Int) {
                     LogUtil.e(TAG, "onError camera error=$error")
+                    isOpeningCamera = false
+                    cameraReady = false
                     camera.close()
                     cameraDevice = null
+
+                    val msg = when (error) {
+                        CameraDevice.StateCallback.ERROR_MAX_CAMERAS_IN_USE -> "相机被占用，请稍后重试"
+                        CameraDevice.StateCallback.ERROR_CAMERA_IN_USE -> "相机正在使用中，请稍后重试"
+                        CameraDevice.StateCallback.ERROR_CAMERA_DISABLED -> "相机已被系统禁用"
+                        CameraDevice.StateCallback.ERROR_CAMERA_DEVICE,
+                        CameraDevice.StateCallback.ERROR_CAMERA_SERVICE -> "相机启动失败，请重试"
+                        else -> "相机错误：$error"
+                    }
+                    runOnUiThread {
+                        Toast.makeText(this@MainActivity, msg, Toast.LENGTH_SHORT).show()
+                    }
                 }
             }, null)
             cameraReady = true
         } catch (e: Exception) {
+            isOpeningCamera = false
             LogUtil.e(TAG, "openCamera exception=${e.message}")
             e.printStackTrace()
         }
@@ -1746,6 +1851,14 @@ class MainActivity : BaseActivity<ActivtyMainBinding>() {
     private fun takePicture() {
         try {
             if (cameraDevice == null) return
+
+            // 拍照声音
+            val soundEnabled = MMKVUtils.getBoolean(DataUtils.PHOTO_SOUND, false)
+            if (soundEnabled) {
+                mediaActionSound.play(MediaActionSound.SHUTTER_CLICK)
+                LogUtil.d(TAG, "takePicture play shutter sound")
+            }
+
             val captureRequestBuilder = cameraDevice?.createCaptureRequest(
                 CameraDevice.TEMPLATE_STILL_CAPTURE
             )
@@ -1800,19 +1913,33 @@ class MainActivity : BaseActivity<ActivtyMainBinding>() {
                 val bytes = ByteArray(buffer.remaining())
                 buffer.get(bytes)
 
-                var bitmap = android.graphics.BitmapFactory.decodeByteArray(bytes, 0, bytes.size)
+                val originalBitmap = android.graphics.BitmapFactory.decodeByteArray(bytes, 0, bytes.size)
                 LogUtil.d(
                     TAG,
-                    "saveImage decode bitmap width=${bitmap?.width} height=${bitmap?.height} mode=$lastCaptureMode"
+                    "saveImage decode bitmap width=${originalBitmap?.width} height=${originalBitmap?.height} mode=$lastCaptureMode"
                 )
-                bitmap = addViewsToPhoto(bitmap)
+
+                // 保存原图逻辑
+                val saveOriginal = MMKVUtils.getBoolean(DataUtils.PRESERVE_BASE_IMAGE, false)
+                if (saveOriginal && lastCaptureMode != EnumUtils.ShootMode.STITCH) {
+                    LogUtil.d(TAG, "saveImage save original bitmap")
+                    saveBitmapToGallery(originalBitmap)
+                }
+
+                var watermarkedBitmap = addViewsToPhoto(originalBitmap)
                 if (lastCaptureMode == EnumUtils.ShootMode.STITCH) {
-                    handleStitchCapturedBitmap(bitmap)
+                    handleStitchCapturedBitmap(watermarkedBitmap)
                 } else {
-                    saveBitmapToGallery(bitmap)
+                    saveBitmapToGallery(watermarkedBitmap)
                     // 记录最近使用的水印
                     recordRecentWatermark()
-                    bitmap.recycle()
+                    
+                    // 释放位图资源
+                    if (watermarkedBitmap != originalBitmap) {
+                        watermarkedBitmap.recycle()
+                    }
+                    originalBitmap.recycle()
+
                     runOnUiThread {
                         Toast.makeText(this, "照片已保存", Toast.LENGTH_SHORT).show()
                     }
@@ -2741,9 +2868,18 @@ class MainActivity : BaseActivity<ActivtyMainBinding>() {
 
     override fun onResume() {
         super.onResume()
-        if (hasCameraPermission && binding.textureView.isAvailable && cameraDevice == null) {
-            LogUtil.d(TAG, "onResume openCamera")
-            openCamera()
+        
+        // 网格线设置
+        val gridLineEnabled = MMKVUtils.getBoolean("SETTING_GRID_LINE", false)
+        binding.flGridLine.visibility = if (gridLineEnabled) View.VISIBLE else View.GONE
+        LogUtil.d(TAG, "onResume gridLineEnabled=$gridLineEnabled")
+
+        if (hasCameraPermission && binding.textureView.isAvailable) {
+            val savedRes = MMKVUtils.getString(DataUtils.PHOTO_RESOLUTION)
+            if (cameraDevice == null || lastAppliedResolution != savedRes) {
+                LogUtil.d(TAG, "onResume openCamera (res changed or camera null) savedRes=$savedRes")
+                openCamera()
+            }
         }
         watermarkHandler.removeCallbacks(watermarkUpdateRunnable)
         watermarkHandler.post(watermarkUpdateRunnable)
@@ -2752,9 +2888,21 @@ class MainActivity : BaseActivity<ActivtyMainBinding>() {
             applyWatermarkLayoutForMode(currentWatermarkMode)
         }
         initMiniWatermarkFromSettings()
-        // 重新进入页面时，如果已拥有定位权限，则主动请求一次最新定位
-        if (hasLocationPermission) {
-            LogUtil.d(TAG, "onResume auto requestLocationOnce with permission")
+        val savedLocation =
+            SpUtil.getObject<LocationHelper.LocationInfo>(SpContent.LOCATION_ADDRESS)
+        if (savedLocation != null) {
+            val addressText = LocationHelper.formatLocationAddress(savedLocation)
+            binding.locationTipContainer.visibility = View.GONE
+            binding.tvWatermarkLocation.visibility = View.VISIBLE
+            binding.tvWatermarkLocation.text = addressText
+            watermarkLocationView?.text = addressText
+            watermarkLocationView?.visibility = View.VISIBLE
+            LogUtil.d(
+                TAG,
+                "onResume apply LOCATION_ADDRESS addressText=$addressText savedLocation=$savedLocation"
+            )
+        } else if (hasLocationPermission) {
+            LogUtil.d(TAG, "onResume auto requestLocationOnce with permission because LOCATION_ADDRESS is null")
             requestLocationOnce()
         }
     }
@@ -2870,6 +3018,12 @@ class MainActivity : BaseActivity<ActivtyMainBinding>() {
         cameraDevice?.close()
         cameraDevice = null
         cameraReady = false
+    }
+
+    override fun onDestroy() {
+        super.onDestroy()
+        mediaActionSound.release()
+        LogUtil.d(TAG, "onDestroy release mediaActionSound")
     }
 
     /**

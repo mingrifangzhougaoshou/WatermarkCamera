@@ -41,6 +41,7 @@
             android:textSize="16sp" />
 
         <LinearLayout
+            android:id="@+id/ll_refuse"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:gravity="center_vertical">
@@ -93,14 +94,19 @@
                     android:layout_height="20dp"
                     android:src="@drawable/icon_sy_location" />
 
-                <TextView
+                <EditText
                     android:id="@+id/tvCurrentLocation"
                     android:layout_width="0dp"
                     android:layout_height="wrap_content"
                     android:layout_marginStart="8dp"
                     android:layout_weight="1"
+                    android:background="@android:color/transparent"
                     android:ellipsize="end"
+                    android:focusable="false"
+                    android:focusableInTouchMode="false"
+                    android:inputType="text"
                     android:maxLines="1"
+                    android:singleLine="true"
                     android:text="合肥市软件产业园二期"
                     android:textColor="@color/color_333333"
                     android:textSize="14sp" />
@@ -154,6 +160,7 @@
                     android:layout_height="0dp" />
 
                 <LinearLayout
+                    android:id="@+id/llCollect"
                     android:layout_width="@dimen/dp_0"
                     android:layout_height="@dimen/dp_36"
                     android:layout_weight="1"
@@ -161,6 +168,7 @@
                     android:gravity="center">
 
                     <ImageView
+                        android:id="@+id/ivCollectIcon"
                         android:layout_width="wrap_content"
                         android:layout_height="match_parent"
                         android:layout_gravity="center_vertical"
@@ -170,7 +178,6 @@
                         android:id="@+id/tvCollect"
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
-                        android:background="@drawable/shape_grey_10"
                         android:gravity="center"
                         android:text="收藏"
                         android:layout_marginStart="@dimen/dp_5"
@@ -292,6 +299,30 @@
                         android:id="@+id/rv_address"
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content" />
+
+                    <LinearLayout
+                        android:id="@+id/ll_empty"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:minHeight="@dimen/dp_150"
+                        android:orientation="vertical"
+                        android:gravity="center"
+                        android:visibility="gone" >
+
+                        <ImageView
+                            android:id="@+id/ivEmpty"
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:layout_gravity="center_horizontal"
+                            android:layout_marginTop="@dimen/dp_40"
+                            android:src="@drawable/icon_location_empty"/>
+
+                        <TextView
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:text="暂无地址"/>
+
+                    </LinearLayout>
 
                 </LinearLayout>
 

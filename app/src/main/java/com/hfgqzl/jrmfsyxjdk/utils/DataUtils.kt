@@ -2,6 +2,7 @@ package com.hfgqzl.jrmfsyxjdk.utils
 
 import com.hfgqzl.jrmfsyxjdk.R
 import com.hfgqzl.jrmfsyxjdk.entry.StatusItem
+import oooO0OOOoo.data.GoodsInfo
 
 object DataUtils {
 
@@ -70,5 +71,12 @@ object DataUtils {
     var MINI_OFFSET_Y = "mini_offset_y"
     // 水平方向偏移，单位dp，可正可负
     var MINI_OFFSET_X = "mini_offset_x"
+
+    object Flag {
+        var isViewVideoAd = false
+        var countDownId = ""
+
+        var goodInfo: GoodsInfo? = null
+    }
 
 }

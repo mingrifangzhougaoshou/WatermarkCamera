@@ -10,8 +10,9 @@ import com.dream.baselib.utils.LogUtil
 import com.hfgqzl.jrmfsyxjdk.R
 import com.hfgqzl.jrmfsyxjdk.entry.LocationItem
 
-class LocationAdapter :
-    BaseQuickAdapter<LocationItem, BaseViewHolder>(R.layout.item_location) {
+class LocationAdapter(
+    private val onFavoriteClick: ((LocationItem, Int) -> Unit)? = null
+) : BaseQuickAdapter<LocationItem, BaseViewHolder>(R.layout.item_location) {
 
     companion object {
         private const val TAG = "LocationAdapter"
@@ -54,5 +55,13 @@ class LocationAdapter :
             ContextCompat.getColor(context, R.color.color_999999)
         }
         ivFavorite.setColorFilter(favoriteColor)
+
+        ivFavorite.setOnClickListener {
+            val clickPosition = holder.adapterPosition
+            if (clickPosition >= 0) {
+                LogUtil.d(TAG, "click iv_favorite position=$clickPosition title=${item.title}")
+                onFavoriteClick?.invoke(item, clickPosition)
+            }
+        }
     }
 }

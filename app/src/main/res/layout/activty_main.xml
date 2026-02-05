@@ -93,6 +93,55 @@
                 android:layout_height="match_parent" />
 
             <FrameLayout
+                android:id="@+id/flGridLine"
+                android:layout_width="match_parent"
+                android:layout_height="match_parent"
+                android:visibility="gone">
+
+                <View
+                    android:layout_width="match_parent"
+                    android:layout_height="1dp"
+                    android:layout_gravity="top"
+                    android:layout_marginTop="0dp"
+                    android:background="#4DFFFFFF"
+                    app:layout_constraintVertical_bias="0.33"
+                    android:layout_marginBottom="0dp"
+                    android:translationY="0dp" />
+
+                <!-- 简单的网格线实现：1/3 和 2/3 处 -->
+                <View
+                    android:layout_width="1dp"
+                    android:layout_height="match_parent"
+                    android:layout_gravity="start"
+                    android:layout_marginStart="0dp"
+                    android:background="#4DFFFFFF"
+                    android:translationX="0dp" />
+
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="match_parent"
+                    android:orientation="vertical">
+                    <View android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1"/>
+                    <View android:layout_width="match_parent" android:layout_height="1dp" android:background="#4DFFFFFF"/>
+                    <View android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1"/>
+                    <View android:layout_width="match_parent" android:layout_height="1dp" android:background="#4DFFFFFF"/>
+                    <View android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1"/>
+                </LinearLayout>
+
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="match_parent"
+                    android:orientation="horizontal">
+                    <View android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="1"/>
+                    <View android:layout_width="1dp" android:layout_height="match_parent" android:background="#4DFFFFFF"/>
+                    <View android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="1"/>
+                    <View android:layout_width="1dp" android:layout_height="match_parent" android:background="#4DFFFFFF"/>
+                    <View android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="1"/>
+                </LinearLayout>
+
+            </FrameLayout>
+
+            <FrameLayout
                 android:id="@+id/flWatermark"
                 android:layout_width="match_parent"
                 android:layout_height="match_parent"

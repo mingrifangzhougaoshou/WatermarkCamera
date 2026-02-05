@@ -1,13 +1,15 @@
 package com.hfgqzl.jrmfsyxjdk.splash.location
 
+import android.animation.ObjectAnimator
 import android.app.Activity
+import android.content.Context
 import android.content.Intent
 import android.view.View
+import android.view.inputmethod.InputMethodManager
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.core.content.ContextCompat
 import androidx.recyclerview.widget.LinearLayoutManager
 import com.amap.api.maps.model.LatLng
-import com.amap.api.maps.model.MarkerOptions
 import com.amap.api.services.core.LatLonPoint
 import com.amap.api.services.core.PoiItemV2
 import com.amap.api.services.poisearch.PoiResultV2
@@ -17,10 +19,11 @@ import com.dream.baselib.ext.gone
 import com.dream.baselib.ext.setDebounceClickListener
 import com.dream.baselib.ext.startActivityExt
 import com.dream.baselib.ext.toast
+import com.dream.baselib.utils.GsonTools
 import com.dream.baselib.utils.LogUtil
 import com.dream.baselib.utils.MMKVUtils
+import com.dream.baselib.utils.PermissionUtils
 import com.dream.baselib.utils.SpUtil
-import com.dream.baselib.utils.GsonTools
 import com.hfgqzl.jrmfsyxjdk.R
 import com.hfgqzl.jrmfsyxjdk.adapter.LocationAdapter
 import com.hfgqzl.jrmfsyxjdk.databinding.ActivityChooseLocationBinding
@@ -34,6 +37,7 @@ class ChooseLocationActivity : BaseActivity<ActivityChooseLocationBinding>(),
     companion object {
         private const val TAG = "ChooseLocationActivity"
         private const val KEY_FAVORITE_LOCATIONS = "favorite_locations"
+        private const val KEY_RECENT_LOCATIONS = "recent_locations"
     }
 
     // 当前定位信息
@@ -46,11 +50,17 @@ class ChooseLocationActivity : BaseActivity<ActivityChooseLocationBinding>(),
     // 收藏地点列表数据
     private val favoriteLocationList = mutableListOf<LocationItem>()
 
+    // 最近使用地点列表数据
+    private val recentLocationList = mutableListOf<LocationItem>()
+
     // 当前tab索引：0 附近地址 1 收藏地址 2 最近使用
     private var currentTabIndex: Int = 0
 
     // 当前选中的列表索引（0开始），-1 表示未选中
     private var currentSelectedIndex: Int = -1
+
+    // 是否已经完成附近地址的首次数据加载，用于控制默认进入时不选中
+    private var hasInitializedNearby: Boolean = false
 
     // 列表适配器
     private lateinit var locationAdapter: LocationAdapter
@@ -65,11 +75,44 @@ class ChooseLocationActivity : BaseActivity<ActivityChooseLocationBinding>(),
                 return@registerForActivityResult
             }
             val data = result.data
-            val value =
+            val cityValue =
                 data?.getStringExtra(SetAddressActivity.EXTRA_SELECTED_ADDRESS).orEmpty()
-            LogUtil.d(TAG, "setAddressLauncher value=$value")
-            if (value.isNotBlank()) {
-                binding.tvCity.text = "$value > 可设置省/市/区/镇"
+            LogUtil.d(TAG, "setAddressLauncher cityValue=$cityValue")
+            if (cityValue.isNotBlank()) {
+                binding.tvCity.text = "$cityValue > 可设置省/市/区/镇"
+                
+                // 获取当前列表选中的数据作为基准，以便拼接详细地址
+                val sourceList = when (currentTabIndex) {
+                    0 -> nearbyLocationList
+                    1 -> favoriteLocationList
+                    2 -> recentLocationList
+                    else -> nearbyLocationList
+                }
+                val selectedItem = if (currentSelectedIndex in sourceList.indices) {
+                    sourceList[currentSelectedIndex]
+                } else {
+                    null
+                }
+                
+                // 拼接显示逻辑：如果选中的项有标题，衔接选中的标题
+                val baseTitle = selectedItem?.title ?: ""
+                val displayAddress = if (baseTitle.isNotEmpty()) {
+                    // 如果标题已经包含了选择的城市，则直接显示标题；否则衔接
+                    if (baseTitle.startsWith(cityValue)) {
+                        baseTitle
+                    } else {
+                        "$cityValue $baseTitle"
+                    }
+                } else {
+                    cityValue
+                }
+                
+                binding.tvCurrentLocation.setText(displayAddress)
+                LogUtil.d(
+                    TAG,
+                    "setAddressLauncher update header displayAddress=$displayAddress cityValue=$cityValue baseTitle=$baseTitle"
+                )
+                updateCollectButtonState()
             }
         }
 
@@ -88,7 +131,15 @@ class ChooseLocationActivity : BaseActivity<ActivityChooseLocationBinding>(),
      * 初始化地点列表RecyclerView和适配器
      */
     private fun initRecyclerView() {
-        locationAdapter = LocationAdapter()
+        locationAdapter = LocationAdapter { item, position ->
+            LogUtil.d(
+                TAG,
+                "onFavoriteIconClick position=$position title=${item.title} currentTabIndex=$currentTabIndex"
+            )
+            currentSelectedIndex = position
+            locationAdapter.setSelectedIndex(position)
+            handleCollectClick()
+        }
         binding.rvAddress.layoutManager = LinearLayoutManager(this)
         binding.rvAddress.adapter = locationAdapter
         locationAdapter.setOnItemClickListener { _, _, position ->
@@ -98,6 +149,23 @@ class ChooseLocationActivity : BaseActivity<ActivityChooseLocationBinding>(),
             )
             currentSelectedIndex = position
             locationAdapter.setSelectedIndex(position)
+            val item = locationAdapter.data.getOrNull(position)
+            if (item != null) {
+                // 列表点击后同步地址到顶部当前定位文案
+                binding.tvCurrentLocation.setText(item.title)
+                
+                // 同步更新 tvCity 的城市显示
+                val city = item.city.ifEmpty { curLocation?.city.orEmpty() }
+                if (city.isNotEmpty()) {
+                    binding.tvCity.text = "$city > 可设置省/市/区/镇"
+                }
+                
+                LogUtil.d(
+                    TAG,
+                    "onItemClick sync header location title=${item.title} subTitle=${item.subTitle} city=$city"
+                )
+            }
+            updateCollectButtonState()
         }
     }
 
@@ -106,8 +174,8 @@ class ChooseLocationActivity : BaseActivity<ActivityChooseLocationBinding>(),
         val addressText = LocationHelper.formatLocationAddress(curLocation)
         val city = curLocation?.city ?: ""
         val cityDisplay = if (city.isNotEmpty()) city else addressText
-        binding.tvCurrentLocation.text =
-            if (addressText.isNotEmpty()) addressText else "暂无定位信息"
+        binding.tvCurrentLocation.setText(if (addressText.isNotEmpty()) addressText else "暂无定位信息")
+
         binding.tvCity.text =
             if (cityDisplay.isNotEmpty()) "$cityDisplay > 可设置省/市/区/镇" else "可设置省/市/区/镇"
         LogUtil.d(
@@ -117,6 +185,8 @@ class ChooseLocationActivity : BaseActivity<ActivityChooseLocationBinding>(),
 
         // 恢复收藏地址列表
         restoreFavoriteLocations()
+        // 恢复最近使用地址列表
+        restoreRecentLocations()
 
         val centerLatLng = LatLng(curLocation!!.latitude, curLocation!!.longitude)
 
@@ -149,14 +219,14 @@ class ChooseLocationActivity : BaseActivity<ActivityChooseLocationBinding>(),
             finish()
         }
 
-        binding.tvRefresh.setDebounceClickListener {
-            LogUtil.d(TAG, "click tvRefresh request refresh location")
+        binding.llRefuse.setDebounceClickListener {
+            LogUtil.d(TAG, "click ll_refuse refresh location and play animation")
+            playRefreshAnimationAndUpdateLocation()
         }
 
         binding.tvEditLocation.setDebounceClickListener {
-            LogUtil.d(TAG, "click tvEditLocation edit current location")
-            val intent = Intent(this, SetAddressActivity::class.java)
-            setAddressLauncher.launch(intent)
+            LogUtil.d(TAG, "click tvEditLocation enable edit for tvCurrentLocation")
+            enableCurrentLocationEdit()
         }
 
         binding.tvLock.setDebounceClickListener {
@@ -165,9 +235,9 @@ class ChooseLocationActivity : BaseActivity<ActivityChooseLocationBinding>(),
             binding.llEdit.gone()
         }
 
-        binding.tvCollect.setDebounceClickListener {
-            LogUtil.d(TAG, "click tvCollect")
-            handleCollectClick()
+        binding.llCollect.setDebounceClickListener {
+            LogUtil.d(TAG, "click llCollect toggle header favorite")
+            toggleHeaderFavorite()
         }
 
         binding.tvTabNearby.setDebounceClickListener {
@@ -187,10 +257,46 @@ class ChooseLocationActivity : BaseActivity<ActivityChooseLocationBinding>(),
 
         binding.tvFinish.setDebounceClickListener {
             LogUtil.d(TAG, "click tvFinish complete choose location")
+            addCurrentAddressToRecent()
+            saveWatermarkAddressOnFinish()
             finish()
         }
-        binding.tvCity.setDebounceClickListener { 
-            startActivityExt<SetAddressActivity>()
+        binding.tvCity.setDebounceClickListener {
+            val headerText = binding.tvCurrentLocation.text.toString().trim()
+            val sourceList = when (currentTabIndex) {
+                0 -> nearbyLocationList
+                1 -> favoriteLocationList
+                2 -> recentLocationList
+                else -> nearbyLocationList
+            }
+            val selectedItem = if (currentSelectedIndex in sourceList.indices) {
+                sourceList[currentSelectedIndex]
+            } else {
+                null
+            }
+
+            val intent = Intent(this, SetAddressActivity::class.java).apply {
+                if (selectedItem != null) {
+                    putExtra(SetAddressActivity.EXTRA_PROVINCE, selectedItem.province)
+                    putExtra(SetAddressActivity.EXTRA_CITY, selectedItem.city)
+                    putExtra(SetAddressActivity.EXTRA_DISTRICT, selectedItem.district)
+                    putExtra(SetAddressActivity.EXTRA_DETAIL_ADDRESS, selectedItem.address)
+                    putExtra(SetAddressActivity.EXTRA_CURRENT_ADDRESS, headerText)
+                } else if (curLocation != null) {
+                    putExtra(SetAddressActivity.EXTRA_PROVINCE, curLocation.province)
+                    putExtra(SetAddressActivity.EXTRA_CITY, curLocation.city)
+                    putExtra(SetAddressActivity.EXTRA_DISTRICT, curLocation.district)
+                    putExtra(SetAddressActivity.EXTRA_DETAIL_ADDRESS, LocationHelper.formatLocationAddress(curLocation))
+                    putExtra(SetAddressActivity.EXTRA_CURRENT_ADDRESS, headerText)
+                } else {
+                    putExtra(SetAddressActivity.EXTRA_CURRENT_ADDRESS, headerText)
+                }
+            }
+            LogUtil.d(
+                TAG,
+                "click tvCity open SetAddressActivity selectedItem=$selectedItem curLocation=$curLocation"
+            )
+            setAddressLauncher.launch(intent)
         }
     }
 
@@ -206,27 +312,31 @@ class ChooseLocationActivity : BaseActivity<ActivityChooseLocationBinding>(),
     }
 
     // 根据当前tab刷新列表数据
-    private fun refreshListForCurrentTab() {
+    private fun refreshListForCurrentTab(disableAutoSelect: Boolean = false) {
         val data = when (currentTabIndex) {
             0 -> nearbyLocationList
             1 -> favoriteLocationList
-            else -> nearbyLocationList
+            else -> recentLocationList
         }
-        bindLocationList(data)
+        bindLocationList(data, disableAutoSelect)
     }
 
     // 将数据绑定到RecyclerView列表中
-    private fun bindLocationList(list: List<LocationItem>) {
+    private fun bindLocationList(list: List<LocationItem>, disableAutoSelect: Boolean = false) {
         locationAdapter.setList(list.toMutableList())
         locationAdapter.updateFavorites(favoriteLocationList)
-        if (list.isNotEmpty()) {
+        if (list.isNotEmpty() && !disableAutoSelect) {
             currentSelectedIndex = 0
             locationAdapter.setSelectedIndex(0)
         } else {
             currentSelectedIndex = -1
             locationAdapter.setSelectedIndex(-1)
         }
-        LogUtil.d(TAG, "bindLocationList size=${list.size} currentTabIndex=$currentTabIndex")
+        LogUtil.d(
+            TAG,
+            "bindLocationList size=${list.size} currentTabIndex=$currentTabIndex disableAutoSelect=$disableAutoSelect"
+        )
+        updateEmptyState(list)
     }
 
     // 收藏按钮点击逻辑：再次点击可取消收藏，并同步本地存储
@@ -261,17 +371,138 @@ class ChooseLocationActivity : BaseActivity<ActivityChooseLocationBinding>(),
                 TAG,
                 "handleCollectClick remove favorite item=$item favoriteIndex=$favoriteIndex"
             )
-            if (currentTabIndex == 1) {
-                refreshListForCurrentTab()
-            }
         } else {
             favoriteLocationList.add(item)
             saveFavoriteLocations()
             "已加入收藏".toast()
             LogUtil.d(TAG, "handleCollectClick add favorite item=$item")
-            if (currentTabIndex == 0) {
-                locationAdapter.updateFavorites(favoriteLocationList)
+        }
+        if (currentTabIndex == 0) {
+            locationAdapter.updateFavorites(favoriteLocationList)
+        } else if (currentTabIndex == 1) {
+            refreshListForCurrentTab()
+        }
+        updateCollectButtonState()
+    }
+
+    private fun updateCollectButtonState() {
+        val headerText = binding.tvCurrentLocation.text.toString().trim()
+        val isFavorite = headerText.isNotEmpty() && favoriteLocationList.any {
+            it.title == headerText && it.subTitle.isNullOrEmpty()
+        }
+        val iconColor = if (isFavorite) {
+            ContextCompat.getColor(this, R.color.color_288DFF)
+        } else {
+            ContextCompat.getColor(this, R.color.color_333333)
+        }
+        binding.ivCollectIcon.setColorFilter(iconColor)
+        LogUtil.d(
+            TAG,
+            "updateCollectButtonState isFavorite=$isFavorite headerText=$headerText"
+        )
+    }
+
+    private fun updateEmptyState(list: List<LocationItem>) {
+        val isEmptyListTab = currentTabIndex == 1 || currentTabIndex == 2
+        val showEmpty = isEmptyListTab && list.isEmpty()
+        binding.rvAddress.visibility = if (showEmpty) View.GONE else View.VISIBLE
+        binding.llEmpty.visibility = if (showEmpty) View.VISIBLE else View.GONE
+        LogUtil.d(
+            TAG,
+            "updateEmptyState showEmpty=$showEmpty currentTabIndex=$currentTabIndex listSize=${list.size}"
+        )
+    }
+
+    private fun toggleHeaderFavorite() {
+        val headerText = binding.tvCurrentLocation.text.toString().trim()
+        if (headerText.isEmpty()) {
+            "暂无定位信息，无法收藏".toast()
+            LogUtil.d(TAG, "toggleHeaderFavorite headerText empty")
+            return
+        }
+        val index = favoriteLocationList.indexOfFirst {
+            it.title == headerText && it.subTitle.isNullOrEmpty()
+        }
+        if (index >= 0) {
+            favoriteLocationList.removeAt(index)
+            saveFavoriteLocations()
+            "已取消收藏当前定位".toast()
+            LogUtil.d(TAG, "toggleHeaderFavorite remove header favorite headerText=$headerText index=$index")
+        } else {
+            val item = LocationItem(title = headerText, subTitle = "")
+            favoriteLocationList.add(item)
+            saveFavoriteLocations()
+            "已收藏当前定位".toast()
+            LogUtil.d(TAG, "toggleHeaderFavorite add header favorite item=$item")
+        }
+        locationAdapter.updateFavorites(favoriteLocationList)
+        if (currentTabIndex == 1) {
+            refreshListForCurrentTab()
+        }
+        updateCollectButtonState()
+    }
+
+    private fun playRefreshAnimationAndUpdateLocation() {
+        try {
+            val animator = ObjectAnimator.ofFloat(binding.ivRefu, "rotation", 0f, 720f)
+            animator.duration = 600
+            animator.start()
+        } catch (e: Exception) {
+            LogUtil.e(TAG, "playRefreshAnimationAndUpdateLocation animation exception=${e.message}")
+        }
+
+        if (PermissionUtils.isGrantedPermission(this,PermissionUtils.PermissionType.ACCESS_COARSE_LOCATION)) {
+            LogUtil.d(TAG, "requestLocationPermission already granted")
+            requestLocationOnce()
+        }else{
+            LogUtil.d(TAG, "requestLocationPermission launch")
+            PermissionUtils.requestLocationPermission(this) { list, agree ->
+                if (list.size >= 1 || agree) {
+                    requestLocationOnce()
+                }else{
+                    "请先打开定位权限".toast()
+                }
             }
+        }
+    }
+
+    private fun requestLocationOnce() {
+        LogUtil.d(TAG, "requestLocationOnce use AMap LocationHelper")
+        // 使用高德 LocationHelper 主动请求单次定位（含地址与海拔）
+        LocationHelper.getInstance(this).startSingleLocationInfo { info ->
+            if (info == null) {
+                LogUtil.d(TAG, "requestLocationOnce AMap location info null")
+                return@startSingleLocationInfo
+            }
+            LogUtil.d(
+                TAG,
+                "requestLocationOnce AMap success lat=${info.latitude} lon=${info.longitude} altitude=${info.altitude}"
+            )
+            val addressText = LocationHelper.formatLocationAddress(info)
+            LogUtil.d(
+                TAG,
+                "playRefreshAnimationAndUpdateLocation latestLocation=$info addressText=$addressText"
+            )
+            SpUtil.putObject(SpContent.LOCATION_ADDRESS,info)
+            if (!addressText.isNullOrEmpty()) {
+                binding.tvCurrentLocation.setText(addressText)
+            }
+            updateCollectButtonState()
+        }
+    }
+
+    private fun enableCurrentLocationEdit() {
+        try {
+            binding.tvCurrentLocation.isFocusable = true
+            binding.tvCurrentLocation.isFocusableInTouchMode = true
+            binding.tvCurrentLocation.isCursorVisible = true
+            binding.tvCurrentLocation.requestFocus()
+            val imm =
+                getSystemService(Context.INPUT_METHOD_SERVICE) as? InputMethodManager
+            imm?.showSoftInput(binding.tvCurrentLocation, InputMethodManager.SHOW_IMPLICIT)
+            LogUtil.d(TAG, "enableCurrentLocationEdit success")
+        } catch (e: Exception) {
+            LogUtil.e(TAG, "enableCurrentLocationEdit exception=${e.message}")
         }
     }
 
@@ -319,6 +550,158 @@ class ChooseLocationActivity : BaseActivity<ActivityChooseLocationBinding>(),
         }
     }
 
+    // 将当前选择的地址加入最近使用列表并持久化
+    private fun addCurrentAddressToRecent() {
+        val headerText = binding.tvCurrentLocation.text.toString().trim()
+        if (headerText.isEmpty() || headerText == "暂无定位信息") {
+            LogUtil.d(TAG, "addCurrentAddressToRecent ignore empty headerText")
+            return
+        }
+
+        // 获取当前选中的 subTitle（如果有），以便保存完整数据
+        val sourceList = when (currentTabIndex) {
+            0 -> nearbyLocationList
+            1 -> favoriteLocationList
+            2 -> recentLocationList
+            else -> nearbyLocationList
+        }
+        val selectedItem = if (currentSelectedIndex in sourceList.indices) {
+            sourceList[currentSelectedIndex]
+        } else {
+            null
+        }
+
+        // 查找是否已存在相同标题的记录
+        val existIndex = recentLocationList.indexOfFirst { it.title == headerText }
+        if (existIndex >= 0) {
+            recentLocationList.removeAt(existIndex)
+        }
+
+        // 构造新的最近使用项，保留原有的结构化信息
+        val item = LocationItem(
+            title = headerText,
+            subTitle = selectedItem?.subTitle.orEmpty(),
+            province = selectedItem?.province.orEmpty(),
+            city = selectedItem?.city.orEmpty(),
+            district = selectedItem?.district.orEmpty(),
+            address = selectedItem?.address.orEmpty()
+        )
+        recentLocationList.add(0, item)
+
+        // 限制最近使用列表长度，例如最多20条
+        if (recentLocationList.size > 20) {
+            recentLocationList.removeAt(recentLocationList.size - 1)
+        }
+
+        saveRecentLocations()
+        LogUtil.d(TAG, "addCurrentAddressToRecent success headerText=$headerText subTitle=${item.subTitle} totalSize=${recentLocationList.size}")
+    }
+
+    // 保存最近使用地点列表到本地
+    private fun saveRecentLocations() {
+        try {
+            val json = GsonTools.toJson(recentLocationList)
+            MMKVUtils.put(KEY_RECENT_LOCATIONS, json)
+            LogUtil.d(TAG, "saveRecentLocations json=$json")
+        } catch (e: Exception) {
+            LogUtil.e(TAG, "saveRecentLocations exception=${e.message}")
+            e.printStackTrace()
+        }
+    }
+
+    // 从本地恢复最近使用地点列表
+    private fun restoreRecentLocations() {
+        val json = MMKVUtils.getString(KEY_RECENT_LOCATIONS)
+        if (json.isNullOrBlank()) {
+            LogUtil.d(TAG, "restoreRecentLocations empty")
+            return
+        }
+        try {
+            val arr = GsonTools.fromJson(json, Array<LocationItem>::class.java)
+            if (arr != null) {
+                recentLocationList.clear()
+                recentLocationList.addAll(arr.toList())
+                LogUtil.d(
+                    TAG,
+                    "restoreRecentLocations size=${recentLocationList.size} json=$json"
+                )
+                if (currentTabIndex == 2) {
+                    refreshListForCurrentTab(disableAutoSelect = true)
+                }
+            } else {
+                LogUtil.d(TAG, "restoreRecentLocations parse result null")
+            }
+        } catch (e: Exception) {
+            LogUtil.e(TAG, "restoreRecentLocations exception=${e.message}")
+            e.printStackTrace()
+        }
+    }
+
+    // 完成选择时将当前选择的地址写入 LOCATION_ADDRESS，供水印模块读取
+    private fun saveWatermarkAddressOnFinish() {
+        try {
+            val headerText = binding.tvCurrentLocation.text.toString().trim()
+            val sourceList = when (currentTabIndex) {
+                0 -> nearbyLocationList
+                1 -> favoriteLocationList
+                2 -> recentLocationList
+                else -> nearbyLocationList
+            }
+            val selectedItem = if (currentSelectedIndex in sourceList.indices) {
+                sourceList[currentSelectedIndex]
+            } else {
+                null
+            }
+            val title = if (headerText.isNotEmpty()) {
+                headerText
+            } else {
+                selectedItem?.title?.trim().orEmpty()
+            }
+            if (title.isEmpty() || title == "暂无定位信息") {
+                LogUtil.d(
+                    TAG,
+                    "saveWatermarkAddressOnFinish skip title=$title headerText=$headerText currentTabIndex=$currentTabIndex index=$currentSelectedIndex"
+                )
+                return
+            }
+            val baseInfo =
+                SpUtil.getObject<LocationHelper.LocationInfo>(SpContent.LOCATION_ADDRESS)
+            if (baseInfo == null) {
+                LogUtil.d(
+                    TAG,
+                    "saveWatermarkAddressOnFinish base LOCATION_ADDRESS is null, cannot save"
+                )
+                return
+            }
+            val now = System.currentTimeMillis()
+            val newInfo = LocationHelper.LocationInfo(
+                latitude = baseInfo.latitude,
+                longitude = baseInfo.longitude,
+                country = baseInfo.country,
+                province = baseInfo.province,
+                city = null,
+                district = null,
+                street = null,
+                streetNumber = null,
+                address = title,
+                cityCode = baseInfo.cityCode,
+                adCode = baseInfo.adCode,
+                altitude = baseInfo.altitude,
+                accuracy = baseInfo.accuracy,
+                provider = "manual",
+                time = now
+            )
+            SpUtil.putObject(SpContent.LOCATION_ADDRESS, newInfo)
+            LogUtil.d(
+                TAG,
+                "saveWatermarkAddressOnFinish save new LOCATION_ADDRESS title=$title subTitle=${selectedItem?.subTitle} newInfo=$newInfo"
+            )
+        } catch (e: Exception) {
+            LogUtil.e(TAG, "saveWatermarkAddressOnFinish exception=${e.message}")
+            e.printStackTrace()
+        }
+    }
+
     override fun onPoiSearched(result: PoiResultV2?, errorCode: Int) {
         LogUtil.d(TAG, "onPoiSearched errorCode=$errorCode result=$result")
         if (errorCode == 1000 && result != null) {
@@ -329,7 +712,11 @@ class ChooseLocationActivity : BaseActivity<ActivityChooseLocationBinding>(),
                 val sub = poi.snippet ?: ""
                 LocationItem(
                     title = if (title.isNotEmpty()) title else sub,
-                    subTitle = sub
+                    subTitle = sub,
+                    province = poi.provinceName ?: "",
+                    city = poi.cityName ?: "",
+                    district = poi.adName ?: "",
+                    address = sub
                 )
             }.filter { it.title.isNotEmpty() || it.subTitle.isNotEmpty() }
             nearbyLocationList.clear()
@@ -339,7 +726,14 @@ class ChooseLocationActivity : BaseActivity<ActivityChooseLocationBinding>(),
                 "onPoiSearched nearbyLocationList size=${nearbyLocationList.size} mappedListSize=${mappedList.size}"
             )
             if (currentTabIndex == 0) {
-                refreshListForCurrentTab()
+                if (!hasInitializedNearby) {
+                    // 首次进入附近地址时不默认选中，后续刷新保持原有行为
+                    refreshListForCurrentTab(disableAutoSelect = true)
+                    hasInitializedNearby = true
+                    LogUtil.d(TAG, "onPoiSearched first nearby load without auto select")
+                } else {
+                    refreshListForCurrentTab()
+                }
             }
         } else {
             "POI搜索失败，错误码：$errorCode".toast()
