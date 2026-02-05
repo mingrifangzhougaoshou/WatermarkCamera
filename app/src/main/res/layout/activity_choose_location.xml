@@ -229,7 +229,8 @@
 
                     <EditText
                         android:id="@+id/etSearch"
-                        android:layout_width="match_parent"
+                        android:layout_width="0dp"
+                        android:layout_weight="1"
                         android:layout_height="36dp"
                         android:background="@drawable/shape_grey_10"
                         android:hint="搜索精确地址"
@@ -238,57 +239,115 @@
                         android:textColorHint="@color/color_999999"
                         android:textSize="14sp" />
 
+                    <TextView
+                        android:id="@+id/tv_search"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:text="搜索"
+                        android:visibility="gone"
+                        android:background="@drawable/shape_blue_100"
+                        android:textColor="@color/white"
+                        android:paddingVertical="@dimen/dp_3"
+                        android:paddingHorizontal="@dimen/dp_10"/>
+
                 </LinearLayout>
 
                 <LinearLayout
-                    android:id="@+id/llTabRow"
+                    android:id="@+id/ll_tab"
                     android:layout_width="match_parent"
-                    android:layout_height="48dp"
-                    android:layout_marginTop="@dimen/dp_16"
-                    android:gravity="center_vertical"
-                    android:orientation="horizontal"
-                    android:paddingStart="16dp"
-                    android:paddingEnd="16dp">
+                    android:layout_height="wrap_content"
+                    android:orientation="vertical">
 
-                    <TextView
-                        android:id="@+id/tvTabNearby"
-                        android:layout_width="0dp"
-                        android:layout_height="match_parent"
-                        android:layout_weight="1"
-                        android:gravity="center"
-                        android:text="附近地址"
-                        android:textColor="@color/color_288DFF"
-                        android:textSize="14sp" />
+                    <LinearLayout
+                        android:id="@+id/llTabRow"
+                        android:layout_width="match_parent"
+                        android:layout_height="48dp"
+                        android:layout_marginTop="@dimen/dp_16"
+                        android:gravity="center_vertical"
+                        android:orientation="horizontal"
+                        android:paddingStart="16dp"
+                        android:paddingEnd="16dp">
 
-                    <TextView
-                        android:id="@+id/tvTabFavorite"
-                        android:layout_width="0dp"
-                        android:layout_height="match_parent"
-                        android:layout_weight="1"
-                        android:gravity="center"
-                        android:text="收藏地址"
-                        android:textColor="@color/color_999999"
-                        android:textSize="14sp" />
+                        <TextView
+                            android:id="@+id/tvTabNearby"
+                            android:layout_width="0dp"
+                            android:layout_height="match_parent"
+                            android:layout_weight="1"
+                            android:gravity="center"
+                            android:text="附近地址"
+                            android:textColor="@color/color_288DFF"
+                            android:textSize="14sp" />
 
-                    <TextView
-                        android:id="@+id/tvTabRecent"
-                        android:layout_width="0dp"
-                        android:layout_height="match_parent"
-                        android:layout_weight="1"
-                        android:gravity="center"
-                        android:text="最近使用"
-                        android:textColor="@color/color_999999"
-                        android:textSize="14sp" />
+                        <TextView
+                            android:id="@+id/tvTabFavorite"
+                            android:layout_width="0dp"
+                            android:layout_height="match_parent"
+                            android:layout_weight="1"
+                            android:gravity="center"
+                            android:text="收藏地址"
+                            android:textColor="@color/color_999999"
+                            android:textSize="14sp" />
+
+                        <TextView
+                            android:id="@+id/tvTabRecent"
+                            android:layout_width="0dp"
+                            android:layout_height="match_parent"
+                            android:layout_weight="1"
+                            android:gravity="center"
+                            android:text="最近使用"
+                            android:textColor="@color/color_999999"
+                            android:textSize="14sp" />
+
+                    </LinearLayout>
+
+                    <View
+                        android:layout_width="match_parent"
+                        android:layout_height="0.5dp"
+                        android:background="#EEEEEE" />
+
+                    <LinearLayout
+                        android:id="@+id/llLocationList"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:orientation="vertical"
+                        android:paddingStart="16dp"
+                        android:paddingEnd="16dp">
+
+                        <androidx.recyclerview.widget.RecyclerView
+                            android:id="@+id/rv_address"
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content" />
+
+                        <LinearLayout
+                            android:id="@+id/ll_empty"
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:minHeight="@dimen/dp_150"
+                            android:orientation="vertical"
+                            android:gravity="center"
+                            android:visibility="gone" >
+
+                            <ImageView
+                                android:id="@+id/ivEmpty"
+                                android:layout_width="wrap_content"
+                                android:layout_height="wrap_content"
+                                android:layout_gravity="center_horizontal"
+                                android:layout_marginTop="@dimen/dp_40"
+                                android:src="@drawable/icon_location_empty"/>
+
+                            <TextView
+                                android:layout_width="wrap_content"
+                                android:layout_height="wrap_content"
+                                android:text="暂无地址"/>
+
+                        </LinearLayout>
+
+                    </LinearLayout>
 
                 </LinearLayout>
 
-                <View
-                    android:layout_width="match_parent"
-                    android:layout_height="0.5dp"
-                    android:background="#EEEEEE" />
-
                 <LinearLayout
-                    android:id="@+id/llLocationList"
+                    android:id="@+id/llrSearch"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:orientation="vertical"
@@ -296,12 +355,12 @@
                     android:paddingEnd="16dp">
 
                     <androidx.recyclerview.widget.RecyclerView
-                        android:id="@+id/rv_address"
+                        android:id="@+id/rv_search"
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content" />
 
                     <LinearLayout
-                        android:id="@+id/ll_empty"
+                        android:id="@+id/ll_empty_search"
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
                         android:minHeight="@dimen/dp_150"
@@ -310,7 +369,7 @@
                         android:visibility="gone" >
 
                         <ImageView
-                            android:id="@+id/ivEmpty"
+                            android:id="@+id/ivEmptyse"
                             android:layout_width="wrap_content"
                             android:layout_height="wrap_content"
                             android:layout_gravity="center_horizontal"
@@ -320,12 +379,11 @@
                         <TextView
                             android:layout_width="wrap_content"
                             android:layout_height="wrap_content"
-                            android:text="暂无地址"/>
+                            android:text="未找到相关地址"/>
 
                     </LinearLayout>
 
                 </LinearLayout>
-
 
             </LinearLayout>
 

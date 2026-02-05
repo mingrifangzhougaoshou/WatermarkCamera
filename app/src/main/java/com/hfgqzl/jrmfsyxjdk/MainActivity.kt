@@ -455,6 +455,21 @@ class MainActivity : BaseActivity<ActivtyMainBinding>() {
                 LogUtil.d(TAG, "click tvZoomRatio")
                 switchQuickZoomLevel()
             }
+            tvZoom1x.setOnClickListener {
+                LogUtil.d(TAG, "click tvZoom1x")
+                applyZoom(1f)
+            }
+            tvZoom2x.setOnClickListener {
+                LogUtil.d(TAG, "click tvZoom2x")
+                applyZoom(2f)
+            }
+            tvZoom10x.setOnClickListener {
+                LogUtil.d(TAG, "click tvZoom10x")
+                applyZoom(10f)
+            }
+            flZoomContainer.setOnTouchListener { _, event ->
+                handleZoomSliderTouch(event)
+            }
             ivFlash.setOnClickListener {
                 LogUtil.d(TAG, "click ivFlash currentFlashMode=$currentFlashMode")
                 toggleFlash()
@@ -699,10 +714,107 @@ class MainActivity : BaseActivity<ActivtyMainBinding>() {
     }
 
     private fun setupPreviewTouchModule() {
-//        binding.textureView.setOnTouchListener { _, event ->
-//            handleTextureTouch(event)
-//            true
-//        }
+        binding.textureView.setOnTouchListener { _, event ->
+            when (event.actionMasked) {
+                MotionEvent.ACTION_DOWN -> {
+                    // 记录按下位置，重置缩放相关状态
+                    touchDownX = event.x
+                    touchDownY = event.y
+                    lastTouchDownTime = System.currentTimeMillis()
+                    isScrollZooming = false
+                    isPinchZooming = false
+                    return@setOnTouchListener true
+                }
+
+                MotionEvent.ACTION_POINTER_DOWN -> {
+                    // 双指按下开始捏合缩放
+                    if (event.pointerCount >= 2) {
+                        isPinchZooming = true
+                        isScrollZooming = false
+                        pinchStartDistance = distanceBetweenFingers(event)
+                        pinchStartZoom = currentZoom
+                        LogUtil.d(
+                            TAG,
+                            "onTouch pinch start distance=$pinchStartDistance zoom=$pinchStartZoom"
+                        )
+                        return@setOnTouchListener true
+                    }
+                }
+
+                MotionEvent.ACTION_MOVE -> {
+                    // 双指移动时根据距离比例实时调整缩放
+                    if (isPinchZooming && event.pointerCount >= 2) {
+                        val newDistance = distanceBetweenFingers(event)
+                        if (pinchStartDistance > 0f) {
+                            val scale = newDistance / pinchStartDistance
+                            val targetZoom = (pinchStartZoom * scale).coerceAtLeast(1f)
+                            applyZoom(targetZoom)
+                            LogUtil.d(
+                                TAG,
+                                "onTouch pinch move distance=$newDistance scale=$scale targetZoom=$targetZoom"
+                            )
+                        }
+                        return@setOnTouchListener true
+                    }
+                }
+
+                MotionEvent.ACTION_UP,
+                MotionEvent.ACTION_CANCEL -> {
+                    // 手指抬起时重置状态
+                    isPinchZooming = false
+                    isScrollZooming = false
+                    return@setOnTouchListener true
+                }
+            }
+            false
+        }
+    }
+
+    /**
+     * 变焦滑杆区域触摸事件处理（持续调焦模式）
+     */
+    private fun handleZoomSliderTouch(event: MotionEvent): Boolean {
+        when (event.actionMasked) {
+            MotionEvent.ACTION_DOWN -> {
+                isScrollZooming = true
+                isPinchZooming = false
+                scrollZoomStartY = event.y
+                scrollZoomStartZoom = currentZoom
+                LogUtil.d(
+                    TAG,
+                    "handleZoomSliderTouch ACTION_DOWN y=$scrollZoomStartY zoom=$scrollZoomStartZoom"
+                )
+                return true
+            }
+
+            MotionEvent.ACTION_MOVE -> {
+                if (!isScrollZooming) return false
+                val containerHeight = binding.flZoomContainer.height
+                if (containerHeight <= 0) return false
+                val dy = scrollZoomStartY - event.y
+                // 手指向上滑动放大，向下滑动缩小
+                val maxZoomValue = if (maxDigitalZoom <= 1f) 1f else maxDigitalZoom
+                val zoomRange = maxZoomValue - 1f
+                if (zoomRange <= 0f) return false
+                val ratio = (dy / containerHeight).coerceIn(-1f, 1f)
+                val deltaZoom = zoomRange * ratio
+                val targetZoom = (scrollZoomStartZoom + deltaZoom).coerceIn(1f, maxZoomValue)
+                applyZoom(targetZoom)
+                LogUtil.d(
+                    TAG,
+                    "handleZoomSliderTouch ACTION_MOVE dy=$dy ratio=$ratio targetZoom=$targetZoom"
+                )
+                return true
+            }
+
+            MotionEvent.ACTION_UP,
+            MotionEvent.ACTION_CANCEL -> {
+                isScrollZooming = false
+                LogUtil.d(TAG, "handleZoomSliderTouch ACTION_UP")
+                return true
+            }
+        }
+        return false
     }
 
     /**
@@ -2135,12 +2247,7 @@ class MainActivity : BaseActivity<ActivtyMainBinding>() {
             EnumUtils.StitchLayoutPattern.TRIPLE -> 3
             EnumUtils.StitchLayoutPattern.QUAD -> 4
         }
-        val baseMax = 3 * columns
-        stitchMaxCount = if (stitchMaxCount < baseMax) {
-            baseMax
-        } else {
-            stitchMaxCount
-        }
+        stitchMaxCount = 3 * columns
         updateStitchAutoCount()
         updateStitchStatus()
         updateStitchCompleteState()
@@ -2164,7 +2271,7 @@ class MainActivity : BaseActivity<ActivtyMainBinding>() {
             EnumUtils.StitchLayoutPattern.TRIPLE -> 3
             EnumUtils.StitchLayoutPattern.QUAD -> 4
         }
-        val totalCells = 3 * columns
+        val totalCells = stitchMaxCount
         if (totalCells <= 0 || columns <= 0) {
             LogUtil.d(
                 TAG,
@@ -2869,10 +2976,13 @@ class MainActivity : BaseActivity<ActivtyMainBinding>() {
     override fun onResume() {
         super.onResume()
         
-        // 网格线设置
+        // 网格线设置，直接和 cameraPreviewContainer 保持同一个容器，尺寸天然一致
         val gridLineEnabled = MMKVUtils.getBoolean("SETTING_GRID_LINE", false)
         binding.flGridLine.visibility = if (gridLineEnabled) View.VISIBLE else View.GONE
-        LogUtil.d(TAG, "onResume gridLineEnabled=$gridLineEnabled")
+        LogUtil.d(
+            TAG,
+            "onResume gridLineEnabled=$gridLineEnabled previewSize=${binding.cameraPreviewContainer.width}x${binding.cameraPreviewContainer.height}"
+        )
 
         if (hasCameraPermission && binding.textureView.isAvailable) {
             val savedRes = MMKVUtils.getString(DataUtils.PHOTO_RESOLUTION)
@@ -3064,7 +3174,6 @@ class MainActivity : BaseActivity<ActivtyMainBinding>() {
         val params = binding.cameraPreviewContainer.layoutParams as FrameLayout.LayoutParams
         params.width = targetWidth
         params.height = targetHeight
-        // 将预览区域改为底部对齐，这样水印相对于屏幕底部的距离在不同比例下保持一致
         params.gravity = Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL
         binding.cameraPreviewContainer.layoutParams = params
         binding.cameraPreviewContainer.requestLayout()
@@ -3075,6 +3184,8 @@ class MainActivity : BaseActivity<ActivtyMainBinding>() {
         )
         // 更新预览变换，防止变形
         updateTransform(targetWidth, targetHeight)
+        // 同步更新右侧变焦控件的展示形态
+        updateZoomModeUiByRatio()
     }
 
     /**
@@ -3122,11 +3233,48 @@ class MainActivity : BaseActivity<ActivtyMainBinding>() {
             currentZoom = newZoom
             val zoomText = String.format(Locale.getDefault(), "%.1fx", currentZoom)
             binding.tvZoomRatio.text = zoomText
-            LogUtil.d(TAG, "applyZoom success zoom=$currentZoom rect=$zoomRect")
+            updateZoomUi()
+            LogUtil.d(TAG, "applyZoom success zoom=$currentZoom rect=$zoomRect text=$zoomText")
         } catch (e: CameraAccessException) {
             LogUtil.e(TAG, "applyZoom CameraAccessException=${e.message}")
             e.printStackTrace()
         }
+    }
+
+    /**
+     * 根据当前变焦倍数更新右侧 UI 显示
+     */
+    private fun updateZoomUi() {
+        val zoom = currentZoom
+        val near1x = kotlin.math.abs(zoom - 1f) < 0.1f
+        val near2x = kotlin.math.abs(zoom - 2f) < 0.1f
+        val near10x = kotlin.math.abs(zoom - 10f) < 0.5f
+
+        val highlightColor = android.graphics.Color.parseColor("#FFFFFFFF")
+        val normalColor = android.graphics.Color.parseColor("#80FFFFFF")
+
+        binding.tvZoom1x.setTextColor(if (near1x) highlightColor else normalColor)
+        binding.tvZoom2x.setTextColor(if (near2x) highlightColor else normalColor)
+        binding.tvZoom10x.setTextColor(if (near10x) highlightColor else normalColor)
+    }
+
+    /**
+     * 根据预览比例切换变焦控件的展示形态
+     * 3:4 / 1:1 显示完整滑杆（持续调焦）
+     * 9:16 仅显示 1X 按钮（快捷调焦）
+     */
+    private fun updateZoomModeUiByRatio() {
+        val isQuickMode = currentPreviewRatio == EnumUtils.PreviewRatio.RATIO_9_16
+        val sliderVisibility = if (isQuickMode) View.GONE else View.VISIBLE
+
+//        binding.viewZoomTrack.visibility = sliderVisibility
+//        binding.tvZoom10x.visibility = sliderVisibility
+//        binding.tvZoom2x.visibility = sliderVisibility
+//        binding.tvZoom1x.visibility = sliderVisibility
+        LogUtil.d(
+            TAG,
+            "updateZoomModeUiByRatio ratio=$currentPreviewRatio isQuickMode=$isQuickMode"
+        )
     }
 
     /**

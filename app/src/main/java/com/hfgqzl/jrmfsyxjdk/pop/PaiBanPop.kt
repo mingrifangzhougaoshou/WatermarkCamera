@@ -8,6 +8,7 @@ import androidx.core.content.ContextCompat
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
 import com.hfgqzl.jrmfsyxjdk.R
+import com.dream.baselib.utils.LogUtil
 import com.lxj.xpopup.core.BottomPopupView
 
 class PaiBanPop(
@@ -20,6 +21,10 @@ class PaiBanPop(
 
     private var currentColumns: Int = initialColumns
     private var currentAutoCount: Int = initialAutoCount
+
+    companion object {
+        private const val TAG = "PaiBanPop"
+    }
 
     override fun getImplLayoutId(): Int {
         return R.layout.pop_pai_ban
@@ -44,23 +49,26 @@ class PaiBanPop(
         val tvAutoPlus = findViewById<TextView>(R.id.tvStitchAutoPlus)
         val tvAutoCount = findViewById<TextView>(R.id.tvStitchAutoCount)
 
-        // 初始化自动张数
         tvAutoCount.text = currentAutoCount.toString()
 
-        // 初始化选中样式
         fun updatePatternUi() {
-            val selectedColor = ContextCompat.getColor(context, android.R.color.black)
-            val normalColor = ContextCompat.getColor(context, android.R.color.darker_gray)
+            val selectedColor = ContextCompat.getColor(context, R.color.color_2867FB)
+            val normalColor = ContextCompat.getColor(context, R.color.color_999999)
 
             val singleSelected = currentColumns == 1
             val doubleSelected = currentColumns == 2
             val tripleSelected = currentColumns == 3
             val quadSelected = currentColumns == 4
 
-            ivSingle.setBackgroundResource(if (singleSelected) R.drawable.shape_blue_10 else R.drawable.shape_white_10)
-            ivDouble.setBackgroundResource(if (doubleSelected) R.drawable.shape_blue_10 else R.drawable.shape_white_10)
-            ivTriple.setBackgroundResource(if (tripleSelected) R.drawable.shape_blue_10 else R.drawable.shape_white_10)
-            ivQuad.setBackgroundResource(if (quadSelected) R.drawable.shape_blue_10 else R.drawable.shape_white_10)
+            ivSingle.setBackgroundResource(if (singleSelected) R.drawable.shape_blue_10 else R.drawable.icon_bpbp_1)
+            ivDouble.setBackgroundResource(if (doubleSelected) R.drawable.shape_blue_10 else R.drawable.icon_bpbp_2)
+            ivTriple.setBackgroundResource(if (tripleSelected) R.drawable.shape_blue_10 else R.drawable.icon_bpbp_3)
+            ivQuad.setBackgroundResource(if (quadSelected) R.drawable.shape_blue_10 else R.drawable.icon_bpbp_4)
+
+            ivSingle.setColorFilter(if (singleSelected) selectedColor else normalColor)
+            ivDouble.setColorFilter(if (doubleSelected) selectedColor else normalColor)
+            ivTriple.setColorFilter(if (tripleSelected) selectedColor else normalColor)
+            ivQuad.setColorFilter(if (quadSelected) selectedColor else normalColor)
 
             tvSingle.setTextColor(if (singleSelected) selectedColor else normalColor)
             tvDouble.setTextColor(if (doubleSelected) selectedColor else normalColor)
@@ -72,8 +80,12 @@ class PaiBanPop(
 
         fun selectColumns(columns: Int) {
             currentColumns = columns
+            currentAutoCount = columns * 3
+            tvAutoCount.text = currentAutoCount.toString()
             updatePatternUi()
+            LogUtil.d(TAG, "selectColumns columns=$columns autoCount=$currentAutoCount")
             onLayoutSelected(columns)
+            onAutoCountChanged(currentAutoCount)
         }
 
         llSingle.setOnClickListener {

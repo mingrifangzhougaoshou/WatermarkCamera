@@ -4,6 +4,8 @@ import android.animation.ObjectAnimator
 import android.app.Activity
 import android.content.Context
 import android.content.Intent
+import android.text.Editable
+import android.text.TextWatcher
 import android.view.View
 import android.view.inputmethod.InputMethodManager
 import androidx.activity.result.contract.ActivityResultContracts
@@ -19,6 +21,7 @@ import com.dream.baselib.ext.gone
 import com.dream.baselib.ext.setDebounceClickListener
 import com.dream.baselib.ext.startActivityExt
 import com.dream.baselib.ext.toast
+import com.dream.baselib.ext.visible
 import com.dream.baselib.utils.GsonTools
 import com.dream.baselib.utils.LogUtil
 import com.dream.baselib.utils.MMKVUtils
@@ -55,6 +58,15 @@ class ChooseLocationActivity : BaseActivity<ActivityChooseLocationBinding>(),
 
     // 当前tab索引：0 附近地址 1 收藏地址 2 最近使用
     private var currentTabIndex: Int = 0
+
+    // 是否处于搜索模式（用于控制附近地址搜索时的空布局显示）
+    private var isSearchMode: Boolean = false
+
+    // 搜索结果列表数据
+    private val searchLocationList = mutableListOf<LocationItem>()
+
+    // 搜索结果适配器
+    private lateinit var searchAdapter: LocationAdapter
 
     // 当前选中的列表索引（0开始），-1 表示未选中
     private var currentSelectedIndex: Int = -1
@@ -167,6 +179,26 @@ class ChooseLocationActivity : BaseActivity<ActivityChooseLocationBinding>(),
             }
             updateCollectButtonState()
         }
+
+        // 搜索结果列表：仅展示搜索出来的地点，不包含收藏图标
+        searchAdapter = LocationAdapter(null)
+        binding.rvSearch.layoutManager = LinearLayoutManager(this)
+        binding.rvSearch.adapter = searchAdapter
+        searchAdapter.setOnItemClickListener { _, _, position ->
+            val item = searchAdapter.data.getOrNull(position)
+            if (item != null) {
+                binding.tvCurrentLocation.setText(item.title)
+                val city = item.city.ifEmpty { curLocation?.city.orEmpty() }
+                if (city.isNotEmpty()) {
+                    binding.tvCity.text = "$city > 可设置省/市/区/镇"
+                }
+                LogUtil.d(
+                    TAG,
+                    "onSearchItemClick sync header location title=${item.title} subTitle=${item.subTitle} city=$city"
+                )
+            }
+            updateCollectButtonState()
+        }
     }
 
     override fun initData() {
@@ -205,6 +237,33 @@ class ChooseLocationActivity : BaseActivity<ActivityChooseLocationBinding>(),
             false
         )
         poiSearch.searchPOIAsyn()
+
+        binding.etSearch.addTextChangedListener(object :TextWatcher{
+            override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) {
+                
+            }
+
+            override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) {
+                
+            }
+
+            override fun afterTextChanged(s: Editable?) {
+                if (s.toString().isNotEmpty()){
+                    binding.tvSearch.visible()
+                    binding.llTab.gone()
+                    binding.llrSearch.visible()
+                }else{
+                    binding.tvSearch.gone()
+                    binding.llTab.visible()
+                    binding.llrSearch.gone()
+                    // 清空搜索结果
+                    searchLocationList.clear()
+                    searchAdapter.setList(mutableListOf())
+                    binding.rvSearch.visibility = View.GONE
+                    binding.llEmptySearch.visibility = View.GONE
+                }
+            }
+        })
     }
 
     override fun observeData() {
@@ -217,6 +276,55 @@ class ChooseLocationActivity : BaseActivity<ActivityChooseLocationBinding>(),
         binding.ivBack.setDebounceClickListener {
             LogUtil.d(TAG, "click ivBack finish ChooseLocationActivity")
             finish()
+        }
+
+        binding.tvSearch.setDebounceClickListener {
+            // 根据关键词在当前城市搜索 POI
+            val keyword = binding.etSearch.text.toString().trim()
+            if (keyword.isEmpty()) {
+                "请输入搜索关键词".toast()
+                LogUtil.d(TAG, "click tvSearch but keyword empty")
+                return@setDebounceClickListener
+            }
+            val cityCode = curLocation?.cityCode.orEmpty()
+            if (cityCode.isEmpty()) {
+                "当前城市信息缺失，无法搜索".toast()
+                LogUtil.d(TAG, "click tvSearch but cityCode empty curLocation=$curLocation")
+                return@setDebounceClickListener
+            }
+
+            // 隐藏软键盘，进入搜索模式
+            try {
+                val imm = getSystemService(Context.INPUT_METHOD_SERVICE) as? InputMethodManager
+                imm?.hideSoftInputFromWindow(binding.etSearch.windowToken, 0)
+            } catch (e: Exception) {
+                LogUtil.e(TAG, "click tvSearch hide keyboard exception=${e.message}")
+            }
+
+            isSearchMode = true
+            // 搜索结果统一展示在“附近地址”列表下
+            if (currentTabIndex != 0) {
+                updateTabSelection(0)
+            }
+
+            try {
+                val query = PoiSearchV2.Query(keyword, "", cityCode)
+                query.pageSize = 20
+                query.pageNum = 1
+                query.cityLimit = true
+
+                val poiSearch = PoiSearchV2(this, query)
+                poiSearch.setOnPoiSearchListener(this)
+                LogUtil.d(
+                    TAG,
+                    "click tvSearch start POI search keyword=$keyword cityCode=$cityCode pageSize=${query.pageSize}"
+                )
+                poiSearch.searchPOIAsyn()
+            } catch (e: Exception) {
+                LogUtil.e(TAG, "click tvSearch start POI search exception=${e.message}")
+                e.printStackTrace()
+                "启动搜索失败，请稍后重试".toast()
+            }
         }
 
         binding.llRefuse.setDebounceClickListener {
@@ -249,7 +357,6 @@ class ChooseLocationActivity : BaseActivity<ActivityChooseLocationBinding>(),
             LogUtil.d(TAG, "click tvTabFavorite")
             updateTabSelection(1)
         }
-
         binding.tvTabRecent.setDebounceClickListener {
             LogUtil.d(TAG, "click tvTabRecent")
             updateTabSelection(2)
@@ -302,6 +409,11 @@ class ChooseLocationActivity : BaseActivity<ActivityChooseLocationBinding>(),
 
     private fun updateTabSelection(index: Int) {
         currentTabIndex = index
+        // 切换 tab 时退出搜索模式，恢复默认空布局规则
+        if (isSearchMode) {
+            isSearchMode = false
+            LogUtil.d(TAG, "updateTabSelection reset search mode index=$index")
+        }
         val selectedColor = ContextCompat.getColor(this, R.color.color_288DFF)
         val normalColor = ContextCompat.getColor(this, R.color.color_999999)
         binding.tvTabNearby.setTextColor(if (index == 0) selectedColor else normalColor)
@@ -403,6 +515,7 @@ class ChooseLocationActivity : BaseActivity<ActivityChooseLocationBinding>(),
     }
 
     private fun updateEmptyState(list: List<LocationItem>) {
+        // 收藏 / 最近使用列表为空时显示空布局
         val isEmptyListTab = currentTabIndex == 1 || currentTabIndex == 2
         val showEmpty = isEmptyListTab && list.isEmpty()
         binding.rvAddress.visibility = if (showEmpty) View.GONE else View.VISIBLE
@@ -719,20 +832,36 @@ class ChooseLocationActivity : BaseActivity<ActivityChooseLocationBinding>(),
                     address = sub
                 )
             }.filter { it.title.isNotEmpty() || it.subTitle.isNotEmpty() }
-            nearbyLocationList.clear()
-            nearbyLocationList.addAll(mappedList)
-            LogUtil.d(
-                TAG,
-                "onPoiSearched nearbyLocationList size=${nearbyLocationList.size} mappedListSize=${mappedList.size}"
-            )
-            if (currentTabIndex == 0) {
-                if (!hasInitializedNearby) {
-                    // 首次进入附近地址时不默认选中，后续刷新保持原有行为
-                    refreshListForCurrentTab(disableAutoSelect = true)
-                    hasInitializedNearby = true
-                    LogUtil.d(TAG, "onPoiSearched first nearby load without auto select")
-                } else {
-                    refreshListForCurrentTab()
+            if (isSearchMode) {
+                // 搜索模式：结果写入搜索列表 llrSearch
+                searchLocationList.clear()
+                searchLocationList.addAll(mappedList)
+                searchAdapter.setList(searchLocationList.toMutableList())
+                val showEmptySearch = searchLocationList.isEmpty()
+                binding.rvSearch.visibility = if (showEmptySearch) View.GONE else View.VISIBLE
+                binding.llEmptySearch.visibility =
+                    if (showEmptySearch) View.VISIBLE else View.GONE
+                LogUtil.d(
+                    TAG,
+                    "onPoiSearched searchMode size=${searchLocationList.size} mappedListSize=${mappedList.size}"
+                )
+            } else {
+                // 非搜索模式：结果仍写入附近地址列表
+                nearbyLocationList.clear()
+                nearbyLocationList.addAll(mappedList)
+                LogUtil.d(
+                    TAG,
+                    "onPoiSearched nearbyLocationList size=${nearbyLocationList.size} mappedListSize=${mappedList.size}"
+                )
+                if (currentTabIndex == 0) {
+                    if (!hasInitializedNearby) {
+                        // 首次进入附近地址时不默认选中，后续刷新保持原有行为
+                        refreshListForCurrentTab(disableAutoSelect = true)
+                        hasInitializedNearby = true
+                        LogUtil.d(TAG, "onPoiSearched first nearby load without auto select")
+                    } else {
+                        refreshListForCurrentTab()
+                    }
                 }
             }
         } else {
