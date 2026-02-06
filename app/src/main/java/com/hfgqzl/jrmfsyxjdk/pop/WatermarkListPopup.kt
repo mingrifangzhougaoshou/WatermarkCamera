@@ -20,6 +20,7 @@ import com.dream.baselib.utils.MMKVUtils
 import com.hfgqzl.jrmfsyxjdk.R
 import com.hfgqzl.jrmfsyxjdk.adapter.WatermarkListAdapter
 import com.hfgqzl.jrmfsyxjdk.entry.StatusItem
+import com.hfgqzl.jrmfsyxjdk.entry.waterEntry.GCMarkEntry
 import com.hfgqzl.jrmfsyxjdk.utils.DataUtils
 import com.hfgqzl.jrmfsyxjdk.utils.SpContent
 import com.hfgqzl.jrmfsyxjdk.utils.GridSpacingItemDecoration
@@ -516,6 +517,12 @@ class WatermarkListPopup(
         val anyExtraVisible = showLat || showAltitude || showRemark
         otherContainer?.visibility = if (anyExtraVisible) View.VISIBLE else View.GONE
 
+        // 对于工程记录类水印，从 GCMarkEntry 中恢复工程字段到预览
+        val category = getCategoryForItem(mode)
+        if (category == CATEGORY_PROJECT) {
+            applyGCMarkEntryToPreview(mode, root)
+        }
+
         // 对于 21 号物业巡检水印，问题描述字段（tvPreviewProblem）展示 entry.remark
         if (mode == 21) {
             val tvExtra = root.findViewById<TextView?>(R.id.tvPreviewProblem)
@@ -532,6 +539,69 @@ class WatermarkListPopup(
             TAG,
             "applySimpleMarkEntryToPreview mode=$mode showLat=$showLat showAltitude=$showAltitude showRemark=$showRemark weight=${entry.weight} colorS=${entry.colorS}"
         )
+    }
+
+    private fun getGCMarkKeyForMode(mode: Int): String {
+        return "gc_mark_entry_$mode"
+    }
+
+    private fun applyGCMarkEntryToPreview(mode: Int, root: View) {
+        val key = getGCMarkKeyForMode(mode)
+        val json = MMKVUtils.getString(key)
+        if (json.isNullOrBlank()) {
+            LogUtil.d(TAG, "applyGCMarkEntryToPreview empty key=$key")
+            return
+        }
+        try {
+            val entry = GsonTools.fromJson(json, GCMarkEntry::class.java)
+            if (entry == null) {
+                LogUtil.d(TAG, "applyGCMarkEntryToPreview parse null key=$key")
+                return
+            }
+
+            val contentView = root.findViewById<TextView?>(R.id.tvPreviewContent)
+            val areaWqView = root.findViewById<TextView?>(R.id.tvPreviewWq)
+            val extraView = root.findViewById<TextView?>(R.id.tvPreviewExtra)
+
+            val areaView = when {
+                areaWqView != null -> areaWqView
+                extraView != null && extraView.text?.startsWith("施工区域") == true -> extraView
+                else -> null
+            }
+
+            val leaderView = root.findViewById<TextView?>(R.id.tvPreviewLeader)
+            val supervisorView = root.findViewById<TextView?>(R.id.tvPreviewSupervisor)
+            val buildUnitView = root.findViewById<TextView?>(R.id.tvPreviewBuildUnit)
+            val monitorUnitView = root.findViewById<TextView?>(R.id.tvPreviewMonitorUnit)
+            val designUnitView = root.findViewById<TextView?>(R.id.tvPreviewDesignUnit)
+
+            if (entry.sgConten.isNotBlank()) {
+                contentView?.text = "施工内容： ${entry.sgConten}"
+            }
+            if (entry.sgArea.isNotBlank()) {
+                areaView?.text = "施工区域： ${entry.sgArea}"
+            }
+            if (entry.leader.isNotBlank()) {
+                leaderView?.text = "施工负责人： ${entry.leader}"
+            }
+            if (entry.supervisor.isNotBlank()) {
+                supervisorView?.text = "监理负责人： ${entry.supervisor}"
+            }
+            if (entry.buildUnit.isNotBlank()) {
+                buildUnitView?.text = "建设单位： ${entry.buildUnit}"
+            }
+            if (entry.monitorUnit.isNotBlank()) {
+                monitorUnitView?.text = "监理单位： ${entry.monitorUnit}"
+            }
+            if (entry.designUnit.isNotBlank()) {
+                designUnitView?.text = "设计单位： ${entry.designUnit}"
+            }
+
+            LogUtil.d(TAG, "applyGCMarkEntryToPreview mode=$mode entry=$entry")
+        } catch (e: Exception) {
+            LogUtil.e(TAG, "applyGCMarkEntryToPreview exception=${e.message}")
+            e.printStackTrace()
+        }
     }
 
     private fun applyStyleToPreviewRoot(root: View, entry: SimpleMarkRntry) {

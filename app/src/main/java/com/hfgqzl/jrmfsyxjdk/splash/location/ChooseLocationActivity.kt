@@ -223,23 +223,25 @@ class ChooseLocationActivity : BaseActivity<ActivityChooseLocationBinding>(),
         // 恢复最近使用地址列表
         restoreRecentLocations()
 
-        val centerLatLng = LatLng(curLocation!!.latitude, curLocation!!.longitude)
+        if (curLocation!=null){
+            val centerLatLng = LatLng(curLocation.latitude, curLocation.longitude)
 
-        LogUtil.e("中心坐标    $centerLatLng ")
-        val query = PoiSearchV2.Query("", "", curLocation.cityCode)
-        query.pageSize = 20
-        query.pageNum = 1
-        query.cityLimit = true
+            LogUtil.e("中心坐标    $centerLatLng ")
+            val query = PoiSearchV2.Query("", "", curLocation.cityCode)
+            query.pageSize = 20
+            query.pageNum = 1
+            query.cityLimit = true
 
-        val poiSearch = PoiSearchV2(this, query)
-        poiSearch.setOnPoiSearchListener(this)
+            val poiSearch = PoiSearchV2(this, query)
+            poiSearch.setOnPoiSearchListener(this)
 
-        poiSearch.bound = PoiSearchV2.SearchBound(
-            LatLonPoint(centerLatLng.latitude, centerLatLng.longitude),
-            2000,
-            false
-        )
-        poiSearch.searchPOIAsyn()
+            poiSearch.bound = PoiSearchV2.SearchBound(
+                LatLonPoint(centerLatLng.latitude, centerLatLng.longitude),
+                2000,
+                false
+            )
+            poiSearch.searchPOIAsyn()
+        }
 
         binding.etSearch.addTextChangedListener(object :TextWatcher{
             override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) {

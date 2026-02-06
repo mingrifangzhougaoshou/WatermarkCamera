@@ -2,6 +2,7 @@ package com.hfgqzl.jrmfsyxjdk.splash.watermark
 
 import android.app.Activity
 import android.content.Intent
+import android.icu.util.Calendar
 import android.view.Gravity
 import android.view.View
 import android.view.ViewGroup
@@ -15,6 +16,10 @@ import com.dream.baselib.utils.GsonTools
 import com.dream.baselib.utils.LogUtil
 import com.dream.baselib.utils.MMKVUtils
 import com.dream.baselib.utils.SpUtil
+import com.dream.common.adn.AdManager
+import com.dream.senalib.advanced_popup.time_select.BottomDateAndTimeSelectPopup
+import com.dream.senalib.advanced_popup.time_select.VisibilityConfig
+import com.dream.senalib.advanced_popup.tools.quickShow
 import com.hfgqzl.jrmfsyxjdk.R
 import com.hfgqzl.jrmfsyxjdk.databinding.ActivityWatermark1Binding
 import com.hfgqzl.jrmfsyxjdk.entry.waterEntry.GCMarkEntry
@@ -167,6 +172,8 @@ class UpdateWatermark1Activity : BaseActivity<ActivityWatermark1Binding>() {
      * 初始化水印编辑页面视图
      */
     override fun initView() {
+        AdManager.showHalfScreenAd("ad_watermark_edit_half",this)
+
         LogUtil.d(TAG, "initView")
         // 读取从水印列表弹窗传递过来的当前水印样式
         currentWatermarkMode = intent.getIntExtra(EXTRA_WATERMARK_MODE, 1)
@@ -393,6 +400,12 @@ class UpdateWatermark1Activity : BaseActivity<ActivityWatermark1Binding>() {
             saveSimpleMarkStyle()
 
             finish()
+        }
+
+        // 点击“修改时间”条目弹出时间选择弹窗，仅修改“修改时间”
+        binding.itemModifyTime.setOnClickListener {
+            LogUtil.d(TAG, "click itemModifyTime showTimeSelectPopup")
+            showTimeSelectPopup()
         }
 
         binding.tvTabContent.setOnClickListener {
@@ -1218,4 +1231,46 @@ class UpdateWatermark1Activity : BaseActivity<ActivityWatermark1Binding>() {
         LogUtil.d(TAG, "showLoading")
     }
 
+    private fun showTimeSelectPopup() {
+        val config = VisibilityConfig().apply {
+            isShowSecond = false
+        }
+        val pop = BottomDateAndTimeSelectPopup(this, config)
+        pop.setBaseColor("#0C73E0")
+        pop.setTaniVisibility(true)
+        pop.setOnConfirmClickListener { year, month, day, hour, min, second ->
+            val calendar = Calendar.getInstance()
+            calendar.set(Calendar.YEAR, year)
+            calendar.set(Calendar.MONTH, month - 1)
+            calendar.set(Calendar.DAY_OF_MONTH, day)
+            calendar.set(Calendar.HOUR_OF_DAY, hour)
+            calendar.set(Calendar.MINUTE, min)
+            calendar.set(Calendar.SECOND, 0)
+            // 选择时间后，仅更新“修改时间”，拍摄时间保持不变
+            val selectedTime = java.text.SimpleDateFormat(
+                "HH:mm",
+                java.util.Locale.getDefault()
+            ).format(calendar.time)
+            val selectedDate = java.text.SimpleDateFormat(
+                "yyyy-MM-dd E",
+                java.util.Locale.getDefault()
+            ).format(calendar.time)
+            val selectedDateTime = java.text.SimpleDateFormat(
+                "yyyy-MM-dd HH:mm",
+                java.util.Locale.getDefault()
+            ).format(calendar.time)
+
+            previewTimeText = selectedTime
+            previewDateText = selectedDate
+            binding.tvModifyTimeValue.text = selectedDateTime
+            dynamicTimeView?.text = previewTimeText
+            dynamicDateView?.text = previewDateText
+
+            LogUtil.d(
+                TAG,
+                "showTimeSelectPopup confirm time=$selectedTime date=$selectedDate dateTime=$selectedDateTime"
+            )
+        }
+        pop.quickShow(this)
+    }
 }

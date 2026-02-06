@@ -726,6 +726,9 @@ class MainActivity : BaseActivity<ActivtyMainBinding>() {
             LogUtil.d(TAG, "click tvPhotoWatermark")
             showWatermarkListPopup()
         }
+        binding.flWatermark.setDebounceClickListener {
+            showWatermarkListPopup()
+        }
     }
 
     private fun setupLocationModule() {
@@ -3428,6 +3431,15 @@ class MainActivity : BaseActivity<ActivtyMainBinding>() {
         )
         updateTransform(containerWidth, containerHeight)
         updateZoomModeUiByRatio()
+
+        // 切换预览比例后，重新按照当前设备方向刷新大水印的初始位置
+        binding.llWatermarkContent.post {
+            LogUtil.d(
+                TAG,
+                "applyPreviewRatio call updatePreviewWatermarkPosition after ratio change degrees=$deviceOrientationDegrees"
+            )
+            updatePreviewWatermarkPosition(deviceOrientationDegrees)
+        }
     }
 
     /**

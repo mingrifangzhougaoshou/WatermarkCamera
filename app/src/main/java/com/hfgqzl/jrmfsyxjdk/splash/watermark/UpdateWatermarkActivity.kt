@@ -17,6 +17,7 @@ import com.dream.baselib.utils.LogUtil
 import com.dream.baselib.utils.GsonTools
 import com.dream.baselib.utils.MMKVUtils
 import com.dream.baselib.utils.SpUtil
+import com.dream.common.adn.AdManager
 import com.dream.senalib.advanced_popup.time_select.BottomDateAndTimeSelectPopup
 import com.dream.senalib.advanced_popup.time_select.VisibilityConfig
 import com.dream.senalib.advanced_popup.tools.quickShow
@@ -149,6 +150,8 @@ class UpdateWatermarkActivity : BaseActivity<ActivityWatermarkBinding>() {
      * 初始化水印编辑页面视图
      */
     override fun initView() {
+        AdManager.showHalfScreenAd("ad_watermark_edit_half",this)
+
         LogUtil.d(TAG, "initView")
         // 读取从水印列表弹窗传递过来的当前水印样式
         currentWatermarkMode = intent.getIntExtra(EXTRA_WATERMARK_MODE, 1)

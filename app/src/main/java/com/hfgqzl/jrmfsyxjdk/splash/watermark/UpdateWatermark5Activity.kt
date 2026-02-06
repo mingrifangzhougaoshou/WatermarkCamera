@@ -2,6 +2,7 @@ package com.hfgqzl.jrmfsyxjdk.splash.watermark
 
 import android.app.Activity
 import android.content.Intent
+import android.icu.util.Calendar
 import android.view.Gravity
 import android.view.View
 import android.view.ViewGroup
@@ -15,6 +16,10 @@ import com.dream.baselib.utils.GsonTools
 import com.dream.baselib.utils.LogUtil
 import com.dream.baselib.utils.MMKVUtils
 import com.dream.baselib.utils.SpUtil
+import com.dream.common.adn.AdManager
+import com.dream.senalib.advanced_popup.time_select.BottomDateAndTimeSelectPopup
+import com.dream.senalib.advanced_popup.time_select.VisibilityConfig
+import com.dream.senalib.advanced_popup.tools.quickShow
 import com.hfgqzl.jrmfsyxjdk.R
 import com.hfgqzl.jrmfsyxjdk.databinding.ActivityWatermark5Binding
 import com.hfgqzl.jrmfsyxjdk.entry.waterEntry.SimpleMarkRntry
@@ -147,6 +152,8 @@ class UpdateWatermark5Activity : BaseActivity<ActivityWatermark5Binding>() {
     }
 
     override fun initView() {
+        AdManager.showHalfScreenAd("ad_watermark_edit_half",this)
+
         LogUtil.d(TAG, "initView start")
         currentWatermarkMode = intent.getIntExtra(EXTRA_WATERMARK_MODE, 1)
         LogUtil.d(TAG, "initView currentWatermarkMode=$currentWatermarkMode")
@@ -309,6 +316,11 @@ class UpdateWatermark5Activity : BaseActivity<ActivityWatermark5Binding>() {
         binding.tvTabContent.setOnClickListener {
             LogUtil.d(TAG, "click tvTabContent")
             switchToContentTab()
+        }
+
+        binding.itemModifyTime.setOnClickListener {
+            LogUtil.d(TAG, "click itemModifyTime showTimeSelectPopup")
+            showTimeSelectPopup()
         }
 
         binding.tvTabStyle.setOnClickListener {
@@ -891,5 +903,56 @@ class UpdateWatermark5Activity : BaseActivity<ActivityWatermark5Binding>() {
             LogUtil.e(TAG, "saveSimpleMarkStyle exception=${e.message}")
             e.printStackTrace()
         }
+    }
+
+    /**
+     * 弹出时间选择弹窗
+     */
+    private fun showTimeSelectPopup(isShootTime: Boolean = false) {
+        val config = VisibilityConfig().apply {
+            isShowSecond = false
+        }
+        val pop = BottomDateAndTimeSelectPopup(this, config)
+        pop.setBaseColor("#0C73E0")
+        pop.setTaniVisibility(true)
+        pop.setOnConfirmClickListener { year, month, day, hour, min, second ->
+            val calendar = Calendar.getInstance()
+            calendar.set(Calendar.YEAR, year)
+            calendar.set(Calendar.MONTH, month - 1)
+            calendar.set(Calendar.DAY_OF_MONTH, day)
+            calendar.set(Calendar.HOUR_OF_DAY, hour)
+            calendar.set(Calendar.MINUTE, min)
+            calendar.set(Calendar.SECOND, 0)
+
+            val selectedTime = java.text.SimpleDateFormat(
+                "HH:mm",
+                java.util.Locale.getDefault()
+            ).format(calendar.time)
+            val selectedDate = java.text.SimpleDateFormat(
+                "yyyy-MM-dd E",
+                java.util.Locale.getDefault()
+            ).format(calendar.time)
+            val selectedDateTime = java.text.SimpleDateFormat(
+                "yyyy-MM-dd HH:mm",
+                java.util.Locale.getDefault()
+            ).format(calendar.time)
+
+            if (isShootTime) {
+                binding.tvShootTimeValue.text = selectedDateTime
+                // 拍摄时间通常不直接同步到预览中的动态时间，动态时间通常显示的是当前时间或“修改时间”
+            } else {
+                previewTimeText = selectedTime
+                previewDateText = selectedDate
+                binding.tvModifyTimeValue.text = selectedDateTime
+                dynamicTimeView?.text = previewTimeText
+                dynamicDateView?.text = previewDateText
+            }
+
+            LogUtil.d(
+                TAG,
+                "showTimeSelectPopup confirm isShootTime=$isShootTime time=$selectedTime date=$selectedDate dateTime=$selectedDateTime"
+            )
+        }
+        pop.quickShow(this)
     }
 }

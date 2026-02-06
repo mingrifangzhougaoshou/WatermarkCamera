@@ -103,7 +103,7 @@
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:layout_marginTop="@dimen/dp_4"
-                android:text="天气： 晴转多云"
+                android:text="天气：暂无天气"
                 android:textColor="@android:color/white"
                 android:textSize="14sp"
                 android:visibility="gone"/>
