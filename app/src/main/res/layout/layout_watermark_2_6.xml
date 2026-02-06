@@ -27,7 +27,7 @@
                 android:layout_marginStart="@dimen/dp_12"/>
 
             <LinearLayout
-                android:layout_width="wrap_content"
+                android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:orientation="vertical"
                 android:layout_marginStart="@dimen/dp_5">
@@ -125,7 +125,7 @@
 
         <TextView
             android:id="@+id/tvPreviewContent"
-            android:layout_width="wrap_content"
+            android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginTop="@dimen/dp_4"
             android:text="施工内容：请输入内容"
@@ -135,7 +135,7 @@
 
         <TextView
             android:id="@+id/tvPreviewWq"
-            android:layout_width="wrap_content"
+            android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginTop="@dimen/dp_4"
             android:paddingStart="@dimen/dp_5"
@@ -145,7 +145,7 @@
 
         <TextView
             android:id="@+id/tvPreviewLeader"
-            android:layout_width="wrap_content"
+            android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginTop="@dimen/dp_4"
             android:paddingStart="@dimen/dp_5"
@@ -155,7 +155,7 @@
 
         <TextView
             android:id="@+id/tvPreviewSupervisor"
-            android:layout_width="wrap_content"
+            android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginTop="@dimen/dp_4"
             android:paddingStart="@dimen/dp_5"
@@ -166,7 +166,7 @@
 
         <TextView
             android:id="@+id/tvPreviewBuildUnit"
-            android:layout_width="wrap_content"
+            android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginTop="@dimen/dp_4"
             android:paddingStart="@dimen/dp_5"
@@ -177,7 +177,7 @@
 
         <TextView
             android:id="@+id/tvPreviewMonitorUnit"
-            android:layout_width="wrap_content"
+            android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginTop="@dimen/dp_4"
             android:paddingStart="@dimen/dp_5"
@@ -188,7 +188,7 @@
 
         <TextView
             android:id="@+id/tvPreviewDesignUnit"
-            android:layout_width="wrap_content"
+            android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginTop="@dimen/dp_4"
             android:paddingStart="@dimen/dp_5"
@@ -209,7 +209,7 @@
 
             <LinearLayout
                 android:id="@+id/ll_jwd"
-                android:layout_width="wrap_content"
+                android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:visibility="gone">
 
@@ -231,7 +231,7 @@
             </LinearLayout>
             <LinearLayout
                 android:id="@+id/ll_hb"
-                android:layout_width="wrap_content"
+                android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:visibility="gone">
 
@@ -253,7 +253,7 @@
             </LinearLayout>
             <LinearLayout
                 android:id="@+id/ll_bz"
-                android:layout_width="wrap_content"
+                android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:visibility="gone">
 

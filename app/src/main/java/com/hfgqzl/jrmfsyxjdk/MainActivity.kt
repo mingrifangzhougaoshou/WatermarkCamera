@@ -7,7 +7,9 @@ import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.ImageFormat
 import android.graphics.Matrix
+import android.graphics.PointF
 import android.graphics.Rect
+import android.graphics.RectF
 import android.graphics.SurfaceTexture
 import android.hardware.camera2.CameraAccessException
 import android.hardware.camera2.CameraCaptureSession
@@ -88,7 +90,11 @@ import com.manager.AccountManager
 import kotlinx.coroutines.launch
 import java.util.Locale
 import kotlin.math.abs
+import kotlin.math.cos
+import kotlin.math.max
+import kotlin.math.min
 import kotlin.math.roundToInt
+import kotlin.math.sin
 import kotlin.math.sqrt
 
 class MainActivity : BaseActivity<ActivtyMainBinding>() {
@@ -153,6 +159,15 @@ class MainActivity : BaseActivity<ActivtyMainBinding>() {
     private var orientationListener: OrientationEventListener? = null
     private var deviceOrientationDegrees: Int = 0
     private var lastCaptureRotation: Int = 0
+
+    // 水印位置微调参数：正 X 向右，正 Y 向下；按方向分别调整
+    private val watermarkMarginDp = 15f
+    private val watermarkAdjustDp = mapOf(
+        0 to PointF(0f, 0f),
+        90 to PointF(0f, 0f),
+        180 to PointF(0f, 0f),
+        270 to PointF(0f, 0f)
+    )
 
     /**
      * 对焦相关
@@ -2937,6 +2952,7 @@ class MainActivity : BaseActivity<ActivtyMainBinding>() {
         watermarkLocationView?.text = currentWatermarkLocationStr
         watermarkExtraView?.text = currentWatermarkExtraStr
         applySimpleMarkEntryToWatermarkLayout(mode, view)
+        updatePreviewWatermarkPosition(deviceOrientationDegrees)
     }
 
     private fun getSimpleMarkKeyForMode(mode: Int): String {
@@ -3233,6 +3249,21 @@ class MainActivity : BaseActivity<ActivtyMainBinding>() {
             watermarkView.layoutParams = lp
         }
 
+        val normalizedDegrees = when (orientationDegrees) {
+            0, 90, 180, 270 -> orientationDegrees
+            else -> 0
+        }
+
+        val rotation = when (normalizedDegrees) {
+            90 -> -90f
+            180 -> 180f
+            270 -> 90f
+            else -> 0f
+        }
+
+        val alignLeft = normalizedDegrees == 0 || normalizedDegrees == 270
+        val alignTop = normalizedDegrees == 180 || normalizedDegrees == 270
+
         watermarkView.post {
             val parent = binding.flWatermark
             val parentWidth = parent.width.toFloat()
@@ -3245,69 +3276,101 @@ class MainActivity : BaseActivity<ActivtyMainBinding>() {
                 return@post
             }
 
-            val margin = 15 * resources.displayMetrics.density
+            val density = resources.displayMetrics.density
+            val margin = watermarkMarginDp * density
+            val adjustDp = watermarkAdjustDp[normalizedDegrees] ?: watermarkAdjustDp[0] ?: PointF(0f, 0f)
+            val adjustX = adjustDp.x * density
+            val adjustY = adjustDp.y * density
 
-            // 恢复原始比例，不缩放
-            watermarkView.scaleX = 1f
-            watermarkView.scaleY = 1f
+            val scaleX = watermarkView.scaleX
+            val scaleY = watermarkView.scaleY
+            val pivotX = watermarkView.pivotX
+            val pivotY = watermarkView.pivotY
 
-            val rotation: Float
-            val pivotX: Float
-            val pivotY: Float
-            val transX: Float
-            val transY: Float
+            val bounds = calculateTransformedBounds(
+                width = viewWidth,
+                height = viewHeight,
+                scaleX = scaleX,
+                scaleY = scaleY,
+                rotationDegrees = rotation,
+                pivotX = pivotX,
+                pivotY = pivotY
+            )
 
-            when (orientationDegrees) {
-                0 -> { // 竖屏：左下角
-                    rotation = 0f
-                    pivotX = 0f
-                    pivotY = viewHeight
-                    transX = margin
-                    transY = parentHeight - viewHeight - margin
-                }
-                90 -> { // 右横屏（右边朝下）：右下角，逆时针旋转 90 度（贴着右侧）
-                    rotation = -90f
-                    pivotX = viewWidth
-                    pivotY = viewHeight
-                    transX = parentWidth
-                    transY = parentHeight
-                }
-                180 -> { // 倒挂竖屏：右上角，旋转 180 度
-                    rotation = 180f
-                    pivotX = viewWidth / 2f
-                    pivotY = viewHeight / 2f
-                    transX = parentWidth - viewWidth - margin
-                    transY = margin
-                }
-                270 -> { // 左横屏（左边朝下）：左上角，顺时针旋转 90 度（贴着左侧）
-                    rotation = 90f
-                    pivotX = 0f
-                    pivotY = 0f
-                    transX = margin
-                    transY = margin
-                }
-                else -> {
-                    rotation = 0f
-                    pivotX = 0f
-                    pivotY = viewHeight
-                    transX = margin
-                    transY = parentHeight - viewHeight - margin
-                }
+            val desiredLeft = margin
+            val desiredRight = parentWidth - margin
+            val desiredTop = margin
+            val desiredBottom = parentHeight - margin
+
+            val transX = if (alignLeft) {
+                desiredLeft - bounds.left
+            } else {
+                desiredRight - bounds.right
+            }
+            val transY = if (alignTop) {
+                desiredTop - bounds.top
+            } else {
+                desiredBottom - bounds.bottom
             }
 
-            watermarkView.pivotX = pivotX
-            watermarkView.pivotY = pivotY
             watermarkView.rotation = rotation
-            watermarkView.translationX = transX
-            watermarkView.translationY = transY
+            watermarkView.translationX = transX + adjustX
+            watermarkView.translationY = transY + adjustY
 
             LogUtil.d(
                 TAG,
-                "updatePreviewWatermarkPosition [FixedPos] degrees=$orientationDegrees rotation=$rotation " +
-                        "pivot=($pivotX,$pivotY) trans=($transX,$transY) view=(${viewWidth.toInt()}x${viewHeight.toInt()}) " +
+                "updatePreviewWatermarkPosition [BoundsFit] degrees=$normalizedDegrees rotation=$rotation " +
+                        "pivot=($pivotX,$pivotY) scale=($scaleX,$scaleY) trans=(${transX + adjustX},${transY + adjustY}) " +
+                        "adjust=($adjustX,$adjustY) view=(${viewWidth.toInt()}x${viewHeight.toInt()}) " +
                         "parent=(${parentWidth.toInt()}x${parentHeight.toInt()})"
             )
         }
+    }
+
+    private fun calculateTransformedBounds(
+        width: Float,
+        height: Float,
+        scaleX: Float,
+        scaleY: Float,
+        rotationDegrees: Float,
+        pivotX: Float,
+        pivotY: Float
+    ): RectF {
+        val rad = Math.toRadians(rotationDegrees.toDouble())
+        val cosValue = cos(rad).toFloat()
+        val sinValue = sin(rad).toFloat()
+
+        val points = floatArrayOf(
+            0f, 0f,
+            width, 0f,
+            width, height,
+            0f, height
+        )
+
+        var minX = Float.POSITIVE_INFINITY
+        var maxX = Float.NEGATIVE_INFINITY
+        var minY = Float.POSITIVE_INFINITY
+        var maxY = Float.NEGATIVE_INFINITY
+
+        var i = 0
+        while (i < points.size) {
+            var x = (points[i] - pivotX) * scaleX
+            var y = (points[i + 1] - pivotY) * scaleY
+
+            val rotatedX = x * cosValue - y * sinValue
+            val rotatedY = x * sinValue + y * cosValue
+
+            x = rotatedX + pivotX
+            y = rotatedY + pivotY
+
+            minX = min(minX, x)
+            maxX = max(maxX, x)
+            minY = min(minY, y)
+            maxY = max(maxY, y)
+            i += 2
+        }
+
+        return RectF(minX, minY, maxX, maxY)
     }
 
     /**

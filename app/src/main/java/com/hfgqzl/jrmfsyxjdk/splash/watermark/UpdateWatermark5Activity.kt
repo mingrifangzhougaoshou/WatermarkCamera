@@ -1,18 +1,29 @@
 package com.hfgqzl.jrmfsyxjdk.splash.watermark
 
+import android.app.Activity
+import android.content.Intent
 import android.view.Gravity
 import android.view.View
 import android.view.ViewGroup
 import android.widget.SeekBar
 import android.widget.TextView
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.core.content.ContextCompat
 import com.dream.baselib.base.BaseActivity
+import com.dream.baselib.ext.toast
 import com.dream.baselib.utils.GsonTools
 import com.dream.baselib.utils.LogUtil
 import com.dream.baselib.utils.MMKVUtils
+import com.dream.baselib.utils.SpUtil
 import com.hfgqzl.jrmfsyxjdk.R
 import com.hfgqzl.jrmfsyxjdk.databinding.ActivityWatermark5Binding
 import com.hfgqzl.jrmfsyxjdk.entry.waterEntry.SimpleMarkRntry
+import com.hfgqzl.jrmfsyxjdk.splash.setting.ElevationActivity
+import com.hfgqzl.jrmfsyxjdk.splash.setting.LatActivity
+import com.hfgqzl.jrmfsyxjdk.splash.setting.RemarkActivity
+import com.hfgqzl.jrmfsyxjdk.splash.setting.UpdateWeatherActivity
+import com.hfgqzl.jrmfsyxjdk.utils.LocationHelper
+import com.hfgqzl.jrmfsyxjdk.utils.SpContent
 import com.hfgqzl.jrmfsyxjdk.utils.ToolUtils
 import com.lxj.xpopup.XPopup
 
@@ -60,6 +71,77 @@ class UpdateWatermark5Activity : BaseActivity<ActivityWatermark5Binding>() {
     private var currentTextColor: Int = 0
     private var isStyleTab: Boolean = false
 
+    private val weatherEditLauncher =
+        registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
+            if (result.resultCode != Activity.RESULT_OK) {
+                LogUtil.d(TAG, "weatherEditLauncher canceled or resultCode=${result.resultCode}")
+                return@registerForActivityResult
+            }
+            val data = result.data
+            val value = data?.getStringExtra(UpdateWeatherActivity.EXTRA_RESULT_VALUE).orEmpty()
+            LogUtil.d(TAG, "weatherEditLauncher value=$value")
+            if (value.isNotBlank()) {
+                binding.tvWeatherValue.text = value
+                updatePreviewVisibility()
+            }
+        }
+
+    // 经纬度编辑结果回调
+    private val latEditLauncher =
+        registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
+            if (result.resultCode != Activity.RESULT_OK) {
+                LogUtil.d(TAG, "latEditLauncher canceled or resultCode=${result.resultCode}")
+                return@registerForActivityResult
+            }
+            val data = result.data
+            val value = data?.getStringExtra(LatActivity.EXTRA_RESULT_VALUE).orEmpty()
+            LogUtil.d(TAG, "latEditLauncher value=$value")
+            if (value.isNotBlank()) {
+                binding.tvLatLngValue.text = value
+                binding.ivLatLngIcon.isChecked = true
+                updatePreviewVisibility()
+            }
+        }
+
+    private val elevationEditLauncher =
+        registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
+            if (result.resultCode != Activity.RESULT_OK) {
+                LogUtil.d(TAG, "elevationEditLauncher canceled or resultCode=${result.resultCode}")
+                return@registerForActivityResult
+            }
+            val data = result.data
+            val value = data?.getStringExtra(ElevationActivity.EXTRA_RESULT_VALUE).orEmpty()
+            LogUtil.d(TAG, "elevationEditLauncher value=$value")
+            val displayText = if (value.isBlank()) {
+                "0m"
+            } else {
+                value
+            }
+            binding.tvAltitudeValue.text = displayText
+            binding.ivAltitudeIcon.isChecked = true
+            updatePreviewVisibility()
+        }
+
+    private val remarkEditLauncher =
+        registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
+            if (result.resultCode != Activity.RESULT_OK) {
+                LogUtil.d(TAG, "remarkEditLauncher canceled or resultCode=${result.resultCode}")
+                return@registerForActivityResult
+            }
+            val data = result.data
+            val value = data?.getStringExtra(RemarkActivity.EXTRA_RESULT_VALUE).orEmpty()
+            LogUtil.d(TAG, "remarkEditLauncher value=$value")
+            val displayText = if (value.isBlank()) {
+                "点击添加"
+            } else {
+                value
+            }
+            binding.tvRemarkValue.text = displayText
+            binding.ivRemarkIcon.isChecked = value.isNotBlank()
+            updatePreviewVisibility()
+        }
+
+
     override fun outNavigationBars(): View? {
         return binding.root
     }
@@ -95,13 +177,17 @@ class UpdateWatermark5Activity : BaseActivity<ActivityWatermark5Binding>() {
                     else -> R.layout.layout_watermark_3_1
                 }
             }
+
             else -> R.layout.layout_watermark_3_1
         }
     }
 
     private fun inflatePreviewWatermark() {
         val layoutResId = getLayoutResIdForWatermarkMode(currentWatermarkMode)
-        LogUtil.d(TAG, "inflatePreviewWatermark mode=$currentWatermarkMode layoutResId=$layoutResId")
+        LogUtil.d(
+            TAG,
+            "inflatePreviewWatermark mode=$currentWatermarkMode layoutResId=$layoutResId"
+        )
         val container = binding.flDynamicWatermark
         container.removeAllViews()
         val view = layoutInflater.inflate(layoutResId, container, false)
@@ -135,9 +221,9 @@ class UpdateWatermark5Activity : BaseActivity<ActivityWatermark5Binding>() {
         LogUtil.d(
             TAG,
             "inflatePreviewWatermark bindViews hasOther=${dynamicOtherContainer != null} " +
-                "latLngView=${dynamicLatLngView != null} altitudeView=${dynamicAltitudeView != null} " +
-                "remarkView=${dynamicRemarkView != null} projectContentView=${dynamicProjectContentView != null} " +
-                "projectAreaView=${dynamicProjectAreaView != null} leaderView=${dynamicLeaderView != null}"
+                    "latLngView=${dynamicLatLngView != null} altitudeView=${dynamicAltitudeView != null} " +
+                    "remarkView=${dynamicRemarkView != null} projectContentView=${dynamicProjectContentView != null} " +
+                    "projectAreaView=${dynamicProjectAreaView != null} leaderView=${dynamicLeaderView != null}"
         )
 
         updatePreviewVisibility()
@@ -189,7 +275,10 @@ class UpdateWatermark5Activity : BaseActivity<ActivityWatermark5Binding>() {
             binding.ivLeaderIcon.isChecked = true
             binding.ivLeaderIcon.isEnabled = false
 
-            LogUtil.d(TAG, "initOptionSample apply force rules for mode=26 (project/leader always visible)")
+            LogUtil.d(
+                TAG,
+                "initOptionSample apply force rules for mode=26 (project/leader always visible)"
+            )
         }
 
         restoreWatermarkConfig()
@@ -238,31 +327,58 @@ class UpdateWatermark5Activity : BaseActivity<ActivityWatermark5Binding>() {
 
         binding.itemWeather.setOnClickListener {
             LogUtil.d(TAG, "click itemWeather ignore, fixed enabled")
+            val intent = Intent(this, UpdateWeatherActivity::class.java)
+            intent.putExtra(
+                UpdateWeatherActivity.EXTRA_INITIAL_VALUE,
+                binding.tvWeatherValue.text?.toString().orEmpty()
+            )
+            weatherEditLauncher.launch(intent)
         }
 
         binding.itemLocation.setOnClickListener {
             LogUtil.d(TAG, "click itemLocation ignore, fixed enabled")
+            val curLocation =
+                SpUtil.getObject<LocationHelper.LocationInfo>(SpContent.LOCATION_ADDRESS)
+            if (curLocation != null) {
+                val intent = Intent(this, LatActivity::class.java)
+                latEditLauncher.launch(intent)
+            } else {
+                "请先开启定位".toast()
+            }
         }
 
-        binding.ivWeatherIcon.setOnCheckedChangeListener { _, isChecked ->
-            LogUtil.d(TAG, "check ivWeatherIcon isChecked=$isChecked")
-            updatePreviewVisibility()
+// 经纬度、海拔、备注行点击跳转编辑页
+        binding.itemLatLng.setOnClickListener {
+            LogUtil.d(TAG, "click itemLatLng to LatActivity")
+            val intent = Intent(this, LatActivity::class.java)
+            intent.putExtra(
+                LatActivity.EXTRA_INITIAL_VALUE,
+                binding.tvLatLngValue.text?.toString().orEmpty()
+            )
+            latEditLauncher.launch(intent)
         }
 
-        binding.ivLatLngIcon.setOnCheckedChangeListener { _, isChecked ->
-            LogUtil.d(TAG, "check ivLatLngIcon isChecked=$isChecked")
-            updatePreviewVisibility()
+        binding.itemAltitude.setOnClickListener {
+            LogUtil.d(TAG, "click itemAltitude to ElevationActivity")
+            val intent = Intent(this, ElevationActivity::class.java)
+            intent.putExtra(
+                ElevationActivity.EXTRA_INITIAL_VALUE,
+
+                binding.tvAltitudeValue.text?.toString().orEmpty()
+            )
+            elevationEditLauncher.launch(intent)
         }
 
-        binding.ivAltitudeIcon.setOnCheckedChangeListener { _, isChecked ->
-            LogUtil.d(TAG, "check ivAltitudeIcon isChecked=$isChecked")
-            updatePreviewVisibility()
+        binding.itemRemark.setOnClickListener {
+            LogUtil.d(TAG, "click itemRemark to RemarkActivity")
+            val intent = Intent(this, RemarkActivity::class.java)
+            intent.putExtra(
+                RemarkActivity.EXTRA_INITIAL_VALUE,
+                binding.tvRemarkValue.text?.toString().orEmpty()
+            )
+            remarkEditLauncher.launch(intent)
         }
 
-        binding.ivRemarkIcon.setOnCheckedChangeListener { _, isChecked ->
-            LogUtil.d(TAG, "check ivRemarkIcon isChecked=$isChecked")
-            updatePreviewVisibility()
-        }
 
         binding.ivProjectContentIcon.setOnCheckedChangeListener { _, isChecked ->
             isProjectContentEnabled = isChecked
@@ -321,7 +437,10 @@ class UpdateWatermark5Activity : BaseActivity<ActivityWatermark5Binding>() {
             }
 
             override fun onStopTrackingTouch(seekBar: SeekBar?) {
-                LogUtil.d(TAG, "seekWatermarkScale stop progress=$currentScaleProgress 仅更新预览不保存")
+                LogUtil.d(
+                    TAG,
+                    "seekWatermarkScale stop progress=$currentScaleProgress 仅更新预览不保存"
+                )
             }
         })
 
@@ -385,10 +504,14 @@ class UpdateWatermark5Activity : BaseActivity<ActivityWatermark5Binding>() {
 
         // 统一为预览文案添加前缀
         dynamicLocationView?.text = "地点： $locationText"
-        dynamicWeatherView?.text = if (weatherText.startsWith("天气：")) weatherText else "天气： $weatherText"
-        dynamicLatLngView?.text = if (latLngText.startsWith("经纬度：")) latLngText else "经纬度： $latLngText"
-        dynamicAltitudeView?.text = if (altitudeText.startsWith("海拔：")) altitudeText else "海拔： $altitudeText"
-        dynamicRemarkView?.text = if (remarkText.startsWith("备注：")) remarkText else "备注： $remarkText"
+        dynamicWeatherView?.text =
+            if (weatherText.startsWith("天气：")) weatherText else "天气： $weatherText"
+        dynamicLatLngView?.text =
+            if (latLngText.startsWith("经纬度：")) latLngText else "经纬度： $latLngText"
+        dynamicAltitudeView?.text =
+            if (altitudeText.startsWith("海拔：")) altitudeText else "海拔： $altitudeText"
+        dynamicRemarkView?.text =
+            if (remarkText.startsWith("备注：")) remarkText else "备注： $remarkText"
 
         dynamicTimeView?.visibility = View.VISIBLE
         dynamicDateView?.visibility = View.VISIBLE
@@ -421,7 +544,7 @@ class UpdateWatermark5Activity : BaseActivity<ActivityWatermark5Binding>() {
         LogUtil.d(
             TAG,
             "updatePreviewVisibility weather=$showWeather latlng=$showLatLng altitude=$showAltitude remark=$showRemark " +
-                "content=$showProjectContent area=$showProjectArea leader=$showLeader anyExtraVisible=$anyExtraVisible"
+                    "content=$showProjectContent area=$showProjectArea leader=$showLeader anyExtraVisible=$anyExtraVisible"
         )
     }
 
@@ -502,14 +625,17 @@ class UpdateWatermark5Activity : BaseActivity<ActivityWatermark5Binding>() {
             binding.ivLeaderIcon.isChecked = true
             binding.ivLeaderIcon.isEnabled = false
 
-            LogUtil.d(TAG, "restoreWatermarkConfig re-apply force rules for mode=26 (project/leader always visible)")
+            LogUtil.d(
+                TAG,
+                "restoreWatermarkConfig re-apply force rules for mode=26 (project/leader always visible)"
+            )
         }
 
         LogUtil.d(
             TAG,
             "restoreWatermarkConfig mode=$currentWatermarkMode showWeather=$savedShowWeather showLatLng=$savedShowLatLng " +
-                "showAltitude=$savedShowAltitude showRemark=$savedShowRemark " +
-                "contentEnabled=$savedProjectContentEnabled areaEnabled=$savedProjectAreaEnabled leaderEnabled=$savedLeaderEnabled"
+                    "showAltitude=$savedShowAltitude showRemark=$savedShowRemark " +
+                    "contentEnabled=$savedProjectContentEnabled areaEnabled=$savedProjectAreaEnabled leaderEnabled=$savedLeaderEnabled"
         )
 
         applyProjectContentToPreview()
@@ -521,7 +647,7 @@ class UpdateWatermark5Activity : BaseActivity<ActivityWatermark5Binding>() {
     private fun showMaintainFieldInputDialog(
         title: String,
         current: String,
-        onConfirm: (String) -> Unit
+        onConfirm: (String) -> Unit,
     ) {
         XPopup.Builder(this)
             .autoOpenSoftInput(true)

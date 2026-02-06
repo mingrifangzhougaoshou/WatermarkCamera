@@ -19,7 +19,9 @@ import com.hfgqzl.jrmfsyxjdk.R
 import com.hfgqzl.jrmfsyxjdk.databinding.ActivityWatermark1Binding
 import com.hfgqzl.jrmfsyxjdk.entry.waterEntry.GCMarkEntry
 import com.hfgqzl.jrmfsyxjdk.entry.waterEntry.SimpleMarkRntry
+import com.hfgqzl.jrmfsyxjdk.splash.setting.ElevationActivity
 import com.hfgqzl.jrmfsyxjdk.splash.setting.LatActivity
+import com.hfgqzl.jrmfsyxjdk.splash.setting.RemarkActivity
 import com.hfgqzl.jrmfsyxjdk.splash.setting.UpdateWeatherActivity
 import com.hfgqzl.jrmfsyxjdk.utils.LocationHelper
 import com.hfgqzl.jrmfsyxjdk.utils.SpContent
@@ -117,6 +119,45 @@ class UpdateWatermark1Activity : BaseActivity<ActivityWatermark1Binding>() {
                 updatePreviewVisibility()
             }
         }
+
+    private val elevationEditLauncher =
+        registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
+            if (result.resultCode != Activity.RESULT_OK) {
+                LogUtil.d(TAG, "elevationEditLauncher canceled or resultCode=${result.resultCode}")
+                return@registerForActivityResult
+            }
+            val data = result.data
+            val value = data?.getStringExtra(ElevationActivity.EXTRA_RESULT_VALUE).orEmpty()
+            LogUtil.d(TAG, "elevationEditLauncher value=$value")
+            val displayText = if (value.isBlank()) {
+                "0m"
+            } else {
+                value
+            }
+            binding.tvAltitudeValue.text = displayText
+            binding.ivAltitudeIcon.isChecked = true
+            updatePreviewVisibility()
+        }
+
+    private val remarkEditLauncher =
+        registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
+            if (result.resultCode != Activity.RESULT_OK) {
+                LogUtil.d(TAG, "remarkEditLauncher canceled or resultCode=${result.resultCode}")
+                return@registerForActivityResult
+            }
+            val data = result.data
+            val value = data?.getStringExtra(RemarkActivity.EXTRA_RESULT_VALUE).orEmpty()
+            LogUtil.d(TAG, "remarkEditLauncher value=$value")
+            val displayText = if (value.isBlank()) {
+                "点击添加"
+            } else {
+                value
+            }
+            binding.tvRemarkValue.text = displayText
+            binding.ivRemarkIcon.isChecked = value.isNotBlank()
+            updatePreviewVisibility()
+        }
+
 
     override fun outNavigationBars(): View? {
         return binding.root
@@ -393,6 +434,38 @@ class UpdateWatermark1Activity : BaseActivity<ActivityWatermark1Binding>() {
                 "请先开启定位".toast()
             }
         }
+
+        // 经纬度、海拔、备注行点击跳转编辑页
+        binding.itemLatLng.setOnClickListener {
+            LogUtil.d(TAG, "click itemLatLng to LatActivity")
+            val intent = Intent(this, LatActivity::class.java)
+            intent.putExtra(
+                LatActivity.EXTRA_INITIAL_VALUE,
+                binding.tvLatLngValue.text?.toString().orEmpty()
+            )
+            latEditLauncher.launch(intent)
+        }
+
+        binding.itemAltitude.setOnClickListener {
+            LogUtil.d(TAG, "click itemAltitude to ElevationActivity")
+            val intent = Intent(this, ElevationActivity::class.java)
+            intent.putExtra(
+                ElevationActivity.EXTRA_INITIAL_VALUE,
+                binding.tvAltitudeValue.text?.toString().orEmpty()
+            )
+            elevationEditLauncher.launch(intent)
+        }
+
+        binding.itemRemark.setOnClickListener {
+            LogUtil.d(TAG, "click itemRemark to RemarkActivity")
+            val intent = Intent(this, RemarkActivity::class.java)
+            intent.putExtra(
+                RemarkActivity.EXTRA_INITIAL_VALUE,
+                binding.tvRemarkValue.text?.toString().orEmpty()
+            )
+            remarkEditLauncher.launch(intent)
+        }
+
 
         // 仅点击 CheckBox 本身触发切换
         binding.ivLatLngIcon.setOnCheckedChangeListener { _, isChecked ->
