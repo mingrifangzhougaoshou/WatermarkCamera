@@ -12,6 +12,7 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.core.content.ContextCompat
 import com.dream.baselib.base.BaseActivity
 import com.dream.baselib.ext.startActivityExt
+import com.dream.baselib.ext.toast
 import com.dream.baselib.utils.GsonTools
 import com.dream.baselib.utils.LogUtil
 import com.dream.baselib.utils.MMKVUtils
@@ -27,7 +28,9 @@ import com.hfgqzl.jrmfsyxjdk.splash.setting.ElevationActivity
 import com.hfgqzl.jrmfsyxjdk.splash.setting.LatActivity
 import com.hfgqzl.jrmfsyxjdk.splash.setting.RemarkActivity
 import com.hfgqzl.jrmfsyxjdk.splash.setting.UpdateWeatherActivity
+import com.hfgqzl.jrmfsyxjdk.splash.vip.VipShowActivity
 import com.hfgqzl.jrmfsyxjdk.utils.ToolUtils
+import com.hfgqzl.jrmfsyxjdk.utils.VipHelper
 import com.lxj.xpopup.XPopup
 
 class UpdateWatermark3Activity : BaseActivity<ActivityWatermark3Binding>() {
@@ -161,6 +164,48 @@ class UpdateWatermark3Activity : BaseActivity<ActivityWatermark3Binding>() {
     private var currentScaleProgress: Int = 50
     private var currentTextColor: Int = 0
     private var isStyleTab: Boolean = false
+
+    // 会员充值结果回调，用于充值成功后继续执行当前操作（修改时间 / 编辑地点）
+    private val vipPayLauncher =
+        registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
+            LogUtil.d(TAG, "vipPayLauncher resultCode=${result.resultCode} pendingAction=$pendingVipAction")
+            if (result.resultCode != Activity.RESULT_OK) {
+                pendingVipAction = VipAction.NONE
+                return@registerForActivityResult
+            }
+            val isVip = VipHelper.isValidVip() || VipHelper.isPerpetualVip()
+            LogUtil.d(TAG, "vipPayLauncher isVip=$isVip pendingAction=$pendingVipAction")
+            if (!isVip) {
+                "未开通会员，无法使用高级编辑功能".toast()
+                pendingVipAction = VipAction.NONE
+                return@registerForActivityResult
+            }
+            when (pendingVipAction) {
+                VipAction.MODIFY_TIME -> {
+                    LogUtil.d(TAG, "vipPayLauncher resume MODIFY_TIME")
+                    showTimeSelectPopup()
+                }
+                VipAction.EDIT_LOCATION -> {
+                    LogUtil.d(TAG, "vipPayLauncher resume EDIT_LOCATION")
+                    binding.ivLocationIcon.isChecked = true
+                    startActivityExt<ChooseLocationActivity>()
+                }
+                else -> {
+                    LogUtil.d(TAG, "vipPayLauncher no pending action")
+                }
+            }
+            pendingVipAction = VipAction.NONE
+        }
+
+    // 当前等待在会员支付完成后要继续执行的操作类型
+    private var pendingVipAction: VipAction = VipAction.NONE
+
+    // 针对需要会员权限的操作定义枚举，便于在支付成功后恢复
+    private enum class VipAction {
+        NONE,
+        MODIFY_TIME,
+        EDIT_LOCATION
+    }
 
     override fun outNavigationBars(): View? {
         return binding.root
@@ -403,7 +448,22 @@ class UpdateWatermark3Activity : BaseActivity<ActivityWatermark3Binding>() {
 
         binding.itemModifyTime.setOnClickListener {
             LogUtil.d(TAG, "click itemModifyTime showTimeSelectPopup")
-            showTimeSelectPopup()
+            if (AdManager.isReviewMode()) {
+                showTimeSelectPopup()
+            } else {
+                val isVip = VipHelper.isValidVip() || VipHelper.isPerpetualVip()
+                LogUtil.d(TAG, "click itemModifyTime reviewMode=false isVip=$isVip")
+                if (isVip) {
+                    showTimeSelectPopup()
+                } else {
+                    pendingVipAction = VipAction.MODIFY_TIME
+                    LogUtil.d(TAG, "click itemModifyTime not vip, launch VipShowActivity for result")
+                    val intent = Intent(this, VipShowActivity::class.java).apply {
+                        putExtra("vip_from", 0)
+                    }
+                    vipPayLauncher.launch(intent)
+                }
+            }
         }
 
         binding.itemTitle.setOnClickListener {
@@ -433,8 +493,24 @@ class UpdateWatermark3Activity : BaseActivity<ActivityWatermark3Binding>() {
 
         binding.itemLocation.setOnClickListener {
             LogUtil.d(TAG, "click itemLocation to ChooseLocationActivity")
-            binding.ivLocationIcon.isChecked = true
-            startActivityExt<ChooseLocationActivity>()
+            if (AdManager.isReviewMode()) {
+                binding.ivLocationIcon.isChecked = true
+                startActivityExt<ChooseLocationActivity>()
+            } else {
+                val isVip = VipHelper.isValidVip() || VipHelper.isPerpetualVip()
+                LogUtil.d(TAG, "click itemLocation reviewMode=false isVip=$isVip")
+                if (isVip) {
+                    binding.ivLocationIcon.isChecked = true
+                    startActivityExt<ChooseLocationActivity>()
+                } else {
+                    pendingVipAction = VipAction.EDIT_LOCATION
+                    LogUtil.d(TAG, "click itemLocation not vip, launch VipShowActivity for result")
+                    val intent = Intent(this, VipShowActivity::class.java).apply {
+                        putExtra("vip_from", 0)
+                    }
+                    vipPayLauncher.launch(intent)
+                }
+            }
         }
 
         binding.itemLatLng.setOnClickListener {

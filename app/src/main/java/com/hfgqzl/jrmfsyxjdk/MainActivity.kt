@@ -1,7 +1,9 @@
 package com.hfgqzl.jrmfsyxjdk
 
 import android.Manifest
+import android.app.Activity
 import android.content.ContentValues
+import android.content.Intent
 import android.content.pm.PackageManager
 import android.graphics.Bitmap
 import android.graphics.Canvas
@@ -53,6 +55,7 @@ import com.dream.baselib.ext.setDebounceClickListener
 import com.dream.baselib.ext.startActivityExt
 import com.dream.baselib.ext.toast
 import com.dream.baselib.ext.visible
+import com.dream.baselib.utils.AppUtils
 import com.dream.baselib.utils.GsonTools
 import com.dream.baselib.utils.LogUtil
 import com.dream.baselib.utils.MMKVUtils
@@ -317,6 +320,23 @@ class MainActivity : BaseActivity<ActivtyMainBinding>() {
                 LogUtil.e(TAG, "pickAlbumImageLauncher exception=${e.message}")
                 e.printStackTrace()
                 Toast.makeText(this, "处理相册图片失败", Toast.LENGTH_SHORT).show()
+            }
+        }
+
+    /**
+     * 会员充值结果回调 launcher
+     */
+    private val vipPayLauncher =
+        registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
+            LogUtil.d(TAG, "vipPayLauncher resultCode=${result.resultCode}")
+            if (result.resultCode == Activity.RESULT_OK) {
+                val isVip = VipHelper.isValidVip() || VipHelper.isPerpetualVip()
+                LogUtil.d(TAG, "vipPayLauncher isVip=$isVip")
+                if (isVip) {
+                    startCamera()
+                } else {
+                    Toast.makeText(this, "未开通会员，无法拍照", Toast.LENGTH_SHORT).show()
+                }
             }
         }
 
@@ -595,30 +615,20 @@ class MainActivity : BaseActivity<ActivtyMainBinding>() {
                 TAG,
                 "click vShutter hasCameraPermission=$hasCameraPermission cameraReady=$cameraReady currentMode=$currentMode timer=$currentTimerSeconds"
             )
-            if (!hasCameraPermission) {
-                requestCameraPermission()
-            } else if (!cameraReady || cameraDevice == null) {
-                Toast.makeText(this, "相机未初始化", Toast.LENGTH_SHORT).show()
+            if (AdManager.isReviewMode()) {
+                startCamera()
             } else {
-                when (currentMode) {
-                    EnumUtils.ShootMode.PHOTO -> {
-                        LogUtil.d(TAG, "拍照模式点击快门")
-                        handlePhotoShutterClick()
+                // 非审核模式下，仅会员可以拍照，未开通会员先跳转会员中心
+                val isVip = VipHelper.isValidVip() || VipHelper.isPerpetualVip()
+                LogUtil.d(TAG, "click vShutter reviewMode=false isVip=$isVip")
+                if (isVip) {
+                    startCamera()
+                } else {
+                    LogUtil.d(TAG, "click vShutter not vip, launch VipShowActivity for result")
+                    val intent = Intent(this@MainActivity, VipShowActivity::class.java).apply {
+                        putExtra("vip_from", 0)
                     }
-
-                    EnumUtils.ShootMode.VIDEO -> {
-                        LogUtil.d(TAG, "视频模式点击快门 isVideoRecording=$isVideoRecording")
-                        if (!isVideoRecording) {
-                            startVideoRecording()
-                        } else {
-                            stopVideoRecording()
-                        }
-                    }
-
-                    EnumUtils.ShootMode.STITCH -> {
-                        LogUtil.d(TAG, "边拍边拼模式点击快门")
-                        handleStitchShutterClick()
-                    }
+                    vipPayLauncher.launch(intent)
                 }
             }
         }
@@ -644,6 +654,35 @@ class MainActivity : BaseActivity<ActivtyMainBinding>() {
                 completeStitchManually()
             } else {
                 switchTimerSeconds()
+            }
+        }
+    }
+
+    private fun startCamera() {
+        if (!hasCameraPermission) {
+            requestCameraPermission()
+        } else if (!cameraReady || cameraDevice == null) {
+            Toast.makeText(this, "相机未初始化", Toast.LENGTH_SHORT).show()
+        } else {
+            when (currentMode) {
+                EnumUtils.ShootMode.PHOTO -> {
+                    LogUtil.d(TAG, "拍照模式点击快门")
+                    handlePhotoShutterClick()
+                }
+
+                EnumUtils.ShootMode.VIDEO -> {
+                    LogUtil.d(TAG, "视频模式点击快门 isVideoRecording=$isVideoRecording")
+                    if (!isVideoRecording) {
+                        startVideoRecording()
+                    } else {
+                        stopVideoRecording()
+                    }
+                }
+
+                EnumUtils.ShootMode.STITCH -> {
+                    LogUtil.d(TAG, "边拍边拼模式点击快门")
+                    handleStitchShutterClick()
+                }
             }
         }
     }

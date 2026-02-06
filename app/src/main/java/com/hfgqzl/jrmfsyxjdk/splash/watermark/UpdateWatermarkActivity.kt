@@ -30,9 +30,11 @@ import com.hfgqzl.jrmfsyxjdk.splash.setting.ElevationActivity
 import com.hfgqzl.jrmfsyxjdk.splash.setting.LatActivity
 import com.hfgqzl.jrmfsyxjdk.splash.setting.RemarkActivity
 import com.hfgqzl.jrmfsyxjdk.splash.setting.UpdateWeatherActivity
+import com.hfgqzl.jrmfsyxjdk.splash.vip.VipShowActivity
 import com.hfgqzl.jrmfsyxjdk.utils.LocationHelper
 import com.hfgqzl.jrmfsyxjdk.utils.SpContent
 import com.hfgqzl.jrmfsyxjdk.utils.ToolUtils
+import com.hfgqzl.jrmfsyxjdk.utils.VipHelper
 
 class UpdateWatermarkActivity : BaseActivity<ActivityWatermarkBinding>() {
 
@@ -141,6 +143,47 @@ class UpdateWatermarkActivity : BaseActivity<ActivityWatermarkBinding>() {
                 updatePreviewVisibility()
             }
         }
+
+    // 会员充值结果回调，用于充值成功后继续执行当前操作（修改时间 / 编辑地点）
+    private val vipPayLauncher =
+        registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
+            LogUtil.d(TAG, "vipPayLauncher resultCode=${result.resultCode} pendingAction=$pendingVipAction")
+            if (result.resultCode != Activity.RESULT_OK) {
+                pendingVipAction = VipAction.NONE
+                return@registerForActivityResult
+            }
+            val isVip = VipHelper.isValidVip() || VipHelper.isPerpetualVip()
+            LogUtil.d(TAG, "vipPayLauncher isVip=$isVip pendingAction=$pendingVipAction")
+            if (!isVip) {
+                "未开通会员，无法使用高级编辑功能".toast()
+                pendingVipAction = VipAction.NONE
+                return@registerForActivityResult
+            }
+            when (pendingVipAction) {
+                VipAction.MODIFY_TIME -> {
+                    LogUtil.d(TAG, "vipPayLauncher resume MODIFY_TIME")
+                    showTimeSelectPopup()
+                }
+                VipAction.EDIT_LOCATION -> {
+                    LogUtil.d(TAG, "vipPayLauncher resume EDIT_LOCATION")
+                    startActivityExt<ChooseLocationActivity>()
+                }
+                else -> {
+                    LogUtil.d(TAG, "vipPayLauncher no pending action")
+                }
+            }
+            pendingVipAction = VipAction.NONE
+        }
+
+    // 当前等待在会员支付完成后要继续执行的操作类型
+    private var pendingVipAction: VipAction = VipAction.NONE
+
+    // 针对需要会员权限的操作定义枚举，便于在支付成功后恢复
+    private enum class VipAction {
+        NONE,
+        MODIFY_TIME,
+        EDIT_LOCATION
+    }
 
     override fun outNavigationBars(): View? {
         return binding.root
@@ -430,9 +473,49 @@ class UpdateWatermarkActivity : BaseActivity<ActivityWatermarkBinding>() {
             weatherEditLauncher.launch(intent)
         }
 
+        // 点击“修改时间”条目弹出时间选择弹窗，仅修改“修改时间”
+        binding.itemModifyTime.setOnClickListener {
+            LogUtil.d(TAG, "click itemModifyTime showTimeSelectPopup")
+            if (AdManager.isReviewMode()) {
+                // 审核模式下直接弹出时间选择
+                showTimeSelectPopup()
+            } else {
+                // 非审核模式下需先检查会员资格，未开通会员则跳转到会员中心，支付成功后继续弹出时间选择
+                val isVip = VipHelper.isValidVip() || VipHelper.isPerpetualVip()
+                LogUtil.d(TAG, "click itemModifyTime reviewMode=false isVip=$isVip")
+                if (isVip) {
+                    showTimeSelectPopup()
+                } else {
+                    pendingVipAction = VipAction.MODIFY_TIME
+                    LogUtil.d(TAG, "click itemModifyTime not vip, launch VipShowActivity for result")
+                    val intent = Intent(this, VipShowActivity::class.java).apply {
+                        putExtra("vip_from", 0)
+                    }
+                    vipPayLauncher.launch(intent)
+                }
+            }
+        }
+
         binding.itemLocation.setOnClickListener {
-            LogUtil.d(TAG, "click itemLocation ignore, fixed enabled")
-            startActivityExt<ChooseLocationActivity>()
+            LogUtil.d(TAG, "click itemLocation to ChooseLocationActivity")
+            if (AdManager.isReviewMode()) {
+                // 审核模式下直接跳转地点选择页
+                startActivityExt<ChooseLocationActivity>()
+            } else {
+                // 非审核模式下先检查会员资格，未开通会员则跳转会员中心，支付成功后继续跳转地点选择页
+                val isVip = VipHelper.isValidVip() || VipHelper.isPerpetualVip()
+                LogUtil.d(TAG, "click itemLocation reviewMode=false isVip=$isVip")
+                if (isVip) {
+                    startActivityExt<ChooseLocationActivity>()
+                } else {
+                    pendingVipAction = VipAction.EDIT_LOCATION
+                    LogUtil.d(TAG, "click itemLocation not vip, launch VipShowActivity for result")
+                    val intent = Intent(this, VipShowActivity::class.java).apply {
+                        putExtra("vip_from", 0)
+                    }
+                    vipPayLauncher.launch(intent)
+                }
+            }
         }
 
         // 点击“经纬度”行，跳转到经纬度设置页
@@ -447,11 +530,6 @@ class UpdateWatermarkActivity : BaseActivity<ActivityWatermarkBinding>() {
             }
         }
 
-        // 点击“修改时间”条目弹出时间选择弹窗，仅修改“修改时间”
-        binding.itemModifyTime.setOnClickListener {
-            LogUtil.d(TAG, "click itemModifyTime showTimeSelectPopup")
-            showTimeSelectPopup()
-        }
 
         // 点击“海拔”行，跳转到海拔设置页
         binding.itemAltitude.setOnClickListener {

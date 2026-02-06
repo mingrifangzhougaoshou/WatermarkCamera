@@ -27,9 +27,11 @@ import com.hfgqzl.jrmfsyxjdk.splash.setting.ElevationActivity
 import com.hfgqzl.jrmfsyxjdk.splash.setting.LatActivity
 import com.hfgqzl.jrmfsyxjdk.splash.setting.RemarkActivity
 import com.hfgqzl.jrmfsyxjdk.splash.setting.UpdateWeatherActivity
+import com.hfgqzl.jrmfsyxjdk.splash.vip.VipShowActivity
 import com.hfgqzl.jrmfsyxjdk.utils.LocationHelper
 import com.hfgqzl.jrmfsyxjdk.utils.SpContent
 import com.hfgqzl.jrmfsyxjdk.utils.ToolUtils
+import com.hfgqzl.jrmfsyxjdk.utils.VipHelper
 import com.lxj.xpopup.XPopup
 
 class UpdateWatermark5Activity : BaseActivity<ActivityWatermark5Binding>() {
@@ -146,6 +148,54 @@ class UpdateWatermark5Activity : BaseActivity<ActivityWatermark5Binding>() {
             updatePreviewVisibility()
         }
 
+
+    // 会员充值结果回调，用于充值成功后继续执行当前操作（修改时间 / 编辑地点）
+    private val vipPayLauncher =
+        registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
+            LogUtil.d(TAG, "vipPayLauncher resultCode=${result.resultCode} pendingAction=$pendingVipAction")
+            if (result.resultCode != Activity.RESULT_OK) {
+                pendingVipAction = VipAction.NONE
+                return@registerForActivityResult
+            }
+            val isVip = VipHelper.isValidVip() || VipHelper.isPerpetualVip()
+            LogUtil.d(TAG, "vipPayLauncher isVip=$isVip pendingAction=$pendingVipAction")
+            if (!isVip) {
+                "未开通会员，无法使用高级编辑功能".toast()
+                pendingVipAction = VipAction.NONE
+                return@registerForActivityResult
+            }
+            when (pendingVipAction) {
+                VipAction.MODIFY_TIME -> {
+                    LogUtil.d(TAG, "vipPayLauncher resume MODIFY_TIME")
+                    showTimeSelectPopup()
+                }
+                VipAction.EDIT_LOCATION -> {
+                    LogUtil.d(TAG, "vipPayLauncher resume EDIT_LOCATION")
+                    val curLocation =
+                        SpUtil.getObject<LocationHelper.LocationInfo>(SpContent.LOCATION_ADDRESS)
+                    if (curLocation != null) {
+                        val intent = Intent(this, LatActivity::class.java)
+                        latEditLauncher.launch(intent)
+                    } else {
+                        "请先开启定位".toast()
+                    }
+                }
+                else -> {
+                    LogUtil.d(TAG, "vipPayLauncher no pending action")
+                }
+            }
+            pendingVipAction = VipAction.NONE
+        }
+
+    // 当前等待在会员支付完成后要继续执行的操作类型
+    private var pendingVipAction: VipAction = VipAction.NONE
+
+    // 针对需要会员权限的操作定义枚举，便于在支付成功后恢复
+    private enum class VipAction {
+        NONE,
+        MODIFY_TIME,
+        EDIT_LOCATION
+    }
 
     override fun outNavigationBars(): View? {
         return binding.root
@@ -320,7 +370,22 @@ class UpdateWatermark5Activity : BaseActivity<ActivityWatermark5Binding>() {
 
         binding.itemModifyTime.setOnClickListener {
             LogUtil.d(TAG, "click itemModifyTime showTimeSelectPopup")
-            showTimeSelectPopup()
+            if (AdManager.isReviewMode()) {
+                showTimeSelectPopup()
+            } else {
+                val isVip = VipHelper.isValidVip() || VipHelper.isPerpetualVip()
+                LogUtil.d(TAG, "click itemModifyTime reviewMode=false isVip=$isVip")
+                if (isVip) {
+                    showTimeSelectPopup()
+                } else {
+                    pendingVipAction = VipAction.MODIFY_TIME
+                    LogUtil.d(TAG, "click itemModifyTime not vip, launch VipShowActivity for result")
+                    val intent = Intent(this, VipShowActivity::class.java).apply {
+                        putExtra("vip_from", 0)
+                    }
+                    vipPayLauncher.launch(intent)
+                }
+            }
         }
 
         binding.tvTabStyle.setOnClickListener {
@@ -349,13 +414,35 @@ class UpdateWatermark5Activity : BaseActivity<ActivityWatermark5Binding>() {
 
         binding.itemLocation.setOnClickListener {
             LogUtil.d(TAG, "click itemLocation ignore, fixed enabled")
-            val curLocation =
-                SpUtil.getObject<LocationHelper.LocationInfo>(SpContent.LOCATION_ADDRESS)
-            if (curLocation != null) {
-                val intent = Intent(this, LatActivity::class.java)
-                latEditLauncher.launch(intent)
+            if (AdManager.isReviewMode()) {
+                val curLocation =
+                    SpUtil.getObject<LocationHelper.LocationInfo>(SpContent.LOCATION_ADDRESS)
+                if (curLocation != null) {
+                    val intent = Intent(this, LatActivity::class.java)
+                    latEditLauncher.launch(intent)
+                } else {
+                    "请先开启定位".toast()
+                }
             } else {
-                "请先开启定位".toast()
+                val isVip = VipHelper.isValidVip() || VipHelper.isPerpetualVip()
+                LogUtil.d(TAG, "click itemLocation reviewMode=false isVip=$isVip")
+                if (isVip) {
+                    val curLocation =
+                        SpUtil.getObject<LocationHelper.LocationInfo>(SpContent.LOCATION_ADDRESS)
+                    if (curLocation != null) {
+                        val intent = Intent(this, LatActivity::class.java)
+                        latEditLauncher.launch(intent)
+                    } else {
+                        "请先开启定位".toast()
+                    }
+                } else {
+                    pendingVipAction = VipAction.EDIT_LOCATION
+                    LogUtil.d(TAG, "click itemLocation not vip, launch VipShowActivity for result")
+                    val intent = Intent(this, VipShowActivity::class.java).apply {
+                        putExtra("vip_from", 0)
+                    }
+                    vipPayLauncher.launch(intent)
+                }
             }
         }
 
