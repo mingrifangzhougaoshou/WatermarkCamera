@@ -1,19 +1,28 @@
 package com.hfgqzl.jrmfsyxjdk.splash.watermark
 
+import android.app.Activity
+import android.content.Intent
 import android.view.Gravity
 import android.view.View
 import android.view.ViewGroup
 import android.widget.SeekBar
 import android.widget.TextView
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.core.content.ContextCompat
 import com.dream.baselib.base.BaseActivity
+import com.dream.baselib.ext.toast
 import com.dream.baselib.utils.GsonTools
 import com.dream.baselib.utils.LogUtil
 import com.dream.baselib.utils.MMKVUtils
+import com.dream.baselib.utils.SpUtil
 import com.hfgqzl.jrmfsyxjdk.R
 import com.hfgqzl.jrmfsyxjdk.databinding.ActivityWatermark1Binding
 import com.hfgqzl.jrmfsyxjdk.entry.waterEntry.GCMarkEntry
 import com.hfgqzl.jrmfsyxjdk.entry.waterEntry.SimpleMarkRntry
+import com.hfgqzl.jrmfsyxjdk.splash.setting.LatActivity
+import com.hfgqzl.jrmfsyxjdk.splash.setting.UpdateWeatherActivity
+import com.hfgqzl.jrmfsyxjdk.utils.LocationHelper
+import com.hfgqzl.jrmfsyxjdk.utils.SpContent
 import com.hfgqzl.jrmfsyxjdk.utils.ToolUtils
 import com.lxj.xpopup.XPopup
 
@@ -75,6 +84,39 @@ class UpdateWatermark1Activity : BaseActivity<ActivityWatermark1Binding>() {
     private var currentScaleProgress: Int = 50
     private var currentTextColor: Int = 0
     private var isStyleTab: Boolean = false
+
+    // 天气编辑结果回调
+    private val weatherEditLauncher =
+        registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
+            if (result.resultCode != Activity.RESULT_OK) {
+                LogUtil.d(TAG, "weatherEditLauncher canceled or resultCode=${result.resultCode}")
+                return@registerForActivityResult
+            }
+            val data = result.data
+            val value = data?.getStringExtra(UpdateWeatherActivity.EXTRA_RESULT_VALUE).orEmpty()
+            LogUtil.d(TAG, "weatherEditLauncher value=$value")
+            if (value.isNotBlank()) {
+                binding.tvWeatherValue.text = value
+                updatePreviewVisibility()
+            }
+        }
+
+    // 经纬度编辑结果回调
+    private val latEditLauncher =
+        registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
+            if (result.resultCode != Activity.RESULT_OK) {
+                LogUtil.d(TAG, "latEditLauncher canceled or resultCode=${result.resultCode}")
+                return@registerForActivityResult
+            }
+            val data = result.data
+            val value = data?.getStringExtra(LatActivity.EXTRA_RESULT_VALUE).orEmpty()
+            LogUtil.d(TAG, "latEditLauncher value=$value")
+            if (value.isNotBlank()) {
+                binding.tvLatLngValue.text = value
+                binding.ivLatLngIcon.isChecked = true
+                updatePreviewVisibility()
+            }
+        }
 
     override fun outNavigationBars(): View? {
         return binding.root
@@ -333,10 +375,23 @@ class UpdateWatermark1Activity : BaseActivity<ActivityWatermark1Binding>() {
 
         binding.itemWeather.setOnClickListener {
             LogUtil.d(TAG, "click itemWeather ignore, fixed enabled")
+            val intent = Intent(this, UpdateWeatherActivity::class.java)
+            intent.putExtra(
+                UpdateWeatherActivity.EXTRA_INITIAL_VALUE,
+                binding.tvWeatherValue.text?.toString().orEmpty()
+            )
+            weatherEditLauncher.launch(intent)
         }
 
         binding.itemLocation.setOnClickListener {
             LogUtil.d(TAG, "click itemLocation ignore, fixed enabled")
+            val curLocation = SpUtil.getObject<LocationHelper.LocationInfo>(SpContent.LOCATION_ADDRESS)
+            if (curLocation!=null){
+                val intent = Intent(this, LatActivity::class.java)
+                latEditLauncher.launch(intent)
+            }else{
+                "请先开启定位".toast()
+            }
         }
 
         // 仅点击 CheckBox 本身触发切换

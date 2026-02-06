@@ -3269,8 +3269,8 @@ class MainActivity : BaseActivity<ActivtyMainBinding>() {
                     rotation = -90f
                     pivotX = viewWidth
                     pivotY = viewHeight
-                    transX = parentWidth - viewWidth - margin
-                    transY = parentHeight - viewHeight - margin
+                    transX = parentWidth
+                    transY = parentHeight
                 }
                 180 -> { // 倒挂竖屏：右上角，旋转 180 度
                     rotation = 180f
@@ -3334,31 +3334,36 @@ class MainActivity : BaseActivity<ActivtyMainBinding>() {
             binding.flPreviewContainer.post { applyPreviewRatio() }
             return
         }
-        val (ratioW, ratioH) = when (currentPreviewRatio) {
-            EnumUtils.PreviewRatio.RATIO_1_1 -> 1f to 1f
-            EnumUtils.PreviewRatio.RATIO_3_4 -> 3f to 4f
-            EnumUtils.PreviewRatio.RATIO_9_16 -> 9f to 16f
+        val (ratioStr, verticalBias, bottomColor) = when (currentPreviewRatio) {
+            // 1:1 预览略微上移，方便定位条紧贴在预览下方
+            EnumUtils.PreviewRatio.RATIO_1_1 -> Triple("H,1:1", 0.4f, android.graphics.Color.WHITE)
+            EnumUtils.PreviewRatio.RATIO_3_4 -> Triple("H,3:4", 0f, android.graphics.Color.WHITE)
+            EnumUtils.PreviewRatio.RATIO_9_16 -> Triple(
+                "H,9:16",
+                0f,
+                android.graphics.Color.parseColor("#80000000")
+            )
         }
-        var targetWidth = containerWidth
-        var targetHeight = (targetWidth * ratioH / ratioW).toInt()
-        if (targetHeight > containerHeight) {
-            targetHeight = containerHeight
-            targetWidth = (targetHeight * ratioW / ratioH).toInt()
-        }
-        val params = binding.cameraPreviewContainer.layoutParams as FrameLayout.LayoutParams
-        params.width = targetWidth
-        params.height = targetHeight
-        params.gravity = Gravity.CENTER
+        val params = binding.cameraPreviewContainer.layoutParams as androidx.constraintlayout.widget.ConstraintLayout.LayoutParams
+        params.width = 0
+        params.height = 0
+        params.startToStart = androidx.constraintlayout.widget.ConstraintLayout.LayoutParams.PARENT_ID
+        params.endToEnd = androidx.constraintlayout.widget.ConstraintLayout.LayoutParams.PARENT_ID
+        params.topToTop = androidx.constraintlayout.widget.ConstraintLayout.LayoutParams.PARENT_ID
+        params.bottomToBottom = androidx.constraintlayout.widget.ConstraintLayout.LayoutParams.PARENT_ID
+        params.dimensionRatio = ratioStr
+        params.verticalBias = verticalBias
         binding.cameraPreviewContainer.layoutParams = params
         binding.cameraPreviewContainer.requestLayout()
 
+        binding.bottomPanel.setBackgroundColor(bottomColor)
+
         LogUtil.d(
             TAG,
-            "applyPreviewRatio ratio=$currentPreviewRatio container=($containerWidth,$containerHeight) target=($targetWidth,$targetHeight) gravity=BOTTOM"
+            "applyPreviewRatio ratio=$currentPreviewRatio container=($containerWidth,$containerHeight) " +
+                    "dimensionRatio=$ratioStr verticalBias=$verticalBias bottomColor=$bottomColor"
         )
-        // 更新预览变换，防止变形
-        updateTransform(targetWidth, targetHeight)
-        // 同步更新右侧变焦控件的展示形态
+        updateTransform(containerWidth, containerHeight)
         updateZoomModeUiByRatio()
     }
 
