@@ -85,7 +85,7 @@
             android:id="@+id/flPreviewContainer"
             android:layout_width="0dp"
             android:layout_height="0dp"
-            android:background="@android:color/white"
+            android:background="@android:color/black"
             app:layout_constraintTop_toTopOf="parent"
             app:layout_constraintBottom_toBottomOf="parent"
             app:layout_constraintStart_toStartOf="parent"
@@ -107,7 +107,7 @@
                 <TextureView
                     android:id="@+id/textureView"
                     android:layout_width="match_parent"
-                    android:layout_height="wrap_content" />
+                    android:layout_height="match_parent" />
 
                 <!-- 水印和辅助控件覆盖层（大水印、变焦控件、倒计时等） -->
                 <FrameLayout
@@ -344,67 +344,7 @@
 
             </FrameLayout>
 
-            <!-- 定位提示条区域（预览上方的白色提示条） -->
-            <LinearLayout
-                android:id="@+id/locationTipContainer"
-                android:layout_width="0dp"
-                android:layout_height="wrap_content"
-                android:layout_marginStart="16dp"
-                android:layout_marginEnd="16dp"
-                android:layout_marginBottom="8dp"
-                android:background="@drawable/shape_white_10"
-                android:gravity="center_vertical"
-                android:minHeight="40dp"
-                android:orientation="horizontal"
-                android:paddingStart="12dp"
-                android:paddingEnd="12dp"
-                android:visibility="visible"
-                app:layout_constraintBottom_toBottomOf="@id/cameraPreviewContainer"
-                app:layout_constraintEnd_toEndOf="parent"
-                app:layout_constraintStart_toStartOf="parent">
-
-                <ImageView
-                    android:id="@+id/ivLocationStatus"
-                    android:layout_width="20dp"
-                    android:layout_height="20dp"
-                    android:src="@drawable/icon_hm_dw" />
-
-                <TextView
-                    android:id="@+id/tvLocationTip"
-                    android:layout_width="0dp"
-                    android:layout_height="wrap_content"
-                    android:layout_marginStart="8dp"
-                    android:layout_weight="1"
-                    android:ellipsize="end"
-                    android:maxLines="1"
-                    android:text="开启定位权限，水印可显示地点"
-                    android:textColor="@android:color/black"
-                    android:textSize="12sp" />
-
-                <TextView
-                    android:id="@+id/tvOpenLocation"
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:background="@drawable/shape_blue_100"
-                    android:paddingStart="12dp"
-                    android:paddingTop="4dp"
-                    android:paddingEnd="12dp"
-                    android:paddingBottom="4dp"
-                    android:text="去开启"
-                    android:textColor="@color/white"
-                    android:textSize="12sp" />
-
-                <ImageView
-                    android:id="@+id/iv_close"
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:src="@drawable/icon_hm_cha"/>
-
-
-            </LinearLayout>
-
         </androidx.constraintlayout.widget.ConstraintLayout>
-
 
         <LinearLayout
             android:id="@+id/cameraPermissionContainer"
@@ -447,6 +387,64 @@
 
     </androidx.constraintlayout.widget.ConstraintLayout>
 
+    <!-- 定位提示条区域（预览上方的白色提示条） -->
+    <LinearLayout
+        android:id="@+id/locationTipContainer"
+        android:layout_width="0dp"
+        android:layout_height="wrap_content"
+        android:layout_marginStart="16dp"
+        android:layout_marginEnd="16dp"
+        android:layout_marginBottom="8dp"
+        android:background="@drawable/shape_grey_10"
+        android:gravity="center_vertical"
+        android:minHeight="40dp"
+        android:orientation="horizontal"
+        android:paddingStart="12dp"
+        android:paddingEnd="12dp"
+        android:visibility="visible"
+        app:layout_constraintBottom_toTopOf="@id/bottomPanel"
+        app:layout_constraintEnd_toEndOf="parent"
+        app:layout_constraintStart_toStartOf="parent">
+
+        <ImageView
+            android:id="@+id/ivLocationStatus"
+            android:layout_width="20dp"
+            android:layout_height="20dp"
+            android:src="@drawable/icon_hm_dw" />
+
+        <TextView
+            android:id="@+id/tvLocationTip"
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_marginStart="8dp"
+            android:layout_weight="1"
+            android:ellipsize="end"
+            android:maxLines="1"
+            android:text="开启定位权限，水印可显示地点"
+            android:textColor="@android:color/black"
+            android:textSize="12sp" />
+
+        <TextView
+            android:id="@+id/tvOpenLocation"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:background="@drawable/shape_blue_100"
+            android:paddingStart="12dp"
+            android:paddingTop="4dp"
+            android:paddingEnd="12dp"
+            android:paddingBottom="4dp"
+            android:text="去开启"
+            android:textColor="@color/white"
+            android:textSize="12sp" />
+
+        <ImageView
+            android:id="@+id/iv_close"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:src="@drawable/icon_hm_cha"/>
+
+
+    </LinearLayout>
 
     <!-- 底部菜单区域：拍照按钮、模式切换等 -->
     <androidx.constraintlayout.widget.ConstraintLayout
@@ -712,6 +710,7 @@
             android:id="@+id/llModeTabs"
             android:layout_width="0dp"
             android:layout_height="48dp"
+            android:background="@android:color/white"
             android:gravity="center"
             android:orientation="horizontal"
             app:layout_constraintBottom_toBottomOf="parent"

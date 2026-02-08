@@ -1622,6 +1622,12 @@ class MainActivity : BaseActivity<ActivtyMainBinding>() {
             binding.cameraPermissionContainer.visibility = View.VISIBLE
             binding.cameraPreviewContainer.visibility = View.GONE
         }
+        val previewBgColor = if (hasCameraPermission) android.graphics.Color.WHITE else android.graphics.Color.BLACK
+        binding.flPreviewContainer.setBackgroundColor(previewBgColor)
+        LogUtil.d(
+            TAG,
+            "updateCameraPermissionUi hasCameraPermission=$hasCameraPermission set flPreviewContainer background=$previewBgColor"
+        )
         updateModeUi()
         // 相机权限变化时同步刷新定位相关提示
         updateLocationUi()
@@ -3439,15 +3445,29 @@ class MainActivity : BaseActivity<ActivtyMainBinding>() {
             binding.flPreviewContainer.post { applyPreviewRatio() }
             return
         }
+        val bottomPanelHeight = binding.bottomPanel.height
+        if (currentPreviewRatio == EnumUtils.PreviewRatio.RATIO_3_4 && bottomPanelHeight <= 0) {
+            binding.flPreviewContainer.post { applyPreviewRatio() }
+            return
+        }
+        val modeTabsHeight = binding.llModeTabs.height
+        if (currentPreviewRatio == EnumUtils.PreviewRatio.RATIO_9_16 && modeTabsHeight <= 0) {
+            binding.flPreviewContainer.post { applyPreviewRatio() }
+            return
+        }
         val (ratioStr, verticalBias, bottomColor) = when (currentPreviewRatio) {
-            // 1:1 预览略微上移，方便定位条紧贴在预览下方
-            EnumUtils.PreviewRatio.RATIO_1_1 -> Triple("H,1:1", 0.4f, android.graphics.Color.WHITE)
-            EnumUtils.PreviewRatio.RATIO_3_4 -> Triple("H,3:4", 0f, android.graphics.Color.WHITE)
+            EnumUtils.PreviewRatio.RATIO_1_1 -> Triple("H,1:1", 0.5f, android.graphics.Color.WHITE)
+            EnumUtils.PreviewRatio.RATIO_3_4 -> Triple("H,3:4", 1f, android.graphics.Color.WHITE)
             EnumUtils.PreviewRatio.RATIO_9_16 -> Triple(
                 "H,9:16",
                 0f,
                 android.graphics.Color.parseColor("#80000000")
             )
+        }
+        val bottomMargin = when (currentPreviewRatio) {
+            EnumUtils.PreviewRatio.RATIO_3_4 -> bottomPanelHeight
+            EnumUtils.PreviewRatio.RATIO_9_16 -> modeTabsHeight
+            else -> 0
         }
         val params = binding.cameraPreviewContainer.layoutParams as androidx.constraintlayout.widget.ConstraintLayout.LayoutParams
         params.width = 0
@@ -3458,6 +3478,7 @@ class MainActivity : BaseActivity<ActivtyMainBinding>() {
         params.bottomToBottom = androidx.constraintlayout.widget.ConstraintLayout.LayoutParams.PARENT_ID
         params.dimensionRatio = ratioStr
         params.verticalBias = verticalBias
+        params.bottomMargin = bottomMargin
         binding.cameraPreviewContainer.layoutParams = params
         binding.cameraPreviewContainer.requestLayout()
 
@@ -3465,10 +3486,16 @@ class MainActivity : BaseActivity<ActivtyMainBinding>() {
 
         LogUtil.d(
             TAG,
-            "applyPreviewRatio ratio=$currentPreviewRatio container=($containerWidth,$containerHeight) " +
-                    "dimensionRatio=$ratioStr verticalBias=$verticalBias bottomColor=$bottomColor"
+                "applyPreviewRatio ratio=$currentPreviewRatio container=($containerWidth,$containerHeight) " +
+                        "dimensionRatio=$ratioStr verticalBias=$verticalBias bottomMargin=$bottomMargin " +
+                        "bottomPanelHeight=$bottomPanelHeight modeTabsHeight=$modeTabsHeight bottomColor=$bottomColor"
         )
-        updateTransform(containerWidth, containerHeight)
+        binding.textureView.post {
+            val w = binding.textureView.width
+            val h = binding.textureView.height
+            LogUtil.d(TAG, "applyPreviewRatio post updateTransform textureView=${w}x${h}")
+            updateTransform(w, h)
+        }
         updateZoomModeUiByRatio()
 
         // 切换预览比例后，重新按照当前设备方向刷新大水印的初始位置
