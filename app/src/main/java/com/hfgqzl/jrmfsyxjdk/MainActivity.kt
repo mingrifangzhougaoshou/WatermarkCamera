@@ -1545,12 +1545,16 @@ class MainActivity : BaseActivity<ActivtyMainBinding>() {
         val showVideoMenu = hasCameraPermission &&
                 currentMode == EnumUtils.ShootMode.VIDEO && isVideoRecording
 
-        binding.llPhotoActions.visibility = if (showPhotoMenu) View.VISIBLE else View.GONE
-        binding.llVideoActions.visibility = if (showVideoMenu) View.VISIBLE else View.GONE
+        binding.llPhotoActions.visibility = if (showPhotoMenu) View.VISIBLE else View.INVISIBLE
+        binding.llVideoActions.visibility = if (showVideoMenu) View.VISIBLE else View.INVISIBLE
         val showStitchUi = hasCameraPermission && currentMode == EnumUtils.ShootMode.STITCH
-        binding.llStitchStatus.visibility = if (showStitchUi) View.VISIBLE else View.GONE
+        binding.llStitchStatus.visibility = if (showStitchUi) View.VISIBLE else View.INVISIBLE
         binding.ivMoban.visibility = if (showStitchUi) View.VISIBLE else View.GONE
         binding.llStitchPreview.visibility = if (showStitchUi) View.VISIBLE else View.GONE
+        LogUtil.d(
+            TAG,
+            "updateModeUi bottomPanelVisibility showPhotoMenu=$showPhotoMenu showVideoMenu=$showVideoMenu showStitchUi=$showStitchUi"
+        )
 
         if (currentMode == EnumUtils.ShootMode.STITCH) {
             binding.ivPhotoAlbum.setImageResource(R.drawable.icon_bpbp_cx)
@@ -1562,7 +1566,19 @@ class MainActivity : BaseActivity<ActivtyMainBinding>() {
             binding.ivPhotoAlbum.setImageResource(R.drawable.icon_pz_xc)
             binding.tvPhotoAlbumLabel.text = "相册"
             binding.ivPhotoTimer.setImageResource(R.drawable.icon_pz_ys)
-            LogUtil.d(TAG, "updateModeUi configure bottom menu for non-STITCH mode")
+            val label = if (currentTimerSeconds <= 0) {
+                "延时关"
+            } else {
+                "延时${currentTimerSeconds}s"
+            }
+            binding.tvPhotoTimerLabel.text = label
+            binding.tvPhotoTimerLabel.setTextColor(ContextCompat.getColor(this, R.color.color_333333))
+            binding.tvPhotoTimer.isEnabled = true
+            binding.tvPhotoTimer.alpha = 1f
+            LogUtil.d(
+                TAG,
+                "updateModeUi configure bottom menu for non-STITCH mode label=$label timer=$currentTimerSeconds"
+            )
         }
 
         updateShutterState()
