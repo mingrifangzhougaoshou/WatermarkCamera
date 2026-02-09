@@ -72,6 +72,15 @@ object DataUtils {
     // 水平方向偏移，单位dp，可正可负
     var MINI_OFFSET_X = "mini_offset_x"
 
+    var WATERMARK_OFFSET_X_0 = "watermark_offset_x_0"
+    var WATERMARK_OFFSET_Y_0 = "watermark_offset_y_0"
+    var WATERMARK_OFFSET_X_90 = "watermark_offset_x_90"
+    var WATERMARK_OFFSET_Y_90 = "watermark_offset_y_90"
+    var WATERMARK_OFFSET_X_180 = "watermark_offset_x_180"
+    var WATERMARK_OFFSET_Y_180 = "watermark_offset_y_180"
+    var WATERMARK_OFFSET_X_270 = "watermark_offset_x_270"
+    var WATERMARK_OFFSET_Y_270 = "watermark_offset_y_270"
+
     object Flag {
         var isViewVideoAd = false
         var countDownId = ""
