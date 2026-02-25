@@ -793,41 +793,21 @@ class MainActivity : BaseActivity<ActivtyMainBinding>() {
             val watermarkView = binding.llWatermarkContent
             when (event.actionMasked) {
                 MotionEvent.ACTION_DOWN -> {
-                    watermarkDragMoved = false
-                    watermarkDragStartRawX = event.rawX
-                    watermarkDragStartRawY = event.rawY
-                    watermarkDragStartTransX = watermarkView.translationX
-                    watermarkDragStartTransY = watermarkView.translationY
-
+                    // 只有点到具体水印内容区域才响应拖拽/弹窗，避免整层 flWatermark 拦截预览触摸（变焦/对焦等）
                     val normalizedDegrees = normalizeWatermarkDegrees(deviceOrientationDegrees)
-                    watermarkDragDegrees = normalizedDegrees
-                    val parentWidth = binding.flWatermark.width.toFloat()
-                    val parentHeight = binding.flWatermark.height.toFloat()
-                    val viewWidth = watermarkView.width.toFloat()
-                    val viewHeight = watermarkView.height.toFloat()
-                    if (parentWidth <= 0f || parentHeight <= 0f || viewWidth <= 0f || viewHeight <= 0f) {
-                        LogUtil.d(TAG, "watermark drag down skip: invalid size")
-                        return@setOnTouchListener true
-                    }
-
                     val rotation = when (normalizedDegrees) {
                         90 -> -90f
                         180 -> 180f
                         270 -> 90f
                         else -> 0f
                     }
-                    val alignLeft = normalizedDegrees == 0 || normalizedDegrees == 270
-                    val alignTop = normalizedDegrees == 180 || normalizedDegrees == 270
-                    watermarkDragAlignTop = alignTop
-
                     val density = resources.displayMetrics.density
-                    val margin = watermarkMarginDp * density
-                    val adjustDp =
-                        watermarkAdjustDp[normalizedDegrees] ?: watermarkAdjustDp[0] ?: PointF(0f, 0f)
-                    val adjustX = adjustDp.x * density
-                    val adjustY = adjustDp.y * density
-
-                    val bounds = calculateTransformedBounds(
+                    val viewWidth = watermarkView.width.toFloat()
+                    val viewHeight = watermarkView.height.toFloat()
+                    if (viewWidth <= 0f || viewHeight <= 0f) {
+                        return@setOnTouchListener false
+                    }
+                    val transformedBounds = calculateTransformedBounds(
                         width = viewWidth,
                         height = viewHeight,
                         scaleX = watermarkView.scaleX,
@@ -836,15 +816,51 @@ class MainActivity : BaseActivity<ActivtyMainBinding>() {
                         pivotX = watermarkView.pivotX,
                         pivotY = watermarkView.pivotY
                     )
+                    val hitPadding = 8f * density
+                    val hitRect = RectF(
+                        watermarkView.x + transformedBounds.left - hitPadding,
+                        watermarkView.y + transformedBounds.top - hitPadding,
+                        watermarkView.x + transformedBounds.right + hitPadding,
+                        watermarkView.y + transformedBounds.bottom + hitPadding
+                    )
+                    if (!hitRect.contains(event.x, event.y)) {
+                        LogUtil.d(TAG, "watermark down outside content, pass through x=${event.x} y=${event.y} rect=$hitRect")
+                        return@setOnTouchListener false
+                    }
+
+                    watermarkDragMoved = false
+                    watermarkDragStartRawX = event.rawX
+                    watermarkDragStartRawY = event.rawY
+                    watermarkDragStartTransX = watermarkView.translationX
+                    watermarkDragStartTransY = watermarkView.translationY
+
+                    watermarkDragDegrees = normalizedDegrees
+                    val parentWidth = binding.flWatermark.width.toFloat()
+                    val parentHeight = binding.flWatermark.height.toFloat()
+                    if (parentWidth <= 0f || parentHeight <= 0f || viewWidth <= 0f || viewHeight <= 0f) {
+                        LogUtil.d(TAG, "watermark drag down skip: invalid size")
+                        return@setOnTouchListener true
+                    }
+
+                    val alignLeft = normalizedDegrees == 0 || normalizedDegrees == 270
+                    val alignTop = normalizedDegrees == 180 || normalizedDegrees == 270
+                    watermarkDragAlignTop = alignTop
+
+                    val margin = watermarkMarginDp * density
+                    val adjustDp =
+                        watermarkAdjustDp[normalizedDegrees] ?: watermarkAdjustDp[0] ?: PointF(0f, 0f)
+                    val adjustX = adjustDp.x * density
+                    val adjustY = adjustDp.y * density
+
                     val desiredLeft = margin
                     val desiredRight = parentWidth - margin
                     val desiredTop = margin
                     val desiredBottom = parentHeight - margin
 
-                    watermarkDragMinTransX = desiredLeft - bounds.left + adjustX
-                    watermarkDragMaxTransX = desiredRight - bounds.right + adjustX
-                    watermarkDragMinTransY = desiredTop - bounds.top + adjustY
-                    watermarkDragMaxTransY = desiredBottom - bounds.bottom + adjustY
+                    watermarkDragMinTransX = desiredLeft - transformedBounds.left + adjustX
+                    watermarkDragMaxTransX = desiredRight - transformedBounds.right + adjustX
+                    watermarkDragMinTransY = desiredTop - transformedBounds.top + adjustY
+                    watermarkDragMaxTransY = desiredBottom - transformedBounds.bottom + adjustY
 
                     watermarkDragBaseTransX =
                         if (alignLeft) watermarkDragMinTransX else watermarkDragMaxTransX
