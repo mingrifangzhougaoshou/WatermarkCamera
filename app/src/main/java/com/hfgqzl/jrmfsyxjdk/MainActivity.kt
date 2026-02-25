@@ -5,6 +5,7 @@ import android.app.Activity
 import android.content.ContentValues
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.content.res.ColorStateList
 import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.ImageFormat
@@ -47,6 +48,7 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.viewModels
 import androidx.core.app.ActivityCompat
 import androidx.core.content.ContextCompat
+import androidx.core.view.ViewCompat
 import androidx.lifecycle.lifecycleScope
 import com.amap.api.location.AMapLocationClient
 import com.arthenica.mobileffmpeg.Config
@@ -1621,13 +1623,43 @@ class MainActivity : BaseActivity<ActivtyMainBinding>() {
             20 -> 0
             else -> 0
         }
-        val label = if (currentTimerSeconds <= 0) {
-            "延时关"
-        } else {
-            "延时${currentTimerSeconds}s"
+        updateTimerMenuUi()
+        updatePhotoActionsIconsByRatio()
+        LogUtil.d(
+            TAG,
+            "switchTimerSeconds currentTimerSeconds=$currentTimerSeconds"
+        )
+    }
+
+    /**
+     * 更新底部延时菜单（无延时显示图标，有延时显示徽标）
+     */
+    private fun updateTimerMenuUi() {
+        if (currentMode == EnumUtils.ShootMode.STITCH) {
+            binding.ivPhotoTimer.visibility = View.VISIBLE
+            binding.tvPhotoTimerBadge.visibility = View.GONE
+            return
         }
-        binding.tvPhotoTimerLabel.text = label
-        LogUtil.d(TAG, "switchTimerSeconds currentTimerSeconds=$currentTimerSeconds label=$label")
+        binding.tvPhotoTimerLabel.text = "延时"
+        val showBadge = currentTimerSeconds > 0
+        if (showBadge) {
+            val badgeText = "${currentTimerSeconds}s"
+            binding.ivPhotoTimer.visibility = View.GONE
+            binding.tvPhotoTimerBadge.text = badgeText
+            binding.tvPhotoTimerBadge.visibility = View.VISIBLE
+//            val lp = binding.tvPhotoTimerBadge.layoutParams as FrameLayout.LayoutParams
+//            if (lp.gravity != Gravity.CENTER) {
+//                lp.gravity = Gravity.CENTER
+//                binding.tvPhotoTimerBadge.layoutParams = lp
+//            }
+//            binding.tvPhotoTimerBadge.translationX = 0f
+//            binding.tvPhotoTimerBadge.translationY = 0f
+//            LogUtil.d(TAG, "updateTimerMenuUi showBadge=true badgeText=$badgeText")
+        } else {
+            binding.ivPhotoTimer.visibility = View.VISIBLE
+            binding.tvPhotoTimerBadge.visibility = View.GONE
+            LogUtil.d(TAG, "updateTimerMenuUi showBadge=false")
+        }
     }
 
     /**
@@ -1673,6 +1705,17 @@ class MainActivity : BaseActivity<ActivtyMainBinding>() {
         binding.tvModePhoto.setTextColor(if (currentMode == EnumUtils.ShootMode.PHOTO) selectedColor else unselectedColor)
         binding.tvModeVideo.setTextColor(if (currentMode == EnumUtils.ShootMode.VIDEO) selectedColor else unselectedColor)
         binding.tvModeStitch.setTextColor(if (currentMode == EnumUtils.ShootMode.STITCH) selectedColor else unselectedColor)
+        binding.viewModePhotoIndicator.visibility =
+            if (currentMode == EnumUtils.ShootMode.PHOTO) View.VISIBLE else View.INVISIBLE
+        binding.viewModeVideoIndicator.visibility =
+            if (currentMode == EnumUtils.ShootMode.VIDEO) View.VISIBLE else View.INVISIBLE
+        binding.viewModeStitchIndicator.visibility =
+            if (currentMode == EnumUtils.ShootMode.STITCH) View.VISIBLE else View.INVISIBLE
+        LogUtil.d(
+            TAG,
+            "updateModeUi modeTabsIndicator mode=$currentMode photo=${binding.viewModePhotoIndicator.visibility} " +
+                    "video=${binding.viewModeVideoIndicator.visibility} stitch=${binding.viewModeStitchIndicator.visibility}"
+        )
 
         val showPhotoMenu =
             currentMode == EnumUtils.ShootMode.PHOTO ||
@@ -1697,23 +1740,19 @@ class MainActivity : BaseActivity<ActivtyMainBinding>() {
             binding.tvPhotoAlbumLabel.text = "撤销"
             binding.ivPhotoTimer.setImageResource(R.drawable.icon_bpbp_wc)
             binding.tvPhotoTimerLabel.text = "完成"
+            binding.tvPhotoTimerBadge.visibility = View.GONE
             LogUtil.d(TAG, "updateModeUi configure bottom menu for STITCH mode")
         } else {
             binding.ivPhotoAlbum.setImageResource(R.drawable.icon_pz_xc)
             binding.tvPhotoAlbumLabel.text = "相册"
             binding.ivPhotoTimer.setImageResource(R.drawable.icon_pz_ys)
-            val label = if (currentTimerSeconds <= 0) {
-                "延时关"
-            } else {
-                "延时${currentTimerSeconds}s"
-            }
-            binding.tvPhotoTimerLabel.text = label
-            binding.tvPhotoTimerLabel.setTextColor(ContextCompat.getColor(this, R.color.color_333333))
             binding.tvPhotoTimer.isEnabled = true
             binding.tvPhotoTimer.alpha = 1f
+            updateTimerMenuUi()
+            updatePhotoActionsIconsByRatio()
             LogUtil.d(
                 TAG,
-                "updateModeUi configure bottom menu for non-STITCH mode label=$label timer=$currentTimerSeconds"
+                "updateModeUi configure bottom menu for non-STITCH mode timer=$currentTimerSeconds ratio=$currentPreviewRatio"
             )
         }
 
@@ -2488,6 +2527,7 @@ class MainActivity : BaseActivity<ActivtyMainBinding>() {
         binding.tvPhotoTimerLabel.setTextColor(if (enabled) highlightColor else normalColor)
         binding.tvPhotoTimer.isEnabled = enabled
         binding.tvPhotoTimer.alpha = if (enabled) 1f else 0.4f
+        binding.tvPhotoTimerBadge.visibility = View.GONE
         LogUtil.d(
             TAG,
             "updateStitchCompleteState enabled=$enabled count=$stitchShotCount label=$label"
@@ -3682,6 +3722,7 @@ class MainActivity : BaseActivity<ActivtyMainBinding>() {
         binding.cameraPreviewContainer.requestLayout()
 
         binding.bottomPanel.setBackgroundColor(bottomColor)
+        updatePhotoActionsIconsByRatio()
 
         LogUtil.d(
             TAG,
@@ -3705,6 +3746,42 @@ class MainActivity : BaseActivity<ActivtyMainBinding>() {
             )
             updatePreviewWatermarkPosition(deviceOrientationDegrees)
         }
+    }
+
+    private fun updatePhotoActionsIconsByRatio() {
+        val overlayBottom = currentPreviewRatio == EnumUtils.PreviewRatio.RATIO_9_16
+        val flipRes = if (overlayBottom) R.drawable.icon_pz_white_fz else R.drawable.icon_pz_fz
+        val watermarkRes = if (overlayBottom) R.drawable.icon_pz_white_sy else R.drawable.icon_pz_sy
+        val timerRes = if (overlayBottom) R.drawable.icon_pz_white_ys else R.drawable.icon_pz_ys
+        val textColor = if (overlayBottom) {
+            ContextCompat.getColor(this, android.R.color.white)
+        } else {
+            ContextCompat.getColor(this, R.color.color_333333)
+        }
+        val dividerVisibility = if (overlayBottom) View.GONE else View.VISIBLE
+        val badgeBgColor =
+            if (overlayBottom) android.graphics.Color.parseColor("#CCFFFFFF") else android.graphics.Color.parseColor(
+                "#FFF2F2F2"
+            )
+        val badgeTextColor = ContextCompat.getColor(this, R.color.color_333333)
+
+        binding.ivPhotoFlip.setImageResource(flipRes)
+        binding.ivPhotoWatermark.setImageResource(watermarkRes)
+        binding.ivPhotoTimer.setImageResource(timerRes)
+        binding.tvPhotoAlbumLabel.setTextColor(textColor)
+        binding.tvPhotoWatermarkLabel.setTextColor(textColor)
+        binding.tvPhotoFlipLabel.setTextColor(textColor)
+        binding.tvPhotoTimerLabel.setTextColor(textColor)
+        binding.bottomTopDivider.visibility = dividerVisibility
+        binding.tvPhotoTimerBadge.setTextColor(badgeTextColor)
+        updateTimerMenuUi()
+
+        LogUtil.d(
+            TAG,
+            "updatePhotoActionsIconsByRatio ratio=$currentPreviewRatio overlayBottom=$overlayBottom " +
+                    "flipRes=$flipRes watermarkRes=$watermarkRes timerRes=$timerRes textColor=$textColor dividerVisibility=$dividerVisibility " +
+                    "badgeBgColor=$badgeBgColor badgeTextColor=$badgeTextColor"
+        )
     }
 
     /**
