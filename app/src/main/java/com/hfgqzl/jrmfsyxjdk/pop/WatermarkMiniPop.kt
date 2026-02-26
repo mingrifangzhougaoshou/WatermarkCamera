@@ -234,20 +234,16 @@ class WatermarkMiniPop(
         switchEnable?.setOnCheckedChangeListener { _, isChecked ->
             MMKVUtils.put(DataUtils.MINI_ANTIFAKE_ENABLED, isChecked)
             LogUtil.d(TAG, "switchAntiFakeEnable checked=$isChecked")
+            onConfigChanged?.invoke()
         }
 
         tvReset?.setOnClickListener {
-            LogUtil.d(TAG, "click tvAntiFakeReset")
-            val defaultTitle = "防伪"
-            val defaultCode = "1234567890"
-            etTitle?.setText(defaultTitle)
-            etTitle?.setSelection(defaultTitle.length)
-            etCode?.setText(defaultCode)
-            etCode?.setSelection(defaultCode.length)
-            switchEnable?.isChecked = true
-            MMKVUtils.put(DataUtils.MINI_ANTIFAKE_TITLE, defaultTitle)
-            MMKVUtils.put(DataUtils.MINI_ANTIFAKE_CODE, defaultCode)
-            MMKVUtils.put(DataUtils.MINI_ANTIFAKE_ENABLED, true)
+            LogUtil.d(TAG, "click tvAntiFakeRefresh")
+            val newCode = generateRandomAntiFakeCode()
+            etCode?.setText(newCode)
+            etCode?.setSelection(newCode.length)
+            MMKVUtils.put(DataUtils.MINI_ANTIFAKE_CODE, newCode)
+            onConfigChanged?.invoke()
         }
     }
 

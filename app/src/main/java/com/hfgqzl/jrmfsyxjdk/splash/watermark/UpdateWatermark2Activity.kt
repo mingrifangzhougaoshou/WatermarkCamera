@@ -12,7 +12,6 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.core.content.ContextCompat
 import com.dream.baselib.base.BaseActivity
 import com.dream.baselib.ext.gone
-import com.dream.baselib.ext.startActivityExt
 import com.dream.baselib.ext.toast
 import com.dream.baselib.utils.GsonTools
 import com.dream.baselib.utils.LogUtil
@@ -150,6 +149,14 @@ class UpdateWatermark2Activity : BaseActivity<ActivityWatermark2Binding>() {
             }
         }
 
+    private val locationEditLauncher =
+        registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
+            LogUtil.d(TAG, "locationEditLauncher resultCode=${result.resultCode}")
+            // ChooseLocationActivity 会在内部保存 LOCATION_ADDRESS，但不会 setResult(RESULT_OK)。
+            // 因此这里不根据 resultCode 判断，直接刷新缓存的地点信息即可。
+            refreshLocationFromCache()
+        }
+
     // 会员充值结果回调，用于充值成功后继续执行当前操作（修改时间 / 编辑地点）
     private val vipPayLauncher =
         registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
@@ -172,7 +179,7 @@ class UpdateWatermark2Activity : BaseActivity<ActivityWatermark2Binding>() {
                 }
                 VipAction.EDIT_LOCATION -> {
                     LogUtil.d(TAG, "vipPayLauncher resume EDIT_LOCATION")
-                    startActivityExt<ChooseLocationActivity>()
+                    launchChooseLocation()
                 }
                 else -> {
                     LogUtil.d(TAG, "vipPayLauncher no pending action")
@@ -524,12 +531,12 @@ class UpdateWatermark2Activity : BaseActivity<ActivityWatermark2Binding>() {
         binding.itemLocation.setOnClickListener {
             LogUtil.d(TAG, "click itemLocation to ChooseLocationActivity")
             if (AdManager.isReviewMode()) {
-                startActivityExt<ChooseLocationActivity>()
+                launchChooseLocation()
             } else {
                 val isVip = VipHelper.isValidVip() || VipHelper.isPerpetualVip()
                 LogUtil.d(TAG, "click itemLocation reviewMode=false isVip=$isVip")
                 if (isVip) {
-                    startActivityExt<ChooseLocationActivity>()
+                    launchChooseLocation()
                 } else {
                     pendingVipAction = VipAction.EDIT_LOCATION
                     LogUtil.d(TAG, "click itemLocation not vip, launch VipShowActivity for result")
@@ -1116,6 +1123,31 @@ class UpdateWatermark2Activity : BaseActivity<ActivityWatermark2Binding>() {
         }
 
         binding.tvRemarkValue.text = "点击添加"
+        updatePreviewVisibility()
+    }
+
+    private fun launchChooseLocation() {
+        val intent = Intent(this, ChooseLocationActivity::class.java)
+        locationEditLauncher.launch(intent)
+    }
+
+    private fun refreshLocationFromCache() {
+        val savedAddress = SpUtil.getObject<LocationHelper.LocationInfo>(SpContent.LOCATION_ADDRESS)
+        if (savedAddress != null) {
+            val locationText = LocationHelper.formatLocationAddress(savedAddress)
+            binding.tvLocationValue.text = locationText
+            binding.tvAltitudeValue.text = "${savedAddress.altitude}米"
+            binding.tvLatLngValue.text = "${savedAddress.latitude}、${savedAddress.longitude}"
+            LogUtil.d(TAG, "refreshLocationFromCache use LOCATION_ADDRESS=$savedAddress")
+        } else {
+            binding.tvLocationValue.text = "请开启定位"
+            binding.tvAltitudeValue.text = "0m"
+            binding.tvLatLngValue.text = "暂无"
+            LogUtil.d(
+                TAG,
+                "refreshLocationFromCache no LOCATION_ADDRESS, use default location=请开启定位"
+            )
+        }
         updatePreviewVisibility()
     }
 

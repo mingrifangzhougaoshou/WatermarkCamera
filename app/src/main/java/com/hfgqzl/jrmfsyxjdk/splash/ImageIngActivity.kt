@@ -1,11 +1,17 @@
 package com.hfgqzl.jrmfsyxjdk.splash
 
+import android.app.Activity
+import android.app.RecoverableSecurityException
 import android.content.Intent
 import android.net.Uri
 import android.graphics.BitmapFactory
 import android.graphics.Bitmap
+import android.os.Build
+import android.provider.MediaStore
 import com.dream.baselib.utils.GlobalUtils
 import java.io.File
+import androidx.activity.result.IntentSenderRequest
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.lifecycle.lifecycleScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -49,6 +55,7 @@ class ImageIngActivity : BaseActivity<ActivityImageIngBinding>() {
         private const val TAG = "ImageIngActivity"
         const val EXTRA_IMAGE_URIS = "extra_image_uris"
         const val EXTRA_START_INDEX = "extra_start_index"
+        const val EXTRA_NEED_REFRESH_ALBUM = "extra_need_refresh_album"
     }
 
     private val imageUris = mutableListOf<Uri>()
@@ -70,6 +77,42 @@ class ImageIngActivity : BaseActivity<ActivityImageIngBinding>() {
     private var tvPreviewDate: TextView? = null
     private var tvPreviewLocation: TextView? = null
     private var tvPreviewExtra: TextView? = null
+
+    private var pendingDeleteIndex: Int = -1
+    private var pendingDeleteUri: Uri? = null
+    private var hasDeletedAlbumImage: Boolean = false
+
+    private fun markAlbumNeedRefresh() {
+        if (hasDeletedAlbumImage) {
+            return
+        }
+        hasDeletedAlbumImage = true
+        setResult(
+            Activity.RESULT_OK,
+            Intent().apply { putExtra(EXTRA_NEED_REFRESH_ALBUM, true) }
+        )
+        LogUtil.d(TAG, "markAlbumNeedRefresh setResult ok")
+    }
+
+    private val deleteImageLauncher =
+        registerForActivityResult(ActivityResultContracts.StartIntentSenderForResult()) { result ->
+            val uri = pendingDeleteUri
+            val index = pendingDeleteIndex
+            LogUtil.d(TAG, "deleteImageLauncher resultCode=${result.resultCode} index=$index uri=$uri")
+            if (uri == null || index < 0) {
+                LogUtil.d(TAG, "deleteImageLauncher ignore because pending is invalid")
+                pendingDeleteIndex = -1
+                pendingDeleteUri = null
+                return@registerForActivityResult
+            }
+            if (result.resultCode == Activity.RESULT_OK) {
+                finalizeDeleteAfterApproval(uri, index)
+            } else {
+                Toast.makeText(this, "已取消删除", Toast.LENGTH_SHORT).show()
+                pendingDeleteIndex = -1
+                pendingDeleteUri = null
+            }
+        }
 
     private val glideOptions: RequestOptions by lazy {
         RequestOptions()
@@ -219,32 +262,7 @@ class ImageIngActivity : BaseActivity<ActivityImageIngBinding>() {
         binding.btnDelete.setOnClickListener {
             val index = getCurrentIndex()
             LogUtil.d(TAG, "click btnDelete currentIndex=$index size=${imageUris.size} isMultiMode=$isMultiMode")
-            if (isMultiMode) {
-                if (index in imageUris.indices) {
-                    imageUris.removeAt(index)
-                    imageWatermarkConfigs.remove(index)
-                    // 重新映射剩余配置
-                    val newConfigs = mutableMapOf<Int, Int>()
-                    imageWatermarkConfigs.forEach { (key, value) ->
-                        if (key > index) newConfigs[key - 1] = value
-                        else if (key < index) newConfigs[key] = value
-                    }
-                    imageWatermarkConfigs.clear()
-                    imageWatermarkConfigs.putAll(newConfigs)
-
-                    previewAdapter.notifyItemRemoved(index)
-                    previewAdapter.notifyItemRangeChanged(index, imageUris.size - index)
-                    if (imageUris.isEmpty()) {
-                        Toast.makeText(this, "没有更多图片", Toast.LENGTH_SHORT).show()
-                        finish()
-                    } else {
-                        updateWatermarkPreviewForCurrentIndex()
-                    }
-                }
-            } else {
-                // 单图模式删除直接退出
-                finish()
-            }
+            requestDeleteCurrentImage(index)
         }
 
         binding.rvPreviewPager.addOnScrollListener(object : RecyclerView.OnScrollListener() {
@@ -257,6 +275,169 @@ class ImageIngActivity : BaseActivity<ActivityImageIngBinding>() {
                 }
             }
         })
+    }
+
+    private fun requestDeleteCurrentImage(index: Int) {
+        if (index !in imageUris.indices) {
+            LogUtil.d(TAG, "requestDeleteCurrentImage invalid index=$index size=${imageUris.size}")
+            return
+        }
+        val uri = imageUris[index]
+        pendingDeleteIndex = index
+        pendingDeleteUri = uri
+        LogUtil.d(TAG, "requestDeleteCurrentImage start index=$index uri=$uri")
+        performDeleteImage(uri, index, fromUserApproval = false)
+    }
+
+    private fun performDeleteImage(uri: Uri, index: Int, fromUserApproval: Boolean) {
+        try {
+            val rows = contentResolver.delete(uri, null, null)
+            LogUtil.d(
+                TAG,
+                "performDeleteImage direct rows=$rows index=$index uri=$uri fromUserApproval=$fromUserApproval"
+            )
+            if (rows > 0 || fromUserApproval) {
+                onImageDeleted(index, uri)
+            } else {
+                Toast.makeText(this, "删除失败", Toast.LENGTH_SHORT).show()
+                pendingDeleteIndex = -1
+                pendingDeleteUri = null
+            }
+        } catch (e: SecurityException) {
+            LogUtil.e(TAG, "performDeleteImage SecurityException index=$index uri=$uri msg=${e.message}")
+            if (fromUserApproval) {
+                val exists = isMediaItemExists(uri)
+                LogUtil.d(TAG, "performDeleteImage after approval still SecurityException exists=$exists uri=$uri")
+                if (!exists) {
+                    onImageDeleted(index, uri)
+                } else {
+                    Toast.makeText(this, "删除失败，请重试", Toast.LENGTH_SHORT).show()
+                    pendingDeleteIndex = -1
+                    pendingDeleteUri = null
+                }
+                return
+            }
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+                try {
+                    val pi = MediaStore.createDeleteRequest(contentResolver, listOf(uri))
+                    val fillIn = Intent().apply {
+                        addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                        addFlags(Intent.FLAG_GRANT_WRITE_URI_PERMISSION)
+                    }
+                    deleteImageLauncher.launch(
+                        IntentSenderRequest.Builder(pi.intentSender)
+                            .setFillInIntent(fillIn)
+                            .build()
+                    )
+                } catch (ex: Exception) {
+                    LogUtil.e(TAG, "performDeleteImage createDeleteRequest exception=${ex.message}")
+                    Toast.makeText(this, "删除失败", Toast.LENGTH_SHORT).show()
+                    pendingDeleteIndex = -1
+                    pendingDeleteUri = null
+                }
+                return
+            }
+
+            if (Build.VERSION.SDK_INT == Build.VERSION_CODES.Q) {
+                val recoverable = e as? RecoverableSecurityException
+                if (recoverable != null) {
+                    val fillIn = Intent().apply {
+                        addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                        addFlags(Intent.FLAG_GRANT_WRITE_URI_PERMISSION)
+                    }
+                    deleteImageLauncher.launch(
+                        IntentSenderRequest.Builder(recoverable.userAction.actionIntent.intentSender)
+                            .setFillInIntent(fillIn)
+                            .build()
+                    )
+                    return
+                }
+            }
+
+            Toast.makeText(this, "无权限删除该照片", Toast.LENGTH_SHORT).show()
+            pendingDeleteIndex = -1
+            pendingDeleteUri = null
+        } catch (e: Exception) {
+            LogUtil.e(TAG, "performDeleteImage exception index=$index uri=$uri msg=${e.message}")
+            Toast.makeText(this, "删除失败", Toast.LENGTH_SHORT).show()
+            pendingDeleteIndex = -1
+            pendingDeleteUri = null
+        }
+    }
+
+    private fun onImageDeleted(index: Int, uri: Uri) {
+        LogUtil.d(TAG, "onImageDeleted index=$index uri=$uri isMultiMode=$isMultiMode size=${imageUris.size}")
+        val actualIndex = imageUris.indexOf(uri)
+        if (actualIndex !in imageUris.indices) {
+            LogUtil.d(TAG, "onImageDeleted ignore because uri not in list actualIndex=$actualIndex size=${imageUris.size}")
+            pendingDeleteIndex = -1
+            pendingDeleteUri = null
+            return
+        }
+        markAlbumNeedRefresh()
+
+        if (isMultiMode) {
+            imageUris.removeAt(actualIndex)
+            imageWatermarkConfigs.remove(actualIndex)
+
+            val newConfigs = mutableMapOf<Int, Int>()
+            imageWatermarkConfigs.forEach { (key, value) ->
+                if (key > actualIndex) newConfigs[key - 1] = value
+                else if (key < actualIndex) newConfigs[key] = value
+            }
+            imageWatermarkConfigs.clear()
+            imageWatermarkConfigs.putAll(newConfigs)
+
+            previewAdapter.notifyItemRemoved(actualIndex)
+            previewAdapter.notifyItemRangeChanged(actualIndex, imageUris.size - actualIndex)
+
+            if (imageUris.isEmpty()) {
+                Toast.makeText(this, "没有更多图片", Toast.LENGTH_SHORT).show()
+                pendingDeleteIndex = -1
+                pendingDeleteUri = null
+                finish()
+                return
+            }
+
+            isMultiMode = imageUris.size > 1
+            binding.btnSave.text = if (isMultiMode) "下一步" else "保存"
+            binding.bottomBar.visibility = if (isMultiMode) View.GONE else View.VISIBLE
+            binding.llMultiBottomBar.visibility = if (isMultiMode) View.VISIBLE else View.GONE
+
+            val targetIndex = if (actualIndex >= imageUris.size) imageUris.size - 1 else actualIndex
+            binding.rvPreviewPager.scrollToPosition(targetIndex)
+            binding.rvPreviewPager.post { updateWatermarkPreviewForCurrentIndex() }
+        } else {
+            Toast.makeText(this, "已删除", Toast.LENGTH_SHORT).show()
+            pendingDeleteIndex = -1
+            pendingDeleteUri = null
+            finish()
+            return
+        }
+
+        pendingDeleteIndex = -1
+        pendingDeleteUri = null
+        LogUtil.d(TAG, "onImageDeleted done newSize=${imageUris.size} isMultiMode=$isMultiMode")
+    }
+
+    private fun finalizeDeleteAfterApproval(uri: Uri, index: Int) {
+        val exists = isMediaItemExists(uri)
+        LogUtil.d(TAG, "finalizeDeleteAfterApproval index=$index uri=$uri exists=$exists")
+        if (!exists) {
+            onImageDeleted(index, uri)
+            return
+        }
+        performDeleteImage(uri, index, fromUserApproval = true)
+    }
+
+    private fun isMediaItemExists(uri: Uri): Boolean {
+        return try {
+            contentResolver.query(uri, arrayOf(MediaStore.MediaColumns._ID), null, null, null)
+                ?.use { cursor -> cursor.moveToFirst() } ?: false
+        } catch (e: Exception) {
+            LogUtil.e(TAG, "isMediaItemExists exception uri=$uri msg=${e.message}")
+            false
+        }
     }
 
     private fun showWatermarkPopup() {
@@ -354,6 +535,11 @@ class ImageIngActivity : BaseActivity<ActivityImageIngBinding>() {
         tvPreviewDate?.text = previewDate
         tvPreviewLocation?.text = previewLocation
         tvPreviewExtra?.text = previewExtra
+
+        llPreviewWatermark?.setOnClickListener {
+            LogUtil.d(TAG, "click llPreviewWatermark showWatermarkPopup currentIndex=${getCurrentIndex()} currentMarkMode=$currentMarkMode")
+            showWatermarkPopup()
+        }
     }
 
     /**
@@ -523,6 +709,16 @@ class ImageIngActivity : BaseActivity<ActivityImageIngBinding>() {
                 LogUtil.e(TAG, "parse uri error value=$value message=${e.message}")
             }
         }
+
+        // 批量模式下必须为每张图建立独立水印配置，避免只修改某张时影响其它图片。
+        imageWatermarkConfigs.clear()
+        imageUris.indices.forEach { index ->
+            imageWatermarkConfigs[index] = currentMarkMode
+        }
+        LogUtil.d(
+            TAG,
+            "loadFromIntent init watermark configs size=${imageWatermarkConfigs.size} defaultMode=$currentMarkMode"
+        )
 
         previewAdapter.notifyDataSetChanged()
 

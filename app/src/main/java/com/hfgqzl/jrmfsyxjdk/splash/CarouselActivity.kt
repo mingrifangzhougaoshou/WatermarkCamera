@@ -44,16 +44,8 @@ class CarouselActivity : BaseActivity<ActivityCarouselBinding>() {
                 binding.imgCarousel.setImageResource(imageResources[currentImageIndex])
             } else {
                 // 所有图片显示完毕，跳转到HomeActivity
-                if (AdManager.isReviewMode()) {
-                    startActivityExt<MainActivity>()
-                } else {
-                    if (VipHelper.isValidVip()) {
-                        startActivityExt<MainActivity>()
-                    } else {
-                        startActivityExt<VipShowActivity>() {
-                            putInt("vip_from", 1)
-                        }
-                    }
+                startActivityExt<VipShowActivity>() {
+                    putInt("vip_from", 1)
                 }
                 finish()
             }

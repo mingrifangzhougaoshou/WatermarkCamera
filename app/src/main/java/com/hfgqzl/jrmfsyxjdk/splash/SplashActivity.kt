@@ -16,6 +16,8 @@ import com.dream.common.manager.UninstallRetainManager
 import com.dream.common.privacy.PrivacyManager
 import com.hfgqzl.jrmfsyxjdk.MainActivity
 import com.hfgqzl.jrmfsyxjdk.databinding.ActivitySplashBinding
+import com.hfgqzl.jrmfsyxjdk.splash.vip.VipShowActivity
+import com.hfgqzl.jrmfsyxjdk.utils.VipHelper
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
@@ -30,14 +32,19 @@ class SplashActivity : BaseActivity<ActivitySplashBinding>() {
     }
 
     override fun initView() {
-        binding.progressBar.max= totalSteps.toInt()
+        binding.progressBar.max = totalSteps.toInt()
         //todo 把null换成你主页Activity(一般是启动页后的第一个activity)
-        UninstallRetainManager.registerHomeIntentResolver(intent) { ctx -> Intent(ctx, MainActivity::class.java) }
+        UninstallRetainManager.registerHomeIntentResolver(intent) { ctx ->
+            Intent(
+                ctx,
+                MainActivity::class.java
+            )
+        }
         // 使用协程实现匀速进度条，每10毫秒更新一次，总共持续15秒
-        progressJob = lifecycleScope.launch(start= CoroutineStart.LAZY) {
+        progressJob = lifecycleScope.launch(start = CoroutineStart.LAZY) {
 
             repeat(totalSteps.toInt()) {
-                    binding.progressBar.progress = it
+                binding.progressBar.progress = it
                 delay(updateInterval)
             }
             // 确保进度条到达最大值
@@ -54,7 +61,8 @@ class SplashActivity : BaseActivity<ActivitySplashBinding>() {
             AMapUtilCoreApi.setCollectInfoEnable(false);
         }
     }
-    private fun showFullScreenAd(){
+
+    private fun showFullScreenAd() {
 
         if (!AdManager.showFullScreenAd(AdConstant.SPLASH_AD, this, object : SplashAdCallback {
                 override fun adShowState(adShowState: Boolean) {
@@ -77,6 +85,7 @@ class SplashActivity : BaseActivity<ActivitySplashBinding>() {
             intoHome()
         }
     }
+
     override fun observeData() {
     }
 
@@ -85,19 +94,29 @@ class SplashActivity : BaseActivity<ActivitySplashBinding>() {
 
     override fun showLoading() {
     }
+
     fun intoHome() {
         progressJob.cancel()
         val stringExtra = intent.getStringExtra("type")
         LogUtil.d(TAG, "intoHome: $stringExtra ")
         if (UninstallRetainManager.shouldNavigateToRetain()) {
             UninstallRetainManager.navigateToRetain(this)
-        }else if (stringExtra != "Foreground"){
-            val isShow = MMKVUtils.getBoolean("IS_SHOW_GUIDE_POPUP", true)
-            if (isShow) {
-                startActivityExt<CarouselActivity>()
-                MMKVUtils.put("IS_SHOW_GUIDE_POPUP", false)
-            } else {
+        } else if (stringExtra != "Foreground") {
+            // 所有图片显示完毕，跳转到HomeActivity
+            if (AdManager.isReviewMode()) {
                 startActivityExt<MainActivity>()
+            } else {
+                if (VipHelper.isValidVip()) {
+                    startActivityExt<MainActivity>()
+                } else {
+                    val isShow = MMKVUtils.getBoolean("IS_SHOW_GUIDE_POPUP", true)
+                    if (isShow) {
+                        startActivityExt<CarouselActivity>()
+                        MMKVUtils.put("IS_SHOW_GUIDE_POPUP", false)
+                    } else {
+                        startActivityExt<MainActivity>()
+                    }
+                }
             }
         }
         finish()

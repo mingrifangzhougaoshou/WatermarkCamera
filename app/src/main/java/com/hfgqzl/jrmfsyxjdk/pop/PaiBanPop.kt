@@ -4,7 +4,6 @@ import android.content.Context
 import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.TextView
-import androidx.core.content.ContextCompat
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
 import com.hfgqzl.jrmfsyxjdk.R
@@ -16,7 +15,8 @@ class PaiBanPop(
     private val onLayoutSelected: (columns: Int) -> Unit,
     private val onAutoCountChanged: (count: Int) -> Unit,
     private val initialColumns: Int,
-    private val initialAutoCount: Int
+    private val initialAutoCount: Int,
+    private val alreadyShotCount: Int
 ) : BottomPopupView(context) {
 
     private var currentColumns: Int = initialColumns
@@ -52,38 +52,40 @@ class PaiBanPop(
         tvAutoCount.text = currentAutoCount.toString()
 
         fun updatePatternUi() {
-            val selectedColor = ContextCompat.getColor(context, R.color.color_2867FB)
-            val normalColor = ContextCompat.getColor(context, R.color.color_999999)
-
             val singleSelected = currentColumns == 1
             val doubleSelected = currentColumns == 2
             val tripleSelected = currentColumns == 3
             val quadSelected = currentColumns == 4
 
-            ivSingle.setBackgroundResource(if (singleSelected) R.drawable.icon_bpbp_1_select else R.drawable.icon_bpbp_1)
-            ivDouble.setBackgroundResource(if (doubleSelected) R.drawable.icon_bpbp_2_select else R.drawable.icon_bpbp_2)
-            ivTriple.setBackgroundResource(if (tripleSelected) R.drawable.icon_bpbp_3_select else R.drawable.icon_bpbp_3)
-            ivQuad.setBackgroundResource(if (quadSelected) R.drawable.icon_bpbp_4_select else R.drawable.icon_bpbp_4)
+            ivSingle.setImageResource(if (singleSelected) R.drawable.icon_bpbp_1_select else R.drawable.icon_bpbp_1)
+            ivDouble.setImageResource(if (doubleSelected) R.drawable.icon_bpbp_2_select else R.drawable.icon_bpbp_2)
+            ivTriple.setImageResource(if (tripleSelected) R.drawable.icon_bpbp_3_select else R.drawable.icon_bpbp_3)
+            ivQuad.setImageResource(if (quadSelected) R.drawable.icon_bpbp_4_select else R.drawable.icon_bpbp_4)
 
-            ivSingle.setColorFilter(if (singleSelected) selectedColor else normalColor)
-            ivDouble.setColorFilter(if (doubleSelected) selectedColor else normalColor)
-            ivTriple.setColorFilter(if (tripleSelected) selectedColor else normalColor)
-            ivQuad.setColorFilter(if (quadSelected) selectedColor else normalColor)
-
-            tvSingle.setTextColor(if (singleSelected) selectedColor else normalColor)
-            tvDouble.setTextColor(if (doubleSelected) selectedColor else normalColor)
-            tvTriple.setTextColor(if (tripleSelected) selectedColor else normalColor)
-            tvQuad.setTextColor(if (quadSelected) selectedColor else normalColor)
+            ivSingle.background = null
+            ivDouble.background = null
+            ivTriple.background = null
+            ivQuad.background = null
         }
 
         updatePatternUi()
 
         fun selectColumns(columns: Int) {
             currentColumns = columns
-            currentAutoCount = columns * 3
+            val baseCount = columns * 3
+            val adjustedCount =
+                if (alreadyShotCount >= baseCount) {
+                    alreadyShotCount + 1
+                } else {
+                    baseCount
+                }
+            currentAutoCount = adjustedCount.coerceIn(2, 20)
             tvAutoCount.text = currentAutoCount.toString()
             updatePatternUi()
-            LogUtil.d(TAG, "selectColumns columns=$columns autoCount=$currentAutoCount")
+            LogUtil.d(
+                TAG,
+                "selectColumns columns=$columns baseCount=$baseCount alreadyShot=$alreadyShotCount autoCount=$currentAutoCount"
+            )
             onLayoutSelected(columns)
             onAutoCountChanged(currentAutoCount)
         }

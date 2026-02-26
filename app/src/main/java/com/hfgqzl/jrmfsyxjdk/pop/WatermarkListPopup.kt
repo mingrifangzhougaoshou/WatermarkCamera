@@ -1,7 +1,9 @@
 package com.hfgqzl.jrmfsyxjdk.pop
 
+import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
+import android.content.IntentFilter
 import android.view.Gravity
 import android.view.View
 import android.view.ViewGroup
@@ -19,6 +21,7 @@ import com.dream.baselib.utils.GsonTools
 import com.dream.baselib.utils.MMKVUtils
 import com.hfgqzl.jrmfsyxjdk.R
 import com.hfgqzl.jrmfsyxjdk.adapter.WatermarkListAdapter
+import com.hfgqzl.jrmfsyxjdk.entry.WeatherInfo
 import com.hfgqzl.jrmfsyxjdk.entry.StatusItem
 import com.hfgqzl.jrmfsyxjdk.entry.waterEntry.GCMarkEntry
 import com.hfgqzl.jrmfsyxjdk.utils.DataUtils
@@ -75,10 +78,12 @@ class WatermarkListPopup(
     private var tvPreviewDate: TextView? = null
     private var tvPreviewLocation: TextView? = null
     private var tvPreviewExtra: TextView? = null
+    private var tvPreviewWeather: TextView? = null
     private val watermarkAdapter = WatermarkListAdapter()
     private var currentCategory: Int = -1
     private var selectedItemId: Int = -1
     private var isRecentMode: Boolean = false
+    private var configChangedReceiver: BroadcastReceiver? = null
 
     override fun getImplLayoutId(): Int {
         return R.layout.popup_watermark_list
@@ -86,6 +91,7 @@ class WatermarkListPopup(
 
     override fun onCreate() {
         super.onCreate()
+        registerConfigChangedReceiver()
         findViewById<ImageView>(R.id.iv_close).setOnClickListener {
             mIsShowWatermark = !mIsShowWatermark
             LogUtil.d(TAG, "click iv_close isShow=$mIsShowWatermark")
@@ -255,7 +261,15 @@ class WatermarkListPopup(
             switchCategory(CATEGORY_PROPERTY)
         }
 
-        switchCategory(CATEGORY_COMMON)
+        // 打开弹窗时，默认切换到当前选中水印所在的分类，避免每次都落到第一个水印
+        val initCategory = getCategoryForItem(mCurMarkMode)
+        LogUtil.d(TAG, "onCreate initCategory=$initCategory curMarkMode=$mCurMarkMode")
+        switchCategory(initCategory)
+    }
+
+    override fun onDismiss() {
+        super.onDismiss()
+        unregisterConfigChangedReceiver()
     }
 
     private fun switchCategory(category: Int) {
@@ -306,17 +320,26 @@ class WatermarkListPopup(
             return
         }
 
-        // 优先使用主界面传入的当前水印模式；如果无效再退回列表第一个
-        val targetFromMainId = if (mCurMarkMode > 0) mCurMarkMode else -1
-        val targetItem = list.firstOrNull { it.id == targetFromMainId } ?: list.first()
-
-        selectedItemId = targetItem.id
+        // 切换分类时不要自动修改当前选中水印：
+        // - 仅当当前选中 id 属于该分类时，列表高亮选中项
+        // - 预览始终展示当前选中的水印（mCurMarkMode），除非找不到才兜底该分类的第一个
+        val belongsToCategory = list.any { it.id == mCurMarkMode }
+        selectedItemId = if (belongsToCategory) mCurMarkMode else -1
         LogUtil.d(
             TAG,
-            "updateWatermarkList select id=$selectedItemId fromMainId=$targetFromMainId category=$currentCategory"
+            "updateWatermarkList keep selection cur=$mCurMarkMode currentCategory=$currentCategory belongsToCategory=$belongsToCategory selectedItemId=$selectedItemId"
         )
         watermarkAdapter.setSelectedId(selectedItemId)
-        applyPreviewStyleForItem(targetItem)
+
+        val previewItem = findWatermarkById(mCurMarkMode) ?: list.first()
+        applyPreviewStyleForItem(previewItem)
+    }
+
+    private fun findWatermarkById(id: Int): StatusItem? {
+        if (id <= 0) return null
+        val allWatermarks =
+            DataUtils.nomberWMList + DataUtils.daWMList + DataUtils.gongWMList + DataUtils.wuWMList
+        return allWatermarks.firstOrNull { it.id == id }
     }
 
     private fun loadRecentWatermarks(): List<StatusItem> {
@@ -359,7 +382,7 @@ class WatermarkListPopup(
     private fun getLayoutResIdForItem(item: StatusItem): Int {
         // 按分类和模板序号选择对应的水印布局
         val templateIndex = getTemplateIndexForItem(item.id)
-        val category = if (isRecentMode) getCategoryForItem(item.id) else currentCategory
+        val category = getCategoryForItem(item.id)
         return when (category) {
             CATEGORY_COMMON -> {
                 when (templateIndex) {
@@ -443,6 +466,7 @@ class WatermarkListPopup(
         tvPreviewDate = view.findViewById(R.id.tvPreviewDate)
         tvPreviewLocation = view.findViewById(R.id.tvPreviewLocation)
         tvPreviewExtra = view.findViewById(R.id.tvPreviewExtra)
+        tvPreviewWeather = view.findViewById(R.id.tvPreviewWeather)
 
         tvPreviewTime?.text = previewTime
         tvPreviewDate?.text = previewDate
@@ -471,27 +495,97 @@ class WatermarkListPopup(
         return "simple_mark_entry_$mode"
     }
 
+    private fun getLegacySimpleMarkKeysForMode(mode: Int): List<String> {
+        val keys = mutableListOf<String>()
+        keys.add("simple_mark_style_mode_$mode")
+
+        val category = getCategoryForItem(mode)
+        if (category == CATEGORY_PROJECT) {
+            val gcKey = getGCMarkKeyForMode(mode)
+            val hasGc = !MMKVUtils.getString(gcKey).isNullOrBlank()
+            if (hasGc) {
+                val templateIndex = getTemplateIndexForItem(mode)
+                if (templateIndex != null && templateIndex in 1..6) {
+                    keys.add("simple_mark_entry_$templateIndex")
+                }
+            }
+        }
+        return keys
+    }
+
     private fun loadSimpleMarkEntryForMode(mode: Int): SimpleMarkRntry? {
-        val key = getSimpleMarkKeyForMode(mode)
-        val json = MMKVUtils.getString(key)
-        if (json.isNullOrBlank()) {
-            LogUtil.d(TAG, "loadSimpleMarkEntryForMode empty key=$key")
-            return null
+        val primaryKey = getSimpleMarkKeyForMode(mode)
+        val keyCandidates = mutableListOf(primaryKey).apply {
+            addAll(getLegacySimpleMarkKeysForMode(mode))
         }
-        return try {
-            val entry = GsonTools.fromJson(json, SimpleMarkRntry::class.java)
-            LogUtil.d(TAG, "loadSimpleMarkEntryForMode success mode=$mode entry=$entry")
-            entry
-        } catch (e: Exception) {
-            LogUtil.e(TAG, "loadSimpleMarkEntryForMode exception=${e.message}")
-            e.printStackTrace()
-            null
+
+        for (key in keyCandidates.distinct()) {
+            val json = MMKVUtils.getString(key)
+            if (json.isNullOrBlank()) {
+                continue
+            }
+            try {
+                val entry = GsonTools.fromJson(json, SimpleMarkRntry::class.java)
+                if (entry == null) {
+                    LogUtil.d(TAG, "loadSimpleMarkEntryForMode parse null key=$key mode=$mode")
+                    continue
+                }
+
+                val templateIndex = getTemplateIndexForItem(mode)
+                val isLegacyProjectEntry = getCategoryForItem(mode) == CATEGORY_PROJECT &&
+                        templateIndex != null &&
+                        entry.id == templateIndex &&
+                        entry.week.isBlank()
+
+                val originId = entry.id
+                if (isLegacyProjectEntry && entry.id != mode) {
+                    // 旧版本工程水印可能以模板序号(1-6)作为 id 保存，这里统一归一为真实 mode(15-20)
+                    entry.id = mode
+                }
+
+                val accept = entry.id == mode
+                if (!accept) {
+                    LogUtil.d(
+                        TAG,
+                        "loadSimpleMarkEntryForMode ignore mismatched entryId=${entry.id} originId=$originId key=$key mode=$mode templateIndex=$templateIndex"
+                    )
+                    continue
+                }
+
+                val normalizedJson = if (originId != entry.id) {
+                    GsonTools.toJson(entry)
+                } else {
+                    json
+                }
+
+                if (key != primaryKey || originId != entry.id) {
+                    MMKVUtils.put(primaryKey, normalizedJson)
+                    LogUtil.d(TAG, "loadSimpleMarkEntryForMode migrate key=$key -> $primaryKey mode=$mode")
+                }
+
+                LogUtil.d(TAG, "loadSimpleMarkEntryForMode success mode=$mode key=$key entry=$entry")
+                return entry
+            } catch (e: Exception) {
+                LogUtil.e(TAG, "loadSimpleMarkEntryForMode exception key=$key mode=$mode msg=${e.message}")
+                e.printStackTrace()
+            }
         }
+
+        LogUtil.d(TAG, "loadSimpleMarkEntryForMode empty keys mode=$mode candidates=$keyCandidates")
+        return null
     }
 
     private fun applySimpleMarkEntryToPreview(mode: Int) {
-        val entry = loadSimpleMarkEntryForMode(mode) ?: return
         val root = llPreviewWatermark ?: return
+        val entry = loadSimpleMarkEntryForMode(mode)
+
+        // 天气优先使用该水印模式保存的数据；没有则使用首页缓存的 WEATHER_INFO
+        applyWeatherToPreview(mode, root, entry)
+
+        if (entry == null) {
+            LogUtil.d(TAG, "applySimpleMarkEntryToPreview no entry, only apply weather mode=$mode")
+            return
+        }
 
         val otherContainer = root.findViewById<View?>(R.id.ll_other)
         val latLngContainer = root.findViewById<View?>(R.id.ll_jwd)
@@ -539,6 +633,115 @@ class WatermarkListPopup(
             TAG,
             "applySimpleMarkEntryToPreview mode=$mode showLat=$showLat showAltitude=$showAltitude showRemark=$showRemark weight=${entry.weight} colorS=${entry.colorS}"
         )
+    }
+
+    private fun applyWeatherToPreview(mode: Int, root: View, entry: SimpleMarkRntry?) {
+        val weatherText = entry?.weather?.takeIf { it.isNotBlank() } ?: getCachedWeatherText()
+
+        val weatherView = root.findViewById<TextView?>(R.id.tvPreviewWeather)
+        if (weatherView != null) {
+            weatherView.text = "天气： $weatherText"
+            weatherView.visibility = View.VISIBLE
+            LogUtil.d(TAG, "applyWeatherToPreview mode=$mode use tvPreviewWeather weather=$weatherText")
+            return
+        }
+
+        val extraView = root.findViewById<TextView?>(R.id.tvPreviewExtra)
+        val category = getCategoryForItem(mode)
+        val shouldApplyToExtra = when {
+            mode == 21 -> false
+            category == CATEGORY_PROPERTY -> false
+            extraView == null -> false
+            extraView.text?.toString()?.startsWith("施工区域") == true -> false
+            else -> true
+        }
+
+        if (shouldApplyToExtra) {
+            extraView?.text = weatherText
+            extraView?.visibility = View.VISIBLE
+            LogUtil.d(TAG, "applyWeatherToPreview mode=$mode use tvPreviewExtra weather=$weatherText category=$category")
+        } else {
+            LogUtil.d(TAG, "applyWeatherToPreview mode=$mode skip apply weather category=$category hasExtra=${extraView != null}")
+        }
+    }
+
+    private fun getCachedWeatherText(): String {
+        val weatherJson = MMKVUtils.getString(SpContent.WEATHER_INFO)
+        if (weatherJson.isNullOrBlank()) {
+            return "暂无"
+        }
+        return try {
+            val info = GsonTools.fromJson(weatherJson, WeatherInfo::class.java)
+            val builder = StringBuilder()
+            if (info != null) {
+                if (!info.weather.isNullOrBlank()) {
+                    builder.append(info.weather)
+                }
+                if (!info.temperature.isNullOrBlank()) {
+                    if (builder.isNotEmpty()) builder.append(" ")
+                    builder.append(info.temperature)
+                }
+            }
+            val text = builder.toString()
+            if (text.isBlank()) "暂无" else text
+        } catch (e: Exception) {
+            LogUtil.e(TAG, "getCachedWeatherText parse WEATHER_INFO exception=${e.message}")
+            "暂无"
+        }
+    }
+
+    private fun registerConfigChangedReceiver() {
+        if (configChangedReceiver != null) {
+            return
+        }
+        val receiver = object : BroadcastReceiver() {
+            override fun onReceive(context: Context?, intent: Intent?) {
+                if (intent == null) return
+                if (intent.action != UpdateWatermarkActivity.ACTION_WATERMARK_CONFIG_CHANGED) return
+
+                val mode = intent.getIntExtra(UpdateWatermarkActivity.EXTRA_CHANGED_WATERMARK_MODE, -1)
+                LogUtil.d(TAG, "onReceive config changed mode=$mode curMode=$mCurMarkMode isRecent=$isRecentMode")
+                if (mode <= 0) {
+                    return
+                }
+                mCurMarkMode = mode
+                selectedItemId = mode
+                watermarkAdapter.setSelectedId(mode)
+                if (isRecentMode) {
+                    updateWatermarkList()
+                } else {
+                    val targetCategory = getCategoryForItem(mode)
+                    if (currentCategory != targetCategory) {
+                        switchCategory(targetCategory)
+                    } else {
+                        // 同一分类内编辑配置后，强制刷新预览（switchCategory 会被直接 return）
+                        updateWatermarkList()
+                    }
+                }
+            }
+        }
+        configChangedReceiver = receiver
+        try {
+            context.registerReceiver(
+                receiver,
+                IntentFilter(UpdateWatermarkActivity.ACTION_WATERMARK_CONFIG_CHANGED)
+            )
+            LogUtil.d(TAG, "registerConfigChangedReceiver success")
+        } catch (e: Exception) {
+            LogUtil.e(TAG, "registerConfigChangedReceiver exception=${e.message}")
+        }
+    }
+
+    private fun unregisterConfigChangedReceiver() {
+        val receiver = configChangedReceiver ?: return
+        try {
+            context.unregisterReceiver(receiver)
+            LogUtil.d(TAG, "unregisterConfigChangedReceiver success")
+        } catch (e: Exception) {
+            LogUtil.e(TAG, "unregisterConfigChangedReceiver exception=${e.message}")
+        } finally {
+            configChangedReceiver = null
+        }
     }
 
     private fun getGCMarkKeyForMode(mode: Int): String {

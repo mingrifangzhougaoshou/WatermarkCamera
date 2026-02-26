@@ -1,5 +1,6 @@
 package com.hfgqzl.jrmfsyxjdk.splash
 
+import android.app.Activity
 import android.content.ContentUris
 import android.content.Intent
 import android.net.Uri
@@ -8,6 +9,7 @@ import android.os.Bundle
 import android.provider.MediaStore
 import android.view.View
 import android.widget.Toast
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.lifecycle.lifecycleScope
 import androidx.recyclerview.widget.GridLayoutManager
 import androidx.recyclerview.widget.RecyclerView
@@ -42,6 +44,20 @@ class SelectImageActivity : BaseActivity<ActivitySelectImageBinding>() {
     private var hasMoreData: Boolean = true
     private var isLoadingPage: Boolean = false
     private var loadJob: Job? = null
+
+    private val previewLauncher =
+        registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
+            val needRefresh =
+                result.resultCode == Activity.RESULT_OK &&
+                        result.data?.getBooleanExtra(ImageIngActivity.EXTRA_NEED_REFRESH_ALBUM, false) == true
+            LogUtil.d(
+                TAG,
+                "previewLauncher resultCode=${result.resultCode} needRefresh=$needRefresh"
+            )
+            if (needRefresh) {
+                refreshAlbumAfterDelete()
+            }
+        }
 
     override fun outNavigationBars(): View? {
         return binding.root
@@ -97,7 +113,7 @@ class SelectImageActivity : BaseActivity<ActivitySelectImageBinding>() {
                 putStringArrayListExtra(ImageIngActivity.EXTRA_IMAGE_URIS, uriStrings)
                 putExtra(ImageIngActivity.EXTRA_START_INDEX, 0)
             }
-            startActivity(intent)
+            previewLauncher.launch(intent)
         }
     }
 
@@ -200,8 +216,24 @@ class SelectImageActivity : BaseActivity<ActivitySelectImageBinding>() {
                 putStringArrayListExtra(ImageIngActivity.EXTRA_IMAGE_URIS, uriStrings)
                 putExtra(ImageIngActivity.EXTRA_START_INDEX, 0)
             }
-            startActivity(intent)
+            previewLauncher.launch(intent)
         }
+    }
+
+    private fun refreshAlbumAfterDelete() {
+        LogUtil.d(
+            TAG,
+            "refreshAlbumAfterDelete start offset=$currentOffset size=${imageList.size} isMultiMode=$isMultiMode"
+        )
+        loadJob?.cancel()
+        isLoadingPage = false
+        currentOffset = 0
+        hasMoreData = true
+        lastSingleSelectedIndex = -1
+        clearAllSelections()
+        imageList.clear()
+        imageAdapter.notifyDataSetChanged()
+        loadImagesFromAlbum()
     }
 
     private fun loadImagesFromAlbum() {

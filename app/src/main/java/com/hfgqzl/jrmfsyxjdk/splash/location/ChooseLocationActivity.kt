@@ -8,6 +8,7 @@ import android.text.Editable
 import android.text.TextWatcher
 import android.view.View
 import android.view.inputmethod.InputMethodManager
+import androidx.activity.OnBackPressedCallback
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.core.content.ContextCompat
 import androidx.recyclerview.widget.LinearLayoutManager
@@ -59,6 +60,9 @@ class ChooseLocationActivity : BaseActivity<ActivityChooseLocationBinding>(),
 
     // 当前tab索引：0 附近地址 1 收藏地址 2 最近使用
     private var currentTabIndex: Int = 0
+
+    // 进入页面时顶部地址文案，用于判断是否发生变化
+    private var initialHeaderText: String = ""
 
     // 是否处于搜索模式（用于控制附近地址搜索时的空布局显示）
     private var isSearchMode: Boolean = false
@@ -210,12 +214,13 @@ class ChooseLocationActivity : BaseActivity<ActivityChooseLocationBinding>(),
         val city = curLocation?.city ?: ""
         val cityDisplay = if (city.isNotEmpty()) city else addressText
         binding.tvCurrentLocation.setText(if (addressText.isNotEmpty()) addressText else "暂无定位信息")
+        initialHeaderText = binding.tvCurrentLocation.text?.toString()?.trim().orEmpty()
 
         binding.tvCity.text =
             if (cityDisplay.isNotEmpty()) "$cityDisplay > 可设置省/市/区/镇" else "可设置省/市/区/镇"
         LogUtil.d(
             TAG,
-            "initData curLocation=$curLocation addressText=$addressText cityDisplay=$cityDisplay"
+            "initData curLocation=$curLocation addressText=$addressText cityDisplay=$cityDisplay initialHeaderText=$initialHeaderText"
         )
 
         // 恢复收藏地址列表
@@ -278,8 +283,20 @@ class ChooseLocationActivity : BaseActivity<ActivityChooseLocationBinding>(),
     override fun setListeners() {
         LogUtil.d(TAG, "setListeners")
 
+        onBackPressedDispatcher.addCallback(
+            this,
+            object : OnBackPressedCallback(true) {
+                override fun handleOnBackPressed() {
+                    LogUtil.d(TAG, "onBackPressedDispatcher handle back, maybe save current address")
+                    maybeSaveOnExit()
+                    finish()
+                }
+            }
+        )
+
         binding.ivBack.setDebounceClickListener {
             LogUtil.d(TAG, "click ivBack finish ChooseLocationActivity")
+            maybeSaveOnExit()
             finish()
         }
 
@@ -426,6 +443,20 @@ class ChooseLocationActivity : BaseActivity<ActivityChooseLocationBinding>(),
         binding.tvTabRecent.setTextColor(if (index == 2) selectedColor else normalColor)
         LogUtil.d(TAG, "updateTabSelection index=$index currentTabIndex=$currentTabIndex")
         refreshListForCurrentTab()
+    }
+
+    private fun maybeSaveOnExit() {
+        val headerText = binding.tvCurrentLocation.text?.toString()?.trim().orEmpty()
+        val changed = headerText.isNotBlank() && headerText != initialHeaderText
+        if (!changed) {
+            LogUtil.d(TAG, "maybeSaveOnExit skip, header not changed headerText=$headerText")
+            return
+        }
+
+        // 离开页面时如果顶部地址已被修改（例如从“设置省/市/区”返回后直接点返回），也保存到水印可读的 LOCATION_ADDRESS
+        addCurrentAddressToRecent()
+        saveWatermarkAddressOnFinish()
+        LogUtil.d(TAG, "maybeSaveOnExit saved headerText=$headerText initialHeaderText=$initialHeaderText")
     }
 
     // 根据当前tab刷新列表数据
@@ -784,35 +815,49 @@ class ChooseLocationActivity : BaseActivity<ActivityChooseLocationBinding>(),
             }
             val baseInfo =
                 SpUtil.getObject<LocationHelper.LocationInfo>(SpContent.LOCATION_ADDRESS)
-            if (baseInfo == null) {
-                LogUtil.d(
-                    TAG,
-                    "saveWatermarkAddressOnFinish base LOCATION_ADDRESS is null, cannot save"
-                )
-                return
-            }
             val now = System.currentTimeMillis()
-            val newInfo = LocationHelper.LocationInfo(
-                latitude = baseInfo.latitude,
-                longitude = baseInfo.longitude,
-                country = baseInfo.country,
-                province = baseInfo.province,
-                city = null,
-                district = null,
-                street = null,
-                streetNumber = null,
-                address = title,
-                cityCode = baseInfo.cityCode,
-                adCode = baseInfo.adCode,
-                altitude = baseInfo.altitude,
-                accuracy = baseInfo.accuracy,
-                provider = "manual",
-                time = now
-            )
+            val newInfo = if (baseInfo != null) {
+                LocationHelper.LocationInfo(
+                    latitude = baseInfo.latitude,
+                    longitude = baseInfo.longitude,
+                    country = baseInfo.country,
+                    province = baseInfo.province,
+                    city = null,
+                    district = null,
+                    street = null,
+                    streetNumber = null,
+                    address = title,
+                    cityCode = baseInfo.cityCode,
+                    adCode = baseInfo.adCode,
+                    altitude = baseInfo.altitude,
+                    accuracy = baseInfo.accuracy,
+                    provider = "manual",
+                    time = now
+                )
+            } else {
+                // 允许无定位权限/无历史定位时，仍可保存手动地址供水印展示
+                LocationHelper.LocationInfo(
+                    latitude = 0.0,
+                    longitude = 0.0,
+                    country = null,
+                    province = null,
+                    city = null,
+                    district = null,
+                    street = null,
+                    streetNumber = null,
+                    address = title,
+                    cityCode = null,
+                    adCode = null,
+                    altitude = 0.0,
+                    accuracy = 0f,
+                    provider = "manual",
+                    time = now
+                )
+            }
             SpUtil.putObject(SpContent.LOCATION_ADDRESS, newInfo)
             LogUtil.d(
                 TAG,
-                "saveWatermarkAddressOnFinish save new LOCATION_ADDRESS title=$title subTitle=${selectedItem?.subTitle} newInfo=$newInfo"
+                "saveWatermarkAddressOnFinish save new LOCATION_ADDRESS title=$title subTitle=${selectedItem?.subTitle} baseInfoNull=${baseInfo == null} newInfo=$newInfo"
             )
         } catch (e: Exception) {
             LogUtil.e(TAG, "saveWatermarkAddressOnFinish exception=${e.message}")

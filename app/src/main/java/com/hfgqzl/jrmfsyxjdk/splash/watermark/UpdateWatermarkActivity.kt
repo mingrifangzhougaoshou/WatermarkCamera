@@ -41,6 +41,9 @@ class UpdateWatermarkActivity : BaseActivity<ActivityWatermarkBinding>() {
     companion object {
         private const val TAG = "WatermarkActivity"
         const val EXTRA_WATERMARK_MODE = "extra_watermark_mode"
+        const val ACTION_WATERMARK_CONFIG_CHANGED =
+            "com.hfgqzl.jrmfsyxjdk.ACTION_WATERMARK_CONFIG_CHANGED"
+        const val EXTRA_CHANGED_WATERMARK_MODE = "extra_changed_watermark_mode"
     }
 
     // 当前编辑的水印样式模式 id
@@ -54,6 +57,8 @@ class UpdateWatermarkActivity : BaseActivity<ActivityWatermarkBinding>() {
     private var dynamicLatLngView: TextView? = null
     private var dynamicAltitudeView: TextView? = null
     private var dynamicRemarkView: TextView? = null
+    private var dynamicWeatherView: TextView? = null
+    private var dynamicExtraView: TextView? = null
     // 动态水印布局中“其他信息”容器
     private var dynamicOtherContainer: View? = null
     private var dynamicLatLngContainer: View? = null
@@ -275,6 +280,8 @@ class UpdateWatermarkActivity : BaseActivity<ActivityWatermarkBinding>() {
         dynamicTimeView = view.findViewById(R.id.tvPreviewTime)
         dynamicDateView = view.findViewById(R.id.tvPreviewDate)
         dynamicLocationView = view.findViewById(R.id.tvPreviewLocation)
+        dynamicWeatherView = view.findViewById(R.id.tvPreviewWeather)
+        dynamicExtraView = view.findViewById(R.id.tvPreviewExtra)
         dynamicLatLngView = view.findViewById(R.id.tv_jw)
         dynamicAltitudeView = view.findViewById(R.id.tv_hb)
         dynamicRemarkView = view.findViewById(R.id.tvPreviewRemark) ?: view.findViewById(R.id.tv_bz)
@@ -291,7 +298,7 @@ class UpdateWatermarkActivity : BaseActivity<ActivityWatermarkBinding>() {
             TAG,
             "inflateDynamicWatermark bindViews hasOther=${dynamicOtherContainer != null} " +
                     "latLngView=${dynamicLatLngView != null} altitudeView=${dynamicAltitudeView != null} " +
-                    "remarkView=${dynamicRemarkView != null}"
+                    "remarkView=${dynamicRemarkView != null} weatherView=${dynamicWeatherView != null} extraView=${dynamicExtraView != null}"
         )
 
         applyCurrentStyleToPreview()
@@ -305,9 +312,6 @@ class UpdateWatermarkActivity : BaseActivity<ActivityWatermarkBinding>() {
         val currentTimeMillis = System.currentTimeMillis()
         val dateTime = java.text.SimpleDateFormat("yyyy-MM-dd HH:mm", java.util.Locale.getDefault())
             .format(java.util.Date(currentTimeMillis))
-
-        // 地点仅展示当前定位结果，暂不支持编辑
-        binding.itemLocation.isEnabled = false
 
         // 经纬度、海拔、备注默认关闭
         binding.ivLatLngIcon.isChecked = false
@@ -425,6 +429,7 @@ class UpdateWatermarkActivity : BaseActivity<ActivityWatermarkBinding>() {
         binding.tvsave.setOnClickListener {
             LogUtil.d(TAG, "click tvsave save SimpleMarkRntry and finish")
             saveSimpleMarkEntry()
+            notifyWatermarkConfigChanged()
             finish()
         }
 
@@ -688,7 +693,14 @@ class UpdateWatermarkActivity : BaseActivity<ActivityWatermarkBinding>() {
             val dateTime = "${entry.data} ${entry.time}"
             binding.tvShootTimeValue.text = dateTime
             binding.tvModifyTimeValue.text = dateTime
-            binding.tvWeatherValue.text = entry.weather
+            val restoredWeather = if (entry.weather.isBlank()) {
+                val cachedWeather = getCachedWeatherText()
+                LogUtil.d(TAG, "restoreSimpleMarkEntry empty weather, fallback cachedWeather=$cachedWeather")
+                cachedWeather
+            } else {
+                entry.weather
+            }
+            binding.tvWeatherValue.text = restoredWeather
             binding.tvLocationValue.text = entry.address
             binding.tvLatLngValue.text = entry.lat
             binding.tvAltitudeValue.text = entry.elevation
@@ -805,10 +817,14 @@ class UpdateWatermarkActivity : BaseActivity<ActivityWatermarkBinding>() {
         val showAltitude = binding.ivAltitudeIcon.isChecked
         val showRemark = binding.ivRemarkIcon.isChecked
 
+        val weatherText = binding.tvWeatherValue.text?.toString().orEmpty()
         val locationText = binding.tvLocationValue.text?.toString().orEmpty()
         val latLngText = binding.tvLatLngValue.text?.toString().orEmpty()
         val altitudeText = binding.tvAltitudeValue.text?.toString().orEmpty()
         val remarkText = binding.tvRemarkValue.text?.toString().orEmpty()
+
+        // 同步天气到当前水印布局（不同模板可能使用 tvPreviewWeather 或 tvPreviewExtra 承载）
+        applyWeatherToPreview(weatherText)
 
         // 同步选项文案到当前水印布局
         dynamicLocationView?.text = locationText
@@ -834,6 +850,65 @@ class UpdateWatermarkActivity : BaseActivity<ActivityWatermarkBinding>() {
             TAG,
             "updatePreviewVisibility latlng=$showLatLng altitude=$showAltitude remark=$showRemark anyExtraVisible=$anyExtraVisible"
         )
+    }
+
+    private fun applyWeatherToPreview(weatherText: String) {
+        val finalWeather = if (weatherText.isBlank()) getCachedWeatherText() else weatherText
+
+        if (dynamicWeatherView != null) {
+            dynamicWeatherView?.text = "天气： $finalWeather"
+            dynamicWeatherView?.visibility = View.VISIBLE
+            LogUtil.d(TAG, "applyWeatherToPreview use tvPreviewWeather weather=$finalWeather")
+            return
+        }
+
+        if (dynamicExtraView != null) {
+            dynamicExtraView?.text = finalWeather
+            dynamicExtraView?.visibility = View.VISIBLE
+            LogUtil.d(TAG, "applyWeatherToPreview use tvPreviewExtra weather=$finalWeather")
+            return
+        }
+
+        LogUtil.d(TAG, "applyWeatherToPreview no weather view for mode=$currentWatermarkMode")
+    }
+
+    private fun getCachedWeatherText(): String {
+        val weatherJson = MMKVUtils.getString(SpContent.WEATHER_INFO)
+        if (!weatherJson.isNullOrBlank()) {
+            try {
+                val info = GsonTools.fromJson(weatherJson, WeatherInfo::class.java)
+                if (info != null) {
+                    val builder = StringBuilder()
+                    if (!info.weather.isNullOrBlank()) {
+                        builder.append(info.weather)
+                    }
+                    if (!info.temperature.isNullOrBlank()) {
+                        if (builder.isNotEmpty()) builder.append(" ")
+                        builder.append(info.temperature)
+                    }
+                    val weatherDisplay = builder.toString()
+                    if (weatherDisplay.isNotBlank()) {
+                        return weatherDisplay
+                    }
+                }
+            } catch (e: Exception) {
+                LogUtil.e(TAG, "getCachedWeatherText parse WEATHER_INFO exception=${e.message}")
+                e.printStackTrace()
+            }
+        }
+        return "暂无"
+    }
+
+    private fun notifyWatermarkConfigChanged() {
+        try {
+            val intent = Intent(ACTION_WATERMARK_CONFIG_CHANGED).apply {
+                putExtra(EXTRA_CHANGED_WATERMARK_MODE, currentWatermarkMode)
+            }
+            sendBroadcast(intent)
+            LogUtil.d(TAG, "notifyWatermarkConfigChanged mode=$currentWatermarkMode")
+        } catch (e: Exception) {
+            LogUtil.e(TAG, "notifyWatermarkConfigChanged exception=${e.message}")
+        }
     }
 
     override fun showLoading() {

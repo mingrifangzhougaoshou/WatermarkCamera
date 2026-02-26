@@ -250,7 +250,7 @@
                                 android:layout_width="wrap_content"
                                 android:layout_height="wrap_content"
                                 android:layout_marginTop="2dp"
-                                android:text="拍照结束后需确认合成"
+                                android:text="拍照后无需手动确认"
                                 android:textColor="@color/color_999999"
                                 android:textSize="11sp" />
 

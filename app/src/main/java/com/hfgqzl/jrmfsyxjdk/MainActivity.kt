@@ -13,6 +13,7 @@ import android.graphics.Matrix
 import android.graphics.PointF
 import android.graphics.Rect
 import android.graphics.RectF
+import android.graphics.Shader
 import android.graphics.SurfaceTexture
 import android.hardware.camera2.CameraAccessException
 import android.hardware.camera2.CameraCaptureSession
@@ -40,6 +41,7 @@ import android.view.TextureView
 import android.view.View
 import android.view.ViewConfiguration
 import android.view.ViewGroup
+import android.widget.ImageView
 import android.widget.FrameLayout
 import android.widget.LinearLayout
 import android.widget.TextView
@@ -93,7 +95,11 @@ import com.hfgqzl.jrmfsyxjdk.utils.VipHelper
 import com.hfgqzl.jrmfsyxjdk.vm.MainViewModel
 import com.lxj.xpopup.XPopup
 import com.manager.AccountManager
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import java.util.Locale
 import kotlin.math.abs
 import kotlin.math.cos
@@ -249,6 +255,13 @@ class MainActivity : BaseActivity<ActivtyMainBinding>() {
     private val fixedPreviewRotationDegrees: Int = 0
 
     /**
+     * 底部模式 Tab 切换时的模糊缓冲
+     */
+    private var modeTabBlurJob: Job? = null
+    private var blurOverlayBitmap: Bitmap? = null
+    private var modeTabBlurToken: Int = 0
+
+    /**
      * 拍照方向映射
      */
     private val orientations = SparseIntArray().apply {
@@ -275,6 +288,7 @@ class MainActivity : BaseActivity<ActivtyMainBinding>() {
     private var watermarkDateView: TextView? = null
     private var watermarkLocationView: TextView? = null
     private var watermarkExtraView: TextView? = null
+    private var watermarkWeatherView: TextView? = null
 
     private var currentWatermarkTimeStr: String = ""
     private var currentWatermarkDateStr: String = ""
@@ -287,11 +301,12 @@ class MainActivity : BaseActivity<ActivtyMainBinding>() {
     private var lastAppliedResolution: String? = null
 
     /**
-     * 延时拍照相关
+     * 延时拍摄（照片/视频）相关
      */
     private var currentTimerSeconds: Int = 0
     private var timerCounting: Boolean = false
     private var timerRemainSeconds: Int = 0
+    private var timerTargetMode: EnumUtils.ShootMode = EnumUtils.ShootMode.PHOTO
 
     /**
      * 相机权限申请 launcher
@@ -475,10 +490,6 @@ class MainActivity : BaseActivity<ActivtyMainBinding>() {
             } else {
                 "${temp}℃"
             }
-            currentWatermarkExtraStr = extraText
-            watermarkExtraView?.text = extraText
-            watermarkExtraView?.visibility = View.VISIBLE
-            LogUtil.d(TAG, "observeData update tvWatermarkExtra text=$extraText")
 
             // 解析风速和风向，生成“东南风3级”格式风速文案
             val windAvg = today.windSpeed.avg
@@ -506,6 +517,20 @@ class MainActivity : BaseActivity<ActivtyMainBinding>() {
             val weatherJson = GsonTools.toJson(weatherInfo)
             MMKVUtils.put(SpContent.WEATHER_INFO, weatherJson)
             LogUtil.d(TAG, "observeData save WEATHER_INFO json=$weatherJson")
+
+            // 主界面水印天气展示优先使用编辑页保存的 weather；没有保存时才跟随定位接口更新
+            val savedWeatherOverride =
+                loadSimpleMarkEntryForMode(currentWatermarkMode)?.weather?.takeIf { it.isNotBlank() }
+            if (savedWeatherOverride.isNullOrBlank()) {
+                currentWatermarkExtraStr = extraText
+                applyWeatherTextToCurrentWatermarkLayout(currentWatermarkMode, extraText)
+                LogUtil.d(TAG, "observeData apply api weather to watermark mode=$currentWatermarkMode text=$extraText")
+            } else {
+                LogUtil.d(
+                    TAG,
+                    "observeData skip api weather update because savedWeatherOverride=$savedWeatherOverride mode=$currentWatermarkMode"
+                )
+            }
         }
     }
 
@@ -608,6 +633,11 @@ class MainActivity : BaseActivity<ActivtyMainBinding>() {
                 TAG,
                 "click tvPhotoAlbum currentMode=$currentMode stitchShotCount=$stitchShotCount"
             )
+            if (currentMode == EnumUtils.ShootMode.STITCH) {
+                LogUtil.d(TAG, "click tvPhotoAlbum in STITCH mode, do undoLastStitchShot")
+                undoLastStitchShot()
+                return@setOnClickListener
+            }
             if (PermissionUtils.isGrantedPermission(
                     this,
                     PermissionUtils.PermissionType.READ_MEDIA_IMAGES
@@ -655,6 +685,10 @@ class MainActivity : BaseActivity<ActivtyMainBinding>() {
         }
         binding.tvModePhoto.setOnClickListener {
             LogUtil.d(TAG, "switch mode PHOTO")
+            cancelTimerCountDown(reason = "switch mode PHOTO")
+            if (currentMode != EnumUtils.ShootMode.PHOTO) {
+                startModeTabBlurBuffer()
+            }
             if (isVideoRecording) {
                 LogUtil.d(TAG, "switch mode PHOTO while recording, stop video first")
                 stopVideoRecording()
@@ -694,7 +728,14 @@ class MainActivity : BaseActivity<ActivtyMainBinding>() {
                 EnumUtils.ShootMode.VIDEO -> {
                     LogUtil.d(TAG, "视频模式点击快门 isVideoRecording=$isVideoRecording")
                     if (!isVideoRecording) {
-                        startVideoRecording()
+                        if (timerCounting) {
+                            LogUtil.d(TAG, "视频模式快门点击，但倒计时中，忽略")
+                        } else if (currentTimerSeconds > 0) {
+                            startTimerCountDown(targetMode = EnumUtils.ShootMode.VIDEO)
+                        } else {
+                            binding.tvTimerCountdown.visibility = View.GONE
+                            startVideoRecording()
+                        }
                     } else {
                         stopVideoRecording()
                     }
@@ -711,6 +752,10 @@ class MainActivity : BaseActivity<ActivtyMainBinding>() {
     private fun setupVideoModule() {
         binding.tvModeVideo.setOnClickListener {
             LogUtil.d(TAG, "switch mode VIDEO")
+            cancelTimerCountDown(reason = "switch mode VIDEO")
+            if (currentMode != EnumUtils.ShootMode.VIDEO) {
+                startModeTabBlurBuffer()
+            }
             currentMode = EnumUtils.ShootMode.VIDEO
             updateModeUi()
         }
@@ -729,6 +774,10 @@ class MainActivity : BaseActivity<ActivtyMainBinding>() {
     private fun setupStitchModule() {
         binding.tvModeStitch.setOnClickListener {
             LogUtil.d(TAG, "switch mode STITCH")
+            cancelTimerCountDown(reason = "switch mode STITCH")
+            if (currentMode != EnumUtils.ShootMode.STITCH) {
+                startModeTabBlurBuffer()
+            }
             if (isVideoRecording) {
                 LogUtil.d(TAG, "switch mode STITCH while recording, stop video first")
                 stopVideoRecording()
@@ -768,7 +817,8 @@ class MainActivity : BaseActivity<ActivtyMainBinding>() {
                     updateStitchCompleteState()
                 },
                 initialColumns = currentColumns,
-                initialAutoCount = stitchMaxCount
+                initialAutoCount = stitchMaxCount,
+                alreadyShotCount = stitchShotCount
             )
             XPopup.Builder(this)
                 .dismissOnTouchOutside(true)
@@ -779,6 +829,347 @@ class MainActivity : BaseActivity<ActivtyMainBinding>() {
             LogUtil.d(TAG, "click tvStitchExit")
             showStitchExitConfirm()
         }
+    }
+
+    private fun startModeTabBlurBuffer(durationMs: Long = 1000L) {
+        if (!hasCameraPermission || binding.cameraPreviewContainer.visibility != View.VISIBLE) {
+            LogUtil.d(
+                TAG,
+                "startModeTabBlurBuffer skip hasCameraPermission=$hasCameraPermission cameraPreviewVisible=${binding.cameraPreviewContainer.visibility}"
+            )
+            return
+        }
+        if (binding.cameraPreviewContainer.width <= 0 || binding.cameraPreviewContainer.height <= 0) {
+            LogUtil.d(
+                TAG,
+                "startModeTabBlurBuffer skip invalid preview size w=${binding.cameraPreviewContainer.width} h=${binding.cameraPreviewContainer.height}"
+            )
+            return
+        }
+
+        modeTabBlurJob?.cancel()
+        val token = ++modeTabBlurToken
+        modeTabBlurJob = lifecycleScope.launch {
+            val snapshot = capturePreviewBitmapForBlur(maxSide = 420)
+            val blurCandidate =
+                if (snapshot != null && Build.VERSION.SDK_INT < Build.VERSION_CODES.S) {
+                    try {
+                        snapshot.copy(Bitmap.Config.ARGB_8888, true)
+                    } catch (e: Exception) {
+                        null
+                    }
+                } else {
+                    null
+                }
+
+            if (token != modeTabBlurToken) {
+                snapshot?.recycle()
+                blurCandidate?.recycle()
+                return@launch
+            }
+
+            showPreviewBlurOverlay(
+                bitmap = snapshot,
+                useRenderEffect = snapshot != null && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
+            )
+
+            val hideJob = launch {
+                delay(durationMs)
+                if (token == modeTabBlurToken) {
+                    hidePreviewBlurOverlay()
+                }
+            }
+
+            if (blurCandidate != null) {
+                try {
+                    withContext(Dispatchers.Default) {
+                        stackBlurInPlace(blurCandidate, radius = 14)
+                    }
+                    if (token == modeTabBlurToken && hideJob.isActive) {
+                        showPreviewBlurOverlay(bitmap = blurCandidate, useRenderEffect = false)
+                    } else {
+                        blurCandidate.recycle()
+                    }
+                } catch (e: Exception) {
+                    LogUtil.e(TAG, "startModeTabBlurBuffer blur exception=${e.message}")
+                    blurCandidate.recycle()
+                }
+            }
+
+            hideJob.join()
+        }
+    }
+
+    private fun showPreviewBlurOverlay(bitmap: Bitmap?, useRenderEffect: Boolean) {
+        setBlurOverlayBitmap(bitmap)
+        binding.ivPreviewBlurOverlay.visibility = View.VISIBLE
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+            val effect = if (useRenderEffect) {
+                android.graphics.RenderEffect.createBlurEffect(
+                    24f,
+                    24f,
+                    Shader.TileMode.CLAMP
+                )
+            } else {
+                null
+            }
+            binding.ivPreviewBlurOverlay.setRenderEffect(effect)
+        }
+    }
+
+    private fun hidePreviewBlurOverlay() {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+            binding.ivPreviewBlurOverlay.setRenderEffect(null)
+        }
+        binding.ivPreviewBlurOverlay.visibility = View.GONE
+        setBlurOverlayBitmap(null)
+    }
+
+    private fun setBlurOverlayBitmap(bitmap: Bitmap?) {
+        if (bitmap === blurOverlayBitmap) {
+            return
+        }
+        val old = blurOverlayBitmap
+        blurOverlayBitmap = bitmap
+        binding.ivPreviewBlurOverlay.setImageBitmap(bitmap)
+        if (old != null && old !== bitmap && !old.isRecycled) {
+            try {
+                old.recycle()
+            } catch (_: Exception) {
+                // ignore
+            }
+        }
+    }
+
+    private fun capturePreviewBitmapForBlur(maxSide: Int): Bitmap? {
+        val view = binding.cameraPreviewContainer
+        val viewWidth = view.width
+        val viewHeight = view.height
+        if (viewWidth <= 0 || viewHeight <= 0) {
+            return null
+        }
+        val maxDim = max(viewWidth, viewHeight)
+        val scale = if (maxDim > maxSide) {
+            maxSide.toFloat() / maxDim.toFloat()
+        } else {
+            1f
+        }
+        val targetW = max(1, (viewWidth * scale).roundToInt())
+        val targetH = max(1, (viewHeight * scale).roundToInt())
+        return try {
+            val bitmap = Bitmap.createBitmap(targetW, targetH, Bitmap.Config.ARGB_8888)
+            val canvas = Canvas(bitmap)
+            canvas.scale(scale, scale)
+            view.draw(canvas)
+            bitmap
+        } catch (e: Exception) {
+            LogUtil.e(TAG, "capturePreviewBitmapForBlur exception=${e.message}")
+            null
+        }
+    }
+
+    private fun stackBlurInPlace(bitmap: Bitmap, radius: Int) {
+        if (radius < 1) {
+            return
+        }
+        val width = bitmap.width
+        val height = bitmap.height
+        if (width <= 0 || height <= 0) {
+            return
+        }
+
+        val pixels = IntArray(width * height)
+        bitmap.getPixels(pixels, 0, width, 0, 0, width, height)
+
+        val wm = width - 1
+        val hm = height - 1
+        val wh = width * height
+        val div = radius + radius + 1
+
+        val r = IntArray(wh)
+        val g = IntArray(wh)
+        val b = IntArray(wh)
+        val vmin = IntArray(max(width, height))
+
+        var divsum = (div + 1) shr 1
+        divsum *= divsum
+        val dv = IntArray(256 * divsum)
+        for (i in dv.indices) {
+            dv[i] = i / divsum
+        }
+
+        val stack = Array(div) { IntArray(3) }
+        val r1 = radius + 1
+
+        var yi = 0
+        var yw = 0
+
+        for (y in 0 until height) {
+            var rinsum = 0
+            var ginsum = 0
+            var binsum = 0
+            var routsum = 0
+            var goutsum = 0
+            var boutsum = 0
+            var rsum = 0
+            var gsum = 0
+            var bsum = 0
+
+            for (i in -radius..radius) {
+                val p = pixels[yi + min(wm, max(i, 0))]
+                val sir = stack[i + radius]
+                sir[0] = (p shr 16) and 0xFF
+                sir[1] = (p shr 8) and 0xFF
+                sir[2] = p and 0xFF
+                val rbs = r1 - abs(i)
+                rsum += sir[0] * rbs
+                gsum += sir[1] * rbs
+                bsum += sir[2] * rbs
+                if (i > 0) {
+                    rinsum += sir[0]
+                    ginsum += sir[1]
+                    binsum += sir[2]
+                } else {
+                    routsum += sir[0]
+                    goutsum += sir[1]
+                    boutsum += sir[2]
+                }
+            }
+
+            var stackPointer = radius
+            for (x in 0 until width) {
+                r[yi] = dv[rsum]
+                g[yi] = dv[gsum]
+                b[yi] = dv[bsum]
+
+                rsum -= routsum
+                gsum -= goutsum
+                bsum -= boutsum
+
+                val stackStart = stackPointer - radius + div
+                val sir = stack[stackStart % div]
+
+                routsum -= sir[0]
+                goutsum -= sir[1]
+                boutsum -= sir[2]
+
+                if (y == 0) {
+                    vmin[x] = min(x + r1, wm)
+                }
+                val p = pixels[yw + vmin[x]]
+                sir[0] = (p shr 16) and 0xFF
+                sir[1] = (p shr 8) and 0xFF
+                sir[2] = p and 0xFF
+
+                rinsum += sir[0]
+                ginsum += sir[1]
+                binsum += sir[2]
+
+                rsum += rinsum
+                gsum += ginsum
+                bsum += binsum
+
+                stackPointer = (stackPointer + 1) % div
+                val sirNext = stack[stackPointer]
+
+                routsum += sirNext[0]
+                goutsum += sirNext[1]
+                boutsum += sirNext[2]
+
+                rinsum -= sirNext[0]
+                ginsum -= sirNext[1]
+                binsum -= sirNext[2]
+
+                yi++
+            }
+            yw += width
+        }
+
+        for (x in 0 until width) {
+            var rinsum = 0
+            var ginsum = 0
+            var binsum = 0
+            var routsum = 0
+            var goutsum = 0
+            var boutsum = 0
+            var rsum = 0
+            var gsum = 0
+            var bsum = 0
+
+            var yp = -radius * width
+            for (i in -radius..radius) {
+                val yi2 = max(0, yp) + x
+                val sir = stack[i + radius]
+                sir[0] = r[yi2]
+                sir[1] = g[yi2]
+                sir[2] = b[yi2]
+                val rbs = r1 - abs(i)
+                rsum += r[yi2] * rbs
+                gsum += g[yi2] * rbs
+                bsum += b[yi2] * rbs
+                if (i > 0) {
+                    rinsum += sir[0]
+                    ginsum += sir[1]
+                    binsum += sir[2]
+                } else {
+                    routsum += sir[0]
+                    goutsum += sir[1]
+                    boutsum += sir[2]
+                }
+                if (i < hm) {
+                    yp += width
+                }
+            }
+
+            var yi3 = x
+            var stackPointer = radius
+            for (y in 0 until height) {
+                val alpha = pixels[yi3] and -0x1000000
+                pixels[yi3] = alpha or (dv[rsum] shl 16) or (dv[gsum] shl 8) or dv[bsum]
+
+                rsum -= routsum
+                gsum -= goutsum
+                bsum -= boutsum
+
+                val stackStart = stackPointer - radius + div
+                val sir = stack[stackStart % div]
+
+                routsum -= sir[0]
+                goutsum -= sir[1]
+                boutsum -= sir[2]
+
+                if (x == 0) {
+                    vmin[y] = min(y + r1, hm) * width
+                }
+                val p = x + vmin[y]
+                sir[0] = r[p]
+                sir[1] = g[p]
+                sir[2] = b[p]
+
+                rinsum += sir[0]
+                ginsum += sir[1]
+                binsum += sir[2]
+
+                rsum += rinsum
+                gsum += ginsum
+                bsum += binsum
+
+                stackPointer = (stackPointer + 1) % div
+                val sirNext = stack[stackPointer]
+
+                routsum += sirNext[0]
+                goutsum += sirNext[1]
+                boutsum += sirNext[2]
+
+                rinsum -= sirNext[0]
+                ginsum -= sirNext[1]
+                binsum -= sirNext[2]
+
+                yi3 += width
+            }
+        }
+
+        bitmap.setPixels(pixels, 0, width, 0, 0, width, height)
     }
 
     private fun setupWatermarkModule() {
@@ -1124,11 +1515,38 @@ class MainActivity : BaseActivity<ActivtyMainBinding>() {
             takePicture()
             return
         }
+        startTimerCountDown(targetMode = EnumUtils.ShootMode.PHOTO)
+    }
+
+    private fun startTimerCountDown(targetMode: EnumUtils.ShootMode) {
+        if (timerCounting) {
+            LogUtil.d(TAG, "startTimerCountDown timerCounting=true, skip")
+            return
+        }
+        if (currentTimerSeconds <= 0) {
+            LogUtil.d(TAG, "startTimerCountDown currentTimerSeconds<=0, skip")
+            binding.tvTimerCountdown.visibility = View.GONE
+            return
+        }
         timerCounting = true
+        timerTargetMode = targetMode
         timerRemainSeconds = currentTimerSeconds
-        LogUtil.d(TAG, "handlePhotoShutterClick start timer second=$timerRemainSeconds")
+        LogUtil.d(TAG, "startTimerCountDown target=$timerTargetMode second=$timerRemainSeconds")
         updateTimerCountdownText()
         watermarkHandler.postDelayed(timerCountDownRunnable, 1000L)
+    }
+
+    private fun cancelTimerCountDown(reason: String) {
+        if (!timerCounting) return
+        LogUtil.d(
+            TAG,
+            "cancelTimerCountDown reason=$reason remain=$timerRemainSeconds target=$timerTargetMode"
+        )
+        watermarkHandler.removeCallbacks(timerCountDownRunnable)
+        timerCounting = false
+        timerRemainSeconds = 0
+        timerTargetMode = EnumUtils.ShootMode.PHOTO
+        binding.tvTimerCountdown.visibility = View.GONE
     }
 
     /**
@@ -1600,20 +2018,32 @@ class MainActivity : BaseActivity<ActivtyMainBinding>() {
     }
 
     /**
-     * 延时拍照倒计时 runnable
+     * 延时拍摄倒计时 runnable
      */
     private val timerCountDownRunnable = object : Runnable {
         override fun run() {
             timerRemainSeconds--
-            LogUtil.d(TAG, "timerCountDownRunnable remain=$timerRemainSeconds")
+            LogUtil.d(
+                TAG,
+                "timerCountDownRunnable remain=$timerRemainSeconds target=$timerTargetMode"
+            )
             if (timerRemainSeconds > 0) {
                 updateTimerCountdownText()
                 watermarkHandler.postDelayed(this, 1000L)
             } else {
                 binding.tvTimerCountdown.visibility = View.GONE
                 timerCounting = false
-                lastCaptureMode = EnumUtils.ShootMode.PHOTO
-                takePicture()
+                when (timerTargetMode) {
+                    EnumUtils.ShootMode.VIDEO -> {
+                        LogUtil.d(TAG, "timerCountDownRunnable finished, startVideoRecording")
+                        startVideoRecording()
+                    }
+
+                    else -> {
+                        lastCaptureMode = EnumUtils.ShootMode.PHOTO
+                        takePicture()
+                    }
+                }
             }
         }
     }
@@ -1857,11 +2287,12 @@ class MainActivity : BaseActivity<ActivtyMainBinding>() {
         if (!hasCameraPermission) {
             // 相机权限未开启时不展示定位引导，同时隐藏地点与天气
             binding.locationTipContainer.visibility = View.GONE
+            binding.llDingwei.visibility = View.GONE
             watermarkLocationView?.visibility = View.GONE
             watermarkExtraView?.visibility = View.GONE
             return
         }
-        binding.ivDingwei.visible()
+        binding.llDingwei.visibility = View.VISIBLE
         if (hasLocationPermission) {
             // 已开启定位权限：隐藏提示，展示地点，天气交由后续逻辑控制
             binding.locationTipContainer.visibility = View.GONE
@@ -2507,6 +2938,17 @@ class MainActivity : BaseActivity<ActivtyMainBinding>() {
         if (currentMode != EnumUtils.ShootMode.STITCH || !hasCameraPermission) {
             return
         }
+        val overlayBottom = currentPreviewRatio == EnumUtils.PreviewRatio.RATIO_9_16
+        val statusTextColor = if (overlayBottom) {
+            ContextCompat.getColor(this, android.R.color.white)
+        } else {
+            ContextCompat.getColor(this, R.color.color_333333)
+        }
+        binding.tvStitchShotStatus.setTextColor(statusTextColor)
+        LogUtil.d(
+            TAG,
+            "updateStitchStatus ratio=$currentPreviewRatio overlayBottom=$overlayBottom statusTextColor=$statusTextColor"
+        )
         val hasShot = stitchShotCount > 0
         val canComplete = stitchShotCount >= 2
 
@@ -3209,11 +3651,14 @@ class MainActivity : BaseActivity<ActivtyMainBinding>() {
         watermarkDateView = view.findViewById(R.id.tvPreviewDate)
         watermarkLocationView = view.findViewById(R.id.tvPreviewLocation)
         watermarkExtraView = view.findViewById(R.id.tvPreviewExtra)
+        watermarkWeatherView = view.findViewById(R.id.tvPreviewWeather)
 
         watermarkTimeView?.text = currentWatermarkTimeStr
         watermarkDateView?.text = currentWatermarkDateStr
         watermarkLocationView?.text = currentWatermarkLocationStr
         watermarkExtraView?.text = currentWatermarkExtraStr
+
+        // 先应用保存的水印配置（含天气），再刷新位置，保证切换水印后内容同步
         applySimpleMarkEntryToWatermarkLayout(mode, view)
         updatePreviewWatermarkPosition(deviceOrientationDegrees)
     }
@@ -3232,8 +3677,36 @@ class MainActivity : BaseActivity<ActivtyMainBinding>() {
         }
         return try {
             val entry = GsonTools.fromJson(json, SimpleMarkRntry::class.java)
-            LogUtil.d(TAG, "loadSimpleMarkEntryForMode success mode=$mode entry=$entry")
-            entry
+            if (entry == null) {
+                LogUtil.d(TAG, "loadSimpleMarkEntryForMode parse null mode=$mode key=$key")
+                return null
+            }
+
+            if (entry.id == mode) {
+                LogUtil.d(TAG, "loadSimpleMarkEntryForMode success mode=$mode entry=$entry")
+                return entry
+            }
+
+            // 仅对工程水印做兼容处理：旧版本可能用模板序号(1-6)存 id，且 week 为空
+            val templateIndex = if (mode in 15..20) mode - 14 else null
+            val isLegacyProjectEntry = templateIndex != null &&
+                    entry.id == templateIndex &&
+                    entry.week.isBlank()
+            if (isLegacyProjectEntry) {
+                val originId = entry.id
+                entry.id = mode
+                try {
+                    MMKVUtils.put(key, GsonTools.toJson(entry))
+                    LogUtil.d(TAG, "loadSimpleMarkEntryForMode normalize legacy id $originId -> $mode key=$key")
+                } catch (e: Exception) {
+                    LogUtil.e(TAG, "loadSimpleMarkEntryForMode normalize legacy exception=${e.message}")
+                }
+                return entry
+            }
+
+            // entry.id 与 mode 不一致，认为是脏数据（避免错误覆盖天气同步逻辑）
+            LogUtil.d(TAG, "loadSimpleMarkEntryForMode ignore mismatched entryId=${entry.id} mode=$mode key=$key")
+            null
         } catch (e: Exception) {
             LogUtil.e(TAG, "loadSimpleMarkEntryForMode exception=${e.message}")
             e.printStackTrace()
@@ -3242,7 +3715,15 @@ class MainActivity : BaseActivity<ActivtyMainBinding>() {
     }
 
     private fun applySimpleMarkEntryToWatermarkLayout(mode: Int, root: View) {
-        val entry = loadSimpleMarkEntryForMode(mode) ?: return
+        val entry = loadSimpleMarkEntryForMode(mode)
+
+        // 天气：优先使用该模式保存的 weather；没有则使用本地缓存或当前文案
+        applyWeatherToWatermarkLayout(mode, root, entry)
+
+        if (entry == null) {
+            LogUtil.d(TAG, "applySimpleMarkEntryToWatermarkLayout no entry, only apply weather mode=$mode")
+            return
+        }
 
         val otherContainer = root.findViewById<View?>(R.id.ll_other)
         val latLngContainer = root.findViewById<View?>(R.id.ll_jwd)
@@ -3276,6 +3757,81 @@ class MainActivity : BaseActivity<ActivtyMainBinding>() {
         )
     }
 
+    /**
+     * 将天气文案同步到当前主界面水印布局。
+     * - 模板包含 tvPreviewWeather 时优先写入该控件
+     * - 否则在 tvPreviewExtra 未被“施工区域”等字段复用时写入 tvPreviewExtra
+     */
+    private fun applyWeatherToWatermarkLayout(mode: Int, root: View, entry: SimpleMarkRntry?) {
+        val savedWeather = entry?.weather?.takeIf { it.isNotBlank() }
+        val cachedWeather = getCachedWeatherText()
+        val weatherText = when {
+            !savedWeather.isNullOrBlank() -> savedWeather
+            cachedWeather.isNotBlank() -> cachedWeather
+            currentWatermarkExtraStr.isNotBlank() -> currentWatermarkExtraStr
+            else -> "暂无"
+        }
+
+        val weatherView = root.findViewById<TextView?>(R.id.tvPreviewWeather)
+        if (weatherView != null) {
+            val display =
+                if (weatherText.startsWith("天气：")) weatherText else "天气： $weatherText"
+            weatherView.text = display
+            weatherView.visibility = View.VISIBLE
+            currentWatermarkExtraStr = weatherText
+            LogUtil.d(TAG, "applyWeatherToWatermarkLayout mode=$mode use tvPreviewWeather text=$display")
+            return
+        }
+
+        val extraView = root.findViewById<TextView?>(R.id.tvPreviewExtra)
+        val shouldApplyToExtra = when {
+            extraView == null -> false
+            extraView.text?.toString()?.startsWith("施工区域") == true -> false
+            mode in 15..20 -> extraView.text?.toString()?.startsWith("施工区域") != true
+            else -> true
+        }
+        if (shouldApplyToExtra) {
+            extraView?.text = weatherText
+            extraView?.visibility = View.VISIBLE
+            currentWatermarkExtraStr = weatherText
+            LogUtil.d(TAG, "applyWeatherToWatermarkLayout mode=$mode use tvPreviewExtra text=$weatherText")
+        } else {
+            LogUtil.d(TAG, "applyWeatherToWatermarkLayout mode=$mode skip apply weather to extra")
+        }
+    }
+
+    private fun applyWeatherTextToCurrentWatermarkLayout(mode: Int, weatherText: String) {
+        val root = binding.llWatermarkContent.getChildAt(0) ?: return
+        val entry = loadSimpleMarkEntryForMode(mode)
+        applyWeatherToWatermarkLayout(mode, root, entry?.copy(weather = entry.weather))
+        if (watermarkWeatherView == null && watermarkExtraView == null) {
+            LogUtil.d(TAG, "applyWeatherTextToCurrentWatermarkLayout no weather/extra view in current template mode=$mode")
+        }
+    }
+
+    private fun getCachedWeatherText(): String {
+        val weatherJson = MMKVUtils.getString(SpContent.WEATHER_INFO)
+        if (weatherJson.isNullOrBlank()) {
+            return ""
+        }
+        return try {
+            val info = GsonTools.fromJson(weatherJson, WeatherInfo::class.java)
+            val builder = StringBuilder()
+            if (info != null) {
+                if (!info.weather.isNullOrBlank()) {
+                    builder.append(info.weather)
+                }
+                if (!info.temperature.isNullOrBlank()) {
+                    if (builder.isNotEmpty()) builder.append(" ")
+                    builder.append(info.temperature)
+                }
+            }
+            builder.toString()
+        } catch (e: Exception) {
+            LogUtil.e(TAG, "getCachedWeatherText parse WEATHER_INFO exception=${e.message}")
+            ""
+        }
+    }
     private fun applyWatermarkStyleFromEntry(root: View, entry: SimpleMarkRntry) {
         val weightValue = entry.weight
         val colorValue = entry.colorS
@@ -3388,22 +3944,105 @@ class MainActivity : BaseActivity<ActivtyMainBinding>() {
         container.removeAllViews()
         if (isLogoEnabled) {
             val styleIndex = MMKVUtils.getInt(DataUtils.MINI_STYLE_INDEX, 1)
-            val layoutRes = when (styleIndex) {
-                2 -> R.layout.layout_mini_2
-                3 -> R.layout.layout_mini_3
-                4 -> R.layout.layout_mini_4
-                else -> R.layout.layout_mini_1
+            val iconRes = when (styleIndex) {
+                2 -> R.drawable.icon_mini_ssps
+                3 -> R.drawable.icon_mini_jrsy
+                4 -> R.drawable.icon_mini_100zs
+                else -> R.drawable.icon_mini_zsxj
             }
-            LogUtil.d(TAG, "initMiniWatermarkFromSettings styleIndex=$styleIndex layoutRes=$layoutRes")
-            val view = layoutInflater.inflate(layoutRes, container, false)
-            applyMiniAntiFakeConfig(view)
-            container.addView(view)
+            LogUtil.d(TAG, "initMiniWatermarkFromSettings styleIndex=$styleIndex iconRes=$iconRes")
+
+            val root = LinearLayout(this).apply {
+                layoutParams = FrameLayout.LayoutParams(
+                    ViewGroup.LayoutParams.WRAP_CONTENT,
+                    ViewGroup.LayoutParams.WRAP_CONTENT
+                )
+                orientation = LinearLayout.VERTICAL
+                gravity = Gravity.END
+                background = null
+            }
+            val logoView = ImageView(this).apply {
+                layoutParams = LinearLayout.LayoutParams(dpToPx(50), dpToPx(40))
+                scaleType = ImageView.ScaleType.FIT_XY
+                setImageResource(iconRes)
+                background = null
+            }
+            root.addView(logoView)
+
+            val antiEnabled = MMKVUtils.getBoolean(DataUtils.MINI_ANTIFAKE_ENABLED, true)
+            if (antiEnabled) {
+                val rawTitle = MMKVUtils.getString(DataUtils.MINI_ANTIFAKE_TITLE)
+                val title = if (rawTitle.isNullOrBlank()) "防伪" else rawTitle
+
+                val rawCode = MMKVUtils.getString(DataUtils.MINI_ANTIFAKE_CODE)
+                val code = if (rawCode.isNullOrBlank()) {
+                    val newCode = generateRandomMiniAntiFakeCode()
+                    MMKVUtils.put(DataUtils.MINI_ANTIFAKE_CODE, newCode)
+                    newCode
+                } else {
+                    rawCode
+                }
+
+                val antiRow = LinearLayout(this).apply {
+                    layoutParams = LinearLayout.LayoutParams(
+                        ViewGroup.LayoutParams.WRAP_CONTENT,
+                        ViewGroup.LayoutParams.WRAP_CONTENT
+                    ).apply {
+                        topMargin = dpToPx(2)
+                    }
+                    orientation = LinearLayout.HORIZONTAL
+                    gravity = Gravity.CENTER_VERTICAL
+                    background = null
+                }
+
+                val titleView = TextView(this).apply {
+                    text = title
+                    includeFontPadding = false
+                    textSize = 10f
+                    setTextColor(ContextCompat.getColor(this@MainActivity, R.color.white))
+                    setShadowLayer(2f, 0f, 0f, android.graphics.Color.BLACK)
+                    background = null
+                }
+
+                val codeView = TextView(this).apply {
+                    layoutParams = LinearLayout.LayoutParams(
+                        ViewGroup.LayoutParams.WRAP_CONTENT,
+                        ViewGroup.LayoutParams.WRAP_CONTENT
+                    ).apply {
+                        marginStart = dpToPx(4)
+                    }
+                    text = code
+                    includeFontPadding = false
+                    textSize = 9f
+                    setTextColor(ContextCompat.getColor(this@MainActivity, R.color.white))
+                    setShadowLayer(2f, 0f, 0f, android.graphics.Color.BLACK)
+                    background = null
+                }
+
+                antiRow.addView(titleView)
+                antiRow.addView(codeView)
+                root.addView(antiRow)
+            }
+
+            container.addView(root)
             container.visibility = View.VISIBLE
+            container.background = null
             applyMiniSizeAndAlpha(container)
             applyMiniPositionOffset()
         } else {
             container.visibility = View.GONE
         }
+    }
+
+    private fun generateRandomMiniAntiFakeCode(): String {
+        val builder = StringBuilder()
+        for (i in 0 until 10) {
+            val digit = (Math.random() * 10).toInt()
+            builder.append(digit)
+        }
+        val result = builder.toString()
+        LogUtil.d(TAG, "generateRandomMiniAntiFakeCode result=$result")
+        return result
     }
 
     /**
@@ -3475,6 +4114,9 @@ class MainActivity : BaseActivity<ActivtyMainBinding>() {
     override fun onPause() {
         super.onPause()
         LogUtil.d(TAG, "onPause close camera")
+        cancelTimerCountDown(reason = "onPause")
+        modeTabBlurJob?.cancel()
+        hidePreviewBlurOverlay()
         if (orientationListener != null) {
             orientationListener?.disable()
             LogUtil.d(TAG, "onPause disable orientationListener")
@@ -3595,10 +4237,17 @@ class MainActivity : BaseActivity<ActivtyMainBinding>() {
                 pivotY = pivotY
             )
 
-            val desiredLeft = margin
-            val desiredRight = parentWidth - margin
-            val desiredTop = margin
-            val desiredBottom = parentHeight - margin
+            // 当水印尺寸接近/超过父容器时，固定 margin 可能导致可移动范围为空，从而触发 coerceIn 的异常。
+            // 这里动态收缩 margin（最小到 0），在能容纳的情况下保证 min<=max；否则走兜底定位避免崩溃。
+            val boundsWidth = bounds.right - bounds.left
+            val boundsHeight = bounds.bottom - bounds.top
+            val effectiveMarginX = margin.coerceAtMost(((parentWidth - boundsWidth) / 2f).coerceAtLeast(0f))
+            val effectiveMarginY = margin.coerceAtMost(((parentHeight - boundsHeight) / 2f).coerceAtLeast(0f))
+
+            val desiredLeft = effectiveMarginX
+            val desiredRight = parentWidth - effectiveMarginX
+            val desiredTop = effectiveMarginY
+            val desiredBottom = parentHeight - effectiveMarginY
 
             val minTransX = desiredLeft - bounds.left + adjustX
             val maxTransX = desiredRight - bounds.right + adjustX
@@ -3611,8 +4260,29 @@ class MainActivity : BaseActivity<ActivtyMainBinding>() {
             val offsetXpx = offsetXdp * density
             val offsetYpx = offsetYdp * density
 
-            val finalTransX = (baseTransX + offsetXpx).coerceIn(minTransX, maxTransX)
-            val finalTransY = (baseTransY + offsetYpx).coerceIn(minTransY, maxTransY)
+            val rawTransX = baseTransX + offsetXpx
+            val rawTransY = baseTransY + offsetYpx
+
+            val finalTransX = if (minTransX <= maxTransX) {
+                rawTransX.coerceIn(minTransX, maxTransX)
+            } else {
+                LogUtil.e(
+                    TAG,
+                    "updatePreviewWatermarkPosition empty rangeX=($minTransX,$maxTransX) " +
+                            "boundsW=$boundsWidth parentW=$parentWidth marginX=$effectiveMarginX rawX=$rawTransX"
+                )
+                baseTransX
+            }
+            val finalTransY = if (minTransY <= maxTransY) {
+                rawTransY.coerceIn(minTransY, maxTransY)
+            } else {
+                LogUtil.e(
+                    TAG,
+                    "updatePreviewWatermarkPosition empty rangeY=($minTransY,$maxTransY) " +
+                            "boundsH=$boundsHeight parentH=$parentHeight marginY=$effectiveMarginY rawY=$rawTransY"
+                )
+                baseTransY
+            }
 
             watermarkView.rotation = rotation
             watermarkView.translationX = finalTransX
@@ -3624,7 +4294,7 @@ class MainActivity : BaseActivity<ActivtyMainBinding>() {
                         "pivot=($pivotX,$pivotY) scale=($scaleX,$scaleY) " +
                         "base=($baseTransX,$baseTransY) offsetDp=($offsetXdp,$offsetYdp) trans=($finalTransX,$finalTransY) " +
                         "rangeX=($minTransX,$maxTransX) rangeY=($minTransY,$maxTransY) " +
-                        "adjust=($adjustX,$adjustY) view=(${viewWidth.toInt()}x${viewHeight.toInt()}) " +
+                        "margin=($effectiveMarginX,$effectiveMarginY) adjust=($adjustX,$adjustY) view=(${viewWidth.toInt()}x${viewHeight.toInt()}) " +
                         "parent=(${parentWidth.toInt()}x${parentHeight.toInt()})"
             )
         }
@@ -3936,7 +4606,7 @@ class MainActivity : BaseActivity<ActivtyMainBinding>() {
         // 构造经纬度文案，供水印编辑页默认展示
         val latLngText = "纬度:${info.latitude}, 经度:${info.longitude}"
 
-        // 海拔作为额外水印文案
+        // 海拔用于后续编辑页默认值与可选展示，不作为“天气字段”复用，避免覆盖天气显示
         val altitude = try {
             LogUtil.e("测试: ${xxList.joinToString("\n")}")
             xxList.firstOrNull { it.city.contains(info.city.toString()) }?.elevation ?: 0.0f
@@ -3954,13 +4624,10 @@ class MainActivity : BaseActivity<ActivtyMainBinding>() {
 
         // 保存文案
         currentWatermarkLocationStr = addressText
-        currentWatermarkExtraStr = altitudeText
 
-        // 相机预览水印布局同步更新地点与额外文案
+        // 相机预览水印布局同步更新地点文案（天气由天气接口或编辑页配置决定）
         watermarkLocationView?.text = addressText
         watermarkLocationView?.visibility = View.VISIBLE
-        watermarkExtraView?.text = altitudeText
-        watermarkExtraView?.visibility = View.VISIBLE
 
         // 成功获取定位后隐藏“开启定位”提示
         binding.locationTipContainer.visibility = View.GONE

@@ -38,7 +38,7 @@
                 android:id="@+id/tvTabAll"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:text="Mini水印"
+                android:text="logo水印"
                 android:textColor="@color/color_333333"
                 android:textSize="16sp" />
 
@@ -369,7 +369,7 @@
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
                         android:layout_alignParentEnd="true"
-                        android:text="重置"
+                        android:text="&#21047;&#26032;"
                         android:textColor="@color/color_288DFF"
                         android:textSize="12sp" />
 
