@@ -32,7 +32,7 @@ class PaiBanPop(
 
     override fun onCreate() {
         super.onCreate()
-        val tvClose = findViewById<TextView>(R.id.tvStitchLayoutClose)
+        val tvClose = findViewById<ImageView>(R.id.tvStitchLayoutClose)
         val llSingle = findViewById<LinearLayout>(R.id.llStitchPatternSingle)
         val llDouble = findViewById<LinearLayout>(R.id.llStitchPatternDouble)
         val llTriple = findViewById<LinearLayout>(R.id.llStitchPatternTriple)
