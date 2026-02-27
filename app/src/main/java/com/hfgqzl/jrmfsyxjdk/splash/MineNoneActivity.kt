@@ -20,12 +20,14 @@ import com.dream.common.utils.AndroidIdHelper
 import com.hfgqzl.jrmfsyxjdk.R
 import com.hfgqzl.jrmfsyxjdk.databinding.ActivityMineBinding
 import com.hfgqzl.jrmfsyxjdk.databinding.ActivityMineNoneBinding
+import com.hfgqzl.jrmfsyxjdk.pop.IosChoicePopup
 import com.hfgqzl.jrmfsyxjdk.service.CountdownService
 import com.hfgqzl.jrmfsyxjdk.service.CountdownServiceConnector
 import com.hfgqzl.jrmfsyxjdk.service.CountdownState
 import com.hfgqzl.jrmfsyxjdk.splash.vip.VipShowActivity
 import com.hfgqzl.jrmfsyxjdk.utils.DataUtils
 import com.hfgqzl.jrmfsyxjdk.utils.VipHelper
+import com.lxj.xpopup.XPopup
 import com.manager.AccountManager
 import kotlinx.coroutines.launch
 import oooO0OOOoo.data.GoodsItem
@@ -181,12 +183,8 @@ class MineNoneActivity : BaseActivity<ActivityMineNoneBinding>() {
         // 水印方向
         binding.itemWatermarkOrientation.setOnClickListener {
             LogUtil.d(TAG, "click itemWatermarkOrientation current=${binding.tvWatermarkOrientation.text}")
+            showWatermarkOrientationDialog()
             // 预留后续弹出方向选择，选择后需要写回 DataUtils.WATERMARK_DIRECTION
-        }
-
-        // 账户管理
-        binding.llAccount.setDebounceClickListener {
-            AccountManager.intoAccountManager(this)
         }
 
         // 关于我们
@@ -216,16 +214,47 @@ class MineNoneActivity : BaseActivity<ActivityMineNoneBinding>() {
         var checkedItem = options.indexOfFirst { it.contains(current.split(" ").last()) }
         if (checkedItem == -1) checkedItem = 2 // 默认高清
 
-        androidx.appcompat.app.AlertDialog.Builder(this)
-            .setTitle("照片分辨率")
-            .setSingleChoiceItems(options, checkedItem) { dialog, which ->
-                val selected = options[which]
-                MMKVUtils.put(DataUtils.PHOTO_RESOLUTION, selected)
-                binding.tvPhotoResolution.text = "$selected >"
-                LogUtil.d(TAG, "Resolution changed to: $selected")
-                dialog.dismiss()
-            }
-            .setNegativeButton("取消", null)
+        XPopup.Builder(this)
+            .isDestroyOnDismiss(true)
+            .asCustom(
+                IosChoicePopup(
+                    context = this,
+                    title = "照片分辨率",
+                    options = options.toList(),
+                    checkedIndex = checkedItem,
+                    cancelText = "取消"
+                ) { _, option ->
+                    val selected = option.toString()
+                    MMKVUtils.put(DataUtils.PHOTO_RESOLUTION, selected)
+                    binding.tvPhotoResolution.text = "$selected >"
+                    LogUtil.d(TAG, "Resolution changed to: $selected")
+                }
+            )
+            .show()
+    }
+
+    private fun showWatermarkOrientationDialog() {
+        val options = arrayOf("随屏幕旋转", "固定方向")
+        val current =
+            MMKVUtils.getString(DataUtils.WATERMARK_DIRECTION) ?: DEFAULT_WATERMARK_ORIENTATION
+        val checkedItem = if (current.contains("固定")) 1 else 0
+
+        XPopup.Builder(this)
+            .isDestroyOnDismiss(true)
+            .asCustom(
+                IosChoicePopup(
+                    context = this,
+                    title = "水印方向",
+                    options = options.toList(),
+                    checkedIndex = checkedItem,
+                    cancelText = "取消"
+                ) { _, option ->
+                    val selected = option.toString()
+                    MMKVUtils.put(DataUtils.WATERMARK_DIRECTION, selected)
+                    binding.tvWatermarkOrientation.text = "$selected >"
+                    LogUtil.d(TAG, "Watermark orientation changed to: $selected")
+                }
+            )
             .show()
     }
 

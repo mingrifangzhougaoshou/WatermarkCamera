@@ -1,6 +1,10 @@
 package com.hfgqzl.jrmfsyxjdk
 
 import android.Manifest
+import android.animation.Animator
+import android.animation.AnimatorListenerAdapter
+import android.animation.AnimatorSet
+import android.animation.ObjectAnimator
 import android.app.Activity
 import android.content.ContentValues
 import android.content.Intent
@@ -54,6 +58,7 @@ import androidx.core.view.ViewCompat
 import androidx.lifecycle.lifecycleScope
 import com.amap.api.location.AMapLocationClient
 import com.arthenica.mobileffmpeg.Config
+import com.hfgqzl.jrmfsyxjdk.splash.CreameResultActivity
 import com.arthenica.mobileffmpeg.FFmpeg
 import com.dream.baselib.base.BaseActivity
 import com.dream.baselib.ext.setDebounceClickListener
@@ -74,6 +79,7 @@ import com.hfgqzl.jrmfsyxjdk.entry.ElevtionBean
 import com.hfgqzl.jrmfsyxjdk.entry.WeatherInfo
 import com.hfgqzl.jrmfsyxjdk.entry.waterEntry.SimpleMarkRntry
 import com.hfgqzl.jrmfsyxjdk.pop.PaiBanPop
+import com.hfgqzl.jrmfsyxjdk.pop.WarmTipPopup
 import com.hfgqzl.jrmfsyxjdk.pop.WatermarkListPopup
 import com.hfgqzl.jrmfsyxjdk.pop.WatermarkMiniPop
 import com.hfgqzl.jrmfsyxjdk.service.CountdownServiceConnector
@@ -229,6 +235,11 @@ class MainActivity : BaseActivity<ActivtyMainBinding>() {
      * 拍照声音
      */
     private val mediaActionSound = MediaActionSound()
+
+    /**
+     * 拍照白色闪屏动画
+     */
+    private var shutterFlashAnimator: Animator? = null
 
     /**
      * 视频录制计时
@@ -1185,12 +1196,18 @@ class MainActivity : BaseActivity<ActivtyMainBinding>() {
             when (event.actionMasked) {
                 MotionEvent.ACTION_DOWN -> {
                     // 只有点到具体水印内容区域才响应拖拽/弹窗，避免整层 flWatermark 拦截预览触摸（变焦/对焦等）
-                    val normalizedDegrees = normalizeWatermarkDegrees(deviceOrientationDegrees)
-                    val rotation = when (normalizedDegrees) {
-                        90 -> -90f
-                        180 -> 180f
-                        270 -> 90f
-                        else -> 0f
+                    val followRotation = !isWatermarkFixedDirection()
+                    val degreesForLayout = if (followRotation) deviceOrientationDegrees else 0
+                    val normalizedDegrees = normalizeWatermarkDegrees(degreesForLayout)
+                    val rotation = if (followRotation) {
+                        when (normalizedDegrees) {
+                            90 -> -90f
+                            180 -> 180f
+                            270 -> 90f
+                            else -> 0f
+                        }
+                    } else {
+                        0f
                     }
                     val density = resources.displayMetrics.density
                     val viewWidth = watermarkView.width.toFloat()
@@ -1486,6 +1503,15 @@ class MainActivity : BaseActivity<ActivtyMainBinding>() {
             extraText,
             useBenchmark = false
         )
+        val previewWatermarkAlpha = binding.flWatermark.alpha
+        popup.setOnPopupShowListener {
+            // 弹窗展示时隐藏相机预览水印，避免与弹窗内预览水印叠加
+            binding.flWatermark.alpha = 0f
+        }
+        popup.setOnPopupDismissListener {
+            // 弹窗关闭时恢复相机预览水印显示（实际是否显示仍由 flWatermark.visibility 决定）
+            binding.flWatermark.alpha = previewWatermarkAlpha
+        }
         popup.setOnItemClickListener { mode ->
             LogUtil.d(TAG, "showWatermarkListPopup onItemClick mode=$mode")
             applyWatermarkLayoutForMode(mode)
@@ -2698,6 +2724,36 @@ class MainActivity : BaseActivity<ActivtyMainBinding>() {
     }
 
     /**
+     * 拍照时白色闪屏效果（模拟快门闪光）
+     */
+    private fun playShutterFlash() {
+        val flashView = binding.viewShutterFlash
+        shutterFlashAnimator?.cancel()
+        flashView.visibility = View.VISIBLE
+        flashView.alpha = 0f
+
+        val fadeIn = ObjectAnimator.ofFloat(flashView, View.ALPHA, 0f, 1f).apply {
+            duration = 60L
+        }
+        val fadeOut = ObjectAnimator.ofFloat(flashView, View.ALPHA, 1f, 0f).apply {
+            duration = 140L
+        }
+        shutterFlashAnimator = AnimatorSet().apply {
+            playSequentially(fadeIn, fadeOut)
+            addListener(object : AnimatorListenerAdapter() {
+                override fun onAnimationEnd(animation: Animator) {
+                    flashView.visibility = View.GONE
+                }
+
+                override fun onAnimationCancel(animation: Animator) {
+                    flashView.visibility = View.GONE
+                }
+            })
+            start()
+        }
+    }
+
+    /**
      * 触发拍照
      */
     private fun takePicture() {
@@ -2711,6 +2767,7 @@ class MainActivity : BaseActivity<ActivtyMainBinding>() {
                 LogUtil.d(TAG, "takePicture play shutter sound")
             }
 
+            runOnUiThread { playShutterFlash() }
             val captureRequestBuilder = cameraDevice?.createCaptureRequest(
                 CameraDevice.TEMPLATE_STILL_CAPTURE
             )
@@ -2741,10 +2798,6 @@ class MainActivity : BaseActivity<ActivtyMainBinding>() {
                         runOnUiThread {
                             applyPreviewRatio()
                         }
-                        if (lastCaptureMode != EnumUtils.ShootMode.STITCH) {
-                            Toast.makeText(this@MainActivity, "照片已保存", Toast.LENGTH_SHORT)
-                                .show()
-                        }
                     }
                 },
                 null
@@ -2760,17 +2813,87 @@ class MainActivity : BaseActivity<ActivtyMainBinding>() {
      */
     private fun saveImage(image: Image?) {
         if (image == null) return
+        val burstModeEnabled = MMKVUtils.getBoolean(DataUtils.BURST_MODE, true)
+        val captureWatermarkMode = currentWatermarkMode
+        val captureWatermarkVisible = binding.flWatermark.visibility == View.VISIBLE
+        val captureTime = currentWatermarkTimeStr
+        val captureDate = currentWatermarkDateStr
+        val captureLocation = currentWatermarkLocationStr
+        val captureExtra = currentWatermarkExtraStr
+        val captureRotation = lastCaptureRotation
         Thread {
             try {
                 val buffer = image.planes[0].buffer
                 val bytes = ByteArray(buffer.remaining())
                 buffer.get(bytes)
 
-                val originalBitmap = android.graphics.BitmapFactory.decodeByteArray(bytes, 0, bytes.size)
+                val originalBitmap =
+                    android.graphics.BitmapFactory.decodeByteArray(bytes, 0, bytes.size)
+                        ?: throw IllegalStateException("decode bitmap null")
                 LogUtil.d(
                     TAG,
-                    "saveImage decode bitmap width=${originalBitmap?.width} height=${originalBitmap?.height} mode=$lastCaptureMode"
+                    "saveImage decode bitmap width=${originalBitmap.width} height=${originalBitmap.height} mode=$lastCaptureMode burst=$burstModeEnabled"
                 )
+
+                // 非连拍：跳转预览页，用户点击保存时再写入相册
+                if (!burstModeEnabled && lastCaptureMode != EnumUtils.ShootMode.STITCH) {
+                    val cacheFileName = "Capture_${System.currentTimeMillis()}.jpg"
+                    val cachePath =
+                        ToolUtils.saveBitmapToCache(this@MainActivity, originalBitmap, cacheFileName)
+                    LogUtil.d(TAG, "saveImage burst off, cachePath=$cachePath")
+                    originalBitmap.recycle()
+
+                    if (cachePath.isNullOrBlank()) {
+                        runOnUiThread {
+                            Toast.makeText(
+                                this@MainActivity,
+                                "保存预览图像失败",
+                                Toast.LENGTH_SHORT
+                            ).show()
+                        }
+                        return@Thread
+                    }
+
+                    runOnUiThread {
+                        try {
+                            startActivity(
+                                Intent(
+                                    this@MainActivity,
+                                    CreameResultActivity::class.java
+                                ).apply {
+                                    putExtra(CreameResultActivity.EXTRA_IMAGE_PATH, cachePath)
+                                    putExtra(
+                                        CreameResultActivity.EXTRA_WATERMARK_MODE,
+                                        captureWatermarkMode
+                                    )
+                                    putExtra(
+                                        CreameResultActivity.EXTRA_WATERMARK_VISIBLE,
+                                        captureWatermarkVisible
+                                    )
+                                    putExtra(CreameResultActivity.EXTRA_PREVIEW_TIME, captureTime)
+                                    putExtra(CreameResultActivity.EXTRA_PREVIEW_DATE, captureDate)
+                                    putExtra(
+                                        CreameResultActivity.EXTRA_PREVIEW_LOCATION,
+                                        captureLocation
+                                    )
+                                    putExtra(CreameResultActivity.EXTRA_PREVIEW_EXTRA, captureExtra)
+                                    putExtra(
+                                        CreameResultActivity.EXTRA_CAPTURE_ROTATION,
+                                        captureRotation
+                                    )
+                                }
+                            )
+                        } catch (e: Exception) {
+                            LogUtil.e(TAG, "start CreameResultActivity exception=${e.message}")
+                            Toast.makeText(
+                                this@MainActivity,
+                                "打开预览失败",
+                                Toast.LENGTH_SHORT
+                            ).show()
+                        }
+                    }
+                    return@Thread
+                }
 
                 // 保存原图逻辑
                 val saveOriginal = MMKVUtils.getBoolean(DataUtils.PRESERVE_BASE_IMAGE, false)
@@ -2779,9 +2902,12 @@ class MainActivity : BaseActivity<ActivtyMainBinding>() {
                     saveBitmapToGallery(originalBitmap)
                 }
 
-                var watermarkedBitmap = addViewsToPhoto(originalBitmap)
+                val watermarkedBitmap = addViewsToPhoto(originalBitmap)
                 if (lastCaptureMode == EnumUtils.ShootMode.STITCH) {
                     handleStitchCapturedBitmap(watermarkedBitmap)
+                    if (watermarkedBitmap != originalBitmap) {
+                        originalBitmap.recycle()
+                    }
                 } else {
                     saveBitmapToGallery(watermarkedBitmap)
                     // 记录最近使用的水印
@@ -2797,12 +2923,16 @@ class MainActivity : BaseActivity<ActivtyMainBinding>() {
                         Toast.makeText(this, "照片已保存", Toast.LENGTH_SHORT).show()
                     }
                 }
-                image.close()
             } catch (e: Exception) {
                 LogUtil.e(TAG, "saveImage exception=${e.message}")
                 e.printStackTrace()
                 runOnUiThread {
                     Toast.makeText(this, "保存失败: ${e.message}", Toast.LENGTH_SHORT).show()
+                }
+            } finally {
+                try {
+                    image.close()
+                } catch (_: Exception) {
                 }
             }
         }.start()
@@ -3172,17 +3302,23 @@ class MainActivity : BaseActivity<ActivtyMainBinding>() {
         }
         XPopup.Builder(this)
             .dismissOnTouchOutside(false)
-            .asConfirm(
-                "温馨提示",
-                "退出连拍会丢弃刚才拍摄的照片",
-                {
-                    LogUtil.d(TAG, "showStitchExitConfirm confirm clear")
-                    clearStitchBitmaps()
-                    updateStitchStatus()
-                },
-                {
-                    LogUtil.d(TAG, "showStitchExitConfirm cancel")
-                }
+            .isDestroyOnDismiss(true)
+            .asCustom(
+                WarmTipPopup(
+                    context = this,
+                    title = "温馨提示",
+                    message = "退出连拍会丢弃刚才拍摄的照片",
+                    cancelText = "取消",
+                    confirmText = "确定",
+                    onCancel = {
+                        LogUtil.d(TAG, "showStitchExitConfirm cancel")
+                    },
+                    onConfirm = {
+                        LogUtil.d(TAG, "showStitchExitConfirm confirm clear")
+                        clearStitchBitmaps()
+                        updateStitchStatus()
+                    }
+                )
             )
             .show()
     }
@@ -3198,6 +3334,7 @@ class MainActivity : BaseActivity<ActivtyMainBinding>() {
                 TAG,
                 "addViewsToPhoto add main watermark flWatermarkWidth=${binding.flWatermark.width}"
             )
+            val followRotation = !isWatermarkFixedDirection()
             val alignRightMain: Boolean
             val alignBottomMain: Boolean
             when (lastCaptureRotation) {
@@ -3222,9 +3359,13 @@ class MainActivity : BaseActivity<ActivtyMainBinding>() {
                     alignBottomMain = true
                 }
             }
-            val normalizedDegrees = normalizeWatermarkDegrees(lastCaptureRotation)
+            val finalAlignRightMain = if (followRotation) alignRightMain else false
+            val finalAlignBottomMain = if (followRotation) alignBottomMain else true
+
+            val normalizedDegrees =
+                normalizeWatermarkDegrees(if (followRotation) lastCaptureRotation else 0)
             val (mainOffsetXdp, mainOffsetYdp) = getWatermarkOffsetDp(normalizedDegrees)
-            val exportOffsetYdp = if (alignBottomMain) -mainOffsetYdp else mainOffsetYdp
+            val exportOffsetYdp = if (finalAlignBottomMain) -mainOffsetYdp else mainOffsetYdp
             // 使用拍照瞬间的方向，避免拍照后旋转手机导致导出角度不一致
             val watermarkRotation = when (lastCaptureRotation) {
                 90 -> -90f          // 手机右边朝下横着：逆时针 90°
@@ -3242,9 +3383,9 @@ class MainActivity : BaseActivity<ActivtyMainBinding>() {
                 watermarkView = binding.llWatermarkContent,
                 containerWidth = binding.flWatermark.width,
                 scaleFactor = currentWatermarkScaleForCapture,
-                rotation = watermarkRotation,
-                alignRight = alignRightMain,
-                alignBottom = alignBottomMain,
+                rotation = if (followRotation) watermarkRotation else 0f,
+                alignRight = finalAlignRightMain,
+                alignBottom = finalAlignBottomMain,
                 offsetX = mainOffsetXdp.toFloat(),
                 offsetY = exportOffsetYdp.toFloat()
             )
@@ -3937,20 +4078,43 @@ class MainActivity : BaseActivity<ActivtyMainBinding>() {
     /**
      * 根据设置初始化右下角mini水印
      */
+    private data class MiniWatermarkSignature(
+        val iconRes: Int
+    )
+
     private fun initMiniWatermarkFromSettings() {
         val isLogoEnabled = MMKVUtils.getBoolean(DataUtils.RIGHT_LOGO, false)
         LogUtil.d(TAG, "initMiniWatermarkFromSettings isLogoEnabled=$isLogoEnabled")
         val container = binding.rlMini
-        container.removeAllViews()
-        if (isLogoEnabled) {
-            val styleIndex = MMKVUtils.getInt(DataUtils.MINI_STYLE_INDEX, 1)
-            val iconRes = when (styleIndex) {
-                2 -> R.drawable.icon_mini_ssps
-                3 -> R.drawable.icon_mini_jrsy
-                4 -> R.drawable.icon_mini_100zs
-                else -> R.drawable.icon_mini_zsxj
-            }
-            LogUtil.d(TAG, "initMiniWatermarkFromSettings styleIndex=$styleIndex iconRes=$iconRes")
+
+        if (!isLogoEnabled) {
+            container.visibility = View.GONE
+            container.removeAllViews()
+            container.tag = null
+            return
+        }
+
+        val styleIndex = MMKVUtils.getInt(DataUtils.MINI_STYLE_INDEX, 1)
+        val iconRes = when (styleIndex) {
+            2 -> R.drawable.icon_mini_ssps
+            3 -> R.drawable.icon_mini_jrsy
+            4 -> R.drawable.icon_mini_100zs
+            else -> R.drawable.icon_mini_zsxj
+        }
+        LogUtil.d(TAG, "initMiniWatermarkFromSettings styleIndex=$styleIndex iconRes=$iconRes")
+
+        val signature = MiniWatermarkSignature(iconRes)
+        val existingSignature = container.tag as? MiniWatermarkSignature
+        val existingRoot = if (container.childCount > 0) container.getChildAt(0) else null
+        val existingValid =
+            existingRoot != null &&
+                    existingRoot.findViewById<View?>(R.id.ll_fw) != null &&
+                    existingRoot.findViewById<View?>(R.id.tv_fw_title) != null &&
+                    existingRoot.findViewById<View?>(R.id.tv_fw_code) != null
+
+        val needRebuild = existingSignature != signature || !existingValid
+        val rootView = if (needRebuild) {
+            container.removeAllViews()
 
             val root = LinearLayout(this).apply {
                 layoutParams = FrameLayout.LayoutParams(
@@ -3961,6 +4125,7 @@ class MainActivity : BaseActivity<ActivtyMainBinding>() {
                 gravity = Gravity.END
                 background = null
             }
+
             val logoView = ImageView(this).apply {
                 layoutParams = LinearLayout.LayoutParams(dpToPx(50), dpToPx(40))
                 scaleType = ImageView.ScaleType.FIT_XY
@@ -3969,69 +4134,59 @@ class MainActivity : BaseActivity<ActivtyMainBinding>() {
             }
             root.addView(logoView)
 
-            val antiEnabled = MMKVUtils.getBoolean(DataUtils.MINI_ANTIFAKE_ENABLED, true)
-            if (antiEnabled) {
-                val rawTitle = MMKVUtils.getString(DataUtils.MINI_ANTIFAKE_TITLE)
-                val title = if (rawTitle.isNullOrBlank()) "防伪" else rawTitle
-
-                val rawCode = MMKVUtils.getString(DataUtils.MINI_ANTIFAKE_CODE)
-                val code = if (rawCode.isNullOrBlank()) {
-                    val newCode = generateRandomMiniAntiFakeCode()
-                    MMKVUtils.put(DataUtils.MINI_ANTIFAKE_CODE, newCode)
-                    newCode
-                } else {
-                    rawCode
+            val antiRow = LinearLayout(this).apply {
+                id = R.id.ll_fw
+                layoutParams = LinearLayout.LayoutParams(
+                    ViewGroup.LayoutParams.WRAP_CONTENT,
+                    ViewGroup.LayoutParams.WRAP_CONTENT
+                ).apply {
+                    topMargin = dpToPx(2)
                 }
-
-                val antiRow = LinearLayout(this).apply {
-                    layoutParams = LinearLayout.LayoutParams(
-                        ViewGroup.LayoutParams.WRAP_CONTENT,
-                        ViewGroup.LayoutParams.WRAP_CONTENT
-                    ).apply {
-                        topMargin = dpToPx(2)
-                    }
-                    orientation = LinearLayout.HORIZONTAL
-                    gravity = Gravity.CENTER_VERTICAL
-                    background = null
-                }
-
-                val titleView = TextView(this).apply {
-                    text = title
-                    includeFontPadding = false
-                    textSize = 10f
-                    setTextColor(ContextCompat.getColor(this@MainActivity, R.color.white))
-                    setShadowLayer(2f, 0f, 0f, android.graphics.Color.BLACK)
-                    background = null
-                }
-
-                val codeView = TextView(this).apply {
-                    layoutParams = LinearLayout.LayoutParams(
-                        ViewGroup.LayoutParams.WRAP_CONTENT,
-                        ViewGroup.LayoutParams.WRAP_CONTENT
-                    ).apply {
-                        marginStart = dpToPx(4)
-                    }
-                    text = code
-                    includeFontPadding = false
-                    textSize = 9f
-                    setTextColor(ContextCompat.getColor(this@MainActivity, R.color.white))
-                    setShadowLayer(2f, 0f, 0f, android.graphics.Color.BLACK)
-                    background = null
-                }
-
-                antiRow.addView(titleView)
-                antiRow.addView(codeView)
-                root.addView(antiRow)
+                orientation = LinearLayout.HORIZONTAL
+                gravity = Gravity.CENTER_VERTICAL
+                background = null
             }
 
+            val titleView = TextView(this).apply {
+                id = R.id.tv_fw_title
+                includeFontPadding = false
+                textSize = 10f
+                setTextColor(ContextCompat.getColor(this@MainActivity, R.color.white))
+                setShadowLayer(2f, 0f, 0f, android.graphics.Color.BLACK)
+                background = null
+            }
+
+            val codeView = TextView(this).apply {
+                id = R.id.tv_fw_code
+                layoutParams = LinearLayout.LayoutParams(
+                    ViewGroup.LayoutParams.WRAP_CONTENT,
+                    ViewGroup.LayoutParams.WRAP_CONTENT
+                ).apply {
+                    marginStart = dpToPx(4)
+                }
+                includeFontPadding = false
+                textSize = 9f
+                setTextColor(ContextCompat.getColor(this@MainActivity, R.color.white))
+                setShadowLayer(2f, 0f, 0f, android.graphics.Color.BLACK)
+                background = null
+            }
+
+            antiRow.addView(titleView)
+            antiRow.addView(codeView)
+            root.addView(antiRow)
+
             container.addView(root)
-            container.visibility = View.VISIBLE
-            container.background = null
-            applyMiniSizeAndAlpha(container)
-            applyMiniPositionOffset()
+            container.tag = signature
+            root
         } else {
-            container.visibility = View.GONE
+            existingRoot!!
         }
+
+        applyMiniAntiFakeConfig(rootView)
+        container.visibility = View.VISIBLE
+        container.background = null
+        applyMiniSizeAndAlpha(container)
+        applyMiniPositionOffset()
     }
 
     private fun generateRandomMiniAntiFakeCode(): String {
@@ -4053,7 +4208,13 @@ class MainActivity : BaseActivity<ActivtyMainBinding>() {
         val rawTitle = MMKVUtils.getString(DataUtils.MINI_ANTIFAKE_TITLE)
         val rawCode = MMKVUtils.getString(DataUtils.MINI_ANTIFAKE_CODE)
         val title = if (rawTitle.isNullOrBlank()) "防伪" else rawTitle
-        val code = if (rawCode.isNullOrBlank()) "1234567890" else rawCode
+        val code = if (rawCode.isNullOrBlank()) {
+            val newCode = generateRandomMiniAntiFakeCode()
+            MMKVUtils.put(DataUtils.MINI_ANTIFAKE_CODE, newCode)
+            newCode
+        } else {
+            rawCode
+        }
         val llFw = view.findViewById<LinearLayout?>(R.id.ll_fw)
         val tvTitle = view.findViewById<TextView?>(R.id.tv_fw_title)
         val tvCode = view.findViewById<TextView?>(R.id.tv_fw_code)
@@ -4143,6 +4304,11 @@ class MainActivity : BaseActivity<ActivtyMainBinding>() {
         LogUtil.d(TAG, "onDestroy release mediaActionSound")
     }
 
+    private fun isWatermarkFixedDirection(): Boolean {
+        val orientation = MMKVUtils.getString(DataUtils.WATERMARK_DIRECTION).orEmpty()
+        return orientation.contains("固定")
+    }
+
     private fun normalizeWatermarkDegrees(degrees: Int): Int {
         return when (degrees) {
             0, 90, 180, 270 -> degrees
@@ -4192,13 +4358,19 @@ class MainActivity : BaseActivity<ActivtyMainBinding>() {
             watermarkView.layoutParams = lp
         }
 
-        val normalizedDegrees = normalizeWatermarkDegrees(orientationDegrees)
+        val followRotation = !isWatermarkFixedDirection()
+        val degreesForLayout = if (followRotation) orientationDegrees else 0
+        val normalizedDegrees = normalizeWatermarkDegrees(degreesForLayout)
 
-        val rotation = when (normalizedDegrees) {
-            90 -> -90f
-            180 -> 180f
-            270 -> 90f
-            else -> 0f
+        val rotation = if (followRotation) {
+            when (normalizedDegrees) {
+                90 -> -90f
+                180 -> 180f
+                270 -> 90f
+                else -> 0f
+            }
+        } else {
+            0f
         }
 
         val alignLeft = normalizedDegrees == 0 || normalizedDegrees == 270

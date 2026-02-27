@@ -64,6 +64,8 @@ class WatermarkListPopup(
     private var mOnItemClickListener: ((mode: Int) -> Unit)? = null
     private var mOnEditClickListener: (() -> Unit)? = null
     private var mOnWatermarkStatusChangeListener: ((isShow: Boolean) -> Unit)? = null
+    private var mOnPopupShowListener: (() -> Unit)? = null
+    private var mOnPopupDismissListener: (() -> Unit)? = null
 
     private lateinit var tvTabAll: TextView
     private lateinit var tvTabRecent: TextView
@@ -91,6 +93,7 @@ class WatermarkListPopup(
 
     override fun onCreate() {
         super.onCreate()
+        mOnPopupShowListener?.invoke()
         registerConfigChangedReceiver()
         findViewById<ImageView>(R.id.iv_close).setOnClickListener {
             mIsShowWatermark = !mIsShowWatermark
@@ -269,7 +272,16 @@ class WatermarkListPopup(
 
     override fun onDismiss() {
         super.onDismiss()
+        mOnPopupDismissListener?.invoke()
         unregisterConfigChangedReceiver()
+    }
+
+    fun setOnPopupShowListener(listener: (() -> Unit)?) {
+        mOnPopupShowListener = listener
+    }
+
+    fun setOnPopupDismissListener(listener: (() -> Unit)?) {
+        mOnPopupDismissListener = listener
     }
 
     private fun switchCategory(category: Int) {
@@ -722,9 +734,11 @@ class WatermarkListPopup(
         }
         configChangedReceiver = receiver
         try {
-            context.registerReceiver(
+            ContextCompat.registerReceiver(
+                context,
                 receiver,
-                IntentFilter(UpdateWatermarkActivity.ACTION_WATERMARK_CONFIG_CHANGED)
+                IntentFilter(UpdateWatermarkActivity.ACTION_WATERMARK_CONFIG_CHANGED),
+                ContextCompat.RECEIVER_NOT_EXPORTED
             )
             LogUtil.d(TAG, "registerConfigChangedReceiver success")
         } catch (e: Exception) {

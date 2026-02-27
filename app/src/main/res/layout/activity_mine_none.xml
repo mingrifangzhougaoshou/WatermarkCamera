@@ -474,36 +474,6 @@
                 </LinearLayout>
 
                 <View
-                    android:id="@+id/view_line"
-                    android:layout_width="match_parent"
-                    android:layout_height="0.5dp"
-                    android:background="#F5F5F5"
-                    android:layout_marginVertical="10dp" />
-
-                <LinearLayout
-                    android:id="@+id/ll_account"
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:orientation="horizontal"
-                    android:gravity="center_vertical">
-
-                    <TextView
-                        android:layout_width="0dp"
-                        android:layout_weight="1"
-                        android:layout_height="wrap_content"
-                        android:layout_marginHorizontal="10dp"
-                        android:textSize="16sp"
-                        android:textColor="@color/color_333333"
-                        android:text="账号管理" />
-
-                    <ImageView
-                        android:layout_width="wrap_content"
-                        android:layout_height="wrap_content"
-                        android:src="@drawable/icon_mine_ic_right_arrow" />
-
-                </LinearLayout>
-
-                <View
                     android:layout_width="match_parent"
                     android:layout_height="0.5dp"
                     android:background="#F5F5F5"

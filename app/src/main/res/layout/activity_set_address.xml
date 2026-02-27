@@ -62,7 +62,7 @@
                 android:id="@+id/tvTip"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:text="从下列勾选地址显示级别，可设置省/市/区/镇"
+                android:text="从下列勾选地址显示级别：市 / 区 / 省市 / 市区 / 省市区"
                 android:textColor="@color/color_999999"
                 android:textSize="12sp" />
 
@@ -231,43 +231,7 @@
 
                 </RelativeLayout>
 
-                <View
-                    android:layout_width="match_parent"
-                    android:layout_height="0.5dp"
-                    android:background="#EEEEEE" />
-
-                <RelativeLayout
-                    android:id="@+id/itemOption6"
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:paddingTop="@dimen/dp_12"
-                    android:paddingBottom="@dimen/dp_12">
-
-                    <TextView
-                        android:id="@+id/tvOption6"
-                        android:layout_width="match_parent"
-                        android:layout_height="wrap_content"
-                        android:layout_toStartOf="@id/ivCheck6"
-                        android:ellipsize="end"
-                        android:maxLines="1"
-                        android:textColor="@color/color_333333"
-                        android:textSize="14sp" />
-
-                    <ImageView
-                        android:id="@+id/ivCheck6"
-                        android:layout_width="wrap_content"
-                        android:layout_height="wrap_content"
-                        android:layout_alignParentEnd="true"
-                        android:layout_centerVertical="true"
-                        android:src="@drawable/icon_image_select"
-                        android:visibility="gone" />
-
-                </RelativeLayout>
-
-                <View
-                    android:layout_width="match_parent"
-                    android:layout_height="0.5dp"
-                    android:background="#EEEEEE" />
+                
 
             </LinearLayout>
 

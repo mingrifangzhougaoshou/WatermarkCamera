@@ -124,6 +124,7 @@ class WatermarkMiniPop(
             itemRealShoot?.setBackgroundResource(if (styleIndex == 2) selectedBg else normalBg)
             itemTodayTime?.setBackgroundResource(if (styleIndex == 3) selectedBg else normalBg)
             itemCamera?.setBackgroundResource(if (styleIndex == 4) selectedBg else normalBg)
+            onConfigChanged?.invoke()
         }
 
         val savedStyle = MMKVUtils.getInt(DataUtils.MINI_STYLE_INDEX, 1)
@@ -152,6 +153,7 @@ class WatermarkMiniPop(
                 if (!fromUser) return
                 MMKVUtils.put(DataUtils.MINI_SIZE_PROGRESS, progress)
                 LogUtil.d(TAG, "seekWatermarkSize progress=$progress")
+                onConfigChanged?.invoke()
             }
 
             override fun onStartTrackingTouch(seekBar: SeekBar?) {
@@ -166,6 +168,7 @@ class WatermarkMiniPop(
             val resetProgress = defaultProgress
             seekBar?.progress = resetProgress
             MMKVUtils.put(DataUtils.MINI_SIZE_PROGRESS, resetProgress)
+            onConfigChanged?.invoke()
         }
     }
 
@@ -214,6 +217,7 @@ class WatermarkMiniPop(
                 val value = s?.toString()?.trim().orEmpty()
                 MMKVUtils.put(DataUtils.MINI_ANTIFAKE_TITLE, value)
                 LogUtil.d(TAG, "afterTextChanged antiFakeTitle=$value")
+                onConfigChanged?.invoke()
             }
         })
 
@@ -228,6 +232,7 @@ class WatermarkMiniPop(
                 val value = s?.toString()?.trim().orEmpty()
                 MMKVUtils.put(DataUtils.MINI_ANTIFAKE_CODE, value)
                 LogUtil.d(TAG, "afterTextChanged antiFakeCode=$value")
+                onConfigChanged?.invoke()
             }
         })
 
@@ -264,6 +269,7 @@ class WatermarkMiniPop(
                 if (!fromUser) return
                 MMKVUtils.put(DataUtils.MINI_ALPHA_PROGRESS, progress)
                 LogUtil.d(TAG, "seekWatermarkAlpha progress=$progress")
+                onConfigChanged?.invoke()
             }
 
             override fun onStartTrackingTouch(seekBar: SeekBar?) {
@@ -278,6 +284,7 @@ class WatermarkMiniPop(
             val resetProgress = defaultProgress
             seekBar?.progress = resetProgress
             MMKVUtils.put(DataUtils.MINI_ALPHA_PROGRESS, resetProgress)
+            onConfigChanged?.invoke()
         }
     }
 
@@ -285,49 +292,76 @@ class WatermarkMiniPop(
      * 位置tab：通过上下左右调整mini在页面中的偏移
      */
     private fun initPositionTab() {
-        val etUpDown = findViewById<EditText?>(R.id.etPosUpDownValue)
-        val etLeftRight = findViewById<EditText?>(R.id.etPosLeftRightValue)
+        val tvUpDownValue = findViewById<TextView?>(R.id.etPosUpDownValue)
+        val tvLeftRightValue = findViewById<TextView?>(R.id.etPosLeftRightValue)
         val btnDown = findViewById<TextView?>(R.id.btnPosUpDownDown)
         val btnUp = findViewById<TextView?>(R.id.btnPosUpDownUp)
         val btnLeft = findViewById<TextView?>(R.id.btnPosLeftRightLeft)
         val btnRight = findViewById<TextView?>(R.id.btnPosLeftRightRight)
 
-        fun parseStep(editText: EditText?): Int {
-            val text = editText?.text?.toString()?.trim().orEmpty()
-            return try {
-                val value = text.toInt()
-                if (value <= 0) 1 else value
-            } catch (e: Exception) {
-                LogUtil.e(TAG, "parseStep exception=${e.message}")
-                10
+        val step = 10
+
+        fun clampAndSaveOffset(x: Int, y: Int) {
+            // 以右下角为基点：只允许向左(x<=0)向上(y>=0)偏移；向右/向下按钮用于回退到 0
+            val clampedX = x.coerceAtMost(0)
+            val clampedY = y.coerceAtLeast(0)
+            MMKVUtils.put(DataUtils.MINI_OFFSET_X, clampedX)
+            MMKVUtils.put(DataUtils.MINI_OFFSET_Y, clampedY)
+            LogUtil.d(TAG, "clampAndSaveOffset x=$x y=$y clampedX=$clampedX clampedY=$clampedY")
+        }
+
+        fun updateDisplay() {
+            val offsetX = MMKVUtils.getInt(DataUtils.MINI_OFFSET_X, 0)
+            val offsetY = MMKVUtils.getInt(DataUtils.MINI_OFFSET_Y, 0)
+            val leftDistance = (-offsetX).coerceAtLeast(0)
+            val upDistance = offsetY.coerceAtLeast(0)
+            tvLeftRightValue?.text = leftDistance.toString()
+            tvUpDownValue?.text = upDistance.toString()
+            LogUtil.d(
+                TAG,
+                "updateMiniOffsetDisplay offsetX=$offsetX offsetY=$offsetY left=$leftDistance up=$upDistance"
+            )
+        }
+
+        // 修正历史值：避免出现右/下方向偏移
+        run {
+            val offsetX = MMKVUtils.getInt(DataUtils.MINI_OFFSET_X, 0)
+            val offsetY = MMKVUtils.getInt(DataUtils.MINI_OFFSET_Y, 0)
+            val clampedX = offsetX.coerceAtMost(0)
+            val clampedY = offsetY.coerceAtLeast(0)
+            if (clampedX != offsetX || clampedY != offsetY) {
+                clampAndSaveOffset(clampedX, clampedY)
             }
         }
-
-        fun updateOffset(dx: Int, dy: Int) {
-            val oldX = MMKVUtils.getInt(DataUtils.MINI_OFFSET_X, 0)
-            val oldY = MMKVUtils.getInt(DataUtils.MINI_OFFSET_Y, 0)
-            val newX = oldX + dx
-            val newY = oldY + dy
-            MMKVUtils.put(DataUtils.MINI_OFFSET_X, newX)
-            MMKVUtils.put(DataUtils.MINI_OFFSET_Y, newY)
-            LogUtil.d(TAG, "updateOffset oldX=$oldX oldY=$oldY dx=$dx dy=$dy newX=$newX newY=$newY")
-        }
+        updateDisplay()
 
         btnDown?.setOnClickListener {
-            val step = parseStep(etUpDown)
-            updateOffset(0, -step)
+            val offsetX = MMKVUtils.getInt(DataUtils.MINI_OFFSET_X, 0)
+            val offsetY = MMKVUtils.getInt(DataUtils.MINI_OFFSET_Y, 0)
+            clampAndSaveOffset(offsetX, offsetY - step)
+            updateDisplay()
+            onConfigChanged?.invoke()
         }
         btnUp?.setOnClickListener {
-            val step = parseStep(etUpDown)
-            updateOffset(0, step)
+            val offsetX = MMKVUtils.getInt(DataUtils.MINI_OFFSET_X, 0)
+            val offsetY = MMKVUtils.getInt(DataUtils.MINI_OFFSET_Y, 0)
+            clampAndSaveOffset(offsetX, offsetY + step)
+            updateDisplay()
+            onConfigChanged?.invoke()
         }
         btnLeft?.setOnClickListener {
-            val step = parseStep(etLeftRight)
-            updateOffset(-step, 0)
+            val offsetX = MMKVUtils.getInt(DataUtils.MINI_OFFSET_X, 0)
+            val offsetY = MMKVUtils.getInt(DataUtils.MINI_OFFSET_Y, 0)
+            clampAndSaveOffset(offsetX - step, offsetY)
+            updateDisplay()
+            onConfigChanged?.invoke()
         }
         btnRight?.setOnClickListener {
-            val step = parseStep(etLeftRight)
-            updateOffset(step, 0)
+            val offsetX = MMKVUtils.getInt(DataUtils.MINI_OFFSET_X, 0)
+            val offsetY = MMKVUtils.getInt(DataUtils.MINI_OFFSET_Y, 0)
+            clampAndSaveOffset(offsetX + step, offsetY)
+            updateDisplay()
+            onConfigChanged?.invoke()
         }
     }
 

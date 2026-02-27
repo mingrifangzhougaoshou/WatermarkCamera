@@ -31,13 +31,11 @@
             app:layout_constraintStart_toStartOf="parent"
             app:layout_constraintTop_toTopOf="parent" />
 
-        <TextView
+        <ImageView
             android:id="@+id/tvStitchLayoutClose"
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:text="关闭"
-            android:textColor="@color/color_333333"
-            android:textSize="@dimen/sp_12"
+            android:layout_width="20dp"
+            android:layout_height="20dp"
+            android:src="@drawable/ic_down_arrow"
             app:layout_constraintBottom_toBottomOf="@id/tvStitchLayoutTitle"
             app:layout_constraintEnd_toEndOf="parent"
             app:layout_constraintTop_toTopOf="@id/tvStitchLayoutTitle" />

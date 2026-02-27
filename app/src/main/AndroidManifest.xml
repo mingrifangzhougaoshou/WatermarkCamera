@@ -13,6 +13,9 @@
         tools:node="remove" /> <!-- todo  end: 如果你的应用不涉及到后台定位权限,就不用管,否则要删除remove -->
     <!-- 相机拍摄权限 -->
     <uses-permission android:name="android.permission.CAMERA" /> <!-- 基础定位权限 -->
+    <uses-feature
+        android:name="android.hardware.camera"
+        android:required="false" />
     <uses-permission android:name="android.permission.ACCESS_WIFI_STATE" />
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
     <uses-permission android:name="android.permission.CHANGE_WIFI_STATE" />
@@ -56,6 +59,9 @@
             android:exported="false" />
         <activity
             android:name=".splash.ImageIngActivity"
+            android:exported="false" />
+        <activity
+            android:name=".splash.CreameResultActivity"
             android:exported="false" />
         <activity
             android:name=".splash.ImageResultActivity"

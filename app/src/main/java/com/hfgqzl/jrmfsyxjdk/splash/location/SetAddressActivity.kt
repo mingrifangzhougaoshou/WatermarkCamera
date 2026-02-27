@@ -66,10 +66,7 @@ class SetAddressActivity : BaseActivity<ActivitySetAddressBinding>() {
             LogUtil.d(TAG, "click itemOption5")
             onOptionClicked(4)
         }
-        binding.itemOption6.setOnClickListener {
-            LogUtil.d(TAG, "click itemOption6")
-            onOptionClicked(5)
-        }
+
     }
 
     override fun showLoading() {
@@ -117,8 +114,6 @@ class SetAddressActivity : BaseActivity<ActivitySetAddressBinding>() {
         val province = intent.getStringExtra(EXTRA_PROVINCE).orEmpty()
         val city = intent.getStringExtra(EXTRA_CITY).orEmpty()
         val district = intent.getStringExtra(EXTRA_DISTRICT).orEmpty()
-        val detailAddress = intent.getStringExtra(EXTRA_DETAIL_ADDRESS).orEmpty()
-
         optionList.clear()
 
         // 1. 市
@@ -133,16 +128,9 @@ class SetAddressActivity : BaseActivity<ActivitySetAddressBinding>() {
         if (city.isNotEmpty() && district.isNotEmpty()) {
             optionList.add(buildFullAddress(city, district))
         }
-        // 5. 市区地址（不带省）
-        val fullWithoutProvince = buildFullAddress(city, district, detailAddress)
-        if (fullWithoutProvince.isNotEmpty()) optionList.add(fullWithoutProvince)
-        // 6. 省市区地址（带省）
-        val fullWithProvince = buildFullAddress(province, city, district, detailAddress)
-        if (fullWithProvince.isNotEmpty()) optionList.add(fullWithProvince)
-
-        // 7. 当前地址（如果不在列表中且有效）
-        if (currentAddress.isNotEmpty() && !optionList.contains(currentAddress) && currentAddress != "暂无定位信息") {
-            optionList.add(0, currentAddress)
+        // 5. 省市区
+        if (province.isNotEmpty() && city.isNotEmpty() && district.isNotEmpty()) {
+            optionList.add(buildFullAddress(province, city, district))
         }
 
         val distinctOptions = optionList.filter { it.isNotEmpty() && it != "暂无定位信息" }.distinct()
@@ -154,7 +142,6 @@ class SetAddressActivity : BaseActivity<ActivitySetAddressBinding>() {
         }
 
         bindOptionsToViews()
-
         // 默认选中当前正在使用的那个，如果没匹配上，选中第一项
         val index = if (currentAddress.isNotEmpty()) {
             val found = optionList.indexOf(currentAddress)
@@ -166,7 +153,7 @@ class SetAddressActivity : BaseActivity<ActivitySetAddressBinding>() {
 
         LogUtil.d(
             TAG,
-            "loadAddressOptions province=$province city=$city district=$district detail=$detailAddress options=$optionList"
+            "loadAddressOptions province=$province city=$city district=$district options=$optionList"
         )
     }
 
@@ -176,16 +163,14 @@ class SetAddressActivity : BaseActivity<ActivitySetAddressBinding>() {
             binding.tvOption2,
             binding.tvOption3,
             binding.tvOption4,
-            binding.tvOption5,
-            binding.tvOption6
+            binding.tvOption5
         )
         val containers = listOf(
             binding.itemOption1,
             binding.itemOption2,
             binding.itemOption3,
             binding.itemOption4,
-            binding.itemOption5,
-            binding.itemOption6
+            binding.itemOption5
         )
         for (i in views.indices) {
             if (i < optionList.size) {
@@ -204,8 +189,7 @@ class SetAddressActivity : BaseActivity<ActivitySetAddressBinding>() {
             binding.ivCheck2,
             binding.ivCheck3,
             binding.ivCheck4,
-            binding.ivCheck5,
-            binding.ivCheck6
+            binding.ivCheck5
         )
         for (i in checks.indices) {
             checks[i].visibility =
