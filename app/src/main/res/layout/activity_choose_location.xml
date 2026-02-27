@@ -131,6 +131,7 @@
                 android:paddingEnd="16dp">
 
                 <LinearLayout
+                    android:id="@+id/llLock"
                     android:layout_width="@dimen/dp_0"
                     android:layout_height="@dimen/dp_36"
                     android:layout_weight="1"

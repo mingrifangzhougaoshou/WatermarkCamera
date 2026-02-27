@@ -2283,11 +2283,12 @@ class MainActivity : BaseActivity<ActivtyMainBinding>() {
         )
 
         if (currentMode == EnumUtils.ShootMode.STITCH) {
-            binding.ivPhotoAlbum.setImageResource(R.drawable.icon_bpbp_cx)
+            binding.ivPhotoAlbum.setImageResource(getStitchUndoIconRes())
             binding.tvPhotoAlbumLabel.text = "撤销"
             binding.ivPhotoTimer.setImageResource(R.drawable.icon_bpbp_wc)
             binding.tvPhotoTimerLabel.text = "完成"
             binding.tvPhotoTimerBadge.visibility = View.GONE
+            updatePhotoActionsIconsByRatio()
             LogUtil.d(TAG, "updateModeUi configure bottom menu for STITCH mode")
         } else {
             binding.ivPhotoAlbum.setImageResource(R.drawable.icon_pz_xc)
@@ -2987,7 +2988,7 @@ class MainActivity : BaseActivity<ActivtyMainBinding>() {
                     saveBitmapToGallery(watermarkedBitmap)
                     // 记录最近使用的水印
                     recordRecentWatermark()
-                    
+
                     // 释放位图资源
                     if (watermarkedBitmap != originalBitmap) {
                         watermarkedBitmap.recycle()
@@ -3179,15 +3180,19 @@ class MainActivity : BaseActivity<ActivtyMainBinding>() {
             return
         }
         val enabled = stitchShotCount >= 2
-        val normalColor = ContextCompat.getColor(this, R.color.color_333333)
-        val highlightColor = android.graphics.Color.parseColor("#1CCC54")
+        val overlayBottom = currentPreviewRatio == EnumUtils.PreviewRatio.RATIO_9_16
+        val labelTextColor = if (overlayBottom) {
+            ContextCompat.getColor(this, android.R.color.white)
+        } else {
+            ContextCompat.getColor(this, R.color.color_333333)
+        }
         val label = if (enabled) {
             "完成(${stitchShotCount}张)"
         } else {
             "完成"
         }
         binding.tvPhotoTimerLabel.text = label
-        binding.tvPhotoTimerLabel.setTextColor(if (enabled) highlightColor else normalColor)
+        binding.tvPhotoTimerLabel.setTextColor(labelTextColor)
         binding.tvPhotoTimer.isEnabled = enabled
         binding.tvPhotoTimer.alpha = if (enabled) 1f else 0.4f
         binding.tvPhotoTimerBadge.visibility = View.GONE
@@ -4109,7 +4114,7 @@ class MainActivity : BaseActivity<ActivtyMainBinding>() {
             LogUtil.d(TAG, "onResume enable orientationListener")
         }
         updatePreviewWatermarkPosition(deviceOrientationDegrees)
-        
+
         // 网格线设置，直接和 cameraPreviewContainer 保持同一个容器，尺寸天然一致
         val gridLineEnabled = MMKVUtils.getBoolean("SETTING_GRID_LINE", false)
         binding.flGridLine.visibility = if (gridLineEnabled) View.VISIBLE else View.GONE
@@ -4656,6 +4661,7 @@ class MainActivity : BaseActivity<ActivtyMainBinding>() {
 
         binding.bottomPanel.setBackgroundColor(bottomColor)
         updatePhotoActionsIconsByRatio()
+        updateStitchStatus()
 
         LogUtil.d(
             TAG,
@@ -4683,9 +4689,6 @@ class MainActivity : BaseActivity<ActivtyMainBinding>() {
 
     private fun updatePhotoActionsIconsByRatio() {
         val overlayBottom = currentPreviewRatio == EnumUtils.PreviewRatio.RATIO_9_16
-        val flipRes = if (overlayBottom) R.drawable.icon_pz_white_fz else R.drawable.icon_pz_fz
-        val watermarkRes = if (overlayBottom) R.drawable.icon_pz_white_sy else R.drawable.icon_pz_sy
-        val timerRes = if (overlayBottom) R.drawable.icon_pz_white_ys else R.drawable.icon_pz_ys
         val textColor = if (overlayBottom) {
             ContextCompat.getColor(this, android.R.color.white)
         } else {
@@ -4698,15 +4701,36 @@ class MainActivity : BaseActivity<ActivtyMainBinding>() {
             )
         val badgeTextColor = ContextCompat.getColor(this, R.color.color_333333)
 
+        val flipRes = if (overlayBottom) R.drawable.icon_pz_white_fz else R.drawable.icon_pz_fz
+        val watermarkRes = if (overlayBottom) R.drawable.icon_pz_white_sy else R.drawable.icon_pz_sy
+
         binding.ivPhotoFlip.setImageResource(flipRes)
         binding.ivPhotoWatermark.setImageResource(watermarkRes)
-        binding.ivPhotoTimer.setImageResource(timerRes)
         binding.tvPhotoAlbumLabel.setTextColor(textColor)
         binding.tvPhotoWatermarkLabel.setTextColor(textColor)
         binding.tvPhotoFlipLabel.setTextColor(textColor)
-        binding.tvPhotoTimerLabel.setTextColor(textColor)
         binding.bottomTopDivider.visibility = dividerVisibility
         binding.tvPhotoTimerBadge.setTextColor(badgeTextColor)
+
+        if (currentMode == EnumUtils.ShootMode.STITCH) {
+            val undoRes = getStitchUndoIconRes()
+            binding.ivPhotoAlbum.setImageResource(undoRes)
+            binding.ivPhotoTimer.setImageResource(R.drawable.icon_bpbp_wc)
+            binding.tvPhotoTimerLabel.setTextColor(textColor)
+            updateTimerMenuUi()
+
+            LogUtil.d(
+                TAG,
+                "updatePhotoActionsIconsByRatio(STITCH) ratio=$currentPreviewRatio overlayBottom=$overlayBottom " +
+                        "undoRes=$undoRes textColor=$textColor dividerVisibility=$dividerVisibility " +
+                        "badgeBgColor=$badgeBgColor badgeTextColor=$badgeTextColor"
+            )
+            return
+        }
+
+        val timerRes = if (overlayBottom) R.drawable.icon_pz_white_ys else R.drawable.icon_pz_ys
+        binding.ivPhotoTimer.setImageResource(timerRes)
+        binding.tvPhotoTimerLabel.setTextColor(textColor)
         updateTimerMenuUi()
 
         LogUtil.d(
@@ -4715,6 +4739,11 @@ class MainActivity : BaseActivity<ActivtyMainBinding>() {
                     "flipRes=$flipRes watermarkRes=$watermarkRes timerRes=$timerRes textColor=$textColor dividerVisibility=$dividerVisibility " +
                     "badgeBgColor=$badgeBgColor badgeTextColor=$badgeTextColor"
         )
+    }
+
+    private fun getStitchUndoIconRes(): Int {
+        val overlayBottom = currentPreviewRatio == EnumUtils.PreviewRatio.RATIO_9_16
+        return if (overlayBottom) R.drawable.icon_camera_white_cx else R.drawable.icon_camera_cx
     }
 
     /**

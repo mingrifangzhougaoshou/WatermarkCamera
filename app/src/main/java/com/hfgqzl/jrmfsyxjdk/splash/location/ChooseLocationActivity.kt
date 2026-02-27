@@ -253,6 +253,66 @@ class ChooseLocationActivity : BaseActivity<ActivityChooseLocationBinding>(),
         return if (n.startsWith(p)) n else p + n
     }
 
+    private fun normalizeSavedItem(item: LocationItem): LocationItem {
+        val province = item.province.trim()
+        val city = item.city.trim().ifBlank { extractCityFromText(item.title) }
+        val district = item.district.trim()
+        val address = item.address.trim()
+
+        val rawTitle = item.title.trim()
+        val rawSubTitle = item.subTitle.trim()
+
+        val titleCandidate = normalizeAddressName(rawTitle.ifBlank { rawSubTitle })
+        val detailCandidate = normalizeAddressName(
+            rawSubTitle.ifBlank { address.ifBlank { province + city + district } }
+        )
+        val titleName = if (titleCandidate.isNotBlank()) {
+            extractAddressNameFromItem(
+                LocationItem(
+                    title = titleCandidate,
+                    subTitle = detailCandidate,
+                    province = province,
+                    city = city,
+                    district = district,
+                    address = address
+                )
+            )
+        } else {
+            ""
+        }
+        val finalTitle = titleName.ifBlank { titleCandidate }
+        val finalSubTitle = if (detailCandidate == finalTitle) {
+            normalizeAddressName((province + city + district).ifBlank { "" })
+        } else {
+            detailCandidate
+        }
+        val normalized = LocationItem(
+            title = finalTitle,
+            subTitle = finalSubTitle,
+            province = province,
+            city = city,
+            district = district,
+            address = address.ifBlank { finalSubTitle }
+        )
+        if (normalized != item) {
+            LogUtil.d(TAG, "normalizeSavedItem before=$item after=$normalized")
+        }
+        return normalized
+    }
+
+    private fun normalizeSavedItemList(list: MutableList<LocationItem>, listName: String): Boolean {
+        if (list.isEmpty()) return false
+        val before = list.toList()
+        val after = before.map { normalizeSavedItem(it) }
+        val changed = before != after
+        if (changed) {
+            list.clear()
+            list.addAll(after)
+            LogUtil.d(TAG, "normalizeSavedItemList name=$listName size=${list.size}")
+        }
+        return changed
+    }
+
     override fun outNavigationBars(): View? {
         return binding.root
     }
@@ -489,8 +549,8 @@ class ChooseLocationActivity : BaseActivity<ActivityChooseLocationBinding>(),
             }
         }
 
-        binding.tvLock.setDebounceClickListener {
-            LogUtil.d(TAG, "click tvLock")
+        binding.llLock.setDebounceClickListener {
+            LogUtil.d(TAG, "click llLock")
             toggleLockState()
         }
 
@@ -520,28 +580,29 @@ class ChooseLocationActivity : BaseActivity<ActivityChooseLocationBinding>(),
             finish()
         }
         binding.tvCity.setDebounceClickListener {
-            val currentPrefix = currentAddressPrefix
+            val currentPrefix = currentAddressPrefix.trim()
             val selectedItem = currentSelectedLocationItem
 
+            val province = selectedItem?.province?.trim().takeIf { !it.isNullOrEmpty() }
+                ?: workingLocationInfo?.province?.trim().takeIf { !it.isNullOrEmpty() }
+                ?: ""
+            val city = selectedItem?.city?.trim().takeIf { !it.isNullOrEmpty() }
+                ?: workingLocationInfo?.city?.trim().takeIf { !it.isNullOrEmpty() }
+                ?: currentPrefix
+            val district = selectedItem?.district?.trim().takeIf { !it.isNullOrEmpty() }
+                ?: workingLocationInfo?.district?.trim().takeIf { !it.isNullOrEmpty() }
+                ?: ""
+
+            val detailAddress =
+                selectedItem?.address?.trim().takeIf { !it.isNullOrEmpty() }
+                    ?: LocationHelper.formatLocationAddress(workingLocationInfo)
+
             val intent = Intent(this, SetAddressActivity::class.java).apply {
-                if (selectedItem != null) {
-                    putExtra(SetAddressActivity.EXTRA_PROVINCE, selectedItem.province)
-                    putExtra(SetAddressActivity.EXTRA_CITY, selectedItem.city)
-                    putExtra(SetAddressActivity.EXTRA_DISTRICT, selectedItem.district)
-                    putExtra(SetAddressActivity.EXTRA_DETAIL_ADDRESS, selectedItem.address)
-                    putExtra(SetAddressActivity.EXTRA_CURRENT_ADDRESS, currentPrefix)
-                } else if (workingLocationInfo != null) {
-                    putExtra(SetAddressActivity.EXTRA_PROVINCE, workingLocationInfo!!.province)
-                    putExtra(SetAddressActivity.EXTRA_CITY, workingLocationInfo!!.city)
-                    putExtra(SetAddressActivity.EXTRA_DISTRICT, workingLocationInfo!!.district)
-                    putExtra(
-                        SetAddressActivity.EXTRA_DETAIL_ADDRESS,
-                        LocationHelper.formatLocationAddress(workingLocationInfo)
-                    )
-                    putExtra(SetAddressActivity.EXTRA_CURRENT_ADDRESS, currentPrefix)
-                } else {
-                    putExtra(SetAddressActivity.EXTRA_CURRENT_ADDRESS, currentPrefix)
-                }
+                putExtra(SetAddressActivity.EXTRA_PROVINCE, province)
+                putExtra(SetAddressActivity.EXTRA_CITY, city)
+                putExtra(SetAddressActivity.EXTRA_DISTRICT, district)
+                putExtra(SetAddressActivity.EXTRA_DETAIL_ADDRESS, detailAddress)
+                putExtra(SetAddressActivity.EXTRA_CURRENT_ADDRESS, currentPrefix)
             }
             LogUtil.d(
                 TAG,
@@ -633,8 +694,9 @@ class ChooseLocationActivity : BaseActivity<ActivityChooseLocationBinding>(),
             LogUtil.d(TAG, "handleCollectClick unsupported tab currentTabIndex=$currentTabIndex")
             return
         }
+        val canonicalItem = normalizeSavedItem(item)
         val favoriteIndex = favoriteLocationList.indexOfFirst {
-            it.title == item.title && it.subTitle == item.subTitle
+            it.title == canonicalItem.title && it.subTitle == canonicalItem.subTitle
         }
         if (favoriteIndex >= 0) {
             favoriteLocationList.removeAt(favoriteIndex)
@@ -642,13 +704,13 @@ class ChooseLocationActivity : BaseActivity<ActivityChooseLocationBinding>(),
             "已取消收藏".toast()
             LogUtil.d(
                 TAG,
-                "handleCollectClick remove favorite item=$item favoriteIndex=$favoriteIndex"
+                "handleCollectClick remove favorite item=$canonicalItem favoriteIndex=$favoriteIndex"
             )
         } else {
-            favoriteLocationList.add(item)
+            favoriteLocationList.add(canonicalItem)
             saveFavoriteLocations()
             "已加入收藏".toast()
-            LogUtil.d(TAG, "handleCollectClick add favorite item=$item")
+            LogUtil.d(TAG, "handleCollectClick add favorite item=$canonicalItem")
         }
         if (currentTabIndex == 0) {
             locationAdapter.updateFavorites(favoriteLocationList)
@@ -660,8 +722,17 @@ class ChooseLocationActivity : BaseActivity<ActivityChooseLocationBinding>(),
 
     private fun updateCollectButtonState() {
         val headerText = binding.tvCurrentLocation.text.toString().trim()
-        val isFavorite = headerText.isNotEmpty() && favoriteLocationList.any {
-            it.title == headerText && it.subTitle.isNullOrEmpty()
+        val raw = currentSelectedLocationItem ?: LocationItem(
+            title = headerText,
+            subTitle = "",
+            province = workingLocationInfo?.province.orEmpty(),
+            city = currentAddressPrefix.trim(),
+            district = workingLocationInfo?.district.orEmpty(),
+            address = workingLocationInfo?.address.orEmpty()
+        )
+        val canonical = normalizeSavedItem(raw)
+        val isFavorite = canonical.title.isNotEmpty() && favoriteLocationList.any {
+            it.title == canonical.title && it.subTitle == canonical.subTitle
         }
         val iconColor = if (isFavorite) {
             ContextCompat.getColor(this, R.color.color_288DFF)
@@ -672,7 +743,7 @@ class ChooseLocationActivity : BaseActivity<ActivityChooseLocationBinding>(),
         binding.tvCollect.setTextColor(iconColor)
         LogUtil.d(
             TAG,
-            "updateCollectButtonState isFavorite=$isFavorite headerText=$headerText"
+            "updateCollectButtonState isFavorite=$isFavorite headerText=$headerText canonical=$canonical"
         )
     }
 
@@ -695,20 +766,28 @@ class ChooseLocationActivity : BaseActivity<ActivityChooseLocationBinding>(),
             LogUtil.d(TAG, "toggleHeaderFavorite headerText empty")
             return
         }
+        val raw = currentSelectedLocationItem ?: LocationItem(
+            title = headerText,
+            subTitle = "",
+            province = workingLocationInfo?.province.orEmpty(),
+            city = currentAddressPrefix.trim(),
+            district = workingLocationInfo?.district.orEmpty(),
+            address = workingLocationInfo?.address.orEmpty()
+        )
+        val canonical = normalizeSavedItem(raw)
         val index = favoriteLocationList.indexOfFirst {
-            it.title == headerText && it.subTitle.isNullOrEmpty()
+            it.title == canonical.title && it.subTitle == canonical.subTitle
         }
         if (index >= 0) {
             favoriteLocationList.removeAt(index)
             saveFavoriteLocations()
             "已取消收藏当前定位".toast()
-            LogUtil.d(TAG, "toggleHeaderFavorite remove header favorite headerText=$headerText index=$index")
+            LogUtil.d(TAG, "toggleHeaderFavorite remove header favorite canonical=$canonical index=$index")
         } else {
-            val item = LocationItem(title = headerText, subTitle = "")
-            favoriteLocationList.add(item)
+            favoriteLocationList.add(canonical)
             saveFavoriteLocations()
             "已收藏当前定位".toast()
-            LogUtil.d(TAG, "toggleHeaderFavorite add header favorite item=$item")
+            LogUtil.d(TAG, "toggleHeaderFavorite add header favorite canonical=$canonical")
         }
         locationAdapter.updateFavorites(favoriteLocationList)
         if (currentTabIndex == 1) {
@@ -940,6 +1019,10 @@ class ChooseLocationActivity : BaseActivity<ActivityChooseLocationBinding>(),
             if (arr != null) {
                 favoriteLocationList.clear()
                 favoriteLocationList.addAll(arr.toList())
+                val normalized = normalizeSavedItemList(favoriteLocationList, "favorite")
+                if (normalized) {
+                    saveFavoriteLocations()
+                }
                 LogUtil.d(
                     TAG,
                     "restoreFavoriteLocations size=${favoriteLocationList.size} json=$json"
@@ -959,12 +1042,7 @@ class ChooseLocationActivity : BaseActivity<ActivityChooseLocationBinding>(),
     // 将当前选择的地址加入最近使用列表并持久化
     private fun addCurrentAddressToRecent() {
         val headerText = binding.tvCurrentLocation.text.toString().trim()
-        if (headerText.isEmpty() || headerText == "暂无定位信息") {
-            LogUtil.d(TAG, "addCurrentAddressToRecent ignore empty headerText")
-            return
-        }
 
-        // 获取当前选中的 subTitle（如果有），以便保存完整数据
         val sourceList = when (currentTabIndex) {
             0 -> nearbyLocationList
             1 -> favoriteLocationList
@@ -976,23 +1054,49 @@ class ChooseLocationActivity : BaseActivity<ActivityChooseLocationBinding>(),
         } else {
             null
         }
+        val fieldItem = currentSelectedLocationItem ?: selectedItem
+        val itemTitle = fieldItem?.title?.trim().orEmpty()
+        val itemSubTitle = fieldItem?.subTitle?.trim().orEmpty()
 
-        // 查找是否已存在相同标题的记录
-        val existIndex = recentLocationList.indexOfFirst { it.title == headerText }
+        val title = when {
+            headerText.isNotEmpty() && headerText != "暂无定位信息" -> headerText
+            itemTitle.isNotEmpty() -> itemTitle
+            itemSubTitle.isNotEmpty() -> itemSubTitle
+            else -> ""
+        }.trim()
+        if (title.isEmpty() || title == "暂无定位信息") {
+            LogUtil.d(TAG, "addCurrentAddressToRecent ignore empty title headerText=$headerText itemTitle=$itemTitle")
+            return
+        }
+
+        val raw = if (fieldItem != null) {
+            LocationItem(
+                title = title,
+                subTitle = fieldItem.subTitle,
+                province = fieldItem.province,
+                city = fieldItem.city,
+                district = fieldItem.district,
+                address = fieldItem.address
+            )
+        } else {
+            LocationItem(
+                title = title,
+                subTitle = "",
+                province = workingLocationInfo?.province.orEmpty(),
+                city = currentAddressPrefix.trim(),
+                district = workingLocationInfo?.district.orEmpty(),
+                address = workingLocationInfo?.address.orEmpty()
+            )
+        }
+        val canonical = normalizeSavedItem(raw)
+
+        val existIndex = recentLocationList.indexOfFirst {
+            it.title == canonical.title && it.subTitle == canonical.subTitle
+        }
         if (existIndex >= 0) {
             recentLocationList.removeAt(existIndex)
         }
-
-        // 构造新的最近使用项，保留原有的结构化信息
-        val item = LocationItem(
-            title = headerText,
-            subTitle = selectedItem?.subTitle.orEmpty(),
-            province = selectedItem?.province.orEmpty(),
-            city = selectedItem?.city.orEmpty(),
-            district = selectedItem?.district.orEmpty(),
-            address = selectedItem?.address.orEmpty()
-        )
-        recentLocationList.add(0, item)
+        recentLocationList.add(0, canonical)
 
         // 限制最近使用列表长度，例如最多20条
         if (recentLocationList.size > 20) {
@@ -1000,7 +1104,7 @@ class ChooseLocationActivity : BaseActivity<ActivityChooseLocationBinding>(),
         }
 
         saveRecentLocations()
-        LogUtil.d(TAG, "addCurrentAddressToRecent success headerText=$headerText subTitle=${item.subTitle} totalSize=${recentLocationList.size}")
+        LogUtil.d(TAG, "addCurrentAddressToRecent success headerText=$headerText canonical=$canonical totalSize=${recentLocationList.size}")
     }
 
     // 保存最近使用地点列表到本地
@@ -1027,6 +1131,10 @@ class ChooseLocationActivity : BaseActivity<ActivityChooseLocationBinding>(),
             if (arr != null) {
                 recentLocationList.clear()
                 recentLocationList.addAll(arr.toList())
+                val normalized = normalizeSavedItemList(recentLocationList, "recent")
+                if (normalized) {
+                    saveRecentLocations()
+                }
                 LogUtil.d(
                     TAG,
                     "restoreRecentLocations size=${recentLocationList.size} json=$json"
@@ -1058,30 +1166,53 @@ class ChooseLocationActivity : BaseActivity<ActivityChooseLocationBinding>(),
             } else {
                 null
             }
-            val title = if (headerText.isNotEmpty()) {
-                headerText
-            } else {
-                selectedItem?.title?.trim().orEmpty()
-            }
+            // Prefer the last user-selected item (nearby/favorite/recent/search) to keep province/city/district.
+            val fieldItem = currentSelectedLocationItem ?: selectedItem
+            val itemTitle = fieldItem?.title?.trim().orEmpty()
+            val itemSubTitle = fieldItem?.subTitle?.trim().orEmpty()
+
+            val title = when {
+                headerText.isNotEmpty() && headerText != "暂无定位信息" -> headerText
+                itemTitle.isNotEmpty() -> itemTitle
+                itemSubTitle.isNotEmpty() -> itemSubTitle
+                else -> ""
+            }.trim()
+
             if (title.isEmpty() || title == "暂无定位信息") {
                 LogUtil.d(
                     TAG,
-                    "saveWatermarkAddressOnFinish skip title=$title headerText=$headerText currentTabIndex=$currentTabIndex index=$currentSelectedIndex"
+                    "saveWatermarkAddressOnFinish skip title=$title headerText=$headerText itemTitle=$itemTitle currentTabIndex=$currentTabIndex index=$currentSelectedIndex"
                 )
                 return
             }
             val baseInfo = workingLocationInfo
                 ?: SpUtil.getObject<LocationHelper.LocationInfo>(SpContent.LOCATION_ADDRESS)
                 ?: curLocation
+
+            val itemProvince = fieldItem?.province?.trim().orEmpty()
+            val itemCity = fieldItem?.city?.trim().orEmpty()
+            val itemDistrict = fieldItem?.district?.trim().orEmpty()
+
+            val provinceForSave = itemProvince.ifBlank { baseInfo?.province?.trim().orEmpty() }
+                .trim()
+                .takeIf { it.isNotEmpty() }
+            val cityForSave = itemCity.ifBlank { baseInfo?.city?.trim().orEmpty() }
+                .ifBlank { currentAddressPrefix.trim() }
+                .trim()
+                .takeIf { it.isNotEmpty() }
+            val districtForSave = itemDistrict.ifBlank { baseInfo?.district?.trim().orEmpty() }
+                .trim()
+                .takeIf { it.isNotEmpty() }
+
             val now = System.currentTimeMillis()
             val newInfo = if (baseInfo != null) {
                 LocationHelper.LocationInfo(
                     latitude = baseInfo.latitude,
                     longitude = baseInfo.longitude,
                     country = baseInfo.country,
-                    province = baseInfo.province,
-                    city = null,
-                    district = null,
+                    province = provinceForSave,
+                    city = cityForSave,
+                    district = districtForSave,
                     street = null,
                     streetNumber = null,
                     address = title,
@@ -1093,14 +1224,14 @@ class ChooseLocationActivity : BaseActivity<ActivityChooseLocationBinding>(),
                     time = now
                 )
             } else {
-                // 允许无定位权限/无历史定位时，仍可保存手动地址供水印展示
+                // Allow saving manual address even without location permission/history.
                 LocationHelper.LocationInfo(
                     latitude = 0.0,
                     longitude = 0.0,
                     country = null,
-                    province = null,
-                    city = null,
-                    district = null,
+                    province = provinceForSave,
+                    city = cityForSave,
+                    district = districtForSave,
                     street = null,
                     streetNumber = null,
                     address = title,
@@ -1114,6 +1245,7 @@ class ChooseLocationActivity : BaseActivity<ActivityChooseLocationBinding>(),
             }
             SpUtil.putObject(SpContent.LOCATION_ADDRESS, newInfo)
             workingLocationInfo = newInfo
+            setResult(Activity.RESULT_OK)
             LogUtil.d(
                 TAG,
                 "saveWatermarkAddressOnFinish save new LOCATION_ADDRESS title=$title subTitle=${selectedItem?.subTitle} baseInfoNull=${baseInfo == null} newInfo=$newInfo"
