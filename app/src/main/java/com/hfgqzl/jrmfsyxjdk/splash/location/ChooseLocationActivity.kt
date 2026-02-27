@@ -166,6 +166,46 @@ class ChooseLocationActivity : BaseActivity<ActivityChooseLocationBinding>(),
         binding.tvCity.text = spannable
     }
 
+    /**
+     * 从地址文案中提取“市”级别文案，用于 tvCity 默认展示。
+     * 兼容部分地址不含 city 字段的场景（例如手动保存的地址只存 address）。
+     */
+    private fun extractCityFromText(text: String): String {
+        val t = text.trim()
+        if (t.isEmpty() || t == "暂无定位信息") return ""
+
+        val patterns = listOf(
+            Regex("([\\u4e00-\\u9fa5]{2,12}市)"),
+            Regex("([\\u4e00-\\u9fa5]{2,12}自治州)"),
+            Regex("([\\u4e00-\\u9fa5]{2,12}地区)")
+        )
+        for (regex in patterns) {
+            val match = regex.find(t) ?: continue
+            val city = match.groupValues.getOrNull(1).orEmpty().trim()
+            if (city.isNotEmpty()) return city
+        }
+        return ""
+    }
+
+    private fun resolveCityForTvCity(
+        selectedItem: LocationItem?,
+        locationInfo: LocationHelper.LocationInfo?,
+        addressText: String
+    ): String {
+        val itemCity = selectedItem?.city?.trim().orEmpty()
+        if (itemCity.isNotEmpty()) return itemCity
+
+        val cityFromTitle = extractCityFromText(selectedItem?.title.orEmpty())
+        if (cityFromTitle.isNotEmpty()) return cityFromTitle
+        val cityFromSubTitle = extractCityFromText(selectedItem?.subTitle.orEmpty())
+        if (cityFromSubTitle.isNotEmpty()) return cityFromSubTitle
+
+        val infoCity = locationInfo?.city?.trim().orEmpty()
+        if (infoCity.isNotEmpty()) return infoCity
+
+        return extractCityFromText(addressText)
+    }
+
     private fun normalizeAddressName(text: String): String {
         val t = text.trim()
         return if (t.isEmpty() || t == "暂无定位信息") "" else t
@@ -253,8 +293,8 @@ class ChooseLocationActivity : BaseActivity<ActivityChooseLocationBinding>(),
             if (item != null) {
                 // 列表点击后同步地址到顶部当前定位文案
                 currentSelectedLocationItem = item
-                val city = item.city.ifEmpty { workingLocationInfo?.city.orEmpty() }.trim()
-                currentAddressPrefix = city
+                val cityDisplay = resolveCityForTvCity(item, workingLocationInfo, item.title)
+                currentAddressPrefix = cityDisplay
                 updateCityHintText(currentAddressPrefix)
                 currentAddressName = extractAddressNameFromItem(item)
                 val headerText = composeDisplayAddress(currentAddressPrefix, currentAddressName)
@@ -262,7 +302,7 @@ class ChooseLocationActivity : BaseActivity<ActivityChooseLocationBinding>(),
                 
                 LogUtil.d(
                     TAG,
-                    "onItemClick sync header title=${item.title} subTitle=${item.subTitle} prefix=$currentAddressPrefix name=$currentAddressName"
+                    "onItemClick sync header title=${item.title} subTitle=${item.subTitle} cityDisplay=$cityDisplay prefix=$currentAddressPrefix name=$currentAddressName"
                 )
             }
             updateCollectButtonState()
@@ -276,15 +316,15 @@ class ChooseLocationActivity : BaseActivity<ActivityChooseLocationBinding>(),
             val item = searchAdapter.data.getOrNull(position)
             if (item != null) {
                 currentSelectedLocationItem = item
-                val city = item.city.ifEmpty { workingLocationInfo?.city.orEmpty() }.trim()
-                currentAddressPrefix = city
+                val cityDisplay = resolveCityForTvCity(item, workingLocationInfo, item.title)
+                currentAddressPrefix = cityDisplay
                 updateCityHintText(currentAddressPrefix)
                 currentAddressName = extractAddressNameFromItem(item)
                 val headerText = composeDisplayAddress(currentAddressPrefix, currentAddressName)
                 binding.tvCurrentLocation.setText(headerText)
                 LogUtil.d(
                     TAG,
-                    "onSearchItemClick sync header title=${item.title} subTitle=${item.subTitle} prefix=$currentAddressPrefix name=$currentAddressName"
+                    "onSearchItemClick sync header title=${item.title} subTitle=${item.subTitle} cityDisplay=$cityDisplay prefix=$currentAddressPrefix name=$currentAddressName"
                 )
             }
             updateCollectButtonState()
@@ -295,12 +335,13 @@ class ChooseLocationActivity : BaseActivity<ActivityChooseLocationBinding>(),
         LogUtil.d(TAG, "initData")
         workingLocationInfo = curLocation
         val addressText = LocationHelper.formatLocationAddress(workingLocationInfo)
-        val city = workingLocationInfo?.city ?: ""
-        val cityDisplay = city.trim()
+        val headerText = if (addressText.isNotEmpty()) addressText else "暂无定位信息"
+        binding.tvCurrentLocation.setText(headerText)
+        initialHeaderText = headerText.trim()
+
+        val cityDisplay = resolveCityForTvCity(null, workingLocationInfo, initialHeaderText)
         currentAddressPrefix = cityDisplay
         updateCityHintText(currentAddressPrefix)
-        binding.tvCurrentLocation.setText(if (addressText.isNotEmpty()) addressText else "暂无定位信息")
-        initialHeaderText = binding.tvCurrentLocation.text?.toString()?.trim().orEmpty()
         currentAddressName = normalizeAddressName(stripPrefix(initialHeaderText, currentAddressPrefix))
 
         LogUtil.d(
@@ -748,11 +789,10 @@ class ChooseLocationActivity : BaseActivity<ActivityChooseLocationBinding>(),
             // 刷新位置仅更新本页预览，避免用户未点击【完成】就退出时直接污染 LOCATION_ADDRESS 缓存
             workingLocationInfo = info
             if (!addressText.isNullOrEmpty()) {
-                val cityText = info.city?.trim().orEmpty()
-                if (cityText.isNotEmpty()) {
-                    currentAddressPrefix = cityText
-                    updateCityHintText(currentAddressPrefix)
-                }
+                val cityDisplay = resolveCityForTvCity(null, info, addressText)
+                currentAddressPrefix = cityDisplay
+                updateCityHintText(currentAddressPrefix)
+                LogUtil.d(TAG, "requestLocationOnce sync tvCity cityDisplay=$cityDisplay")
                 binding.tvCurrentLocation.setText(addressText)
                 currentSelectedLocationItem = null
                 currentAddressName = normalizeAddressName(stripPrefix(addressText, currentAddressPrefix))
@@ -816,6 +856,12 @@ class ChooseLocationActivity : BaseActivity<ActivityChooseLocationBinding>(),
             "请输入地点".toast()
             LogUtil.d(TAG, "commitCurrentLocationEdit skip, headerText empty")
             return
+        }
+        val cityFromHeader = extractCityFromText(headerText)
+        if (cityFromHeader.isNotEmpty() && cityFromHeader != currentAddressPrefix) {
+            currentAddressPrefix = cityFromHeader
+            updateCityHintText(currentAddressPrefix)
+            LogUtil.d(TAG, "commitCurrentLocationEdit sync tvCity cityFromHeader=$cityFromHeader")
         }
         // 保存并同步到水印可读取的数据源
         currentAddressName = normalizeAddressName(stripPrefix(headerText, currentAddressPrefix))

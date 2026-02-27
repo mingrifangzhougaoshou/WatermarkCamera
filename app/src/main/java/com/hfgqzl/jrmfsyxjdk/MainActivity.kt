@@ -87,6 +87,12 @@ import com.hfgqzl.jrmfsyxjdk.splash.MineActivity
 import com.hfgqzl.jrmfsyxjdk.splash.MineNoneActivity
 import com.hfgqzl.jrmfsyxjdk.splash.SelectImageActivity
 import com.hfgqzl.jrmfsyxjdk.splash.location.ChooseLocationActivity
+import com.hfgqzl.jrmfsyxjdk.splash.watermark.UpdateWatermark1Activity
+import com.hfgqzl.jrmfsyxjdk.splash.watermark.UpdateWatermark2Activity
+import com.hfgqzl.jrmfsyxjdk.splash.watermark.UpdateWatermark3Activity
+import com.hfgqzl.jrmfsyxjdk.splash.watermark.UpdateWatermark4Activity
+import com.hfgqzl.jrmfsyxjdk.splash.watermark.UpdateWatermark5Activity
+import com.hfgqzl.jrmfsyxjdk.splash.watermark.UpdateWatermarkActivity
 import com.hfgqzl.jrmfsyxjdk.splash.vip.VipShowActivity
 import com.hfgqzl.jrmfsyxjdk.utils.DataUtils
 import com.hfgqzl.jrmfsyxjdk.utils.EnumUtils
@@ -1320,9 +1326,11 @@ class MainActivity : BaseActivity<ActivtyMainBinding>() {
                             "watermark drag save degrees=$watermarkDragDegrees offsetDp=($offsetXdp,$offsetYdp) " +
                                     "trans=(${watermarkView.translationX},${watermarkView.translationY})"
                         )
+                    } else if (event.actionMasked == MotionEvent.ACTION_UP) {
+                        LogUtil.d(TAG, "watermark tap open edit mode=$currentWatermarkMode")
+                        openWatermarkEditForMode(currentWatermarkMode)
                     } else {
-                        LogUtil.d(TAG, "watermark tap show popup")
-                        showWatermarkListPopup()
+                        LogUtil.d(TAG, "watermark tap canceled")
                     }
                     return@setOnTouchListener true
                 }
@@ -1330,6 +1338,73 @@ class MainActivity : BaseActivity<ActivtyMainBinding>() {
                 else -> return@setOnTouchListener false
             }
         }
+    }
+
+    private fun openWatermarkEditForMode(mode: Int) {
+        if (mode <= 0) {
+            LogUtil.d(TAG, "openWatermarkEditForMode skip invalid mode=$mode")
+            return
+        }
+
+        val intent = when {
+            // Common & checkin -> UpdateWatermarkActivity
+            mode in 1..14 -> {
+                Intent(this, UpdateWatermarkActivity::class.java).apply {
+                    putExtra(UpdateWatermarkActivity.EXTRA_WATERMARK_MODE, mode)
+                }
+            }
+            // Project -> UpdateWatermark1Activity
+            mode in 15..20 -> {
+                Intent(this, UpdateWatermark1Activity::class.java).apply {
+                    putExtra(UpdateWatermark1Activity.EXTRA_WATERMARK_MODE, mode)
+                }
+            }
+            // Property -> choose editor by template
+            mode in 21..26 -> {
+                val templateIndex = mode - 20
+                when (templateIndex) {
+                    // Template 1-2 -> UpdateWatermark2Activity
+                    1, 2 -> {
+                        Intent(this, UpdateWatermark2Activity::class.java).apply {
+                            putExtra(UpdateWatermark2Activity.EXTRA_WATERMARK_MODE, mode)
+                        }
+                    }
+                    // Template 3 -> UpdateWatermark3Activity
+                    3 -> {
+                        Intent(this, UpdateWatermark3Activity::class.java).apply {
+                            putExtra(UpdateWatermark3Activity.EXTRA_WATERMARK_MODE, mode)
+                        }
+                    }
+                    // Template 4-5 -> UpdateWatermark4Activity
+                    4, 5 -> {
+                        Intent(this, UpdateWatermark4Activity::class.java).apply {
+                            putExtra(UpdateWatermark4Activity.EXTRA_WATERMARK_MODE, mode)
+                        }
+                    }
+                    // Template 6 -> UpdateWatermark5Activity
+                    6 -> {
+                        Intent(this, UpdateWatermark5Activity::class.java).apply {
+                            putExtra(UpdateWatermark5Activity.EXTRA_WATERMARK_MODE, mode)
+                        }
+                    }
+                    // Unknown template -> UpdateWatermark2Activity
+                    else -> {
+                        Intent(this, UpdateWatermark2Activity::class.java).apply {
+                            putExtra(UpdateWatermark2Activity.EXTRA_WATERMARK_MODE, mode)
+                        }
+                    }
+                }
+            }
+            // Fallback -> UpdateWatermarkActivity
+            else -> {
+                Intent(this, UpdateWatermarkActivity::class.java).apply {
+                    putExtra(UpdateWatermarkActivity.EXTRA_WATERMARK_MODE, mode)
+                }
+            }
+        }
+
+        LogUtil.d(TAG, "openWatermarkEditForMode start activity=${intent.component} mode=$mode")
+        startActivity(intent)
     }
 
     private fun setupLocationModule() {

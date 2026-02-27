@@ -92,7 +92,6 @@
         android:id="@+id/ll_other"
         android:visibility="gone"
         android:layout_marginTop="@dimen/dp_8"
-        android:background="#FF545454"
         android:padding="@dimen/dp_6">
 
         <LinearLayout
