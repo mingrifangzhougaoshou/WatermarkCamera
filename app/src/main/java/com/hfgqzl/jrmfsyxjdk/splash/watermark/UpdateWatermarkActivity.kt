@@ -10,6 +10,7 @@ import android.widget.SeekBar
 import android.widget.TextView
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.core.content.ContextCompat
+import androidx.lifecycle.lifecycleScope
 import com.dream.baselib.base.BaseActivity
 import com.dream.baselib.ext.startActivityExt
 import com.dream.baselib.ext.toast
@@ -35,6 +36,14 @@ import com.hfgqzl.jrmfsyxjdk.utils.LocationHelper
 import com.hfgqzl.jrmfsyxjdk.utils.SpContent
 import com.hfgqzl.jrmfsyxjdk.utils.ToolUtils
 import com.hfgqzl.jrmfsyxjdk.utils.VipHelper
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import java.io.BufferedReader
+import java.io.InputStreamReader
+import java.util.Locale
+import kotlin.math.abs
+import kotlin.math.roundToInt
 
 class UpdateWatermarkActivity : BaseActivity<ActivityWatermarkBinding>() {
 
@@ -44,7 +53,17 @@ class UpdateWatermarkActivity : BaseActivity<ActivityWatermarkBinding>() {
         const val ACTION_WATERMARK_CONFIG_CHANGED =
             "com.hfgqzl.jrmfsyxjdk.ACTION_WATERMARK_CONFIG_CHANGED"
         const val EXTRA_CHANGED_WATERMARK_MODE = "extra_changed_watermark_mode"
+
+        @Volatile
+        private var cachedElevationItems: List<CityElevationItem>? = null
     }
+
+    private data class CityElevationItem(
+        val city: String?,
+        val longitude: Double,
+        val latitude: Double,
+        val elevation: Double
+    )
 
     // 当前编辑的水印样式模式 id
     private var currentWatermarkMode: Int = 1
@@ -409,6 +428,12 @@ class UpdateWatermarkActivity : BaseActivity<ActivityWatermarkBinding>() {
 
     override fun initData() {
         LogUtil.d(TAG, "initData")
+        val templateIndex = getTemplateIndex(currentWatermarkMode)
+        if (templateIndex in 1..5) {
+            refreshLatLngAndAltitudeOnEnter()
+        } else {
+            LogUtil.d(TAG, "initData skip auto refresh templateIndex=$templateIndex mode=$currentWatermarkMode")
+        }
     }
 
     override fun observeData() {
@@ -897,6 +922,164 @@ class UpdateWatermarkActivity : BaseActivity<ActivityWatermarkBinding>() {
             }
         }
         return "暂无"
+    }
+
+    private fun getTemplateIndex(mode: Int): Int {
+        return when {
+            mode in 1..8 -> mode
+            mode in 9..14 -> mode - 8
+            mode in 15..20 -> mode - 14
+            mode in 21..26 -> mode - 20
+            else -> 1
+        }
+    }
+
+    private fun refreshLatLngAndAltitudeOnEnter() {
+        val locationInfo = SpUtil.getObject<LocationHelper.LocationInfo>(SpContent.LOCATION_ADDRESS)
+        if (locationInfo == null) {
+            LogUtil.d(TAG, "refreshLatLngAndAltitudeOnEnter no LOCATION_ADDRESS")
+            return
+        }
+
+        val latText = String.format(Locale.getDefault(), "%.6f", locationInfo.latitude)
+        val lngText = String.format(Locale.getDefault(), "%.6f", locationInfo.longitude)
+        val latLngText = "$latText、$lngText"
+        binding.tvLatLngValue.text = latLngText
+        LogUtil.d(
+            TAG,
+            "refreshLatLngAndAltitudeOnEnter set latlng=$latLngText city=${locationInfo.city} district=${locationInfo.district} provider=${locationInfo.provider}"
+        )
+        updatePreviewVisibility()
+
+        lifecycleScope.launch {
+            val elevation = withContext(Dispatchers.IO) {
+                lookupElevationFromLocalJson(locationInfo)
+            }
+            if (elevation == null) {
+                LogUtil.d(TAG, "refreshLatLngAndAltitudeOnEnter elevation not found, keep=${binding.tvAltitudeValue.text}")
+                return@launch
+            }
+
+            val elevationText = "${elevation.roundToInt()}m"
+            binding.tvAltitudeValue.text = elevationText
+
+            val newInfo = locationInfo.copy(altitude = elevation)
+            SpUtil.putObject(SpContent.LOCATION_ADDRESS, newInfo)
+
+            LogUtil.d(
+                TAG,
+                "refreshLatLngAndAltitudeOnEnter set altitude=$elevationText (cache updated) mode=$currentWatermarkMode"
+            )
+            updatePreviewVisibility()
+        }
+    }
+
+    private fun lookupElevationFromLocalJson(info: LocationHelper.LocationInfo): Double? {
+        val items = loadElevationItems()
+        if (items.isEmpty()) {
+            LogUtil.e(TAG, "lookupElevationFromLocalJson empty items")
+            return null
+        }
+
+        val candidates = listOfNotNull(info.city, info.district, info.province)
+            .map { it.trim() }
+            .filter { it.isNotEmpty() }
+
+        for (raw in candidates) {
+            val key = normalizeCityName(raw)
+            val match = items.firstOrNull { normalizeCityName(it.city) == key }
+            if (match != null) {
+                LogUtil.d(TAG, "lookupElevationFromLocalJson match by name raw=$raw key=$key elevation=${match.elevation}")
+                return match.elevation
+            }
+        }
+
+        val lat = info.latitude
+        val lng = info.longitude
+        if (lat == 0.0 && lng == 0.0) {
+            LogUtil.d(TAG, "lookupElevationFromLocalJson skip nearest due to 0,0 coords")
+            return null
+        }
+
+        var best: CityElevationItem? = null
+        var bestScore = Double.MAX_VALUE
+        for (item in items) {
+            val dLat = lat - item.latitude
+            val dLng = lng - item.longitude
+            val score = dLat * dLat + dLng * dLng
+            if (score < bestScore) {
+                bestScore = score
+                best = item
+            }
+        }
+
+        val nearest = best ?: return null
+        val maxDelta = 1.5
+        val accept = abs(lat - nearest.latitude) <= maxDelta && abs(lng - nearest.longitude) <= maxDelta
+        if (!accept) {
+            LogUtil.d(
+                TAG,
+                "lookupElevationFromLocalJson nearest too far city=${nearest.city} " +
+                        "loc=($lat,$lng) nearest=(${nearest.latitude},${nearest.longitude}) score=$bestScore"
+            )
+            return null
+        }
+
+        LogUtil.d(
+            TAG,
+            "lookupElevationFromLocalJson match by nearest city=${nearest.city} elevation=${nearest.elevation} " +
+                    "loc=($lat,$lng) nearest=(${nearest.latitude},${nearest.longitude}) score=$bestScore"
+        )
+        return nearest.elevation
+    }
+
+    private fun loadElevationItems(): List<CityElevationItem> {
+        val cached = cachedElevationItems
+        if (cached != null) return cached
+
+        return try {
+            val json = assets.open("city_elevation.json").use { input ->
+                BufferedReader(InputStreamReader(input)).use { it.readText() }
+            }
+            val array = GsonTools.fromJson(json, Array<CityElevationItem>::class.java)
+            val list = array?.toList().orEmpty()
+            cachedElevationItems = list
+            LogUtil.d(TAG, "loadElevationItems success size=${list.size}")
+            list
+        } catch (e: Exception) {
+            LogUtil.e(TAG, "loadElevationItems exception=${e.message}")
+            e.printStackTrace()
+            emptyList()
+        }
+    }
+
+    private fun normalizeCityName(name: String?): String {
+        val raw = name?.trim().orEmpty()
+        if (raw.isEmpty()) return ""
+
+        var s = raw
+        val suffixes = arrayOf(
+            "市",
+            "地区",
+            "盟",
+            "自治州",
+            "自治县",
+            "自治旗",
+            "旗",
+            "县",
+            "区"
+        )
+        var changed = true
+        while (changed) {
+            changed = false
+            for (suffix in suffixes) {
+                if (s.endsWith(suffix) && s.length > suffix.length) {
+                    s = s.removeSuffix(suffix).trim()
+                    changed = true
+                }
+            }
+        }
+        return s
     }
 
     private fun notifyWatermarkConfigChanged() {
