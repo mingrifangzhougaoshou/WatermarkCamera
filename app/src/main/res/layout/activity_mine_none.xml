@@ -54,7 +54,6 @@
                         android:id="@+id/ivAvatar"
                         android:layout_width="60dp"
                         android:layout_height="60dp"
-                        app:riv_corner_radius="180dp"
                         android:src="@mipmap/icon_logo"/>
 
                     <LinearLayout
@@ -71,19 +70,10 @@
                             android:id="@+id/tvLogin"
                             android:layout_width="wrap_content"
                             android:layout_height="wrap_content"
-                            android:text="点击登录"
+                            android:text="@string/app_name"
                             android:textColor="@color/color_333333"
                             android:textSize="18sp"
                             android:textStyle="bold" />
-
-                        <TextView
-                            android:id="@+id/tvLoginDesc"
-                            android:layout_width="wrap_content"
-                            android:layout_height="wrap_content"
-                            android:text="登录享受更多权限"
-                            android:textColor="#999999"
-                            android:textSize="12sp" />
-
 
                     </LinearLayout>
 
