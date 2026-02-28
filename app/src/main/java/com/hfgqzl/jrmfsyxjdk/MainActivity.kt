@@ -1687,8 +1687,8 @@ class MainActivity : BaseActivity<ActivtyMainBinding>() {
             return
         }
         try {
-            LogUtil.d(TAG, "startVideoRecording prepare MediaRecorder")
-            prepareMediaRecorder()
+            // 实时水印路径：尽量不依赖 MediaRecorder 的旋转 metadata，避免“竖屏录出来变横屏”的问题
+            LogUtil.d(TAG, "startVideoRecording prepare MediaRecorder (try realtime watermark, no orientation hint)")
             val texture = binding.textureView.surfaceTexture
             val currentPreviewSize = previewSize
             if (texture == null || currentPreviewSize == null) {
@@ -1696,6 +1696,17 @@ class MainActivity : BaseActivity<ActivtyMainBinding>() {
                 Toast.makeText(this, "预览未准备好", Toast.LENGTH_SHORT).show()
                 return
             }
+            val targetAspect = getTargetVideoAspectRatio()
+            val outputSize = calculateVideoOutputSize(
+                inputWidth = currentPreviewSize.width,
+                inputHeight = currentPreviewSize.height,
+                targetAspect = targetAspect
+            )
+            prepareMediaRecorder(
+                orientationHint = 0,
+                videoWidth = outputSize.first,
+                videoHeight = outputSize.second
+            )
             texture.setDefaultBufferSize(currentPreviewSize.width, currentPreviewSize.height)
             val previewSurface = Surface(texture)
             val encoderSurface = mediaRecorder?.surface
@@ -1766,8 +1777,8 @@ class MainActivity : BaseActivity<ActivtyMainBinding>() {
                 val glRecorder = GlVideoWatermarkRecorder(
                     inputWidth = currentPreviewSize.width,
                     inputHeight = currentPreviewSize.height,
-                    outputWidth = currentPreviewSize.width,
-                    outputHeight = currentPreviewSize.height,
+                    outputWidth = outputSize.first,
+                    outputHeight = outputSize.second,
                     rotationDegrees = 0,
                     watermarkBitmap = watermarkBitmap,
                     watermarkScale = currentWatermarkScaleForCapture,
@@ -1794,7 +1805,27 @@ class MainActivity : BaseActivity<ActivtyMainBinding>() {
                 t.printStackTrace()
                 releaseGlVideoWatermarkRecorder(reason = "init failed")
                 videoRecordingUseRealtimeWatermark = false
-                recordInputSurface = encoderSurface
+                // 实时水印失败：回退到旧录制逻辑（依赖 metadata 旋转），并在停止录制后走离线 ffmpeg 加水印
+                LogUtil.d(TAG, "startVideoRecording fallback to legacy recorder orientationHint=90")
+                try {
+                    prepareMediaRecorder(
+                        orientationHint = 90,
+                        videoWidth = currentPreviewSize.width,
+                        videoHeight = currentPreviewSize.height
+                    )
+                } catch (e: Exception) {
+                    LogUtil.e(TAG, "startVideoRecording fallback prepareMediaRecorder failed err=${e.message}")
+                    e.printStackTrace()
+                    Toast.makeText(this, "视频录制初始化失败", Toast.LENGTH_SHORT).show()
+                    return
+                }
+                val fallbackSurface = mediaRecorder?.surface
+                if (fallbackSurface == null) {
+                    LogUtil.e(TAG, "startVideoRecording fallback encoderSurface is null")
+                    Toast.makeText(this, "视频录制初始化失败", Toast.LENGTH_SHORT).show()
+                    return
+                }
+                recordInputSurface = fallbackSurface
             }
 
             val recordRequestBuilder = cameraDevice?.createCaptureRequest(
@@ -1996,7 +2027,11 @@ class MainActivity : BaseActivity<ActivtyMainBinding>() {
     /**
      * 准备 MediaRecorder
      */
-    private fun prepareMediaRecorder() {
+    private fun prepareMediaRecorder(
+        orientationHint: Int,
+        videoWidth: Int,
+        videoHeight: Int,
+    ) {
         releaseMediaRecorder()
         val recorder = MediaRecorder()
         mediaRecorder = recorder
@@ -2013,17 +2048,54 @@ class MainActivity : BaseActivity<ActivtyMainBinding>() {
         recorder.setOutputFile(videoFilePath)
         recorder.setVideoEncoder(MediaRecorder.VideoEncoder.H264)
 
-        val currentPreviewSize = previewSize
-        if (currentPreviewSize != null) {
-            recorder.setVideoSize(currentPreviewSize.width, currentPreviewSize.height)
-        }
+        recorder.setVideoSize(videoWidth, videoHeight)
         recorder.setVideoEncodingBitRate(5_000_000)
         recorder.setVideoFrameRate(30)
 
-        recorder.setOrientationHint(90)
+        // orientationHint 是 metadata 旋转（非真正旋转像素）。实时水印默认使用 0，避免二次旋转导致方向错误。
+        recorder.setOrientationHint(orientationHint)
 
         recorder.prepare()
-        LogUtil.d(TAG, "prepareMediaRecorder success output=$videoFilePath")
+        LogUtil.d(
+            TAG,
+            "prepareMediaRecorder success output=$videoFilePath size=${videoWidth}x${videoHeight} hint=$orientationHint"
+        )
+    }
+
+    private fun getTargetVideoAspectRatio(): Float {
+        return when (currentPreviewRatio) {
+            EnumUtils.PreviewRatio.RATIO_1_1 -> 1f
+            EnumUtils.PreviewRatio.RATIO_3_4 -> 3f / 4f
+            EnumUtils.PreviewRatio.RATIO_9_16 -> 9f / 16f
+        }
+    }
+
+    private fun calculateVideoOutputSize(
+        inputWidth: Int,
+        inputHeight: Int,
+        targetAspect: Float,
+    ): Pair<Int, Int> {
+        val inW = inputWidth.coerceAtLeast(1)
+        val inH = inputHeight.coerceAtLeast(1)
+        val inputAspect = inW.toFloat() / inH.toFloat()
+
+        val rawW: Int
+        val rawH: Int
+        if (inputAspect > targetAspect) {
+            rawH = inH
+            rawW = (inH.toFloat() * targetAspect).toInt()
+        } else {
+            rawW = inW
+            rawH = (inW.toFloat() / targetAspect).toInt()
+        }
+        val outW = (rawW.coerceIn(2, inW) / 2) * 2
+        val outH = (rawH.coerceIn(2, inH) / 2) * 2
+
+        LogUtil.d(
+            TAG,
+            "calculateVideoOutputSize input=${inW}x${inH} inputAspect=$inputAspect targetAspect=$targetAspect output=${outW}x${outH} ratio=$currentPreviewRatio"
+        )
+        return outW to outH
     }
 
     /**

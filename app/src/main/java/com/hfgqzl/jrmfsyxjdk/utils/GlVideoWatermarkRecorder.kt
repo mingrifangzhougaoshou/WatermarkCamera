@@ -80,12 +80,16 @@ class GlVideoWatermarkRecorder(
 
     private val fullRectTexBuffer = createFloatBuffer(
         floatArrayOf(
-            0f, 1f,
-            1f, 1f,
+            // OES 相机纹理坐标配合 SurfaceTexture.getTransformMatrix() 使用。
+            // 如果这里再做一次上下翻转，会导致最终视频画面倒置，而水印（2D 纹理）仍是正常的。
             0f, 0f,
-            1f, 0f
+            1f, 0f,
+            0f, 1f,
+            1f, 1f
         )
     )
+
+    private var cameraTexBuffer: FloatBuffer = fullRectTexBuffer
 
     private val watermarkTexBuffer = createFloatBuffer(
         floatArrayOf(
@@ -260,6 +264,12 @@ class GlVideoWatermarkRecorder(
         tex2dTexLoc = GLES20.glGetAttribLocation(tex2dProgram, "aTexCoord")
         tex2dSamplerLoc = GLES20.glGetUniformLocation(tex2dProgram, "sTexture")
 
+        cameraTexBuffer = createCameraCropTexBuffer()
+        LogUtil.d(
+            TAG,
+            "setupGl camera crop input=${inputWidth}x${inputHeight} output=${outputWidth}x${outputHeight}"
+        )
+
         val wmBmp = watermarkBitmap
         if (wmBmp != null && !wmBmp.isRecycled) {
             watermarkTexId = create2dTexture(wmBmp)
@@ -344,9 +354,9 @@ class GlVideoWatermarkRecorder(
         GLES20.glEnableVertexAttribArray(oesPosLoc)
         GLES20.glVertexAttribPointer(oesPosLoc, 2, GLES20.GL_FLOAT, false, 0, fullRectVertexBuffer)
 
-        fullRectTexBuffer.position(0)
+        cameraTexBuffer.position(0)
         GLES20.glEnableVertexAttribArray(oesTexLoc)
-        GLES20.glVertexAttribPointer(oesTexLoc, 2, GLES20.GL_FLOAT, false, 0, fullRectTexBuffer)
+        GLES20.glVertexAttribPointer(oesTexLoc, 2, GLES20.GL_FLOAT, false, 0, cameraTexBuffer)
 
         GLES20.glUniformMatrix4fv(oesTexMatrixLoc, 1, false, texMatrix, 0)
 
@@ -359,6 +369,48 @@ class GlVideoWatermarkRecorder(
         GLES20.glBindTexture(GLES11Ext.GL_TEXTURE_EXTERNAL_OES, 0)
         GLES20.glDisableVertexAttribArray(oesPosLoc)
         GLES20.glDisableVertexAttribArray(oesTexLoc)
+    }
+
+    private fun createCameraCropTexBuffer(): FloatBuffer {
+        val inW = inputWidth.coerceAtLeast(1)
+        val inH = inputHeight.coerceAtLeast(1)
+        val outW = outputWidth.coerceAtLeast(1)
+        val outH = outputHeight.coerceAtLeast(1)
+
+        val inputAspect = inW.toFloat() / inH.toFloat()
+        val outputAspect = outW.toFloat() / outH.toFloat()
+
+        val u0: Float
+        val u1: Float
+        val v0: Float
+        val v1: Float
+        if (inputAspect > outputAspect) {
+            val uSpan = (outputAspect / inputAspect).coerceIn(0f, 1f)
+            u0 = ((1f - uSpan) / 2f).coerceIn(0f, 1f)
+            u1 = (u0 + uSpan).coerceIn(0f, 1f)
+            v0 = 0f
+            v1 = 1f
+        } else {
+            val vSpan = (inputAspect / outputAspect).coerceIn(0f, 1f)
+            v0 = ((1f - vSpan) / 2f).coerceIn(0f, 1f)
+            v1 = (v0 + vSpan).coerceIn(0f, 1f)
+            u0 = 0f
+            u1 = 1f
+        }
+
+        LogUtil.d(
+            TAG,
+            "createCameraCropTexBuffer inputAspect=$inputAspect outputAspect=$outputAspect u=($u0,$u1) v=($v0,$v1)"
+        )
+
+        return createFloatBuffer(
+            floatArrayOf(
+                u0, v0,
+                u1, v0,
+                u0, v1,
+                u1, v1
+            )
+        )
     }
 
     private fun drawWatermark() {
