@@ -10,6 +10,7 @@ import android.widget.SeekBar
 import android.widget.TextView
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.core.content.ContextCompat
+import androidx.lifecycle.lifecycleScope
 import com.dream.baselib.base.BaseActivity
 import com.dream.baselib.ext.toast
 import com.dream.baselib.utils.GsonTools
@@ -33,6 +34,10 @@ import com.hfgqzl.jrmfsyxjdk.utils.SpContent
 import com.hfgqzl.jrmfsyxjdk.utils.ToolUtils
 import com.hfgqzl.jrmfsyxjdk.utils.VipHelper
 import com.lxj.xpopup.XPopup
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import kotlin.math.roundToInt
 
 class UpdateWatermark5Activity : BaseActivity<ActivityWatermark5Binding>() {
 
@@ -343,10 +348,52 @@ class UpdateWatermark5Activity : BaseActivity<ActivityWatermark5Binding>() {
 
     override fun initData() {
         LogUtil.d(TAG, "initData")
+        refreshLatLngAndAltitudeOnEnter()
     }
 
     override fun observeData() {
         LogUtil.d(TAG, "observeData")
+    }
+
+    private fun refreshLatLngAndAltitudeOnEnter() {
+        val locationInfo = SpUtil.getObject<LocationHelper.LocationInfo>(SpContent.LOCATION_ADDRESS)
+        if (locationInfo == null) {
+            LogUtil.d(TAG, "refreshLatLngAndAltitudeOnEnter no LOCATION_ADDRESS")
+            return
+        }
+
+        val latLngText = LocationHelper.formatLatLngText(locationInfo.latitude, locationInfo.longitude)
+        binding.tvLatLngValue.text = latLngText
+        LogUtil.d(
+            TAG,
+            "refreshLatLngAndAltitudeOnEnter set latlng=$latLngText city=${locationInfo.city} district=${locationInfo.district} provider=${locationInfo.provider}"
+        )
+        updatePreviewVisibility()
+
+        lifecycleScope.launch {
+            val elevation = withContext(Dispatchers.IO) {
+                LocationHelper.lookupElevationFromLocalJson(this@UpdateWatermark5Activity, locationInfo)
+            }
+            if (elevation == null) {
+                LogUtil.d(
+                    TAG,
+                    "refreshLatLngAndAltitudeOnEnter elevation not found, keep=${binding.tvAltitudeValue.text}"
+                )
+                return@launch
+            }
+
+            val elevationText = "${elevation.roundToInt()}m"
+            binding.tvAltitudeValue.text = elevationText
+
+            val newInfo = locationInfo.copy(altitude = elevation)
+            SpUtil.putObject(SpContent.LOCATION_ADDRESS, newInfo)
+
+            LogUtil.d(
+                TAG,
+                "refreshLatLngAndAltitudeOnEnter set altitude=$elevationText (cache updated) mode=$currentWatermarkMode"
+            )
+            updatePreviewVisibility()
+        }
     }
 
     override fun setListeners() {

@@ -5,7 +5,7 @@
     android:layout_width="@dimen/dp_200"
     android:layout_height="wrap_content"
     android:layout_gravity="bottom"
-    android:background="#333333"
+    android:background="#CC333333"
     android:orientation="vertical">
 
     <LinearLayout
@@ -28,7 +28,7 @@
                 android:textStyle="bold"
                 android:paddingHorizontal="@dimen/dp_7"
                 android:paddingVertical="@dimen/dp_6"
-                android:background="#FFFFCF0F"
+                android:background="#CCFFCF0F"
                 app:layout_constraintTop_toTopOf="parent"
                 app:layout_constraintStart_toStartOf="parent"/>
 

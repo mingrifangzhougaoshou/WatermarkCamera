@@ -6,6 +6,11 @@ import androidx.annotation.Keep
 import com.amap.api.location.AMapLocation
 import com.amap.api.location.AMapLocationClient
 import com.amap.api.location.AMapLocationClientOption
+import com.dream.baselib.utils.GsonTools
+import java.io.BufferedReader
+import java.io.InputStreamReader
+import java.util.Locale
+import kotlin.math.abs
 
 class LocationHelper(private val context: Context) {
 
@@ -59,6 +64,127 @@ class LocationHelper(private val context: Context) {
             }
             return addressText
         }
+
+        @Volatile
+        private var cachedElevationItems: List<CityElevationItem>? = null
+
+        fun formatLatLngText(latitude: Double, longitude: Double): String {
+            val latText = String.format(Locale.getDefault(), "%.6f", latitude)
+            val lngText = String.format(Locale.getDefault(), "%.6f", longitude)
+            return "$latText、$lngText"
+        }
+
+        fun lookupElevationFromLocalJson(context: Context, info: LocationInfo): Double? {
+            val items = loadElevationItems(context)
+            if (items.isEmpty()) {
+                Log.e(TAG, "lookupElevationFromLocalJson empty items")
+                return null
+            }
+
+            val candidates = listOfNotNull(info.city, info.district, info.province)
+                .map { it.trim() }
+                .filter { it.isNotEmpty() }
+
+            for (raw in candidates) {
+                val key = normalizeCityName(raw)
+                val match = items.firstOrNull { normalizeCityName(it.city) == key }
+                if (match != null) {
+                    Log.d(
+                        TAG,
+                        "lookupElevationFromLocalJson match by name raw=$raw key=$key elevation=${match.elevation}"
+                    )
+                    return match.elevation
+                }
+            }
+
+            val lat = info.latitude
+            val lng = info.longitude
+            if (lat == 0.0 && lng == 0.0) {
+                Log.d(TAG, "lookupElevationFromLocalJson skip nearest due to 0,0 coords")
+                return null
+            }
+
+            var best: CityElevationItem? = null
+            var bestScore = Double.MAX_VALUE
+            for (item in items) {
+                val dLat = lat - item.latitude
+                val dLng = lng - item.longitude
+                val score = dLat * dLat + dLng * dLng
+                if (score < bestScore) {
+                    bestScore = score
+                    best = item
+                }
+            }
+
+            val nearest = best ?: return null
+            val maxDelta = 1.5
+            val accept =
+                abs(lat - nearest.latitude) <= maxDelta && abs(lng - nearest.longitude) <= maxDelta
+            if (!accept) {
+                Log.d(
+                    TAG,
+                    "lookupElevationFromLocalJson nearest too far city=${nearest.city} " +
+                            "loc=($lat,$lng) nearest=(${nearest.latitude},${nearest.longitude}) score=$bestScore"
+                )
+                return null
+            }
+
+            Log.d(
+                TAG,
+                "lookupElevationFromLocalJson match by nearest city=${nearest.city} elevation=${nearest.elevation} " +
+                        "loc=($lat,$lng) nearest=(${nearest.latitude},${nearest.longitude}) score=$bestScore"
+            )
+            return nearest.elevation
+        }
+
+        private fun loadElevationItems(context: Context): List<CityElevationItem> {
+            val cached = cachedElevationItems
+            if (cached != null) return cached
+
+            return try {
+                val json = context.assets.open("city_elevation.json").use { input ->
+                    BufferedReader(InputStreamReader(input)).use { it.readText() }
+                }
+                val array = GsonTools.fromJson(json, Array<CityElevationItem>::class.java)
+                val list = array?.toList().orEmpty()
+                cachedElevationItems = list
+                Log.d(TAG, "loadElevationItems success size=${list.size}")
+                list
+            } catch (e: Exception) {
+                Log.e(TAG, "loadElevationItems exception=${e.message}")
+                e.printStackTrace()
+                emptyList()
+            }
+        }
+
+        private fun normalizeCityName(name: String?): String {
+            val raw = name?.trim().orEmpty()
+            if (raw.isEmpty()) return ""
+
+            var s = raw
+            val suffixes = arrayOf(
+                "市",
+                "地区",
+                "盟",
+                "自治州",
+                "自治县",
+                "自治旗",
+                "旗",
+                "县",
+                "区"
+            )
+            var changed = true
+            while (changed) {
+                changed = false
+                for (suffix in suffixes) {
+                    if (s.endsWith(suffix) && s.length > suffix.length) {
+                        s = s.removeSuffix(suffix).trim()
+                        changed = true
+                    }
+                }
+            }
+            return s
+        }
     }
 
     private var locationClient: AMapLocationClient? = null
@@ -84,6 +210,14 @@ class LocationHelper(private val context: Context) {
         val accuracy: Float,
         val provider: String?,
         val time: Long
+    )
+
+    @Keep
+    data class CityElevationItem(
+        val city: String?,
+        val longitude: Double,
+        val latitude: Double,
+        val elevation: Double
     )
 
     /**

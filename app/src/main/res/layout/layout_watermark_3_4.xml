@@ -26,7 +26,7 @@
                 android:textStyle="bold"
                 android:paddingHorizontal="@dimen/dp_7"
                 android:paddingVertical="@dimen/dp_6"
-                android:background="#FFFFCF0F"
+                android:background="#CCFFCF0F"
                 app:layout_constraintTop_toTopOf="parent"
                 app:layout_constraintStart_toStartOf="parent"/>
 
@@ -57,7 +57,7 @@
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:orientation="vertical"
-            android:background="#262626"
+            android:background="#CC262626"
             android:paddingTop="@dimen/dp_8"
             android:paddingBottom="@dimen/dp_8">
 

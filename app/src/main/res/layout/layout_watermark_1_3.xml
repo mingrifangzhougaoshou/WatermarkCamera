@@ -14,7 +14,7 @@
         <LinearLayout
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:background="@drawable/shape_white_10"
+            android:background="@drawable/shape_white_tm_10"
             android:gravity="center_vertical"
             android:padding="@dimen/dp_4">
 
