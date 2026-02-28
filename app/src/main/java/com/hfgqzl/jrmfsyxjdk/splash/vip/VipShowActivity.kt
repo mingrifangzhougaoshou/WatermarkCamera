@@ -258,7 +258,8 @@ class VipShowActivity : BaseActivity<ActivityVipShowBinding>() {
                     val foreverInfo = vipInfos[2]
 
                     tvName1.text = monthInfo.name
-                    tvMonthOriginal.text = createStrikethroughText(monthInfo.originalPrice.toString())
+                    tvMonthOriginal.text =
+                        createStrikethroughText("¥${monthInfo.originalPrice}/月")
                     tvMonthReal.text = monthInfo.realPrice.toString()
                     tvMonthTips.text = buildVipTipText(
                         bottomCopy = monthInfo.bottomCopy,
@@ -267,7 +268,8 @@ class VipShowActivity : BaseActivity<ActivityVipShowBinding>() {
                     )
 
                     tvName2.text = yearInfo.name
-                    tvYearOriginal.text = createStrikethroughText(yearInfo.originalPrice.toString())
+                    tvYearOriginal.text =
+                        createStrikethroughText("¥${yearInfo.originalPrice}/年")
                     tvYearReal.text = yearInfo.realPrice.toString()
                     tvYearTips.text = buildVipTipText(
                         bottomCopy = yearInfo.bottomCopy,
@@ -276,7 +278,8 @@ class VipShowActivity : BaseActivity<ActivityVipShowBinding>() {
                     )
 
                     tvName3.text = foreverInfo.name
-                    tvForeverOriginal.text = createStrikethroughText(foreverInfo.originalPrice.toString())
+                    tvForeverOriginal.text =
+                        createStrikethroughText("¥${foreverInfo.originalPrice}")
                     val foreverRealPrice = calculateForeverRealPrice(foreverInfo)
                     tvForeverReal.text = foreverRealPrice.toString()
                     tvForeverTips.text = buildVipTipText(
