@@ -96,6 +96,7 @@ import com.hfgqzl.jrmfsyxjdk.splash.watermark.UpdateWatermarkActivity
 import com.hfgqzl.jrmfsyxjdk.splash.vip.VipShowActivity
 import com.hfgqzl.jrmfsyxjdk.utils.DataUtils
 import com.hfgqzl.jrmfsyxjdk.utils.EnumUtils
+import com.hfgqzl.jrmfsyxjdk.utils.GlVideoWatermarkRecorder
 import com.hfgqzl.jrmfsyxjdk.utils.LocationHelper
 import com.hfgqzl.jrmfsyxjdk.utils.SpContent
 import com.hfgqzl.jrmfsyxjdk.utils.ToolUtils
@@ -229,6 +230,8 @@ class MainActivity : BaseActivity<ActivtyMainBinding>() {
     private var isVideoRecording: Boolean = false
     private var isVideoPaused: Boolean = false
     private var mediaRecorder: MediaRecorder? = null
+    private var glVideoWatermarkRecorder: GlVideoWatermarkRecorder? = null
+    private var videoRecordingUseRealtimeWatermark: Boolean = false
     private var videoFilePath: String? = null
     private var videoElapsedSeconds: Int = 0
 
@@ -1695,18 +1698,110 @@ class MainActivity : BaseActivity<ActivtyMainBinding>() {
             }
             texture.setDefaultBufferSize(currentPreviewSize.width, currentPreviewSize.height)
             val previewSurface = Surface(texture)
-            val recorderSurface = mediaRecorder?.surface
-            if (recorderSurface == null) {
-                LogUtil.e(TAG, "startVideoRecording recorderSurface is null")
+            val encoderSurface = mediaRecorder?.surface
+            if (encoderSurface == null) {
+                LogUtil.e(TAG, "startVideoRecording encoderSurface is null")
                 Toast.makeText(this, "视频录制初始化失败", Toast.LENGTH_SHORT).show()
                 return
+            }
+
+            // 录制期实时加水印：相机输出 -> OES SurfaceTexture -> OpenGL 叠加水印 -> MediaRecorder Surface
+            releaseGlVideoWatermarkRecorder(reason = "startVideoRecording re-init")
+            var recordInputSurface: Surface = encoderSurface
+            videoRecordingUseRealtimeWatermark = false
+            try {
+                lastCaptureRotation = deviceOrientationDegrees
+                refreshWatermarkTexts()
+                val watermarkBitmap = generateWatermarkBitmapForVideo()
+                val followRotation = !isWatermarkFixedDirection()
+                val alignRightMain: Boolean
+                val alignBottomMain: Boolean
+                when (lastCaptureRotation) {
+                    0 -> {
+                        alignRightMain = false
+                        alignBottomMain = true
+                    }
+
+                    90 -> {
+                        alignRightMain = true
+                        alignBottomMain = true
+                    }
+
+                    180 -> {
+                        alignRightMain = true
+                        alignBottomMain = false
+                    }
+
+                    270 -> {
+                        alignRightMain = false
+                        alignBottomMain = false
+                    }
+
+                    else -> {
+                        alignRightMain = false
+                        alignBottomMain = true
+                    }
+                }
+                val finalAlignRightMain = if (followRotation) alignRightMain else false
+                val finalAlignBottomMain = if (followRotation) alignBottomMain else true
+                val normalizedDegrees =
+                    normalizeWatermarkDegrees(if (followRotation) lastCaptureRotation else 0)
+                // 录制水印位置沿用拍照逻辑：按“最终跟随旋转后的方向”决定用哪套 offset key
+                val (mainOffsetXdp, mainOffsetYdp) = getWatermarkOffsetDp(normalizedDegrees)
+                // OpenGL 里 bottom 基准使用“向上为正”的 dy；alignTop 则沿用“向下为正”的 dy（与拍照导出一致）
+                val exportOffsetYdp = if (finalAlignBottomMain) -mainOffsetYdp else mainOffsetYdp
+                val density = resources.displayMetrics.density
+                val exportOffsetXpx = mainOffsetXdp * density
+                val exportOffsetYpx = exportOffsetYdp * density
+                val containerW = binding.flWatermark.width
+                val containerH = binding.flWatermark.height
+                LogUtil.d(
+                    TAG,
+                    "startVideoRecording realtime watermark config " +
+                            "rotation=$lastCaptureRotation followRotation=$followRotation " +
+                            "alignRight=$finalAlignRightMain alignBottom=$finalAlignBottomMain " +
+                            "offsetDp=($mainOffsetXdp,$mainOffsetYdp) exportOffsetPx=($exportOffsetXpx,$exportOffsetYpx) " +
+                            "container=(${containerW}x${containerH}) preview=${currentPreviewSize.width}x${currentPreviewSize.height}"
+                )
+                val glRecorder = GlVideoWatermarkRecorder(
+                    inputWidth = currentPreviewSize.width,
+                    inputHeight = currentPreviewSize.height,
+                    outputWidth = currentPreviewSize.width,
+                    outputHeight = currentPreviewSize.height,
+                    rotationDegrees = 0,
+                    watermarkBitmap = watermarkBitmap,
+                    watermarkScale = currentWatermarkScaleForCapture,
+                    watermarkMarginRatio = 0.05f,
+                    watermarkAlignRight = finalAlignRightMain,
+                    watermarkAlignBottom = finalAlignBottomMain,
+                    watermarkOffsetX = exportOffsetXpx,
+                    watermarkOffsetY = exportOffsetYpx,
+                    containerWidth = containerW,
+                    containerHeight = containerH,
+                )
+                recordInputSurface = glRecorder.init(encoderSurface)
+                glVideoWatermarkRecorder = glRecorder
+                videoRecordingUseRealtimeWatermark = true
+                LogUtil.d(
+                    TAG,
+                    "startVideoRecording realtime watermark enabled inputSurface=$recordInputSurface"
+                )
+            } catch (t: Throwable) {
+                LogUtil.e(
+                    TAG,
+                    "startVideoRecording realtime watermark init failed err=${t.message}"
+                )
+                t.printStackTrace()
+                releaseGlVideoWatermarkRecorder(reason = "init failed")
+                videoRecordingUseRealtimeWatermark = false
+                recordInputSurface = encoderSurface
             }
 
             val recordRequestBuilder = cameraDevice?.createCaptureRequest(
                 android.hardware.camera2.CameraDevice.TEMPLATE_RECORD
             ) ?: return
             recordRequestBuilder.addTarget(previewSurface)
-            recordRequestBuilder.addTarget(recorderSurface)
+            recordRequestBuilder.addTarget(recordInputSurface)
             recordRequestBuilder.set(
                 android.hardware.camera2.CaptureRequest.CONTROL_AF_MODE,
                 android.hardware.camera2.CaptureRequest.CONTROL_AF_MODE_CONTINUOUS_VIDEO
@@ -1717,7 +1812,7 @@ class MainActivity : BaseActivity<ActivtyMainBinding>() {
             )
 
             cameraDevice?.createCaptureSession(
-                listOf(previewSurface, recorderSurface),
+                listOf(previewSurface, recordInputSurface),
                 object : android.hardware.camera2.CameraCaptureSession.StateCallback() {
                     override fun onConfigured(session: android.hardware.camera2.CameraCaptureSession) {
                         cameraCaptureSession = session
@@ -1728,6 +1823,10 @@ class MainActivity : BaseActivity<ActivtyMainBinding>() {
                             )
                             session.setRepeatingRequest(recordRequestBuilder.build(), null, null)
                             mediaRecorder?.start()
+                            if (videoRecordingUseRealtimeWatermark) {
+                                glVideoWatermarkRecorder?.setPaused(false)
+                                glVideoWatermarkRecorder?.startRecording()
+                            }
                             isVideoRecording = true
                             isVideoPaused = false
                             videoElapsedSeconds = 0
@@ -1778,6 +1877,10 @@ class MainActivity : BaseActivity<ActivtyMainBinding>() {
         try {
             videoTimerHandler.removeCallbacks(videoTimerRunnable)
             try {
+                if (videoRecordingUseRealtimeWatermark) {
+                    glVideoWatermarkRecorder?.stopRecording()
+                    glVideoWatermarkRecorder?.setPaused(false)
+                }
                 mediaRecorder?.stop()
             } catch (e: Exception) {
                 LogUtil.e(TAG, "stopVideoRecording mediaRecorder stop exception=${e.message}")
@@ -1794,12 +1897,53 @@ class MainActivity : BaseActivity<ActivtyMainBinding>() {
             updateModeUi()
             createCameraPreviewSession()
             if (!inputPath.isNullOrEmpty()) {
-                LogUtil.d(TAG, "stopVideoRecording start watermark process input=$inputPath")
-                Toast.makeText(this, "正在生成带水印视频，请稍候", Toast.LENGTH_SHORT).show()
-                startVideoWatermarkTask(inputPath)
+                if (videoRecordingUseRealtimeWatermark) {
+                    LogUtil.d(TAG, "stopVideoRecording realtime watermark, save direct input=$inputPath")
+                    Toast.makeText(this, "正在保存视频，请稍候", Toast.LENGTH_SHORT).show()
+                    Thread {
+                        val savedPathOrUri = saveVideoToGallery(inputPath)
+                        if (!savedPathOrUri.isNullOrEmpty()) {
+                            LogUtil.d(
+                                TAG,
+                                "stopVideoRecording saveVideoToGallery success pathOrUri=$savedPathOrUri"
+                            )
+                            recordRecentWatermark()
+                            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                                val inputFile = java.io.File(inputPath)
+                                if (inputFile.exists()) {
+                                    val deleted = inputFile.delete()
+                                    LogUtil.d(
+                                        TAG,
+                                        "stopVideoRecording delete temp input deleted=$deleted"
+                                    )
+                                }
+                            }
+                            runOnUiThread {
+                                Toast.makeText(this, "已生成带水印视频", Toast.LENGTH_SHORT).show()
+                            }
+                        } else {
+                            LogUtil.d(TAG, "stopVideoRecording saveVideoToGallery failed, fallback scanFile")
+                            MediaScannerConnection.scanFile(
+                                this,
+                                arrayOf(inputPath),
+                                arrayOf("video/mp4"),
+                                null
+                            )
+                            runOnUiThread {
+                                Toast.makeText(this, "保存视频失败，已保留原始视频", Toast.LENGTH_SHORT)
+                                    .show()
+                            }
+                        }
+                    }.start()
+                } else {
+                    LogUtil.d(TAG, "stopVideoRecording start watermark process input=$inputPath")
+                    Toast.makeText(this, "正在生成带水印视频，请稍候", Toast.LENGTH_SHORT).show()
+                    startVideoWatermarkTask(inputPath)
+                }
             } else {
                 LogUtil.d(TAG, "stopVideoRecording inputPath is null, skip watermark")
             }
+            videoRecordingUseRealtimeWatermark = false
         }
     }
 
@@ -1826,11 +1970,17 @@ class MainActivity : BaseActivity<ActivtyMainBinding>() {
             if (!isVideoPaused) {
                 LogUtil.d(TAG, "pauseOrResumeVideoRecording pause video")
                 mediaRecorder?.pause()
+                if (videoRecordingUseRealtimeWatermark) {
+                    glVideoWatermarkRecorder?.setPaused(true)
+                }
                 isVideoPaused = true
                 binding.tvVideoPauseLabel.text = "继续"
             } else {
                 LogUtil.d(TAG, "pauseOrResumeVideoRecording resume video")
                 mediaRecorder?.resume()
+                if (videoRecordingUseRealtimeWatermark) {
+                    glVideoWatermarkRecorder?.setPaused(false)
+                }
                 isVideoPaused = false
                 binding.tvVideoPauseLabel.text = "暂停"
                 videoTimerHandler.removeCallbacks(videoTimerRunnable)
@@ -1897,6 +2047,7 @@ class MainActivity : BaseActivity<ActivtyMainBinding>() {
      */
     private fun releaseMediaRecorder() {
         try {
+            releaseGlVideoWatermarkRecorder(reason = "releaseMediaRecorder")
             mediaRecorder?.reset()
             mediaRecorder?.release()
         } catch (e: Exception) {
@@ -2036,6 +2187,80 @@ class MainActivity : BaseActivity<ActivtyMainBinding>() {
                 }
             }
         }.start()
+    }
+
+    /**
+     * 释放实时加水印录制器
+     */
+    private fun releaseGlVideoWatermarkRecorder(reason: String) {
+        val recorder = glVideoWatermarkRecorder ?: return
+        LogUtil.d(TAG, "releaseGlVideoWatermarkRecorder reason=$reason")
+        try {
+            recorder.release()
+        } catch (e: Exception) {
+            LogUtil.e(TAG, "releaseGlVideoWatermarkRecorder exception=${e.message}")
+            e.printStackTrace()
+        }
+        glVideoWatermarkRecorder = null
+    }
+
+    /**
+     * 生成当前水印视图对应的 Bitmap（用于录制期实时叠加到视频）
+     */
+    private fun generateWatermarkBitmapForVideo(): Bitmap? {
+        return try {
+            val watermarkView = binding.llWatermarkContent
+            val originalScaleX = watermarkView.scaleX
+            val originalScaleY = watermarkView.scaleY
+            watermarkView.scaleX = 1f
+            watermarkView.scaleY = 1f
+
+            if (watermarkView.width == 0 || watermarkView.height == 0) {
+                watermarkView.measure(
+                    View.MeasureSpec.makeMeasureSpec(
+                        binding.flWatermark.width,
+                        View.MeasureSpec.AT_MOST
+                    ),
+                    View.MeasureSpec.makeMeasureSpec(
+                        binding.flWatermark.height,
+                        View.MeasureSpec.AT_MOST
+                    )
+                )
+                watermarkView.layout(
+                    0,
+                    0,
+                    watermarkView.measuredWidth,
+                    watermarkView.measuredHeight
+                )
+            }
+            if (watermarkView.width == 0 || watermarkView.height == 0) {
+                LogUtil.d(TAG, "generateWatermarkBitmapForVideo watermarkView size is zero")
+                watermarkView.scaleX = originalScaleX
+                watermarkView.scaleY = originalScaleY
+                return null
+            }
+
+            val bmp = Bitmap.createBitmap(
+                watermarkView.width,
+                watermarkView.height,
+                Bitmap.Config.ARGB_8888
+            )
+            val canvas = Canvas(bmp)
+            watermarkView.draw(canvas)
+
+            watermarkView.scaleX = originalScaleX
+            watermarkView.scaleY = originalScaleY
+
+            LogUtil.d(
+                TAG,
+                "generateWatermarkBitmapForVideo success size=${bmp.width}x${bmp.height}"
+            )
+            bmp
+        } catch (e: Exception) {
+            LogUtil.e(TAG, "generateWatermarkBitmapForVideo exception=${e.message}")
+            e.printStackTrace()
+            null
+        }
     }
 
     /**
