@@ -398,7 +398,7 @@ dependencies {
     implementation("io.supercharge:shimmerlayout:2.1.0")
 
     implementation ("com.amap.api:3dmap-location-search:latest.integration")
-    implementation("com.sena:advanced_popup:1.0.5")
+    implementation("com.sena:advanced_popup:1.0.6")
 
 //    ksp("androidx.room:room-compiler:2.7.2")//根据需要解开注释
 }
