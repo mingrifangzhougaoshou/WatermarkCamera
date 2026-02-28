@@ -49,7 +49,6 @@ class VipShowActivity : BaseActivity<ActivityVipShowBinding>() {
     private var fromStart = 0
 
     override fun initView() {
-        AdManager.showHalfScreenAd("ad_vip_center_half", this)
 
         fromStart = intent.getIntExtra("vip_from", 0)
 

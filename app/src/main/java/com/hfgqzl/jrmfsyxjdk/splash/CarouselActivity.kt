@@ -23,7 +23,6 @@ class CarouselActivity : BaseActivity<ActivityCarouselBinding>() {
     }
 
     override fun initData() {
-        AdManager.showHalfScreenAd("ad_carouse_half", this)
 
     }
 
