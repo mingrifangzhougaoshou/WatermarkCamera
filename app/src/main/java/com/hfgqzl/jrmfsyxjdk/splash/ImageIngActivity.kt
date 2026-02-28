@@ -6,6 +6,7 @@ import android.content.Intent
 import android.net.Uri
 import android.graphics.BitmapFactory
 import android.graphics.Bitmap
+import android.graphics.RectF
 import android.os.Build
 import android.provider.MediaStore
 import com.dream.baselib.utils.GlobalUtils
@@ -17,7 +18,9 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import android.view.Gravity
+import android.view.MotionEvent
 import android.view.View
+import android.view.ViewConfiguration
 import android.view.ViewGroup
 import android.widget.FrameLayout
 import android.widget.ImageView
@@ -64,6 +67,21 @@ class ImageIngActivity : BaseActivity<ActivityImageIngBinding>() {
 
     // 用于存储每张图片对应的独立水印配置
     private val imageWatermarkConfigs = mutableMapOf<Int, Int>()
+    // 用于存储每张图片 + 水印模式对应的拖拽偏移（单位：dp；X 向右为正，Y 向上为正）
+    private val imageWatermarkOffsetXdp = mutableMapOf<String, Int>()
+    private val imageWatermarkOffsetYdp = mutableMapOf<String, Int>()
+
+    // 拖拽阈值，避免轻触误触发拖动
+    private var watermarkTouchSlop: Int = 0
+    private var watermarkDragMoved: Boolean = false
+    private var watermarkDragStartRawX: Float = 0f
+    private var watermarkDragStartRawY: Float = 0f
+    private var watermarkDragStartTransX: Float = 0f
+    private var watermarkDragStartTransY: Float = 0f
+    private var watermarkDragMinTransX: Float = 0f
+    private var watermarkDragMaxTransX: Float = 0f
+    private var watermarkDragMinTransY: Float = 0f
+    private var watermarkDragMaxTransY: Float = 0f
 
     private var previewTime: String = ""
     private var previewDate: String = ""
@@ -131,6 +149,8 @@ class ImageIngActivity : BaseActivity<ActivityImageIngBinding>() {
     override fun initView() {
         AdManager.showHalfScreenAd("as_album_ing_half",this)
         LogUtil.d(TAG, "initView")
+        watermarkTouchSlop = ViewConfiguration.get(this).scaledTouchSlop
+        LogUtil.d(TAG, "initView watermarkTouchSlop=$watermarkTouchSlop")
         setupRecyclerView()
     }
 
@@ -379,6 +399,7 @@ class ImageIngActivity : BaseActivity<ActivityImageIngBinding>() {
         if (isMultiMode) {
             imageUris.removeAt(actualIndex)
             imageWatermarkConfigs.remove(actualIndex)
+            removeOffsetsForIndex(actualIndex)
 
             val newConfigs = mutableMapOf<Int, Int>()
             imageWatermarkConfigs.forEach { (key, value) ->
@@ -387,6 +408,7 @@ class ImageIngActivity : BaseActivity<ActivityImageIngBinding>() {
             }
             imageWatermarkConfigs.clear()
             imageWatermarkConfigs.putAll(newConfigs)
+            shiftOffsetsAfterDelete(actualIndex)
 
             previewAdapter.notifyItemRemoved(actualIndex)
             previewAdapter.notifyItemRangeChanged(actualIndex, imageUris.size - actualIndex)
@@ -468,6 +490,7 @@ class ImageIngActivity : BaseActivity<ActivityImageIngBinding>() {
         val mode = imageWatermarkConfigs[index] ?: currentMarkMode
         LogUtil.d(TAG, "updateWatermarkPreviewForCurrentIndex index=$index mode=$mode")
         if (mode != -1) {
+            currentMarkMode = mode
             applyWatermarkToPreview(mode)
         } else {
             binding.flWatermarkContainer.removeAllViews()
@@ -475,10 +498,12 @@ class ImageIngActivity : BaseActivity<ActivityImageIngBinding>() {
     }
 
     private fun applyWatermarkToPreview(mode: Int) {
+        currentMarkMode = mode
         val layoutResId = getLayoutResIdForMode(mode)
         LogUtil.d(TAG, "applyWatermarkToPreview mode=$mode layoutResId=$layoutResId")
         inflatePreviewLayout(layoutResId)
         applySimpleMarkEntryToPreview(mode)
+        applySavedOffsetToPreview(getCurrentIndex(), mode)
     }
 
     private fun getLayoutResIdForMode(mode: Int): Int {
@@ -536,10 +561,186 @@ class ImageIngActivity : BaseActivity<ActivityImageIngBinding>() {
         tvPreviewLocation?.text = previewLocation
         tvPreviewExtra?.text = previewExtra
 
-        llPreviewWatermark?.setOnClickListener {
-            LogUtil.d(TAG, "click llPreviewWatermark showWatermarkPopup currentIndex=${getCurrentIndex()} currentMarkMode=$currentMarkMode")
-            showWatermarkPopup()
+        llPreviewWatermark?.setOnTouchListener { v, event ->
+            val watermarkView = v ?: return@setOnTouchListener false
+            val parent = binding.flWatermarkContainer
+            when (event.actionMasked) {
+                MotionEvent.ACTION_DOWN -> {
+                    val density = resources.displayMetrics.density
+                    val viewWidth = watermarkView.width.toFloat()
+                    val viewHeight = watermarkView.height.toFloat()
+                    val parentWidth = parent.width.toFloat()
+                    val parentHeight = parent.height.toFloat()
+                    if (viewWidth <= 0f || viewHeight <= 0f || parentWidth <= 0f || parentHeight <= 0f) {
+                        LogUtil.d(TAG, "watermark drag down skip: invalid size")
+                        return@setOnTouchListener false
+                    }
+
+                    watermarkDragMoved = false
+                    watermarkDragStartRawX = event.rawX
+                    watermarkDragStartRawY = event.rawY
+                    watermarkDragStartTransX = watermarkView.translationX
+                    watermarkDragStartTransY = watermarkView.translationY
+
+                    // 计算缩放后的实际边界，确保拖动时不会超出父容器
+                    val bounds = calculateScaledBounds(
+                        width = viewWidth,
+                        height = viewHeight,
+                        scaleX = watermarkView.scaleX,
+                        scaleY = watermarkView.scaleY,
+                        pivotX = watermarkView.pivotX,
+                        pivotY = watermarkView.pivotY
+                    )
+
+                    // 允许拖拽到边界，保留少量内边距，避免贴边不可见
+                    val margin = 0f * density
+                    val desiredLeft = margin
+                    val desiredTop = margin
+                    val desiredRight = parentWidth - margin
+                    val desiredBottom = parentHeight - margin
+
+                    watermarkDragMinTransX = desiredLeft - watermarkView.left - bounds.left
+                    watermarkDragMaxTransX = desiredRight - watermarkView.left - bounds.right
+                    watermarkDragMinTransY = desiredTop - watermarkView.top - bounds.top
+                    watermarkDragMaxTransY = desiredBottom - watermarkView.top - bounds.bottom
+
+                    LogUtil.d(
+                        TAG,
+                        "watermark drag down index=${getCurrentIndex()} mode=$currentMarkMode " +
+                                "rangeX=(${watermarkDragMinTransX},${watermarkDragMaxTransX}) " +
+                                "rangeY=(${watermarkDragMinTransY},${watermarkDragMaxTransY}) " +
+                                "bounds=$bounds"
+                    )
+                    true
+                }
+
+                MotionEvent.ACTION_MOVE -> {
+                    val dx = event.rawX - watermarkDragStartRawX
+                    val dy = event.rawY - watermarkDragStartRawY
+                    if (!watermarkDragMoved) {
+                        val distance = kotlin.math.sqrt(dx * dx + dy * dy)
+                        if (distance > watermarkTouchSlop) {
+                            watermarkDragMoved = true
+                            LogUtil.d(TAG, "watermark drag start distance=$distance slop=$watermarkTouchSlop")
+                        }
+                    }
+                    val targetX = (watermarkDragStartTransX + dx)
+                        .coerceIn(watermarkDragMinTransX, watermarkDragMaxTransX)
+                    val targetY = (watermarkDragStartTransY + dy)
+                        .coerceIn(watermarkDragMinTransY, watermarkDragMaxTransY)
+                    watermarkView.translationX = targetX
+                    watermarkView.translationY = targetY
+                    true
+                }
+
+                MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
+                    if (watermarkDragMoved) {
+                        val density = resources.displayMetrics.density
+                        val offsetXdp = (watermarkView.translationX / density).toInt()
+                        // UI 中 translationY 向下为正，这里存储为“向上为正”，与合成逻辑保持一致
+                        val offsetYdp = (-watermarkView.translationY / density).toInt()
+                        saveOffsetForIndexAndMode(getCurrentIndex(), currentMarkMode, offsetXdp, offsetYdp)
+                        LogUtil.d(
+                            TAG,
+                            "watermark drag save index=${getCurrentIndex()} mode=$currentMarkMode offsetDp=($offsetXdp,$offsetYdp) " +
+                                    "trans=(${watermarkView.translationX},${watermarkView.translationY})"
+                        )
+                    } else if (event.actionMasked == MotionEvent.ACTION_UP) {
+                        LogUtil.d(
+                            TAG,
+                            "watermark tap showWatermarkPopup index=${getCurrentIndex()} mode=$currentMarkMode"
+                        )
+                        showWatermarkPopup()
+                    }
+                    true
+                }
+
+                else -> false
+            }
         }
+    }
+
+    private fun getOffsetKey(index: Int, mode: Int): String {
+        return "${index}_$mode"
+    }
+
+    private fun saveOffsetForIndexAndMode(index: Int, mode: Int, offsetXdp: Int, offsetYdp: Int) {
+        val key = getOffsetKey(index, mode)
+        imageWatermarkOffsetXdp[key] = offsetXdp
+        imageWatermarkOffsetYdp[key] = offsetYdp
+    }
+
+    private fun getOffsetForIndexAndMode(index: Int, mode: Int): Pair<Int, Int> {
+        val key = getOffsetKey(index, mode)
+        val x = imageWatermarkOffsetXdp[key] ?: 0
+        val y = imageWatermarkOffsetYdp[key] ?: 0
+        return x to y
+    }
+
+    private fun applySavedOffsetToPreview(index: Int, mode: Int) {
+        val root = llPreviewWatermark ?: return
+        val density = resources.displayMetrics.density
+        val (offsetXdp, offsetYdp) = getOffsetForIndexAndMode(index, mode)
+        root.post {
+            // 还原到对应图片 + 水印模式的偏移
+            root.translationX = offsetXdp * density
+            root.translationY = -offsetYdp * density
+            LogUtil.d(TAG, "applySavedOffsetToPreview index=$index mode=$mode offsetDp=($offsetXdp,$offsetYdp)")
+        }
+    }
+
+    private fun removeOffsetsForIndex(index: Int) {
+        val prefix = "${index}_"
+        imageWatermarkOffsetXdp.keys.filter { it.startsWith(prefix) }.forEach { imageWatermarkOffsetXdp.remove(it) }
+        imageWatermarkOffsetYdp.keys.filter { it.startsWith(prefix) }.forEach { imageWatermarkOffsetYdp.remove(it) }
+    }
+
+    private fun shiftOffsetsAfterDelete(deletedIndex: Int) {
+        val newX = mutableMapOf<String, Int>()
+        val newY = mutableMapOf<String, Int>()
+        imageWatermarkOffsetXdp.forEach { (key, value) ->
+            val parts = key.split("_")
+            val idx = parts.getOrNull(0)?.toIntOrNull()
+            val mode = parts.getOrNull(1)?.toIntOrNull()
+            if (idx == null || mode == null) return@forEach
+            if (idx < deletedIndex) {
+                newX[key] = value
+            } else if (idx > deletedIndex) {
+                newX["${idx - 1}_$mode"] = value
+            }
+        }
+        imageWatermarkOffsetYdp.forEach { (key, value) ->
+            val parts = key.split("_")
+            val idx = parts.getOrNull(0)?.toIntOrNull()
+            val mode = parts.getOrNull(1)?.toIntOrNull()
+            if (idx == null || mode == null) return@forEach
+            if (idx < deletedIndex) {
+                newY[key] = value
+            } else if (idx > deletedIndex) {
+                newY["${idx - 1}_$mode"] = value
+            }
+        }
+        imageWatermarkOffsetXdp.clear()
+        imageWatermarkOffsetXdp.putAll(newX)
+        imageWatermarkOffsetYdp.clear()
+        imageWatermarkOffsetYdp.putAll(newY)
+        LogUtil.d(TAG, "shiftOffsetsAfterDelete deletedIndex=$deletedIndex newSize=${imageWatermarkOffsetXdp.size}")
+    }
+
+    private fun calculateScaledBounds(
+        width: Float,
+        height: Float,
+        scaleX: Float,
+        scaleY: Float,
+        pivotX: Float,
+        pivotY: Float
+    ): RectF {
+        // 仅考虑缩放（ImageIngActivity 预览不做旋转），用于计算实际可见边界
+        val left = pivotX - pivotX * scaleX
+        val top = pivotY - pivotY * scaleY
+        val right = pivotX + (width - pivotX) * scaleX
+        val bottom = pivotY + (height - pivotY) * scaleY
+        return RectF(left, top, right, bottom)
     }
 
     /**
@@ -756,7 +957,7 @@ class ImageIngActivity : BaseActivity<ActivityImageIngBinding>() {
                         if (originalBitmap != null) {
                             // 2. 获取水印模式并渲染
                             val mode = imageWatermarkConfigs[index] ?: currentMarkMode
-                            val resultBitmap = renderWatermarkOnBitmap(originalBitmap, mode)
+                            val resultBitmap = renderWatermarkOnBitmap(originalBitmap, mode, index)
                             
                             // 3. 保存到缓存
                             val cachedPath = ToolUtils.saveBitmapToCache(
@@ -811,7 +1012,7 @@ class ImageIngActivity : BaseActivity<ActivityImageIngBinding>() {
                     inputStream?.close()
 
                     if (originalBitmap != null) {
-                        val resultBitmap = renderWatermarkOnBitmap(originalBitmap, mode)
+                        val resultBitmap = renderWatermarkOnBitmap(originalBitmap, mode, index)
                         
                         // 保存到缓存临时文件
                         val tempPath = ToolUtils.saveBitmapToCache(
@@ -847,7 +1048,7 @@ class ImageIngActivity : BaseActivity<ActivityImageIngBinding>() {
     /**
      * 将水印渲染到位图上
      */
-    private suspend fun renderWatermarkOnBitmap(originalBitmap: Bitmap, mode: Int): Bitmap {
+    private suspend fun renderWatermarkOnBitmap(originalBitmap: Bitmap, mode: Int, index: Int): Bitmap {
         return withContext(Dispatchers.Main) {
             // 临时创建一个用于渲染的水印布局
             val layoutResId = getLayoutResIdForMode(mode)
@@ -882,14 +1083,33 @@ class ImageIngActivity : BaseActivity<ActivityImageIngBinding>() {
             // 获取预览时的缩放进度
             val weightProgress = try { entry?.weight?.toInt() ?: 100 } catch (e: Exception) { 100 }
             val scaleFactor = (0.8f + (1.3f - 0.8f) * (weightProgress / 100f))
+            val (offsetXdp, offsetYdp) = getOffsetForIndexAndMode(index, mode)
+            val density = resources.displayMetrics.density
+            val offsetXpx = offsetXdp * density
+            val offsetYpx = offsetYdp * density
+            val containerWidth = binding.flPreviewWatermark.width
+                .takeIf { it > 0 }
+                ?: binding.rvPreviewPager.width.takeIf { it > 0 }
+                ?: resources.displayMetrics.widthPixels
+            val containerHeight = binding.flPreviewWatermark.height
+                .takeIf { it > 0 }
+                ?: binding.rvPreviewPager.height.takeIf { it > 0 }
+                ?: resources.displayMetrics.heightPixels
+            LogUtil.d(
+                TAG,
+                "renderWatermarkOnBitmap index=$index mode=$mode scaleFactor=$scaleFactor container=$containerWidth x $containerHeight " +
+                        "offsetDp=($offsetXdp,$offsetYdp) offsetPx=($offsetXpx,$offsetYpx)"
+            )
 
-            // 使用 ToolUtils 合成。传入 0 表示使用 ToolUtils 内部定义的标准参考宽度 (1080px)，
-            // 从而实现“按图片大小衡量”而不再受不同手机屏幕大小影响。
             ToolUtils.addWatermarkToBitmap(
                 originalBitmap,
                 watermarkView,
-                0,
-                scaleFactor
+                containerWidth,
+                scaleFactor,
+                offsetX = offsetXpx,
+                offsetY = offsetYpx,
+                containerHeight = containerHeight,
+                marginFraction = 0f
             )
         }
     }

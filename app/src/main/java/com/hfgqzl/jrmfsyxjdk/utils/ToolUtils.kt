@@ -35,7 +35,9 @@ object ToolUtils {
         alignRight: Boolean = false,
         alignBottom: Boolean = true,
         offsetX: Float = 0f,
-        offsetY: Float = 0f
+        offsetY: Float = 0f,
+        containerHeight: Int = 0,
+        marginFraction: Float = 0.05f
     ): Bitmap {
         var resultBitmap = originalBitmap
         try {
@@ -56,7 +58,8 @@ object ToolUtils {
                 "ToolUtils",
                 "addWatermarkToBitmap start bw=${originalBitmap.width}x${originalBitmap.height} " +
                         "view=${watermarkView.width}x${watermarkView.height} containerWidth=$containerWidth " +
-                        "referenceWidth=$referenceWidth needMeasure=$needMeasure scaleFactor=$scaleFactor"
+                        "containerHeight=$containerHeight referenceWidth=$referenceWidth needMeasure=$needMeasure scaleFactor=$scaleFactor " +
+                        "marginFraction=$marginFraction"
             )
 
             // 仅在尚未布局完成时做一次离屏测量，避免破坏主界面的布局位置
@@ -127,23 +130,44 @@ object ToolUtils {
                 else -> scaledWidth to scaledHeight
             }
 
-            val marginX = resultBitmap.width * 0.05f
-            val marginY = resultBitmap.height * 0.05f
+            val marginX = resultBitmap.width * marginFraction
+            val marginY = resultBitmap.height * marginFraction
 
-            val offsetScale = resultBitmap.width.toFloat() / REFERENCE_WIDTH
-            val dx = offsetX * offsetScale
-            val dy = offsetY * offsetScale
+            // offsetX / offsetY 由 UI 拖拽产生：X 向右为正、Y 向上为正
+            // X 用宽度比例映射；Y 用高度比例映射（否则在不同宽高比图片上会出现偏移放大/缩小）
+            val offsetScaleX = resultBitmap.width.toFloat() / referenceWidth.toFloat()
+            val offsetScaleY = if (containerHeight > 0) {
+                resultBitmap.height.toFloat() / containerHeight.toFloat()
+            } else {
+                offsetScaleX
+            }
+            val dx = offsetX * offsetScaleX
+            val dy = offsetY * offsetScaleY
 
-            var posX = if (alignRight) {
+            val rawPosX = if (alignRight) {
                 resultBitmap.width - finalWatermarkWidth - marginX + dx
             } else {
                 marginX + dx
             }
-            var posY = if (alignBottom) {
+            val rawPosY = if (alignBottom) {
                 resultBitmap.height - finalWatermarkHeight - marginY - dy
             } else {
                 marginY + dy
             }
+
+            val clampedPosX = rawPosX.coerceIn(0f, (resultBitmap.width - finalWatermarkWidth).coerceAtLeast(0f))
+            val clampedPosY = rawPosY.coerceIn(0f, (resultBitmap.height - finalWatermarkHeight).coerceAtLeast(0f))
+
+            if (clampedPosX != rawPosX || clampedPosY != rawPosY) {
+                LogUtil.d(
+                    "ToolUtils",
+                    "addWatermarkToBitmap clamp rawPos=($rawPosX,$rawPosY) clampedPos=($clampedPosX,$clampedPosY) " +
+                            "finalSize=($finalWatermarkWidth,$finalWatermarkHeight) bitmap=${resultBitmap.width}x${resultBitmap.height}"
+                )
+            }
+
+            var posX = clampedPosX
+            var posY = clampedPosY
 
             // 如果旋转了，Matrix 的平移需要考虑旋转后的坐标原点偏移
             when (rotation) {
@@ -177,7 +201,8 @@ object ToolUtils {
                 "ToolUtils",
                 "addWatermarkToBitmap done result=${resultBitmap.width}x${resultBitmap.height} " +
                         "view=$viewWidth x $viewHeight scale=$scale rotation=$rotation pos=($posX,$posY) alignRight=$alignRight alignBottom=$alignBottom " +
-                        "offsetX=$offsetX offsetY=$offsetY"
+                        "offsetX=$offsetX offsetY=$offsetY offsetScaleX=$offsetScaleX offsetScaleY=$offsetScaleY " +
+                        "containerWidth=$containerWidth containerHeight=$containerHeight marginFraction=$marginFraction"
             )
         } catch (e: Exception) {
             LogUtil.e("ToolUtils", "addWatermarkToBitmap exception=${e.message}")

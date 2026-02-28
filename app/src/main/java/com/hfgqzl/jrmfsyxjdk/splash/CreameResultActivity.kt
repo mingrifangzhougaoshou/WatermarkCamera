@@ -3,13 +3,19 @@ package com.hfgqzl.jrmfsyxjdk.splash
 import android.app.Activity
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
+import android.graphics.Color
 import android.view.Gravity
+import android.view.MotionEvent
 import android.view.View
+import android.view.ViewConfiguration
 import android.view.ViewGroup
 import android.widget.FrameLayout
+import android.widget.ImageView
+import android.widget.LinearLayout
 import android.widget.TextView
 import android.widget.Toast
 import androidx.activity.OnBackPressedCallback
+import androidx.core.content.ContextCompat
 import androidx.lifecycle.lifecycleScope
 import com.bumptech.glide.Glide
 import com.dream.baselib.base.BaseActivity
@@ -31,6 +37,14 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.io.File
+import android.graphics.PointF
+import android.graphics.RectF
+import kotlin.math.cos
+import kotlin.math.max
+import kotlin.math.min
+import kotlin.math.roundToInt
+import kotlin.math.sin
+import kotlin.math.sqrt
 
 class CreameResultActivity : BaseActivity<ActivityCreameResultBinding>() {
 
@@ -59,7 +73,30 @@ class CreameResultActivity : BaseActivity<ActivityCreameResultBinding>() {
 
     private var currentWatermarkScaleForExport: Float = 1.0f
     private var watermarkRootView: View? = null
+    private var miniWatermarkContainer: FrameLayout? = null
     private var saving: Boolean = false
+
+    // 主水印拖拽：与 MainActivity 一致，offsetDp 相对 base translation 保存
+    private val watermarkMarginDp = 15f
+    private val watermarkAdjustDp = mapOf(
+        0 to PointF(0f, 0f),
+        90 to PointF(0f, 0f),
+        180 to PointF(0f, 0f),
+        270 to PointF(0f, 0f)
+    )
+    private var watermarkTouchSlop: Int = 0
+    private var watermarkDragStartRawX: Float = 0f
+    private var watermarkDragStartRawY: Float = 0f
+    private var watermarkDragStartTransX: Float = 0f
+    private var watermarkDragStartTransY: Float = 0f
+    private var watermarkDragMoved: Boolean = false
+    private var watermarkDragDegrees: Int = 0
+    private var watermarkDragBaseTransX: Float = 0f
+    private var watermarkDragBaseTransY: Float = 0f
+    private var watermarkDragMinTransX: Float = 0f
+    private var watermarkDragMaxTransX: Float = 0f
+    private var watermarkDragMinTransY: Float = 0f
+    private var watermarkDragMaxTransY: Float = 0f
 
     override fun outNavigationBars(): View? {
         return binding.root
@@ -73,9 +110,11 @@ class CreameResultActivity : BaseActivity<ActivityCreameResultBinding>() {
         loadPreviewImage()
         applyWatermarkToPreview(currentWatermarkMode)
         binding.flWatermarkContainer.visibility = if (isWatermarkVisible) View.VISIBLE else View.GONE
+        initMiniWatermarkPreviewFromSettings()
     }
 
     override fun initView() {
+        watermarkTouchSlop = ViewConfiguration.get(this).scaledTouchSlop
         binding.ivBack.setOnClickListener { showExitConfirm() }
     }
 
@@ -230,13 +269,14 @@ class CreameResultActivity : BaseActivity<ActivityCreameResultBinding>() {
         val layoutResId = getLayoutResIdForMode(mode)
         LogUtil.d(TAG, "applyWatermarkToPreview mode=$mode layoutResId=$layoutResId")
 
+        ensureMainWatermarkOverlayContainer()
         binding.flWatermarkContainer.removeAllViews()
         val root = View.inflate(this, layoutResId, null)
         val lp = FrameLayout.LayoutParams(
             ViewGroup.LayoutParams.WRAP_CONTENT,
             ViewGroup.LayoutParams.WRAP_CONTENT
         ).apply {
-            gravity = Gravity.BOTTOM
+            gravity = Gravity.TOP or Gravity.START
         }
         binding.flWatermarkContainer.addView(root, lp)
         watermarkRootView = root
@@ -254,6 +294,33 @@ class CreameResultActivity : BaseActivity<ActivityCreameResultBinding>() {
         root.findViewById<TextView?>(R.id.tvPreviewExtra)?.text = previewExtra
 
         applySimpleMarkEntryToPreview(mode, root)
+        updatePreviewMainWatermarkPosition(captureRotation)
+        setupMainWatermarkDrag(root)
+    }
+
+    private fun ensureMainWatermarkOverlayContainer() {
+        val params = binding.flWatermarkContainer.layoutParams as? FrameLayout.LayoutParams
+            ?: FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.MATCH_PARENT
+            )
+        val needUpdate =
+            params.width != ViewGroup.LayoutParams.MATCH_PARENT ||
+                    params.height != ViewGroup.LayoutParams.MATCH_PARENT ||
+                    params.leftMargin != 0 ||
+                    params.topMargin != 0 ||
+                    params.rightMargin != 0 ||
+                    params.bottomMargin != 0 ||
+                    params.gravity != (Gravity.TOP or Gravity.START)
+        if (needUpdate) {
+            params.width = ViewGroup.LayoutParams.MATCH_PARENT
+            params.height = ViewGroup.LayoutParams.MATCH_PARENT
+            params.gravity = Gravity.TOP or Gravity.START
+            params.setMargins(0, 0, 0, 0)
+            binding.flWatermarkContainer.layoutParams = params
+            binding.flWatermarkContainer.requestLayout()
+            LogUtil.d(TAG, "ensureMainWatermarkOverlayContainer updated to match_parent overlay")
+        }
     }
 
     private fun getLayoutResIdForMode(mode: Int): Int {
@@ -602,6 +669,307 @@ class CreameResultActivity : BaseActivity<ActivityCreameResultBinding>() {
         return x to y
     }
 
+    private fun saveWatermarkOffsetDp(degrees: Int, offsetXdp: Int, offsetYdp: Int) {
+        val normalized = normalizeWatermarkDegrees(degrees)
+        MMKVUtils.put(getWatermarkOffsetKeyX(normalized), offsetXdp)
+        MMKVUtils.put(getWatermarkOffsetKeyY(normalized), offsetYdp)
+    }
+
+    private fun updatePreviewMainWatermarkPosition(orientationDegrees: Int) {
+        val watermarkView = watermarkRootView ?: return
+        val lp = watermarkView.layoutParams as? FrameLayout.LayoutParams
+        if (lp != null && lp.gravity != (Gravity.TOP or Gravity.START)) {
+            // 使用固定的 TOP|START，配合 Translation 手动定位，避免 Gravity 与 Rotation 叠加产生偏移
+            lp.gravity = Gravity.TOP or Gravity.START
+            lp.setMargins(0, 0, 0, 0)
+            watermarkView.layoutParams = lp
+        }
+
+        val followRotation = !isWatermarkFixedDirection()
+        val degreesForLayout = if (followRotation) orientationDegrees else 0
+        val normalizedDegrees = normalizeWatermarkDegrees(degreesForLayout)
+        val rotation = if (followRotation) {
+            when (normalizedDegrees) {
+                90 -> -90f
+                180 -> 180f
+                270 -> 90f
+                else -> 0f
+            }
+        } else {
+            0f
+        }
+        val alignLeft = normalizedDegrees == 0 || normalizedDegrees == 270
+        val alignTop = normalizedDegrees == 180 || normalizedDegrees == 270
+
+        watermarkView.post {
+            val parent = binding.flWatermarkContainer
+            val parentWidth = parent.width.toFloat()
+            val parentHeight = parent.height.toFloat()
+            val viewWidth = watermarkView.width.toFloat()
+            val viewHeight = watermarkView.height.toFloat()
+            if (parentWidth <= 0f || parentHeight <= 0f || viewWidth <= 0f || viewHeight <= 0f) {
+                LogUtil.d(TAG, "updatePreviewMainWatermarkPosition skip: invalid size")
+                return@post
+            }
+
+            val density = resources.displayMetrics.density
+            val margin = watermarkMarginDp * density
+            val adjustDp =
+                watermarkAdjustDp[normalizedDegrees] ?: watermarkAdjustDp[0] ?: PointF(0f, 0f)
+            val adjustX = adjustDp.x * density
+            val adjustY = adjustDp.y * density
+
+            val scaleX = watermarkView.scaleX
+            val scaleY = watermarkView.scaleY
+            val pivotX = watermarkView.pivotX
+            val pivotY = watermarkView.pivotY
+
+            val bounds = calculateTransformedBounds(
+                width = viewWidth,
+                height = viewHeight,
+                scaleX = scaleX,
+                scaleY = scaleY,
+                rotationDegrees = rotation,
+                pivotX = pivotX,
+                pivotY = pivotY
+            )
+
+            // 当水印尺寸接近/超过父容器时，固定 margin 可能导致可移动范围为空
+            val boundsWidth = bounds.right - bounds.left
+            val boundsHeight = bounds.bottom - bounds.top
+            val effectiveMarginX =
+                margin.coerceAtMost(((parentWidth - boundsWidth) / 2f).coerceAtLeast(0f))
+            val effectiveMarginY =
+                margin.coerceAtMost(((parentHeight - boundsHeight) / 2f).coerceAtLeast(0f))
+
+            val desiredLeft = effectiveMarginX
+            val desiredRight = parentWidth - effectiveMarginX
+            val desiredTop = effectiveMarginY
+            val desiredBottom = parentHeight - effectiveMarginY
+
+            val minTransX = desiredLeft - bounds.left + adjustX
+            val maxTransX = desiredRight - bounds.right + adjustX
+            val minTransY = desiredTop - bounds.top + adjustY
+            val maxTransY = desiredBottom - bounds.bottom + adjustY
+
+            val baseTransX = if (alignLeft) minTransX else maxTransX
+            val baseTransY = if (alignTop) minTransY else maxTransY
+            val (offsetXdp, offsetYdp) = getWatermarkOffsetDp(normalizedDegrees)
+            val offsetXpx = offsetXdp * density
+            val offsetYpx = offsetYdp * density
+
+            val rawTransX = baseTransX + offsetXpx
+            val rawTransY = baseTransY + offsetYpx
+
+            val finalTransX = if (minTransX <= maxTransX) {
+                rawTransX.coerceIn(minTransX, maxTransX)
+            } else {
+                LogUtil.e(TAG, "updatePreviewMainWatermarkPosition empty rangeX=($minTransX,$maxTransX)")
+                baseTransX
+            }
+            val finalTransY = if (minTransY <= maxTransY) {
+                rawTransY.coerceIn(minTransY, maxTransY)
+            } else {
+                LogUtil.e(TAG, "updatePreviewMainWatermarkPosition empty rangeY=($minTransY,$maxTransY)")
+                baseTransY
+            }
+
+            watermarkView.rotation = rotation
+            watermarkView.translationX = finalTransX
+            watermarkView.translationY = finalTransY
+
+            LogUtil.d(
+                TAG,
+                "updatePreviewMainWatermarkPosition degrees=$normalizedDegrees rotation=$rotation " +
+                        "base=($baseTransX,$baseTransY) offsetDp=($offsetXdp,$offsetYdp) trans=($finalTransX,$finalTransY) " +
+                        "rangeX=($minTransX,$maxTransX) rangeY=($minTransY,$maxTransY) parent=(${parentWidth.toInt()}x${parentHeight.toInt()})"
+            )
+        }
+    }
+
+    private fun setupMainWatermarkDrag(watermarkView: View) {
+        watermarkView.setOnTouchListener { _, event ->
+            if (saving) return@setOnTouchListener true
+            if (!isWatermarkVisible) return@setOnTouchListener false
+
+            val followRotation = !isWatermarkFixedDirection()
+            val degreesForLayout = if (followRotation) captureRotation else 0
+            val normalizedDegrees = normalizeWatermarkDegrees(degreesForLayout)
+            val rotation = if (followRotation) {
+                when (normalizedDegrees) {
+                    90 -> -90f
+                    180 -> 180f
+                    270 -> 90f
+                    else -> 0f
+                }
+            } else {
+                0f
+            }
+
+            when (event.actionMasked) {
+                MotionEvent.ACTION_DOWN -> {
+                    watermarkDragMoved = false
+                    watermarkDragStartRawX = event.rawX
+                    watermarkDragStartRawY = event.rawY
+                    watermarkDragStartTransX = watermarkView.translationX
+                    watermarkDragStartTransY = watermarkView.translationY
+                    watermarkDragDegrees = normalizedDegrees
+
+                    val parent = binding.flWatermarkContainer
+                    val parentWidth = parent.width.toFloat()
+                    val parentHeight = parent.height.toFloat()
+                    val viewWidth = watermarkView.width.toFloat()
+                    val viewHeight = watermarkView.height.toFloat()
+                    if (parentWidth <= 0f || parentHeight <= 0f || viewWidth <= 0f || viewHeight <= 0f) {
+                        LogUtil.d(TAG, "main watermark drag down skip: invalid size")
+                        return@setOnTouchListener true
+                    }
+
+                    val alignLeft = normalizedDegrees == 0 || normalizedDegrees == 270
+                    val alignTop = normalizedDegrees == 180 || normalizedDegrees == 270
+
+                    val density = resources.displayMetrics.density
+                    val margin = watermarkMarginDp * density
+                    val adjustDp =
+                        watermarkAdjustDp[normalizedDegrees] ?: watermarkAdjustDp[0] ?: PointF(0f, 0f)
+                    val adjustX = adjustDp.x * density
+                    val adjustY = adjustDp.y * density
+
+                    val bounds = calculateTransformedBounds(
+                        width = viewWidth,
+                        height = viewHeight,
+                        scaleX = watermarkView.scaleX,
+                        scaleY = watermarkView.scaleY,
+                        rotationDegrees = rotation,
+                        pivotX = watermarkView.pivotX,
+                        pivotY = watermarkView.pivotY
+                    )
+
+                    val boundsWidth = bounds.right - bounds.left
+                    val boundsHeight = bounds.bottom - bounds.top
+                    val effectiveMarginX =
+                        margin.coerceAtMost(((parentWidth - boundsWidth) / 2f).coerceAtLeast(0f))
+                    val effectiveMarginY =
+                        margin.coerceAtMost(((parentHeight - boundsHeight) / 2f).coerceAtLeast(0f))
+
+                    val desiredLeft = effectiveMarginX
+                    val desiredRight = parentWidth - effectiveMarginX
+                    val desiredTop = effectiveMarginY
+                    val desiredBottom = parentHeight - effectiveMarginY
+
+                    watermarkDragMinTransX = desiredLeft - bounds.left + adjustX
+                    watermarkDragMaxTransX = desiredRight - bounds.right + adjustX
+                    watermarkDragMinTransY = desiredTop - bounds.top + adjustY
+                    watermarkDragMaxTransY = desiredBottom - bounds.bottom + adjustY
+
+                    watermarkDragBaseTransX =
+                        if (alignLeft) watermarkDragMinTransX else watermarkDragMaxTransX
+                    watermarkDragBaseTransY =
+                        if (alignTop) watermarkDragMinTransY else watermarkDragMaxTransY
+
+                    LogUtil.d(
+                        TAG,
+                        "main watermark drag down degrees=$normalizedDegrees rotation=$rotation alignLeft=$alignLeft alignTop=$alignTop " +
+                                "base=(${watermarkDragBaseTransX},${watermarkDragBaseTransY}) " +
+                                "rangeX=(${watermarkDragMinTransX},${watermarkDragMaxTransX}) " +
+                                "rangeY=(${watermarkDragMinTransY},${watermarkDragMaxTransY})"
+                    )
+                    true
+                }
+
+                MotionEvent.ACTION_MOVE -> {
+                    val dx = event.rawX - watermarkDragStartRawX
+                    val dy = event.rawY - watermarkDragStartRawY
+                    if (!watermarkDragMoved) {
+                        val distance = sqrt(dx * dx + dy * dy)
+                        if (distance > watermarkTouchSlop) {
+                            watermarkDragMoved = true
+                            LogUtil.d(
+                                TAG,
+                                "main watermark drag start degrees=$watermarkDragDegrees slop=$watermarkTouchSlop distance=$distance"
+                            )
+                        }
+                    }
+                    val targetX = (watermarkDragStartTransX + dx)
+                        .coerceIn(watermarkDragMinTransX, watermarkDragMaxTransX)
+                    val targetY = (watermarkDragStartTransY + dy)
+                        .coerceIn(watermarkDragMinTransY, watermarkDragMaxTransY)
+                    watermarkView.translationX = targetX
+                    watermarkView.translationY = targetY
+                    true
+                }
+
+                MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
+                    if (watermarkDragMoved) {
+                        val density = resources.displayMetrics.density
+                        val offsetXdp =
+                            ((watermarkView.translationX - watermarkDragBaseTransX) / density).roundToInt()
+                        val offsetYdp =
+                            ((watermarkView.translationY - watermarkDragBaseTransY) / density).roundToInt()
+                        saveWatermarkOffsetDp(watermarkDragDegrees, offsetXdp, offsetYdp)
+                        LogUtil.d(
+                            TAG,
+                            "main watermark drag save degrees=$watermarkDragDegrees offsetDp=($offsetXdp,$offsetYdp) " +
+                                    "trans=(${watermarkView.translationX},${watermarkView.translationY})"
+                        )
+                    } else if (event.actionMasked == MotionEvent.ACTION_UP) {
+                        LogUtil.d(TAG, "main watermark tap showWatermarkPopup mode=$currentWatermarkMode")
+                        showWatermarkPopup()
+                    }
+                    true
+                }
+
+                else -> false
+            }
+        }
+    }
+
+    private fun calculateTransformedBounds(
+        width: Float,
+        height: Float,
+        scaleX: Float,
+        scaleY: Float,
+        rotationDegrees: Float,
+        pivotX: Float,
+        pivotY: Float
+    ): RectF {
+        val rad = Math.toRadians(rotationDegrees.toDouble())
+        val cosValue = cos(rad).toFloat()
+        val sinValue = sin(rad).toFloat()
+
+        val points = floatArrayOf(
+            0f, 0f,
+            width, 0f,
+            width, height,
+            0f, height
+        )
+
+        var minX = Float.POSITIVE_INFINITY
+        var maxX = Float.NEGATIVE_INFINITY
+        var minY = Float.POSITIVE_INFINITY
+        var maxY = Float.NEGATIVE_INFINITY
+
+        var i = 0
+        while (i < points.size) {
+            var x = (points[i] - pivotX) * scaleX
+            var y = (points[i + 1] - pivotY) * scaleY
+
+            val rotatedX = x * cosValue - y * sinValue
+            val rotatedY = x * sinValue + y * cosValue
+
+            x = rotatedX + pivotX
+            y = rotatedY + pivotY
+
+            minX = min(minX, x)
+            maxX = max(maxX, x)
+            minY = min(minY, y)
+            maxY = max(maxY, y)
+            i += 2
+        }
+
+        return RectF(minX, minY, maxX, maxY)
+    }
+
     private fun saveCurrentImage() {
         if (saving) {
             return
@@ -613,12 +981,19 @@ class CreameResultActivity : BaseActivity<ActivityCreameResultBinding>() {
         val watermarkView = watermarkRootView
         val containerWidth = binding.flPreviewWatermark.width.takeIf { it > 0 }
             ?: resources.displayMetrics.widthPixels
+        val miniContainerWidthSnapshot = binding.root.width.takeIf { it > 0 } ?: containerWidth
 
         val saveOriginalAlso = MMKVUtils.getBoolean(DataUtils.PRESERVE_BASE_IMAGE, false)
         val currentModeSnapshot = currentWatermarkMode
         val watermarkVisibleSnapshot = isWatermarkVisible
         val scaleSnapshot = currentWatermarkScaleForExport
         val rotationSnapshot = captureRotation
+        val logoEnabledSnapshot = MMKVUtils.getBoolean(DataUtils.RIGHT_LOGO, false)
+        LogUtil.d(
+            TAG,
+            "saveCurrentImage start visible=$watermarkVisibleSnapshot hasMain=${watermarkView != null} logoEnabled=$logoEnabledSnapshot " +
+                    "containerWidth=$containerWidth rotation=$rotationSnapshot scale=$scaleSnapshot"
+        )
 
         saving = true
         lifecycleScope.launch {
@@ -630,8 +1005,15 @@ class CreameResultActivity : BaseActivity<ActivityCreameResultBinding>() {
                         ToolUtils.saveImageToGallery(this@CreameResultActivity, originalImagePath)
                     }
 
-                    // 保存最终图：关闭水印时直接保存原图；否则渲染水印后保存
-                    val finalSaved = if (!watermarkVisibleSnapshot || watermarkView == null) {
+                    val shouldRenderMain = watermarkVisibleSnapshot && watermarkView != null
+                    val shouldRenderMini = logoEnabledSnapshot
+                    LogUtil.d(
+                        TAG,
+                        "saveCurrentImage shouldRenderMain=$shouldRenderMain shouldRenderMini=$shouldRenderMini"
+                    )
+
+                    // 保存最终图：主水印和 mini 都关闭时直接保存原图；否则渲染后保存
+                    val finalSaved = if (!shouldRenderMain && !shouldRenderMini) {
                         ToolUtils.saveImageToGallery(this@CreameResultActivity, originalImagePath)
                     } else {
                         val originalBitmap =
@@ -642,7 +1024,10 @@ class CreameResultActivity : BaseActivity<ActivityCreameResultBinding>() {
                             watermarkView = watermarkView,
                             containerWidth = containerWidth,
                             scaleFactor = scaleSnapshot,
-                            captureRotation = rotationSnapshot
+                            captureRotation = rotationSnapshot,
+                            shouldRenderMain = shouldRenderMain,
+                            shouldRenderMini = shouldRenderMini,
+                            miniContainerWidth = miniContainerWidthSnapshot
                         )
 
                         val cachePath = ToolUtils.saveBitmapToCache(
@@ -695,68 +1080,357 @@ class CreameResultActivity : BaseActivity<ActivityCreameResultBinding>() {
 
     private fun renderFinalBitmap(
         originalBitmap: Bitmap,
-        watermarkView: View,
+        watermarkView: View?,
         containerWidth: Int,
         scaleFactor: Float,
-        captureRotation: Int
+        captureRotation: Int,
+        shouldRenderMain: Boolean,
+        shouldRenderMini: Boolean,
+        miniContainerWidth: Int
     ): Bitmap {
         var resultBitmap = originalBitmap
 
-        val followRotation = !isWatermarkFixedDirection()
-        val alignRightMain: Boolean
-        val alignBottomMain: Boolean
-        when (captureRotation) {
-            0 -> {
-                alignRightMain = false
-                alignBottomMain = true
+        if (shouldRenderMain && watermarkView != null) {
+            val followRotation = !isWatermarkFixedDirection()
+            val alignRightMain: Boolean
+            val alignBottomMain: Boolean
+            when (captureRotation) {
+                0 -> {
+                    alignRightMain = false
+                    alignBottomMain = true
+                }
+
+                90 -> {
+                    alignRightMain = true
+                    alignBottomMain = true
+                }
+
+                180 -> {
+                    alignRightMain = true
+                    alignBottomMain = false
+                }
+
+                270 -> {
+                    alignRightMain = false
+                    alignBottomMain = false
+                }
+
+                else -> {
+                    alignRightMain = false
+                    alignBottomMain = true
+                }
+            }
+            val finalAlignRightMain = if (followRotation) alignRightMain else false
+            val finalAlignBottomMain = if (followRotation) alignBottomMain else true
+
+            val normalizedDegrees =
+                normalizeWatermarkDegrees(if (followRotation) captureRotation else 0)
+            val (mainOffsetXdp, mainOffsetYdp) = getWatermarkOffsetDp(normalizedDegrees)
+            val exportOffsetYdp = if (finalAlignBottomMain) -mainOffsetYdp else mainOffsetYdp
+            val density = resources.displayMetrics.density
+            val exportOffsetXpx = mainOffsetXdp * density
+            val exportOffsetYpx = exportOffsetYdp * density
+            val watermarkRotation = when (captureRotation) {
+                90 -> -90f
+                270 -> 90f
+                else -> captureRotation.toFloat()
             }
 
-            90 -> {
-                alignRightMain = true
-                alignBottomMain = true
-            }
+            LogUtil.d(
+                TAG,
+                "renderFinalBitmap main enabled alignRight=$finalAlignRightMain alignBottom=$finalAlignBottomMain " +
+                        "rotation=$captureRotation watermarkRotation=$watermarkRotation offsetDp=($mainOffsetXdp,$mainOffsetYdp) " +
+                        "exportOffsetPx=($exportOffsetXpx,$exportOffsetYpx) containerWidth=$containerWidth"
+            )
 
-            180 -> {
-                alignRightMain = true
-                alignBottomMain = false
-            }
-
-            270 -> {
-                alignRightMain = false
-                alignBottomMain = false
-            }
-
-            else -> {
-                alignRightMain = false
-                alignBottomMain = true
-            }
+            resultBitmap = ToolUtils.addWatermarkToBitmap(
+                originalBitmap = resultBitmap,
+                watermarkView = watermarkView,
+                containerWidth = containerWidth,
+                scaleFactor = scaleFactor,
+                rotation = if (followRotation) watermarkRotation else 0f,
+                alignRight = finalAlignRightMain,
+                alignBottom = finalAlignBottomMain,
+                offsetX = exportOffsetXpx,
+                offsetY = exportOffsetYpx
+            )
+        } else {
+            LogUtil.d(TAG, "renderFinalBitmap main disabled shouldRenderMain=$shouldRenderMain hasView=${watermarkView != null}")
         }
-        val finalAlignRightMain = if (followRotation) alignRightMain else false
-        val finalAlignBottomMain = if (followRotation) alignBottomMain else true
 
-        val normalizedDegrees =
-            normalizeWatermarkDegrees(if (followRotation) captureRotation else 0)
-        val (mainOffsetXdp, mainOffsetYdp) = getWatermarkOffsetDp(normalizedDegrees)
-        val exportOffsetYdp = if (finalAlignBottomMain) -mainOffsetYdp else mainOffsetYdp
-        val watermarkRotation = when (captureRotation) {
-            90 -> -90f
-            270 -> 90f
-            else -> captureRotation.toFloat()
+        if (shouldRenderMini) {
+            val sizeProgress = MMKVUtils.getInt(DataUtils.MINI_SIZE_PROGRESS, 50)
+            val alphaProgress = MMKVUtils.getInt(DataUtils.MINI_ALPHA_PROGRESS, 100)
+            val offsetXdp = MMKVUtils.getInt(DataUtils.MINI_OFFSET_X, 0)
+            val offsetYdp = MMKVUtils.getInt(DataUtils.MINI_OFFSET_Y, 0)
+            val density = resources.displayMetrics.density
+            val offsetXpx = offsetXdp * density
+            val offsetYpx = offsetYdp * density
+            val fraction = sizeProgress / 100f
+            val miniScaleFactor = (0.8f + (1.3f - 0.8f) * fraction)
+            val miniAlpha = (alphaProgress.coerceIn(0, 100)) / 100f
+
+            val miniView = buildMiniWatermarkForExport(miniAlpha)
+            if (miniView == null) {
+                LogUtil.d(TAG, "renderFinalBitmap mini enabled but buildMiniWatermarkForExport returns null")
+            } else {
+                LogUtil.d(
+                    TAG,
+                    "renderFinalBitmap mini enabled sizeProgress=$sizeProgress scaleFactor=$miniScaleFactor alpha=$miniAlpha " +
+                            "offsetDp=($offsetXdp,$offsetYdp) offsetPx=($offsetXpx,$offsetYpx) miniContainerWidth=$miniContainerWidth"
+                )
+                resultBitmap = ToolUtils.addWatermarkToBitmap(
+                    originalBitmap = resultBitmap,
+                    watermarkView = miniView,
+                    containerWidth = miniContainerWidth,
+                    scaleFactor = miniScaleFactor,
+                    alignRight = true,
+                    alignBottom = true,
+                    offsetX = offsetXpx,
+                    offsetY = offsetYpx
+                )
+            }
+        } else {
+            LogUtil.d(TAG, "renderFinalBitmap mini disabled")
         }
-
-        resultBitmap = ToolUtils.addWatermarkToBitmap(
-            originalBitmap = resultBitmap,
-            watermarkView = watermarkView,
-            containerWidth = containerWidth,
-            scaleFactor = scaleFactor,
-            rotation = if (followRotation) watermarkRotation else 0f,
-            alignRight = finalAlignRightMain,
-            alignBottom = finalAlignBottomMain,
-            offsetX = mainOffsetXdp.toFloat(),
-            offsetY = exportOffsetYdp.toFloat()
-        )
 
         return resultBitmap
+    }
+
+    /**
+     * 初始化确认页的右下角 mini 水印预览（与主页右下角 logo 水印一致）
+     */
+    private data class MiniWatermarkSignature(
+        val iconRes: Int
+    )
+
+    private fun initMiniWatermarkPreviewFromSettings() {
+        val isLogoEnabled = MMKVUtils.getBoolean(DataUtils.RIGHT_LOGO, false)
+        LogUtil.d(TAG, "initMiniWatermarkPreviewFromSettings isLogoEnabled=$isLogoEnabled")
+
+        val parent = binding.flPreviewWatermark
+        val container = miniWatermarkContainer ?: FrameLayout(this).also {
+            val lp = FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.WRAP_CONTENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT
+            ).apply {
+                gravity = Gravity.BOTTOM or Gravity.END
+                marginEnd = ToolUtils.dpToPx(16)
+                bottomMargin = ToolUtils.dpToPx(16)
+            }
+            it.layoutParams = lp
+            it.clipChildren = false
+            it.clipToPadding = false
+            parent.addView(it)
+            miniWatermarkContainer = it
+        }
+
+        if (!isLogoEnabled) {
+            container.visibility = View.GONE
+            container.removeAllViews()
+            container.tag = null
+            return
+        }
+
+        val styleIndex = MMKVUtils.getInt(DataUtils.MINI_STYLE_INDEX, 1)
+        val iconRes = when (styleIndex) {
+            2 -> R.drawable.icon_mini_ssps
+            3 -> R.drawable.icon_mini_jrsy
+            4 -> R.drawable.icon_mini_100zs
+            else -> R.drawable.icon_mini_zsxj
+        }
+        val signature = MiniWatermarkSignature(iconRes)
+        val existingSignature = container.tag as? MiniWatermarkSignature
+        val existingRoot = if (container.childCount > 0) container.getChildAt(0) else null
+        val existingValid =
+            existingRoot != null &&
+                    existingRoot.findViewById<View?>(R.id.ll_fw) != null &&
+                    existingRoot.findViewById<View?>(R.id.tv_fw_title) != null &&
+                    existingRoot.findViewById<View?>(R.id.tv_fw_code) != null
+
+        val needRebuild = existingSignature != signature || !existingValid
+        val rootView = if (needRebuild) {
+            container.removeAllViews()
+            val root = buildMiniWatermarkRoot(iconRes)
+            container.addView(root)
+            container.tag = signature
+            root
+        } else {
+            existingRoot!!
+        }
+
+        applyMiniAntiFakeConfig(rootView)
+        applyMiniSizeAndAlpha(container)
+        applyMiniPositionOffset(container)
+        container.visibility = View.VISIBLE
+        LogUtil.d(TAG, "initMiniWatermarkPreviewFromSettings done styleIndex=$styleIndex iconRes=$iconRes")
+    }
+
+    private fun buildMiniWatermarkRoot(iconRes: Int): View {
+        val root = LinearLayout(this).apply {
+            layoutParams = FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.WRAP_CONTENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT
+            )
+            orientation = LinearLayout.VERTICAL
+            gravity = Gravity.END
+            background = null
+        }
+
+        val logoView = ImageView(this).apply {
+            layoutParams = LinearLayout.LayoutParams(ToolUtils.dpToPx(50), ToolUtils.dpToPx(40))
+            scaleType = ImageView.ScaleType.FIT_XY
+            setImageResource(iconRes)
+            background = null
+        }
+        root.addView(logoView)
+
+        val antiRow = LinearLayout(this).apply {
+            id = R.id.ll_fw
+            layoutParams = LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.WRAP_CONTENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT
+            ).apply {
+                topMargin = ToolUtils.dpToPx(2)
+            }
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            background = null
+        }
+
+        val titleView = TextView(this).apply {
+            id = R.id.tv_fw_title
+            includeFontPadding = false
+            textSize = 10f
+            setTextColor(ContextCompat.getColor(this@CreameResultActivity, R.color.white))
+            setShadowLayer(2f, 0f, 0f, Color.BLACK)
+            background = null
+        }
+
+        val codeView = TextView(this).apply {
+            id = R.id.tv_fw_code
+            layoutParams = LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.WRAP_CONTENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT
+            ).apply {
+                marginStart = ToolUtils.dpToPx(4)
+            }
+            includeFontPadding = false
+            textSize = 9f
+            setTextColor(ContextCompat.getColor(this@CreameResultActivity, R.color.white))
+            setShadowLayer(2f, 0f, 0f, Color.BLACK)
+            background = null
+        }
+
+        antiRow.addView(titleView)
+        antiRow.addView(codeView)
+        root.addView(antiRow)
+        return root
+    }
+
+    private fun applyMiniAntiFakeConfig(view: View) {
+        val antiEnabled = MMKVUtils.getBoolean(DataUtils.MINI_ANTIFAKE_ENABLED, true)
+        val rawTitle = MMKVUtils.getString(DataUtils.MINI_ANTIFAKE_TITLE)
+        val rawCode = MMKVUtils.getString(DataUtils.MINI_ANTIFAKE_CODE)
+        val title = if (rawTitle.isNullOrBlank()) "防伪" else rawTitle
+        val code = if (rawCode.isNullOrBlank()) {
+            val newCode = generateRandomMiniAntiFakeCode()
+            MMKVUtils.put(DataUtils.MINI_ANTIFAKE_CODE, newCode)
+            newCode
+        } else {
+            rawCode
+        }
+        val llFw = view.findViewById<LinearLayout?>(R.id.ll_fw)
+        val tvTitle = view.findViewById<TextView?>(R.id.tv_fw_title)
+        val tvCode = view.findViewById<TextView?>(R.id.tv_fw_code)
+        LogUtil.d(
+            TAG,
+            "applyMiniAntiFakeConfig enabled=$antiEnabled title=$title hasLlFw=${llFw != null}"
+        )
+        if (llFw == null) return
+        if (!antiEnabled) {
+            llFw.visibility = View.GONE
+            return
+        }
+        llFw.visibility = View.VISIBLE
+        tvTitle?.text = title
+        tvCode?.text = code
+    }
+
+    private fun generateRandomMiniAntiFakeCode(): String {
+        val builder = StringBuilder()
+        for (i in 0 until 10) {
+            val digit = (Math.random() * 10).toInt()
+            builder.append(digit)
+        }
+        val result = builder.toString()
+        LogUtil.d(TAG, "generateRandomMiniAntiFakeCode result=$result")
+        return result
+    }
+
+    private fun applyMiniSizeAndAlpha(view: View) {
+        val sizeProgress = MMKVUtils.getInt(DataUtils.MINI_SIZE_PROGRESS, 50)
+        val alphaProgress = MMKVUtils.getInt(DataUtils.MINI_ALPHA_PROGRESS, 100)
+        LogUtil.d(TAG, "applyMiniSizeAndAlpha sizeProgress=$sizeProgress alphaProgress=$alphaProgress")
+        ToolUtils.applyWatermarkScale(
+            view = view,
+            progress = sizeProgress,
+            useBottomLeftPivot = false,
+            useBenchmark = false,
+            logTag = "${TAG}_MiniScale"
+        )
+        val alpha = (alphaProgress.coerceIn(0, 100)) / 100f
+        view.alpha = alpha
+    }
+
+    private fun applyMiniPositionOffset(container: View) {
+        val offsetY = MMKVUtils.getInt(DataUtils.MINI_OFFSET_Y, 0)
+        val offsetX = MMKVUtils.getInt(DataUtils.MINI_OFFSET_X, 0)
+        val density = resources.displayMetrics.density
+        val translationX = offsetX * density
+        val translationY = offsetY * density
+        container.translationX = translationX
+        container.translationY = -translationY
+        LogUtil.d(
+            TAG,
+            "applyMiniPositionOffset offsetDp=($offsetX,$offsetY) translation=($translationX,${-translationY})"
+        )
+    }
+
+    private fun buildMiniWatermarkForExport(alpha: Float): View? {
+        val styleIndex = MMKVUtils.getInt(DataUtils.MINI_STYLE_INDEX, 1)
+        val iconRes = when (styleIndex) {
+            2 -> R.drawable.icon_mini_ssps
+            3 -> R.drawable.icon_mini_jrsy
+            4 -> R.drawable.icon_mini_100zs
+            else -> R.drawable.icon_mini_zsxj
+        }
+        val root = FrameLayout(this).apply {
+            layoutParams = FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.WRAP_CONTENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT
+            )
+            background = null
+            clipChildren = false
+            clipToPadding = false
+            this.alpha = alpha
+        }
+        val content = buildMiniWatermarkRoot(iconRes)
+        root.addView(content)
+        applyMiniAntiFakeConfig(content)
+
+        // 离屏生成时需要手动测量/布局，避免 ToolUtils 对 wrap_content 的容器做 EXACTLY 测量导致尺寸异常
+        val maxWidth = resources.displayMetrics.widthPixels
+        root.measure(
+            View.MeasureSpec.makeMeasureSpec(maxWidth, View.MeasureSpec.AT_MOST),
+            View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED)
+        )
+        root.layout(0, 0, root.measuredWidth, root.measuredHeight)
+        LogUtil.d(
+            TAG,
+            "buildMiniWatermarkForExport styleIndex=$styleIndex iconRes=$iconRes measured=${root.measuredWidth}x${root.measuredHeight} alpha=$alpha"
+        )
+        return root
     }
 
     private fun recordRecentWatermark(mode: Int) {

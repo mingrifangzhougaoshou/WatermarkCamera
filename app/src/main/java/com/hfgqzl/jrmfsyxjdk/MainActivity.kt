@@ -3446,6 +3446,9 @@ class MainActivity : BaseActivity<ActivtyMainBinding>() {
                 normalizeWatermarkDegrees(if (followRotation) lastCaptureRotation else 0)
             val (mainOffsetXdp, mainOffsetYdp) = getWatermarkOffsetDp(normalizedDegrees)
             val exportOffsetYdp = if (finalAlignBottomMain) -mainOffsetYdp else mainOffsetYdp
+            val density = resources.displayMetrics.density
+            val exportOffsetXpx = mainOffsetXdp * density
+            val exportOffsetYpx = exportOffsetYdp * density
             // 使用拍照瞬间的方向，避免拍照后旋转手机导致导出角度不一致
             val watermarkRotation = when (lastCaptureRotation) {
                 90 -> -90f          // 手机右边朝下横着：逆时针 90°
@@ -3456,7 +3459,8 @@ class MainActivity : BaseActivity<ActivtyMainBinding>() {
             LogUtil.d(
                 TAG,
                 "addViewsToPhoto main watermark rotation=$lastCaptureRotation alignRight=$alignRightMain alignBottom=$alignBottomMain " +
-                        "watermarkRotation=$watermarkRotation offsetDp=($mainOffsetXdp,$mainOffsetYdp) exportOffsetYdp=$exportOffsetYdp"
+                        "watermarkRotation=$watermarkRotation offsetDp=($mainOffsetXdp,$mainOffsetYdp) exportOffsetYdp=$exportOffsetYdp " +
+                        "exportOffsetPx=($exportOffsetXpx,$exportOffsetYpx)"
             )
             resultBitmap = ToolUtils.addWatermarkToBitmap(
                 originalBitmap = resultBitmap,
@@ -3466,8 +3470,8 @@ class MainActivity : BaseActivity<ActivtyMainBinding>() {
                 rotation = if (followRotation) watermarkRotation else 0f,
                 alignRight = finalAlignRightMain,
                 alignBottom = finalAlignBottomMain,
-                offsetX = mainOffsetXdp.toFloat(),
-                offsetY = exportOffsetYdp.toFloat()
+                offsetX = exportOffsetXpx,
+                offsetY = exportOffsetYpx
             )
         } else {
             LogUtil.d(TAG, "addViewsToPhoto skip main watermark because flWatermark is gone")
@@ -3479,8 +3483,11 @@ class MainActivity : BaseActivity<ActivtyMainBinding>() {
         val hasMiniView = binding.rlMini.visibility == View.VISIBLE && binding.rlMini.childCount > 0
         if (isMiniEnabled && hasMiniView) {
             val sizeProgress = MMKVUtils.getInt(DataUtils.MINI_SIZE_PROGRESS, 50)
-            val offsetX = MMKVUtils.getInt(DataUtils.MINI_OFFSET_X, 0).toFloat()
-            val offsetY = MMKVUtils.getInt(DataUtils.MINI_OFFSET_Y, 0).toFloat()
+            val density = resources.displayMetrics.density
+            val offsetXdp = MMKVUtils.getInt(DataUtils.MINI_OFFSET_X, 0)
+            val offsetYdp = MMKVUtils.getInt(DataUtils.MINI_OFFSET_Y, 0)
+            val offsetXpx = offsetXdp * density
+            val offsetYpx = offsetYdp * density
             val fraction = sizeProgress / 100f
             val minScale = 0.8f
             val maxScale = 1.3f
@@ -3490,7 +3497,7 @@ class MainActivity : BaseActivity<ActivtyMainBinding>() {
                 TAG,
                 "addViewsToPhoto add mini watermark enabled=$isMiniEnabled hasMiniView=$hasMiniView " +
                         "sizeProgress=$sizeProgress miniScaleFactor=$miniScaleFactor miniContainerWidth=$miniContainerWidth " +
-                        "offsetX=$offsetX offsetY=$offsetY"
+                        "offsetDp=($offsetXdp,$offsetYdp) offsetPx=($offsetXpx,$offsetYpx)"
             )
             resultBitmap = ToolUtils.addWatermarkToBitmap(
                 originalBitmap = resultBitmap,
@@ -3498,8 +3505,8 @@ class MainActivity : BaseActivity<ActivtyMainBinding>() {
                 containerWidth = miniContainerWidth,
                 scaleFactor = miniScaleFactor,
                 alignRight = true,
-                offsetX = offsetX,
-                offsetY = offsetY
+                offsetX = offsetXpx,
+                offsetY = offsetYpx
             )
         } else {
             LogUtil.d(
