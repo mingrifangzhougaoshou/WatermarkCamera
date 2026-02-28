@@ -98,7 +98,7 @@
                 <LinearLayout
                     android:id="@+id/ll_month"
                     android:layout_width="@dimen/dp_0"
-                    android:layout_height="180dp"
+                    android:layout_height="160dp"
                     android:layout_weight="1"
                     android:background="@drawable/shape_letter_v_14"
                     android:orientation="vertical"
@@ -155,7 +155,7 @@
                 <LinearLayout
                     android:id="@+id/ll_year"
                     android:layout_width="@dimen/dp_0"
-                    android:layout_height="180dp"
+                    android:layout_height="160dp"
                     android:layout_weight="1"
                     android:background="@drawable/shape_letter_v_14"
                     android:orientation="vertical"
@@ -213,7 +213,7 @@
                 <LinearLayout
                     android:id="@+id/ll_forever"
                     android:layout_width="@dimen/dp_0"
-                    android:layout_height="180dp"
+                    android:layout_height="160dp"
                     android:layout_weight="1"
                     android:background="@drawable/shape_letter_v_14"
                     android:orientation="vertical"
