@@ -109,6 +109,16 @@
                     android:layout_width="match_parent"
                     android:layout_height="match_parent" />
 
+                <!-- Mode switch blur overlay (kept behind watermark) -->
+                <ImageView
+                    android:id="@+id/ivPreviewBlurOverlay"
+                    android:layout_width="match_parent"
+                    android:layout_height="match_parent"
+                    android:background="#FF000000"
+                    android:contentDescription="@null"
+                    android:scaleType="centerCrop"
+                    android:visibility="gone" />
+
                 <!-- 水印和辅助控件覆盖层（大水印、变焦控件、倒计时等） -->
                 <FrameLayout
                     android:id="@+id/flWatermark"
@@ -322,18 +332,6 @@
                 app:layout_constraintTop_toTopOf="@id/cameraPreviewContainer" />
 
             <!-- 底部模式 Tab 切换时的模糊缓冲层（覆盖预览区域 1s） -->
-            <ImageView
-                android:id="@+id/ivPreviewBlurOverlay"
-                android:layout_width="0dp"
-                android:layout_height="0dp"
-                android:background="#FF000000"
-                android:contentDescription="@null"
-                android:scaleType="centerCrop"
-                android:visibility="gone"
-                app:layout_constraintBottom_toBottomOf="@id/cameraPreviewContainer"
-                app:layout_constraintEnd_toEndOf="@id/cameraPreviewContainer"
-                app:layout_constraintStart_toStartOf="@id/cameraPreviewContainer"
-                app:layout_constraintTop_toTopOf="@id/cameraPreviewContainer" />
 
         </androidx.constraintlayout.widget.ConstraintLayout>
 

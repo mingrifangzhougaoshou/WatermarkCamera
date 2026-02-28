@@ -962,7 +962,8 @@ class MainActivity : BaseActivity<ActivtyMainBinding>() {
     }
 
     private fun capturePreviewBitmapForBlur(maxSide: Int): Bitmap? {
-        val view = binding.cameraPreviewContainer
+        // Only capture the camera preview itself (TextureView) so mode switching blur won't blur watermark.
+        val view = binding.textureView
         val viewWidth = view.width
         val viewHeight = view.height
         if (viewWidth <= 0 || viewHeight <= 0) {
@@ -977,11 +978,19 @@ class MainActivity : BaseActivity<ActivtyMainBinding>() {
         val targetW = max(1, (viewWidth * scale).roundToInt())
         val targetH = max(1, (viewHeight * scale).roundToInt())
         return try {
-            val bitmap = Bitmap.createBitmap(targetW, targetH, Bitmap.Config.ARGB_8888)
-            val canvas = Canvas(bitmap)
-            canvas.scale(scale, scale)
-            view.draw(canvas)
-            bitmap
+            val bitmap = try {
+                view.getBitmap(targetW, targetH)
+            } catch (_: Exception) {
+                null
+            }
+            bitmap ?: run {
+                // Fallback: draw TextureView into a scaled Canvas.
+                val fallback = Bitmap.createBitmap(targetW, targetH, Bitmap.Config.ARGB_8888)
+                val canvas = Canvas(fallback)
+                canvas.scale(scale, scale)
+                view.draw(canvas)
+                fallback
+            }
         } catch (e: Exception) {
             LogUtil.e(TAG, "capturePreviewBitmapForBlur exception=${e.message}")
             null

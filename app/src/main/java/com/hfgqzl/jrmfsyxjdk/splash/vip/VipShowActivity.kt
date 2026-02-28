@@ -34,6 +34,7 @@ import oooO0OOOoo.data.GoodsItem
 import oooO0OOOoo.interfaces.login.LoginConstants.LOGIN_DEV
 import oooO0OOOoo.interfaces.pay.PayResult
 import oooO0OOOoo.interfaces.pay.PaymentType
+import java.util.Locale
 
 class VipShowActivity : BaseActivity<ActivityVipShowBinding>() {
 
@@ -252,30 +253,73 @@ class VipShowActivity : BaseActivity<ActivityVipShowBinding>() {
         binding.apply {
             if (vipInfos != null) {
                 if (vipInfos.size == 3) {
-                    tvName1.text = vipInfos[0].name
-                    tvMonthOriginal.text =
-                        createStrikethroughText(vipInfos[0].originalPrice.toString())
-                    tvMonthReal.text = vipInfos[0].realPrice.toString()
-                    tvMonthTips.text = vipInfos[0].bottomCopy
-                    tvName2.text = vipInfos[1].name
-                    tvYearOriginal.text =
-                        createStrikethroughText(vipInfos[1].originalPrice.toString())
-                    tvYearReal.text = vipInfos[1].realPrice.toString()
-                    tvYearTips.text = vipInfos[1].bottomCopy
-                    tvName3.text = vipInfos[2].name
-                    tvForeverOriginal.text =
-                        createStrikethroughText(vipInfos[2].originalPrice.toString())
-                    if (vipInfos[2].reducedSwitch!!) {
-                        val price = vipInfos[2].realPrice - vipInfos[2].reducedPrice as Double
-                        tvForeverReal.text = price.toString()
-                    } else {
-                        tvForeverReal.text = vipInfos[2].realPrice.toString()
-                    }
-                    tvForeverTips.text = vipInfos[2].bottomCopy
+                    val monthInfo = vipInfos[0]
+                    val yearInfo = vipInfos[1]
+                    val foreverInfo = vipInfos[2]
+
+                    tvName1.text = monthInfo.name
+                    tvMonthOriginal.text = createStrikethroughText(monthInfo.originalPrice.toString())
+                    tvMonthReal.text = monthInfo.realPrice.toString()
+                    tvMonthTips.text = buildVipTipText(
+                        bottomCopy = monthInfo.bottomCopy,
+                        fallbackPrefix = "每天仅",
+                        fallbackValue = parsePriceDouble(monthInfo.realPrice) / 30.0
+                    )
+
+                    tvName2.text = yearInfo.name
+                    tvYearOriginal.text = createStrikethroughText(yearInfo.originalPrice.toString())
+                    tvYearReal.text = yearInfo.realPrice.toString()
+                    tvYearTips.text = buildVipTipText(
+                        bottomCopy = yearInfo.bottomCopy,
+                        fallbackPrefix = "每月仅",
+                        fallbackValue = parsePriceDouble(yearInfo.realPrice) / 12.0
+                    )
+
+                    tvName3.text = foreverInfo.name
+                    tvForeverOriginal.text = createStrikethroughText(foreverInfo.originalPrice.toString())
+                    val foreverRealPrice = calculateForeverRealPrice(foreverInfo)
+                    tvForeverReal.text = foreverRealPrice.toString()
+                    tvForeverTips.text = buildVipTipText(
+                        bottomCopy = foreverInfo.bottomCopy,
+                        fallbackPrefix = "每年仅",
+                        fallbackValue = foreverRealPrice / 99.0
+                    )
 
                 }
             }
         }
+    }
+
+    private fun buildVipTipText(bottomCopy: String?, fallbackPrefix: String, fallbackValue: Double): String {
+        val trimmed = bottomCopy?.trim().orEmpty()
+        if (trimmed.isNotEmpty()) {
+            return trimmed
+        }
+        val formatted = String.format(Locale.getDefault(), "%.2f", fallbackValue.coerceAtLeast(0.0))
+        val tip = "$fallbackPrefix$formatted" + "元"
+        LogUtil.d("VipShowActivity", "buildVipTipText bottomCopy empty, fallback=$tip")
+        return tip
+    }
+
+    private fun parsePriceDouble(value: Any?): Double {
+        return when (value) {
+            null -> 0.0
+            is Number -> value.toDouble()
+            else -> value.toString().toDoubleOrNull() ?: 0.0
+        }
+    }
+
+    private fun calculateForeverRealPrice(info: GoodsItem): Double {
+        val real = parsePriceDouble(info.realPrice)
+        val reducedSwitch = info.reducedSwitch == true
+        if (!reducedSwitch) return real
+        val reduced = parsePriceDouble(info.reducedPrice)
+        val finalPrice = (real - reduced).coerceAtLeast(0.0)
+        LogUtil.d(
+            "VipShowActivity",
+            "calculateForeverRealPrice reducedSwitch=true real=$real reduced=$reduced final=$finalPrice"
+        )
+        return finalPrice
     }
 
     private fun updateSelect(select: Int) {
