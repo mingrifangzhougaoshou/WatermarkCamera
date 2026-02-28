@@ -3867,6 +3867,10 @@ class MainActivity : BaseActivity<ActivtyMainBinding>() {
         container.removeAllViews()
         val view = layoutInflater.inflate(layoutResId, container, false)
         container.addView(view)
+        container.scaleX = 1f
+        container.scaleY = 1f
+        currentWatermarkScaleForCapture = 1f
+        LogUtil.d(TAG, "applyWatermarkLayoutForMode reset scale for mode=$mode")
 
         watermarkTimeView = view.findViewById(R.id.tvPreviewTime)
         watermarkDateView = view.findViewById(R.id.tvPreviewDate)

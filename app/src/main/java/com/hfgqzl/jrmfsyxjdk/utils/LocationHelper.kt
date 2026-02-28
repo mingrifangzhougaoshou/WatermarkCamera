@@ -28,6 +28,10 @@ class LocationHelper(private val context: Context) {
             if (info == null) {
                 return ""
             }
+            val savedAddress = info.address?.trim().orEmpty()
+            if (savedAddress.isNotEmpty() && info.provider == "manual") {
+                return savedAddress
+            }
             val cityPart = info.city ?: ""
             val districtPart = info.district ?: ""
             val streetPart = info.street ?: ""
@@ -47,7 +51,11 @@ class LocationHelper(private val context: Context) {
             }
             var addressText = builder.toString()
             if (addressText.isEmpty()) {
-                addressText = info.address ?: "纬度:${info.latitude}, 经度:${info.longitude}"
+                addressText = if (savedAddress.isNotEmpty()) {
+                    savedAddress
+                } else {
+                    "纬度:${info.latitude}, 经度:${info.longitude}"
+                }
             }
             return addressText
         }
