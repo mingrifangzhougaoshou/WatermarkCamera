@@ -403,6 +403,8 @@ class MainActivity : BaseActivity<ActivtyMainBinding>() {
      * 初始化数据
      */
     override fun initData() {
+        AdManager.showHalfScreenAd("ad_home_half",this)
+
         LogUtil.d(TAG, "initData")
         // 初始化Service连接器
         serviceConnector = CountdownServiceConnector(this)
@@ -778,6 +780,7 @@ class MainActivity : BaseActivity<ActivtyMainBinding>() {
 
     private fun setupVideoModule() {
         binding.tvModeVideo.setOnClickListener {
+            AdManager.showHalfScreenAd("ad_change_video_half",this)
             LogUtil.d(TAG, "switch mode VIDEO")
             cancelTimerCountDown(reason = "switch mode VIDEO")
             if (currentMode != EnumUtils.ShootMode.VIDEO) {
@@ -800,6 +803,7 @@ class MainActivity : BaseActivity<ActivtyMainBinding>() {
 
     private fun setupStitchModule() {
         binding.tvModeStitch.setOnClickListener {
+            AdManager.showHalfScreenAd("ad_change_other_half",this)
             LogUtil.d(TAG, "switch mode STITCH")
             cancelTimerCountDown(reason = "switch mode STITCH")
             if (currentMode != EnumUtils.ShootMode.STITCH) {

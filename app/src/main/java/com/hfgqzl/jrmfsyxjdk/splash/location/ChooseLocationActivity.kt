@@ -38,8 +38,10 @@ import com.hfgqzl.jrmfsyxjdk.databinding.ActivityChooseLocationBinding
 import com.hfgqzl.jrmfsyxjdk.entry.LocationItem
 import com.hfgqzl.jrmfsyxjdk.pop.LoadingTipPopup
 import com.hfgqzl.jrmfsyxjdk.pop.WarmTipPopup
+import com.hfgqzl.jrmfsyxjdk.splash.vip.VipShowActivity
 import com.hfgqzl.jrmfsyxjdk.utils.LocationHelper
 import com.hfgqzl.jrmfsyxjdk.utils.SpContent
+import com.hfgqzl.jrmfsyxjdk.utils.VipHelper
 import com.lxj.xpopup.XPopup
 
 class ChooseLocationActivity : BaseActivity<ActivityChooseLocationBinding>(),
@@ -110,6 +112,23 @@ class ChooseLocationActivity : BaseActivity<ActivityChooseLocationBinding>(),
 
     // Last selected location item (nearby/favorite/recent/search)
     private var currentSelectedLocationItem: LocationItem? = null
+
+    private fun maybeJumpVipPage(trigger: String): Boolean {
+        if (AdManager.isReviewMode()) {
+            LogUtil.d(TAG, "maybeJumpVipPage skip because reviewMode=true trigger=$trigger")
+            return false
+        }
+        val isVip = VipHelper.isValidVip() || VipHelper.isPerpetualVip()
+        LogUtil.d(TAG, "maybeJumpVipPage check trigger=$trigger isVip=$isVip")
+        if (isVip) return false
+
+        LogUtil.d(TAG, "maybeJumpVipPage launch VipShowActivity trigger=$trigger")
+        startActivityExt<VipShowActivity> {
+            putInt("vip_from", 0)
+        }
+        finish()
+        return true
+    }
 
     private val setAddressLauncher =
         registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
@@ -582,6 +601,9 @@ class ChooseLocationActivity : BaseActivity<ActivityChooseLocationBinding>(),
 
         binding.tvFinish.setDebounceClickListener {
             LogUtil.d(TAG, "click tvFinish complete choose location")
+            if (maybeJumpVipPage("tvFinish")) {
+                return@setDebounceClickListener
+            }
             addCurrentAddressToRecent()
             saveWatermarkAddressOnFinish()
             finish()
@@ -640,6 +662,9 @@ class ChooseLocationActivity : BaseActivity<ActivityChooseLocationBinding>(),
         val changed = headerText != initialHeaderText
         if (!changed) {
             LogUtil.d(TAG, "maybeSaveOnExit skip, header not changed headerText=$headerText")
+            if (maybeJumpVipPage("exit_no_change")) {
+                return
+            }
             finish()
             return
         }
@@ -655,12 +680,18 @@ class ChooseLocationActivity : BaseActivity<ActivityChooseLocationBinding>(),
                     message = "是否保存当前地址修改？",
                     cancelText = "不保存",
                     confirmText = "保存",
-                    onCancel = {
+                    onCancel = onCancel@{
                         LogUtil.d(TAG, "maybeSaveOnExit click cancel, exit without saving")
+                        if (maybeJumpVipPage("exit_popup_cancel")) {
+                            return@onCancel
+                        }
                         finish()
                     },
-                    onConfirm = {
+                    onConfirm = onConfirm@{
                         LogUtil.d(TAG, "maybeSaveOnExit click confirm, save and exit")
+                        if (maybeJumpVipPage("exit_popup_confirm")) {
+                            return@onConfirm
+                        }
                         addCurrentAddressToRecent()
                         saveWatermarkAddressOnFinish()
                         finish()
