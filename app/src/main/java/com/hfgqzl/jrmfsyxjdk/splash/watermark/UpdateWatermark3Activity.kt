@@ -147,8 +147,16 @@ class UpdateWatermark3Activity : BaseActivity<ActivityWatermark3Binding>() {
             LogUtil.d(TAG, "weatherEditLauncher value=$value")
             if (value.isNotBlank()) {
                 binding.tvWeatherValue.text = value
+                binding.ivWeatherIcon.isChecked = true
                 updatePreviewVisibility()
             }
+        }
+
+    private val locationEditLauncher =
+        registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
+            LogUtil.d(TAG, "locationEditLauncher resultCode=${result.resultCode}")
+            // ChooseLocationActivity 会在内部保存 LOCATION_ADDRESS，但不一定会 setResult(RESULT_OK)
+            refreshLocationFromCache(shouldAutoEnable = true, from = "locationEditLauncher")
         }
 
     // 经纬度编辑结果回调
@@ -195,8 +203,7 @@ class UpdateWatermark3Activity : BaseActivity<ActivityWatermark3Binding>() {
                 }
                 VipAction.EDIT_LOCATION -> {
                     LogUtil.d(TAG, "vipPayLauncher resume EDIT_LOCATION")
-                    binding.ivLocationIcon.isChecked = true
-                    startActivityExt<ChooseLocationActivity>()
+                    launchChooseLocation()
                 }
                 else -> {
                     LogUtil.d(TAG, "vipPayLauncher no pending action")
@@ -368,6 +375,10 @@ class UpdateWatermark3Activity : BaseActivity<ActivityWatermark3Binding>() {
         binding.ivLatLngIcon.isChecked = false
         binding.ivAltitudeIcon.isChecked = false
         binding.ivRemarkIcon.isChecked = false
+        if (currentWatermarkMode == 23) {
+            binding.ivWeatherIcon.isChecked = false
+            binding.ivLocationIcon.isChecked = false
+        }
 
         // 水印 id 为 23 时，标题 / 时间 / 维修人 / 维修内容 / 物业单位默认常显且开关禁用
         if (currentWatermarkMode == 23) {
@@ -414,8 +425,37 @@ class UpdateWatermark3Activity : BaseActivity<ActivityWatermark3Binding>() {
         refreshLatLngAndAltitudeOnEnter()
     }
 
+    override fun onResume() {
+        super.onResume()
+        refreshLocationFromCache(shouldAutoEnable = false, from = "onResume")
+    }
+
     override fun observeData() {
         LogUtil.d(TAG, "observeData")
+    }
+
+    private fun launchChooseLocation() {
+        val intent = Intent(this, ChooseLocationActivity::class.java)
+        locationEditLauncher.launch(intent)
+    }
+
+    private fun refreshLocationFromCache(shouldAutoEnable: Boolean, from: String) {
+        val locationInfo = SpUtil.getObject<LocationHelper.LocationInfo>(SpContent.LOCATION_ADDRESS)
+        if (locationInfo == null) {
+            LogUtil.d(TAG, "refreshLocationFromCache skip, no LOCATION_ADDRESS from=$from")
+            return
+        }
+        val addressText = LocationHelper.formatLocationAddress(locationInfo).trim()
+        if (addressText.isBlank()) {
+            LogUtil.d(TAG, "refreshLocationFromCache skip, blank address from=$from locationInfo=$locationInfo")
+            return
+        }
+        binding.tvLocationValue.text = addressText
+        if (shouldAutoEnable) {
+            binding.ivLocationIcon.isChecked = true
+        }
+        updatePreviewVisibility()
+        LogUtil.d(TAG, "refreshLocationFromCache success from=$from autoEnable=$shouldAutoEnable address=$addressText")
     }
 
     private fun refreshLatLngAndAltitudeOnEnter() {
@@ -493,6 +533,15 @@ class UpdateWatermark3Activity : BaseActivity<ActivityWatermark3Binding>() {
                 java.text.SimpleDateFormat("yyyy-MM-dd HH:mm", java.util.Locale.getDefault())
                     .format(java.util.Date(currentTimeMillis))
             binding.tvModifyTimeValue.text = dateTime
+            val time = java.text.SimpleDateFormat("HH:mm", java.util.Locale.getDefault())
+                .format(java.util.Date(currentTimeMillis))
+            val date = java.text.SimpleDateFormat("yyyy-MM-dd E", java.util.Locale.getDefault())
+                .format(java.util.Date(currentTimeMillis))
+            previewTimeText = time
+            previewDateText = date
+            dynamicTimeView?.text = previewTimeText
+            dynamicDateView?.text = previewDateText
+            MMKVUtils.put("watermark_${currentWatermarkMode}_use_custom_time", true)
             LogUtil.d(TAG, "click tvModifyRefresh newTime=$dateTime")
         }
 
@@ -537,21 +586,18 @@ class UpdateWatermark3Activity : BaseActivity<ActivityWatermark3Binding>() {
                 UpdateWeatherActivity.EXTRA_INITIAL_VALUE,
                 binding.tvWeatherValue.text?.toString().orEmpty()
             )
-            binding.ivWeatherIcon.isChecked = true
             weatherEditLauncher.launch(intent)
         }
 
         binding.itemLocation.setOnClickListener {
             LogUtil.d(TAG, "click itemLocation to ChooseLocationActivity")
             if (AdManager.isReviewMode()) {
-                binding.ivLocationIcon.isChecked = true
-                startActivityExt<ChooseLocationActivity>()
+                launchChooseLocation()
             } else {
                 val isVip = VipHelper.isValidVip() || VipHelper.isPerpetualVip()
                 LogUtil.d(TAG, "click itemLocation reviewMode=false isVip=$isVip")
                 if (isVip) {
-                    binding.ivLocationIcon.isChecked = true
-                    startActivityExt<ChooseLocationActivity>()
+                    launchChooseLocation()
                 } else {
                     pendingVipAction = VipAction.EDIT_LOCATION
                     LogUtil.d(TAG, "click itemLocation not vip, launch VipShowActivity for result")
@@ -1023,11 +1069,12 @@ class UpdateWatermark3Activity : BaseActivity<ActivityWatermark3Binding>() {
         val weight = currentScaleProgress.toString()
         val colorS = currentTextColor.toString()
         val existingJson = MMKVUtils.getString(key)
+        val useCustomTime = MMKVUtils.getBoolean("watermark_${currentWatermarkMode}_use_custom_time", false)
         if (existingJson.isNullOrBlank()) {
             val entry = SimpleMarkRntry(
                 id = currentWatermarkMode,
-                data = "",
-                time = "",
+                data = if (useCustomTime) previewDateText else "",
+                time = if (useCustomTime) previewTimeText else "",
                 week = "",
                 weather = "",
                 address = "",
@@ -1051,8 +1098,8 @@ class UpdateWatermark3Activity : BaseActivity<ActivityWatermark3Binding>() {
                 LogUtil.d(TAG, "saveSimpleMarkStyle existing parse null, recreate")
                 val newEntry = SimpleMarkRntry(
                     id = currentWatermarkMode,
-                    data = "",
-                    time = "",
+                    data = if (useCustomTime) previewDateText else "",
+                    time = if (useCustomTime) previewTimeText else "",
                     week = "",
                     weather = "",
                     address = "",
@@ -1072,6 +1119,10 @@ class UpdateWatermark3Activity : BaseActivity<ActivityWatermark3Binding>() {
             }
             entry.weight = weight
             entry.colorS = colorS
+            if (useCustomTime) {
+                entry.time = previewTimeText
+                entry.data = previewDateText
+            }
             val json = GsonTools.toJson(entry)
             MMKVUtils.put(key, json)
             LogUtil.d(TAG, "saveSimpleMarkStyle update mode=$currentWatermarkMode json=$json")
@@ -1144,10 +1195,12 @@ class UpdateWatermark3Activity : BaseActivity<ActivityWatermark3Binding>() {
     private fun restoreWatermarkConfig() {
         val prefix = "watermark_${currentWatermarkMode}_"
 
+        val defaultShowWeather = if (currentWatermarkMode == 23) false else binding.ivWeatherIcon.isChecked
+        val defaultShowLocation = if (currentWatermarkMode == 23) false else binding.ivLocationIcon.isChecked
         val savedShowWeather =
-            MMKVUtils.getBoolean("${prefix}show_weather", binding.ivWeatherIcon.isChecked)
+            MMKVUtils.getBoolean("${prefix}show_weather", defaultShowWeather)
         val savedShowLocation =
-            MMKVUtils.getBoolean("${prefix}show_location", binding.ivLocationIcon.isChecked)
+            MMKVUtils.getBoolean("${prefix}show_location", defaultShowLocation)
         val savedShowLatLng =
             MMKVUtils.getBoolean("${prefix}show_latlng", binding.ivLatLngIcon.isChecked)
         val savedShowAltitude =
@@ -1210,6 +1263,9 @@ class UpdateWatermark3Activity : BaseActivity<ActivityWatermark3Binding>() {
                     if (date != null) {
                         previewTimeText = java.text.SimpleDateFormat("HH:mm", java.util.Locale.getDefault()).format(date)
                         previewDateText = java.text.SimpleDateFormat("yyyy-MM-dd E", java.util.Locale.getDefault()).format(date)
+                        dynamicTimeView?.text = previewTimeText
+                        dynamicDateView?.text = previewDateText
+                        MMKVUtils.put("watermark_${currentWatermarkMode}_use_custom_time", true)
                     }
                 } catch (e: Exception) {
                     LogUtil.e(TAG, "restoreWatermarkConfig parse modify_time_value exception=${e.message}")
@@ -1450,6 +1506,7 @@ class UpdateWatermark3Activity : BaseActivity<ActivityWatermark3Binding>() {
                 binding.tvModifyTimeValue.text = selectedDateTime
                 dynamicTimeView?.text = previewTimeText
                 dynamicDateView?.text = previewDateText
+                MMKVUtils.put("watermark_${currentWatermarkMode}_use_custom_time", true)
             }
 
             LogUtil.d(

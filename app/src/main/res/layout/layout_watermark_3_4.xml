@@ -139,7 +139,7 @@
                 android:text="地点： 合肥市软件园"
                 android:textColor="@android:color/white"
                 android:textSize="14sp"
-                android:visibility="visible"/>
+                android:visibility="gone"/>
 
             <TextView
                 android:id="@+id/tvPreviewWeather"

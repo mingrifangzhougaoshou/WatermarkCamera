@@ -44,6 +44,12 @@ import com.hfgqzl.jrmfsyxjdk.databinding.ActivityImageIngBinding
 import com.hfgqzl.jrmfsyxjdk.entry.WeatherInfo
 import com.hfgqzl.jrmfsyxjdk.entry.waterEntry.SimpleMarkRntry
 import com.hfgqzl.jrmfsyxjdk.pop.WatermarkListPopup
+import com.hfgqzl.jrmfsyxjdk.splash.watermark.UpdateWatermark1Activity
+import com.hfgqzl.jrmfsyxjdk.splash.watermark.UpdateWatermark2Activity
+import com.hfgqzl.jrmfsyxjdk.splash.watermark.UpdateWatermark3Activity
+import com.hfgqzl.jrmfsyxjdk.splash.watermark.UpdateWatermark4Activity
+import com.hfgqzl.jrmfsyxjdk.splash.watermark.UpdateWatermark5Activity
+import com.hfgqzl.jrmfsyxjdk.splash.watermark.UpdateWatermarkActivity
 import com.hfgqzl.jrmfsyxjdk.utils.LocationHelper
 import com.hfgqzl.jrmfsyxjdk.utils.SpContent
 import com.hfgqzl.jrmfsyxjdk.utils.ToolUtils
@@ -181,6 +187,15 @@ class ImageIngActivity : BaseActivity<ActivityImageIngBinding>() {
         syncWatermarkData()
         loadFromIntent()
         updateUIMode()
+    }
+
+    override fun onResume() {
+        super.onResume()
+        syncWatermarkData()
+        val mode = getSelectedModeForCurrentIndex()
+        applyCustomTimeIfNeeded(mode)
+        updateWatermarkPreviewForCurrentIndex()
+        LogUtil.d(TAG, "onResume refresh watermark preview index=${getCurrentIndex()} mode=$mode")
     }
 
     /**
@@ -491,9 +506,35 @@ class ImageIngActivity : BaseActivity<ActivityImageIngBinding>() {
         LogUtil.d(TAG, "updateWatermarkPreviewForCurrentIndex index=$index mode=$mode")
         if (mode != -1) {
             currentMarkMode = mode
+            applyCustomTimeIfNeeded(mode)
             applyWatermarkToPreview(mode)
         } else {
             binding.flWatermarkContainer.removeAllViews()
+        }
+    }
+
+    private fun getSelectedModeForCurrentIndex(): Int {
+        val index = getCurrentIndex()
+        return imageWatermarkConfigs[index] ?: currentMarkMode
+    }
+
+    private fun applyCustomTimeIfNeeded(mode: Int) {
+        if (mode <= 0) {
+            return
+        }
+        val useCustomTime = MMKVUtils.getBoolean("watermark_${mode}_use_custom_time", false)
+        if (!useCustomTime) {
+            return
+        }
+        val entry = loadSimpleMarkEntryForMode(mode)
+        val time = entry?.time?.takeIf { it.isNotBlank() }
+        val date = entry?.data?.takeIf { it.isNotBlank() }
+        if (time != null && date != null) {
+            previewTime = time
+            previewDate = date
+            LogUtil.d(TAG, "applyCustomTimeIfNeeded apply mode=$mode time=$time date=$date")
+        } else {
+            LogUtil.d(TAG, "applyCustomTimeIfNeeded skip because entry empty mode=$mode entry=$entry")
         }
     }
 
@@ -648,9 +689,9 @@ class ImageIngActivity : BaseActivity<ActivityImageIngBinding>() {
                     } else if (event.actionMasked == MotionEvent.ACTION_UP) {
                         LogUtil.d(
                             TAG,
-                            "watermark tap showWatermarkPopup index=${getCurrentIndex()} mode=$currentMarkMode"
+                            "watermark tap open edit index=${getCurrentIndex()} mode=$currentMarkMode"
                         )
-                        showWatermarkPopup()
+                        openWatermarkEditForMode(getSelectedModeForCurrentIndex())
                     }
                     true
                 }
@@ -658,6 +699,52 @@ class ImageIngActivity : BaseActivity<ActivityImageIngBinding>() {
                 else -> false
             }
         }
+    }
+
+    private fun openWatermarkEditForMode(mode: Int) {
+        if (mode <= 0) {
+            LogUtil.d(TAG, "openWatermarkEditForMode skip invalid mode=$mode")
+            return
+        }
+
+        val intent = when {
+            mode in 1..14 -> {
+                Intent(this, UpdateWatermarkActivity::class.java).apply {
+                    putExtra(UpdateWatermarkActivity.EXTRA_WATERMARK_MODE, mode)
+                }
+            }
+            mode in 15..20 -> {
+                Intent(this, UpdateWatermark1Activity::class.java).apply {
+                    putExtra(UpdateWatermark1Activity.EXTRA_WATERMARK_MODE, mode)
+                }
+            }
+            mode in 21..26 -> {
+                val templateIndex = mode - 20
+                when (templateIndex) {
+                    1, 2 -> Intent(this, UpdateWatermark2Activity::class.java).apply {
+                        putExtra(UpdateWatermark2Activity.EXTRA_WATERMARK_MODE, mode)
+                    }
+                    3 -> Intent(this, UpdateWatermark3Activity::class.java).apply {
+                        putExtra(UpdateWatermark3Activity.EXTRA_WATERMARK_MODE, mode)
+                    }
+                    4, 5 -> Intent(this, UpdateWatermark4Activity::class.java).apply {
+                        putExtra(UpdateWatermark4Activity.EXTRA_WATERMARK_MODE, mode)
+                    }
+                    6 -> Intent(this, UpdateWatermark5Activity::class.java).apply {
+                        putExtra(UpdateWatermark5Activity.EXTRA_WATERMARK_MODE, mode)
+                    }
+                    else -> Intent(this, UpdateWatermark2Activity::class.java).apply {
+                        putExtra(UpdateWatermark2Activity.EXTRA_WATERMARK_MODE, mode)
+                    }
+                }
+            }
+            else -> Intent(this, UpdateWatermarkActivity::class.java).apply {
+                putExtra(UpdateWatermarkActivity.EXTRA_WATERMARK_MODE, mode)
+            }
+        }
+
+        LogUtil.d(TAG, "openWatermarkEditForMode start activity=${intent.component} mode=$mode")
+        startActivity(intent)
     }
 
     private fun getOffsetKey(index: Int, mode: Int): String {

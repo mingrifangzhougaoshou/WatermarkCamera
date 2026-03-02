@@ -236,6 +236,8 @@ class WatermarkListPopup(
                     "start edit activity=${intent.component} mode=${item.id} category=$category"
                 )
                 context.startActivity(intent)
+                LogUtil.d(TAG, "dismiss popup after start edit mode=${item.id} category=$category")
+                dismiss()
             }
         }
 
@@ -482,7 +484,12 @@ class WatermarkListPopup(
 
         tvPreviewTime?.text = previewTime
         tvPreviewDate?.text = previewDate
-        tvPreviewLocation?.text = previewLocation
+        tvPreviewLocation?.text = when {
+            previewLocation.isBlank() -> previewLocation
+            previewLocation.startsWith("地点：") -> previewLocation
+            previewLocation.startsWith("地点:") -> previewLocation.replaceFirst("地点:", "地点：")
+            else -> "地点：$previewLocation"
+        }
         tvPreviewExtra?.text = previewExtra
 
         LogUtil.d(
@@ -596,7 +603,63 @@ class WatermarkListPopup(
 
         if (entry == null) {
             LogUtil.d(TAG, "applySimpleMarkEntryToPreview no entry, only apply weather mode=$mode")
+            if (mode == 21 || mode == 22) {
+                val prefix = "watermark_${mode}_"
+                val showTitle = MMKVUtils.getBoolean("${prefix}show_title", true)
+                val showShootTime = MMKVUtils.getBoolean("${prefix}show_shoot_time", true)
+                val showWeather = MMKVUtils.getBoolean("${prefix}show_weather", mode == 21)
+                val showLocation = MMKVUtils.getBoolean("${prefix}show_location", mode == 22)
+                val showRemarkToggle = MMKVUtils.getBoolean("${prefix}show_remark", mode == 22)
+
+                val headerTitleView =
+                    root.findViewById<TextView?>(R.id.tvHeaderTitle) ?: root.findViewById(R.id.tv_ti)
+                headerTitleView?.visibility = if (mode == 22 || showTitle) View.VISIBLE else View.GONE
+
+                val timeView = root.findViewById<TextView?>(R.id.tvPreviewTime)
+                val timeRow = timeView?.parent as? View
+                if (timeRow != null) {
+                    timeRow.visibility = if (showShootTime) View.VISIBLE else View.GONE
+                } else {
+                    timeView?.visibility = if (showShootTime) View.VISIBLE else View.GONE
+                    root.findViewById<TextView?>(R.id.tvPreviewDate)?.visibility =
+                        if (showShootTime) View.VISIBLE else View.GONE
+                }
+
+                val weatherView = root.findViewById<TextView?>(R.id.tvPreviewWeather)
+                weatherView?.visibility = if (showWeather) View.VISIBLE else View.GONE
+
+                val locationView = root.findViewById<TextView?>(R.id.tvPreviewLocation)
+                locationView?.visibility = if (showLocation) View.VISIBLE else View.GONE
+
+                val remarkContainer = root.findViewById<View?>(R.id.ll_bz)
+                val remarkView = root.findViewById<TextView?>(R.id.tv_bz) ?: root.findViewById(R.id.tvPreviewRemark)
+                if (mode == 22 && remarkView != null) {
+                    val raw = remarkView.text?.toString().orEmpty().ifBlank { "请输入备注" }
+                    remarkView.text = if (raw.startsWith("备注：")) raw else "备注：$raw"
+                }
+                if (remarkContainer != null) {
+                    remarkContainer.visibility = if (showRemarkToggle) View.VISIBLE else View.GONE
+                } else if (remarkView != null) {
+                    remarkView.visibility = if (showRemarkToggle) View.VISIBLE else View.GONE
+                }
+
+                LogUtil.d(
+                    TAG,
+                    "applySimpleMarkEntryToPreview property(no entry) mode=$mode title=$showTitle time=$showShootTime weather=$showWeather location=$showLocation remark=$showRemarkToggle"
+                )
+            }
             return
+        }
+
+        val useCustomTime = MMKVUtils.getBoolean("watermark_${mode}_use_custom_time", false)
+        if (useCustomTime) {
+            val time = entry.time.takeIf { it.isNotBlank() }
+            val date = entry.data.takeIf { it.isNotBlank() }
+            if (time != null && date != null) {
+                root.findViewById<TextView?>(R.id.tvPreviewTime)?.text = time
+                root.findViewById<TextView?>(R.id.tvPreviewDate)?.text = date
+                LogUtil.d(TAG, "applySimpleMarkEntryToPreview use custom time mode=$mode time=$time date=$date")
+            }
         }
 
         val otherContainer = root.findViewById<View?>(R.id.ll_other)
@@ -626,6 +689,48 @@ class WatermarkListPopup(
         // 对于工程记录类水印，从 GCMarkEntry 中恢复工程字段到预览
         val category = getCategoryForItem(mode)
         if (category == CATEGORY_PROJECT) {
+            val prefix = "watermark_${mode}_"
+            val showTitle = MMKVUtils.getBoolean("${prefix}show_title", true)
+            val showShootTime = MMKVUtils.getBoolean("${prefix}show_shoot_time", true)
+            val showWeather = MMKVUtils.getBoolean("${prefix}show_weather", true)
+            val showLocation = MMKVUtils.getBoolean("${prefix}show_location", true)
+
+            val headerTitleView = root.findViewById<TextView?>(R.id.tvHeaderTitle)
+            val savedTitle = MMKVUtils.getString("${prefix}title")?.takeIf { it.isNotBlank() }
+            if (headerTitleView != null) {
+                if (savedTitle != null) {
+                    headerTitleView.text = savedTitle
+                }
+                headerTitleView.visibility = if (showTitle) View.VISIBLE else View.GONE
+            }
+
+            val timeView = root.findViewById<TextView?>(R.id.tvPreviewTime)
+            val timeRow = timeView?.parent as? View
+            if (timeRow != null) {
+                timeRow.visibility = if (showShootTime) View.VISIBLE else View.GONE
+            } else {
+                timeView?.visibility = if (showShootTime) View.VISIBLE else View.GONE
+                root.findViewById<TextView?>(R.id.tvPreviewDate)?.visibility =
+                    if (showShootTime) View.VISIBLE else View.GONE
+            }
+
+            val weatherView =
+                root.findViewById<TextView?>(R.id.tvPreviewWeather) ?: root.findViewById(R.id.tvPreviewExtra)
+            val weatherRow = weatherView?.parent as? View
+            if (weatherRow != null) {
+                weatherRow.visibility = if (showWeather) View.VISIBLE else View.GONE
+            } else {
+                weatherView?.visibility = if (showWeather) View.VISIBLE else View.GONE
+            }
+
+            val locationView = root.findViewById<TextView?>(R.id.tvPreviewLocation)
+            val locationRow = locationView?.parent as? View
+            if (locationRow != null) {
+                locationRow.visibility = if (showLocation) View.VISIBLE else View.GONE
+            } else {
+                locationView?.visibility = if (showLocation) View.VISIBLE else View.GONE
+            }
+
             applyGCMarkEntryToPreview(mode, root)
         }
 
@@ -637,6 +742,78 @@ class WatermarkListPopup(
                 tvExtra.text = "问题描述： $remark"
                 LogUtil.d(TAG, "applySimpleMarkEntryToPreview mode=21 override tvPreviewExtra with remark=$remark")
             }
+        }
+
+        // 21/22 号物业巡检水印：支持“开关”控制显隐，并从 watermark_xx_ 前缀恢复巡检字段
+        if (mode == 21 || mode == 22) {
+            val prefix = "watermark_${mode}_"
+            val showTitle = MMKVUtils.getBoolean("${prefix}show_title", true)
+            val showShootTime = MMKVUtils.getBoolean("${prefix}show_shoot_time", true)
+            val showWeather = MMKVUtils.getBoolean("${prefix}show_weather", mode == 21)
+            val showLocation = MMKVUtils.getBoolean("${prefix}show_location", mode == 22)
+            val showRemarkToggle = MMKVUtils.getBoolean("${prefix}show_remark", mode == 22)
+
+            val enableContent = MMKVUtils.getBoolean("${prefix}enable_project_content", mode == 21)
+            val enableArea = MMKVUtils.getBoolean("${prefix}enable_project_area", mode == 21)
+            val enableLeader = MMKVUtils.getBoolean("${prefix}enable_leader", true)
+
+            val savedContent = MMKVUtils.getString("${prefix}project_content").orEmpty()
+            val savedArea = MMKVUtils.getString("${prefix}project_area").orEmpty()
+            val savedLeader = MMKVUtils.getString("${prefix}leader").orEmpty()
+
+            val headerTitleView =
+                root.findViewById<TextView?>(R.id.tvHeaderTitle) ?: root.findViewById(R.id.tv_ti)
+            headerTitleView?.visibility = if (mode == 22 || showTitle) View.VISIBLE else View.GONE
+
+            val timeView = root.findViewById<TextView?>(R.id.tvPreviewTime)
+            val timeRow = timeView?.parent as? View
+            if (timeRow != null) {
+                timeRow.visibility = if (showShootTime) View.VISIBLE else View.GONE
+            } else {
+                timeView?.visibility = if (showShootTime) View.VISIBLE else View.GONE
+                root.findViewById<TextView?>(R.id.tvPreviewDate)?.visibility =
+                    if (showShootTime) View.VISIBLE else View.GONE
+            }
+
+            val weatherView = root.findViewById<TextView?>(R.id.tvPreviewWeather)
+            weatherView?.visibility = if (showWeather) View.VISIBLE else View.GONE
+
+            val locationView = root.findViewById<TextView?>(R.id.tvPreviewLocation)
+            locationView?.visibility = if (showLocation) View.VISIBLE else View.GONE
+
+            root.findViewById<TextView?>(R.id.tvPreviewContent)?.apply {
+                text = "巡检类型： ${savedContent.ifBlank { "请输入内容" }}"
+                visibility = if (enableContent) View.VISIBLE else View.GONE
+            }
+            root.findViewById<TextView?>(R.id.tvPreviewProblem)?.apply {
+                text = "问题描述： ${savedArea.ifBlank { "输入问题备注" }}"
+                visibility = if (enableArea) View.VISIBLE else View.GONE
+            }
+            (root.findViewById<TextView?>(R.id.tvPreviewLeader) ?: root.findViewById(R.id.tv_name))?.apply {
+                text = if (mode == 22) {
+                    savedLeader.ifBlank { "输入巡检人" }
+                } else {
+                    "巡检人： ${savedLeader.ifBlank { "请输入巡检人" }}"
+                }
+                visibility = if (enableLeader) View.VISIBLE else View.GONE
+            }
+
+            val remarkContainer = root.findViewById<View?>(R.id.ll_bz)
+            val remarkView = root.findViewById<TextView?>(R.id.tv_bz) ?: root.findViewById(R.id.tvPreviewRemark)
+            if (mode == 22 && remarkView != null) {
+                val raw = entry.remark.ifBlank { "请输入备注" }
+                remarkView.text = if (raw.startsWith("备注：")) raw else "备注：$raw"
+            }
+            if (remarkContainer != null) {
+                remarkContainer.visibility = if (showRemarkToggle) View.VISIBLE else View.GONE
+            } else if (remarkView != null) {
+                remarkView.visibility = if (showRemarkToggle) View.VISIBLE else View.GONE
+            }
+
+            LogUtil.d(
+                TAG,
+                "applySimpleMarkEntryToPreview property mode=$mode title=$showTitle time=$showShootTime weather=$showWeather location=$showLocation remark=$showRemarkToggle"
+            )
         }
 
         applyStyleToPreviewRoot(root, entry)
@@ -776,6 +953,15 @@ class WatermarkListPopup(
                 return
             }
 
+            val prefix = "watermark_${mode}_"
+            val enableContent = MMKVUtils.getBoolean("${prefix}enable_project_content", true)
+            val enableArea = MMKVUtils.getBoolean("${prefix}enable_project_area", false)
+            val enableLeader = MMKVUtils.getBoolean("${prefix}enable_leader", false)
+            val enableSupervisor = MMKVUtils.getBoolean("${prefix}enable_supervisor", false)
+            val enableBuildUnit = MMKVUtils.getBoolean("${prefix}enable_build_unit", false)
+            val enableMonitorUnit = MMKVUtils.getBoolean("${prefix}enable_monitor_unit", false)
+            val enableDesignUnit = MMKVUtils.getBoolean("${prefix}enable_design_unit", false)
+
             val contentView = root.findViewById<TextView?>(R.id.tvPreviewContent)
             val areaWqView = root.findViewById<TextView?>(R.id.tvPreviewWq)
             val extraView = root.findViewById<TextView?>(R.id.tvPreviewExtra)
@@ -795,24 +981,35 @@ class WatermarkListPopup(
             if (entry.sgConten.isNotBlank()) {
                 contentView?.text = "施工内容： ${entry.sgConten}"
             }
+            contentView?.visibility = if (enableContent) View.VISIBLE else View.GONE
             if (entry.sgArea.isNotBlank()) {
                 areaView?.text = "施工区域： ${entry.sgArea}"
             }
+            areaView?.visibility = if (enableArea && entry.sgArea.isNotBlank()) View.VISIBLE else View.GONE
             if (entry.leader.isNotBlank()) {
                 leaderView?.text = "施工负责人： ${entry.leader}"
             }
+            leaderView?.visibility = if (enableLeader && entry.leader.isNotBlank()) View.VISIBLE else View.GONE
             if (entry.supervisor.isNotBlank()) {
                 supervisorView?.text = "监理负责人： ${entry.supervisor}"
             }
+            supervisorView?.visibility =
+                if (enableSupervisor && entry.supervisor.isNotBlank()) View.VISIBLE else View.GONE
             if (entry.buildUnit.isNotBlank()) {
                 buildUnitView?.text = "建设单位： ${entry.buildUnit}"
             }
+            buildUnitView?.visibility =
+                if (enableBuildUnit && entry.buildUnit.isNotBlank()) View.VISIBLE else View.GONE
             if (entry.monitorUnit.isNotBlank()) {
                 monitorUnitView?.text = "监理单位： ${entry.monitorUnit}"
             }
+            monitorUnitView?.visibility =
+                if (enableMonitorUnit && entry.monitorUnit.isNotBlank()) View.VISIBLE else View.GONE
             if (entry.designUnit.isNotBlank()) {
                 designUnitView?.text = "设计单位： ${entry.designUnit}"
             }
+            designUnitView?.visibility =
+                if (enableDesignUnit && entry.designUnit.isNotBlank()) View.VISIBLE else View.GONE
 
             LogUtil.d(TAG, "applyGCMarkEntryToPreview mode=$mode entry=$entry")
         } catch (e: Exception) {

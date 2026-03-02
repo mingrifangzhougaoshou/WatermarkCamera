@@ -77,6 +77,7 @@ import com.dream.senalib.advanced_popup.tools.quickShow
 import com.hfgqzl.jrmfsyxjdk.databinding.ActivtyMainBinding
 import com.hfgqzl.jrmfsyxjdk.entry.ElevtionBean
 import com.hfgqzl.jrmfsyxjdk.entry.WeatherInfo
+import com.hfgqzl.jrmfsyxjdk.entry.waterEntry.GCMarkEntry
 import com.hfgqzl.jrmfsyxjdk.entry.waterEntry.SimpleMarkRntry
 import com.hfgqzl.jrmfsyxjdk.pop.PaiBanPop
 import com.hfgqzl.jrmfsyxjdk.pop.WarmTipPopup
@@ -133,6 +134,12 @@ class MainActivity : BaseActivity<ActivtyMainBinding>() {
      * 最近一次触发拍摄时使用的模式（用于区分普通拍照与边拍边拼）
      */
     private var lastCaptureMode: EnumUtils.ShootMode = EnumUtils.ShootMode.PHOTO
+
+    // Snapshot preview ratio at capture time so saved photos match the selected ratio.
+    private var lastCapturePreviewRatio: EnumUtils.PreviewRatio = EnumUtils.PreviewRatio.RATIO_3_4
+
+    // Snapshot preview ratio at video record start so offline watermarking matches the preview ratio.
+    private var lastVideoRecordPreviewRatio: EnumUtils.PreviewRatio = EnumUtils.PreviewRatio.RATIO_3_4
 
     /**
      * 是否已经获取相机权限
@@ -1431,7 +1438,7 @@ class MainActivity : BaseActivity<ActivtyMainBinding>() {
             )
             // 用户主动关闭定位引导，不再弹出提示，同时水印中展示“未开启定位”且不展示天气
             binding.locationTipContainer.visibility = View.GONE
-            currentWatermarkLocationStr = "未开启定位"
+            currentWatermarkLocationStr = normalizeLocationTextForDisplay("未开启定位")
             currentWatermarkExtraStr = ""
             watermarkLocationView?.visibility = View.VISIBLE
             watermarkLocationView?.text = currentWatermarkLocationStr
@@ -1695,6 +1702,7 @@ class MainActivity : BaseActivity<ActivtyMainBinding>() {
             Toast.makeText(this, "相机未准备好", Toast.LENGTH_SHORT).show()
             return
         }
+        lastVideoRecordPreviewRatio = currentPreviewRatio
         try {
             // 实时水印路径：尽量不依赖 MediaRecorder 的旋转 metadata，避免“竖屏录出来变横屏”的问题
             LogUtil.d(TAG, "startVideoRecording prepare MediaRecorder (try realtime watermark, no orientation hint)")
@@ -2071,11 +2079,70 @@ class MainActivity : BaseActivity<ActivtyMainBinding>() {
         )
     }
 
-    private fun getTargetVideoAspectRatio(): Float {
-        return when (currentPreviewRatio) {
+
+    private fun getTargetAspectRatio(ratio: EnumUtils.PreviewRatio): Float {
+        return when (ratio) {
             EnumUtils.PreviewRatio.RATIO_1_1 -> 1f
             EnumUtils.PreviewRatio.RATIO_3_4 -> 3f / 4f
             EnumUtils.PreviewRatio.RATIO_9_16 -> 9f / 16f
+        }
+    }
+
+    private fun getTargetVideoAspectRatio(): Float {
+        return getTargetAspectRatio(currentPreviewRatio)
+    }
+
+    private fun cropBitmapCenterToAspect(bitmap: Bitmap, targetAspect: Float): Bitmap {
+        val width = bitmap.width
+        val height = bitmap.height
+        if (width <= 0 || height <= 0) {
+            return bitmap
+        }
+        val safeTarget = targetAspect.takeIf { it.isFinite() && it > 0f } ?: return bitmap
+        val currentAspect = width.toFloat() / height.toFloat()
+        if (abs(currentAspect - safeTarget) < 0.002f) {
+            return bitmap
+        }
+
+        val cropX: Int
+        val cropY: Int
+        val cropW: Int
+        val cropH: Int
+        if (currentAspect > safeTarget) {
+            // Too wide: crop left/right
+            cropH = height
+            cropW = (height.toFloat() * safeTarget).roundToInt().coerceIn(1, width)
+            cropX = ((width - cropW) / 2).coerceAtLeast(0)
+            cropY = 0
+        } else {
+            // Too tall: crop top/bottom
+            cropW = width
+            cropH = (width.toFloat() / safeTarget).roundToInt().coerceIn(1, height)
+            cropX = 0
+            cropY = ((height - cropH) / 2).coerceAtLeast(0)
+        }
+        if (cropW <= 0 || cropH <= 0 || cropX < 0 || cropY < 0 || cropX + cropW > width || cropY + cropH > height) {
+            return bitmap
+        }
+        if (cropW == width && cropH == height) {
+            return bitmap
+        }
+
+        return try {
+            LogUtil.d(
+                TAG,
+                "cropBitmapCenterToAspect src=${width}x${height} aspect=$currentAspect target=$safeTarget crop=${cropW}x${cropH} at ($cropX,$cropY)"
+            )
+            val outConfig = bitmap.config ?: Bitmap.Config.ARGB_8888
+            val outBitmap = Bitmap.createBitmap(cropW, cropH, outConfig)
+            val canvas = Canvas(outBitmap)
+            val srcRect = Rect(cropX, cropY, cropX + cropW, cropY + cropH)
+            val dstRect = Rect(0, 0, cropW, cropH)
+            canvas.drawBitmap(bitmap, srcRect, dstRect, null)
+            outBitmap
+        } catch (e: Exception) {
+            LogUtil.e(TAG, "cropBitmapCenterToAspect exception=${e.message}")
+            bitmap
         }
     }
 
@@ -2198,19 +2265,33 @@ class MainActivity : BaseActivity<ActivtyMainBinding>() {
         val watermark = watermarkFile.absolutePath
         val output = outputFile.absolutePath
         val wmScale = currentWatermarkScaleForCapture.coerceAtLeast(0.1f)
+        val ratioAtRecord = lastVideoRecordPreviewRatio
+        val targetAspect = getTargetAspectRatio(ratioAtRecord)
 
         Thread {
             LogUtil.d(
                 TAG,
                 "startVideoWatermarkTask thread run, input=$input watermark=$watermark output=$output"
             )
+            val safeTargetAspect = targetAspect.takeIf { it.isFinite() && it > 0f } ?: (3f / 4f)
+            val cropFilter =
+                "crop=" +
+                        "w='if(gt(iw/ih,$safeTargetAspect),trunc(ih*$safeTargetAspect/2)*2,trunc(iw/2)*2)'" +
+                        ":h='if(gt(iw/ih,$safeTargetAspect),trunc(ih/2)*2,trunc(iw/$safeTargetAspect/2)*2)'" +
+                        ":x='(iw-ow)/2':y='(ih-oh)/2'"
+            val filter =
+                "[0:v]setsar=1,$cropFilter,setsar=1,setdar=iw/ih[base];" +
+                        "[1:v]scale=iw*$wmScale:ih*$wmScale[wm];" +
+                        "[base][wm]overlay=main_w*0.05:main_h*0.95-overlay_h,setsar=1,setdar=iw/ih[v]"
             val cmd = arrayOf(
                 "-y",
                 "-i", input,
                 "-i", watermark,
-                "-filter_complex",
-                "[1:v]scale=iw*$wmScale:ih*$wmScale[wm];[0:v][wm]overlay=main_w*0.05:main_h*0.95-overlay_h",
+                "-filter_complex", filter,
+                "-map", "[v]",
+                "-map", "0:a?",
                 "-c:a", "copy",
+                "-pix_fmt", "yuv420p",
                 output
             )
             LogUtil.d(TAG, "startVideoWatermarkTask ffmpeg command=${cmd.joinToString(" ")}")
@@ -3156,6 +3237,7 @@ class MainActivity : BaseActivity<ActivtyMainBinding>() {
             captureRequestBuilder?.addTarget(imageReader.surface)
 
             val rotation = windowManager.defaultDisplay.rotation
+            lastCapturePreviewRatio = currentPreviewRatio
             lastCaptureRotation = deviceOrientationDegrees
             captureRequestBuilder?.set(
                 CaptureRequest.JPEG_ORIENTATION,
@@ -3209,12 +3291,21 @@ class MainActivity : BaseActivity<ActivtyMainBinding>() {
                 val bytes = ByteArray(buffer.remaining())
                 buffer.get(bytes)
 
-                val originalBitmap =
+                val decodedBitmap =
                     android.graphics.BitmapFactory.decodeByteArray(bytes, 0, bytes.size)
                         ?: throw IllegalStateException("decode bitmap null")
+
+                val targetAspect = getTargetAspectRatio(lastCapturePreviewRatio)
+                val originalBitmap = cropBitmapCenterToAspect(decodedBitmap, targetAspect)
+                if (originalBitmap != decodedBitmap) {
+                    try {
+                        decodedBitmap.recycle()
+                    } catch (_: Exception) {
+                    }
+                }
                 LogUtil.d(
                     TAG,
-                    "saveImage decode bitmap width=${originalBitmap.width} height=${originalBitmap.height} mode=$lastCaptureMode burst=$burstModeEnabled"
+                    "saveImage bitmap width=${originalBitmap.width} height=${originalBitmap.height} ratio=$lastCapturePreviewRatio targetAspect=$targetAspect mode=$lastCaptureMode burst=$burstModeEnabled"
                 )
 
                 // 非连拍：跳转预览页，用户点击保存时再写入相册
@@ -4092,6 +4183,23 @@ class MainActivity : BaseActivity<ActivtyMainBinding>() {
      * 刷新水印显示文案
      */
     private fun refreshWatermarkTexts() {
+        val mode = currentWatermarkMode
+        val useCustomTime = MMKVUtils.getBoolean("watermark_${mode}_use_custom_time", false)
+        if (useCustomTime) {
+            val entry = loadSimpleMarkEntryForMode(mode)
+            val time = entry?.time?.takeIf { it.isNotBlank() }
+            val date = entry?.data?.takeIf { it.isNotBlank() }
+            if (time != null && date != null) {
+                currentWatermarkTimeStr = time
+                currentWatermarkDateStr = date
+                watermarkTimeView?.text = time
+                watermarkDateView?.text = date
+                LogUtil.d(TAG, "refreshWatermarkTexts use custom time mode=$mode time=$time date=$date")
+                return
+            }
+            LogUtil.d(TAG, "refreshWatermarkTexts customTime=true but entry empty mode=$mode entry=$entry")
+        }
+
         val currentTimeMillis = System.currentTimeMillis()
         val time = java.text.SimpleDateFormat("HH:mm", java.util.Locale.getDefault())
             .format(java.util.Date(currentTimeMillis))
@@ -4198,7 +4306,349 @@ class MainActivity : BaseActivity<ActivtyMainBinding>() {
 
         // 先应用保存的水印配置（含天气），再刷新位置，保证切换水印后内容同步
         applySimpleMarkEntryToWatermarkLayout(mode, view)
+        if (mode == 21 || mode == 22) {
+            applyInspectEntryToWatermarkLayout(mode, view)
+            applyPropertyVisibilityConfigToWatermarkLayout(mode, view)
+        }
+        if (mode == 24 || mode == 25) {
+            applyCheckEntryToWatermarkLayout(mode, view)
+            applyCheckVisibilityConfigToWatermarkLayout(mode, view)
+        }
+        if (mode in 15..20) {
+            applyProjectEntryToWatermarkLayout(mode, view)
+        }
         updatePreviewWatermarkPosition(deviceOrientationDegrees)
+    }
+
+    private fun normalizeLocationTextForDisplay(raw: String): String {
+        val text = raw.trim()
+        if (text.isBlank()) {
+            return text
+        }
+        return when {
+            text.startsWith("地点：") -> text
+            text.startsWith("地点:") -> text.replaceFirst("地点:", "地点：")
+            else -> "地点：$text"
+        }
+    }
+
+    private fun applyPropertyVisibilityConfigToWatermarkLayout(mode: Int, root: View) {
+        if (mode != 21 && mode != 22) {
+            return
+        }
+        val prefix = "watermark_${mode}_"
+        val showTitle = MMKVUtils.getBoolean("${prefix}show_title", true)
+        val showShootTime = MMKVUtils.getBoolean("${prefix}show_shoot_time", true)
+        val showWeather = MMKVUtils.getBoolean("${prefix}show_weather", mode == 21)
+        val showLocation = MMKVUtils.getBoolean("${prefix}show_location", mode == 22)
+        val showRemark = MMKVUtils.getBoolean("${prefix}show_remark", mode == 22)
+
+        val headerTitleView = root.findViewById<TextView?>(R.id.tvHeaderTitle) ?: root.findViewById(R.id.tv_ti)
+        headerTitleView?.visibility = if (mode == 22 || showTitle) View.VISIBLE else View.GONE
+
+        val timeView = root.findViewById<TextView?>(R.id.tvPreviewTime)
+        val timeRow = timeView?.parent as? View
+        if (timeRow != null) {
+            timeRow.visibility = if (showShootTime) View.VISIBLE else View.GONE
+        } else {
+            timeView?.visibility = if (showShootTime) View.VISIBLE else View.GONE
+            root.findViewById<TextView?>(R.id.tvPreviewDate)?.visibility =
+                if (showShootTime) View.VISIBLE else View.GONE
+        }
+
+        val weatherView = root.findViewById<TextView?>(R.id.tvPreviewWeather) ?: root.findViewById(R.id.tvPreviewExtra)
+        val weatherRow = weatherView?.parent as? View
+        if (weatherRow != null) {
+            weatherRow.visibility = if (showWeather) View.VISIBLE else View.GONE
+        } else {
+            weatherView?.visibility = if (showWeather) View.VISIBLE else View.GONE
+        }
+
+        val locationView = root.findViewById<TextView?>(R.id.tvPreviewLocation)
+        locationView?.visibility = if (showLocation) View.VISIBLE else View.GONE
+
+        val otherContainer = root.findViewById<View?>(R.id.ll_other)
+        val latLngContainer = root.findViewById<View?>(R.id.ll_jwd)
+        val altitudeContainer = root.findViewById<View?>(R.id.ll_hb)
+        val remarkContainer = root.findViewById<View?>(R.id.ll_bz)
+        val remarkView = root.findViewById<TextView?>(R.id.tv_bz)
+
+        if (mode == 22 && remarkView != null) {
+            val raw = remarkView.text?.toString().orEmpty().ifBlank { "请输入备注" }
+            remarkView.text = if (raw.startsWith("备注：")) raw else "备注：$raw"
+        }
+
+        if (remarkContainer != null) {
+            remarkContainer.visibility = if (showRemark) View.VISIBLE else View.GONE
+        } else if (remarkView != null) {
+            remarkView.visibility = if (showRemark) View.VISIBLE else View.GONE
+        }
+
+        val anyExtraVisible =
+            (latLngContainer?.visibility == View.VISIBLE) ||
+                    (altitudeContainer?.visibility == View.VISIBLE) ||
+                    (remarkContainer?.visibility == View.VISIBLE) ||
+                    (remarkView?.visibility == View.VISIBLE)
+        otherContainer?.visibility = if (anyExtraVisible) View.VISIBLE else View.GONE
+
+        LogUtil.d(
+            TAG,
+            "applyPropertyVisibilityConfigToWatermarkLayout mode=$mode title=$showTitle time=$showShootTime weather=$showWeather location=$showLocation remark=$showRemark"
+        )
+    }
+
+    private fun applyCheckEntryToWatermarkLayout(mode: Int, root: View) {
+        if (mode != 24 && mode != 25) {
+            return
+        }
+        val prefix = "watermark_${mode}_"
+
+        val titleText = MMKVUtils.getString("${prefix}project_title").orEmpty()
+        val projectContentText = MMKVUtils.getString("${prefix}project_content").orEmpty()
+        val projectAreaText = MMKVUtils.getString("${prefix}project_area").orEmpty()
+        val leaderText = MMKVUtils.getString("${prefix}leader").orEmpty()
+
+        val headerTitleView = root.findViewById<TextView?>(R.id.tvHeaderTitle) ?: root.findViewById(R.id.tv_name)
+        val projectContentView = root.findViewById<TextView?>(R.id.tvPreviewNo)
+        val projectAreaView = root.findViewById<TextView?>(R.id.tvPreviewArea)
+        val leaderView = root.findViewById<TextView?>(R.id.tvPreviewContent)
+
+        if (mode == 24) {
+            val headerText = projectContentText.ifBlank { "请输入检查项目" }
+            headerTitleView?.text = headerText
+        } else {
+            val headerText = titleText.ifBlank { "消防检查" }
+            headerTitleView?.text = headerText
+        }
+
+        projectContentView?.text =
+            "检查项目： ${projectContentText.ifBlank { "请输入检查项目" }}"
+        projectAreaView?.text =
+            "检查区域： ${projectAreaText.ifBlank { "请输入检查区域" }}"
+        leaderView?.text =
+            "检查人： ${leaderText.ifBlank { "请输入检查人" }}"
+
+        LogUtil.d(
+            TAG,
+            "applyCheckEntryToWatermarkLayout mode=$mode title=$titleText content=$projectContentText area=$projectAreaText leader=$leaderText"
+        )
+    }
+
+    private fun applyCheckVisibilityConfigToWatermarkLayout(mode: Int, root: View) {
+        if (mode != 24 && mode != 25) {
+            return
+        }
+        val prefix = "watermark_${mode}_"
+        val defaultShowTitle = true
+        val defaultShowShootTime = mode == 25
+        val defaultShowWeather = false
+        val defaultShowLocation = mode == 24
+
+        val showTitle = MMKVUtils.getBoolean("${prefix}show_title", defaultShowTitle)
+        val showShootTime = MMKVUtils.getBoolean("${prefix}show_shoot_time", defaultShowShootTime)
+        val showWeather = MMKVUtils.getBoolean("${prefix}show_weather", defaultShowWeather)
+        val showLocation = MMKVUtils.getBoolean("${prefix}show_location", defaultShowLocation)
+        val showProjectContent = MMKVUtils.getBoolean("${prefix}enable_project_content", false)
+        val showProjectArea = MMKVUtils.getBoolean("${prefix}enable_project_area", mode == 25)
+        val showLeader = MMKVUtils.getBoolean("${prefix}enable_leader", true)
+
+        val headerTitleView = root.findViewById<TextView?>(R.id.tvHeaderTitle) ?: root.findViewById(R.id.tv_name)
+        val headerContainer = headerTitleView?.parent as? View ?: headerTitleView
+        headerContainer?.visibility = if (showTitle) View.VISIBLE else View.GONE
+
+        val timeView = root.findViewById<TextView?>(R.id.tvPreviewTime)
+        val timeRow = timeView?.parent as? View
+        if (timeRow != null) {
+            timeRow.visibility = if (showShootTime) View.VISIBLE else View.GONE
+        } else {
+            timeView?.visibility = if (showShootTime) View.VISIBLE else View.GONE
+            root.findViewById<TextView?>(R.id.tvPreviewDate)?.visibility =
+                if (showShootTime) View.VISIBLE else View.GONE
+        }
+
+        root.findViewById<TextView?>(R.id.tvPreviewWeather)?.visibility =
+            if (showWeather) View.VISIBLE else View.GONE
+        root.findViewById<TextView?>(R.id.tvPreviewLocation)?.visibility =
+            if (showLocation) View.VISIBLE else View.GONE
+
+        root.findViewById<TextView?>(R.id.tvPreviewNo)?.visibility =
+            if (showProjectContent) View.VISIBLE else View.GONE
+        root.findViewById<TextView?>(R.id.tvPreviewArea)?.visibility =
+            if (showProjectArea) View.VISIBLE else View.GONE
+        root.findViewById<TextView?>(R.id.tvPreviewContent)?.visibility =
+            if (showLeader) View.VISIBLE else View.GONE
+
+        LogUtil.d(
+            TAG,
+            "applyCheckVisibilityConfigToWatermarkLayout mode=$mode title=$showTitle time=$showShootTime weather=$showWeather location=$showLocation content=$showProjectContent area=$showProjectArea leader=$showLeader"
+        )
+    }
+
+    private fun applyInspectEntryToWatermarkLayout(mode: Int, root: View) {
+        val prefix = "watermark_${mode}_"
+        val enableContent = MMKVUtils.getBoolean("${prefix}enable_project_content", mode == 21)
+        val enableArea = MMKVUtils.getBoolean("${prefix}enable_project_area", mode == 21)
+        val enableLeader = MMKVUtils.getBoolean("${prefix}enable_leader", true)
+
+        if (mode == 22) {
+            val titleView = root.findViewById<TextView?>(R.id.tv_ti) ?: root.findViewById(R.id.tvHeaderTitle)
+            titleView?.visibility = View.VISIBLE
+        }
+
+        val contentText = MMKVUtils.getString("${prefix}project_content").orEmpty()
+        val areaText = MMKVUtils.getString("${prefix}project_area").orEmpty()
+        val leaderText = MMKVUtils.getString("${prefix}leader").orEmpty()
+
+        val contentView = root.findViewById<TextView?>(R.id.tvPreviewContent)
+        if (contentView != null) {
+            if (contentText.isNotBlank()) {
+                contentView.text = "巡检类型： $contentText"
+            }
+            contentView.visibility = if (enableContent) View.VISIBLE else View.GONE
+        }
+
+        val problemView = root.findViewById<TextView?>(R.id.tvPreviewProblem)
+        if (problemView != null) {
+            if (areaText.isNotBlank()) {
+                problemView.text = "问题描述： $areaText"
+            }
+            problemView.visibility = if (enableArea) View.VISIBLE else View.GONE
+        }
+
+        val leaderView = root.findViewById<TextView?>(R.id.tvPreviewLeader)
+        if (leaderView != null) {
+            if (leaderText.isNotBlank()) {
+                leaderView.text = if (mode == 22) leaderText else "巡检人： $leaderText"
+            }
+            leaderView.visibility = if (enableLeader) View.VISIBLE else View.GONE
+        }
+
+        LogUtil.d(
+            TAG,
+            "applyInspectEntryToWatermarkLayout mode=$mode enableContent=$enableContent enableArea=$enableArea enableLeader=$enableLeader"
+        )
+    }
+
+    private fun applyProjectEntryToWatermarkLayout(mode: Int, root: View) {
+        val prefix = "watermark_${mode}_"
+        val showTitle = MMKVUtils.getBoolean("${prefix}show_title", true)
+        val showShootTime = MMKVUtils.getBoolean("${prefix}show_shoot_time", true)
+        val showWeather = MMKVUtils.getBoolean("${prefix}show_weather", true)
+        val showLocation = MMKVUtils.getBoolean("${prefix}show_location", true)
+
+        val titleText = MMKVUtils.getString("${prefix}title")?.takeIf { it.isNotBlank() }
+        val headerTitleView = root.findViewById<TextView?>(R.id.tvHeaderTitle)
+        if (headerTitleView != null) {
+            if (titleText != null) {
+                headerTitleView.text = titleText
+            }
+            headerTitleView.visibility = if (showTitle) View.VISIBLE else View.GONE
+        }
+
+        val timeRow = watermarkTimeView?.parent as? View
+        if (timeRow != null) {
+            timeRow.visibility = if (showShootTime) View.VISIBLE else View.GONE
+        } else {
+            watermarkTimeView?.visibility = if (showShootTime) View.VISIBLE else View.GONE
+            watermarkDateView?.visibility = if (showShootTime) View.VISIBLE else View.GONE
+        }
+
+        val weatherView =
+            root.findViewById<TextView?>(R.id.tvPreviewWeather) ?: root.findViewById(R.id.tvPreviewExtra)
+        val weatherRow = weatherView?.parent as? View
+        if (weatherRow != null) {
+            weatherRow.visibility = if (showWeather) View.VISIBLE else View.GONE
+        } else {
+            weatherView?.visibility = if (showWeather) View.VISIBLE else View.GONE
+        }
+
+        val locationView = root.findViewById<TextView?>(R.id.tvPreviewLocation)
+        val locationRow = locationView?.parent as? View
+        if (locationRow != null) {
+            locationRow.visibility = if (showLocation) View.VISIBLE else View.GONE
+        } else {
+            locationView?.visibility = if (showLocation) View.VISIBLE else View.GONE
+        }
+
+        val gcJson = MMKVUtils.getString("gc_mark_entry_$mode")
+        if (gcJson.isNullOrBlank()) {
+            LogUtil.d(TAG, "applyProjectEntryToWatermarkLayout empty gc entry mode=$mode")
+            return
+        }
+
+        try {
+            val entry = GsonTools.fromJson(gcJson, GCMarkEntry::class.java) ?: run {
+                LogUtil.d(TAG, "applyProjectEntryToWatermarkLayout parse null mode=$mode")
+                return
+            }
+
+            val enableContent = MMKVUtils.getBoolean("${prefix}enable_project_content", true)
+            val enableArea = MMKVUtils.getBoolean("${prefix}enable_project_area", false)
+            val enableLeader = MMKVUtils.getBoolean("${prefix}enable_leader", false)
+            val enableSupervisor = MMKVUtils.getBoolean("${prefix}enable_supervisor", false)
+            val enableBuildUnit = MMKVUtils.getBoolean("${prefix}enable_build_unit", false)
+            val enableMonitorUnit = MMKVUtils.getBoolean("${prefix}enable_monitor_unit", false)
+            val enableDesignUnit = MMKVUtils.getBoolean("${prefix}enable_design_unit", false)
+
+            val contentView = root.findViewById<TextView?>(R.id.tvPreviewContent)
+            if (entry.sgConten.isNotBlank()) {
+                contentView?.text = "施工内容： ${entry.sgConten}"
+            }
+            contentView?.visibility = if (enableContent) View.VISIBLE else View.GONE
+
+            val areaWqView = root.findViewById<TextView?>(R.id.tvPreviewWq)
+            val extraView = root.findViewById<TextView?>(R.id.tvPreviewExtra)
+            val areaView = when {
+                areaWqView != null -> areaWqView
+                extraView != null && extraView.text?.startsWith("施工区域") == true -> extraView
+                else -> null
+            }
+            if (entry.sgArea.isNotBlank()) {
+                areaView?.text = "施工区域： ${entry.sgArea}"
+            }
+            areaView?.visibility =
+                if (enableArea && entry.sgArea.isNotBlank()) View.VISIBLE else View.GONE
+
+            val leaderView = root.findViewById<TextView?>(R.id.tvPreviewLeader)
+            if (entry.leader.isNotBlank()) {
+                leaderView?.text = "施工负责人： ${entry.leader}"
+            }
+            leaderView?.visibility =
+                if (enableLeader && entry.leader.isNotBlank()) View.VISIBLE else View.GONE
+
+            val supervisorView = root.findViewById<TextView?>(R.id.tvPreviewSupervisor)
+            if (entry.supervisor.isNotBlank()) {
+                supervisorView?.text = "监理负责人： ${entry.supervisor}"
+            }
+            supervisorView?.visibility =
+                if (enableSupervisor && entry.supervisor.isNotBlank()) View.VISIBLE else View.GONE
+
+            val buildUnitView = root.findViewById<TextView?>(R.id.tvPreviewBuildUnit)
+            if (entry.buildUnit.isNotBlank()) {
+                buildUnitView?.text = "建设单位： ${entry.buildUnit}"
+            }
+            buildUnitView?.visibility =
+                if (enableBuildUnit && entry.buildUnit.isNotBlank()) View.VISIBLE else View.GONE
+
+            val monitorUnitView = root.findViewById<TextView?>(R.id.tvPreviewMonitorUnit)
+            if (entry.monitorUnit.isNotBlank()) {
+                monitorUnitView?.text = "监理单位： ${entry.monitorUnit}"
+            }
+            monitorUnitView?.visibility =
+                if (enableMonitorUnit && entry.monitorUnit.isNotBlank()) View.VISIBLE else View.GONE
+
+            val designUnitView = root.findViewById<TextView?>(R.id.tvPreviewDesignUnit)
+            if (entry.designUnit.isNotBlank()) {
+                designUnitView?.text = "设计单位： ${entry.designUnit}"
+            }
+            designUnitView?.visibility =
+                if (enableDesignUnit && entry.designUnit.isNotBlank()) View.VISIBLE else View.GONE
+
+            LogUtil.d(TAG, "applyProjectEntryToWatermarkLayout mode=$mode entry=$entry")
+        } catch (e: Exception) {
+            LogUtil.e(TAG, "applyProjectEntryToWatermarkLayout exception=${e.message}")
+            e.printStackTrace()
+        }
     }
 
     private fun getSimpleMarkKeyForMode(mode: Int): String {
@@ -4278,7 +4728,12 @@ class MainActivity : BaseActivity<ActivtyMainBinding>() {
 
         latView?.text = entry.lat
         altitudeView?.text = entry.elevation
-        remarkView?.text = entry.remark
+        if (mode == 22 && remarkView != null) {
+            val raw = entry.remark
+            remarkView.text = if (raw.startsWith("备注：")) raw else "备注：$raw"
+        } else {
+            remarkView?.text = entry.remark
+        }
 
         latLngContainer?.visibility = if (showLat) View.VISIBLE else View.GONE
         altitudeContainer?.visibility = if (showAltitude) View.VISIBLE else View.GONE
@@ -4342,6 +4797,8 @@ class MainActivity : BaseActivity<ActivtyMainBinding>() {
         val root = binding.llWatermarkContent.getChildAt(0) ?: return
         val entry = loadSimpleMarkEntryForMode(mode)
         applyWeatherToWatermarkLayout(mode, root, entry?.copy(weather = entry.weather))
+        applyPropertyVisibilityConfigToWatermarkLayout(mode, root)
+        applyCheckVisibilityConfigToWatermarkLayout(mode, root)
         if (watermarkWeatherView == null && watermarkExtraView == null) {
             LogUtil.d(TAG, "applyWeatherTextToCurrentWatermarkLayout no weather/extra view in current template mode=$mode")
         }
@@ -4458,14 +4915,20 @@ class MainActivity : BaseActivity<ActivtyMainBinding>() {
             SpUtil.getObject<LocationHelper.LocationInfo>(SpContent.LOCATION_ADDRESS)
         if (savedLocation != null) {
             val addressText = LocationHelper.formatLocationAddress(savedLocation)
+            val displayAddress = normalizeLocationTextForDisplay(addressText)
             binding.locationTipContainer.visibility = View.GONE
-            currentWatermarkLocationStr = addressText
-            watermarkLocationView?.text = addressText
+            currentWatermarkLocationStr = displayAddress
+            watermarkLocationView?.text = displayAddress
             watermarkLocationView?.visibility = View.VISIBLE
             LogUtil.d(
                 TAG,
-                "onResume apply LOCATION_ADDRESS addressText=$addressText savedLocation=$savedLocation"
+                "onResume apply LOCATION_ADDRESS addressText=$displayAddress savedLocation=$savedLocation"
             )
+            val root = binding.llWatermarkContent.getChildAt(0)
+            if (root != null) {
+                applyPropertyVisibilityConfigToWatermarkLayout(currentWatermarkMode, root)
+                applyCheckVisibilityConfigToWatermarkLayout(currentWatermarkMode, root)
+            }
         } else if (hasLocationPermission) {
             LogUtil.d(TAG, "onResume auto requestLocationOnce with permission because LOCATION_ADDRESS is null")
             requestLocationOnce()
@@ -5195,6 +5658,7 @@ class MainActivity : BaseActivity<ActivtyMainBinding>() {
 
         // 使用统一的地点文案生成规则
         val addressText = LocationHelper.formatLocationAddress(info)
+        val displayAddress = normalizeLocationTextForDisplay(addressText)
 
         // 构造经纬度文案，供水印编辑页默认展示
         val latLngText = "纬度:${info.latitude}, 经度:${info.longitude}"
@@ -5216,15 +5680,20 @@ class MainActivity : BaseActivity<ActivtyMainBinding>() {
         LogUtil.d(TAG, "onLocationUpdated save latlng latLngText=$latLngText")
 
         // 保存文案
-        currentWatermarkLocationStr = addressText
+        currentWatermarkLocationStr = displayAddress
 
         // 相机预览水印布局同步更新地点文案（天气由天气接口或编辑页配置决定）
-        watermarkLocationView?.text = addressText
+        watermarkLocationView?.text = displayAddress
         watermarkLocationView?.visibility = View.VISIBLE
+        val root = binding.llWatermarkContent.getChildAt(0)
+        if (root != null) {
+            applyPropertyVisibilityConfigToWatermarkLayout(currentWatermarkMode, root)
+            applyCheckVisibilityConfigToWatermarkLayout(currentWatermarkMode, root)
+        }
 
         // 成功获取定位后隐藏“开启定位”提示
         binding.locationTipContainer.visibility = View.GONE
-        LogUtil.d(TAG, "onLocationUpdated address=$addressText altitude=${info.altitude}")
+        LogUtil.d(TAG, "onLocationUpdated address=$displayAddress altitude=${info.altitude}")
         mainViewModel.getWeatherDayList(
             info.longitude.toString(),
             info.latitude.toString(),

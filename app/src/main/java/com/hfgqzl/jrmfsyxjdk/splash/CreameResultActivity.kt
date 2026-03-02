@@ -4,6 +4,7 @@ import android.app.Activity
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.graphics.Color
+import android.content.Intent
 import android.view.Gravity
 import android.view.MotionEvent
 import android.view.View
@@ -29,6 +30,12 @@ import com.hfgqzl.jrmfsyxjdk.entry.waterEntry.GCMarkEntry
 import com.hfgqzl.jrmfsyxjdk.entry.waterEntry.SimpleMarkRntry
 import com.hfgqzl.jrmfsyxjdk.pop.WarmTipPopup
 import com.hfgqzl.jrmfsyxjdk.pop.WatermarkListPopup
+import com.hfgqzl.jrmfsyxjdk.splash.watermark.UpdateWatermark1Activity
+import com.hfgqzl.jrmfsyxjdk.splash.watermark.UpdateWatermark2Activity
+import com.hfgqzl.jrmfsyxjdk.splash.watermark.UpdateWatermark3Activity
+import com.hfgqzl.jrmfsyxjdk.splash.watermark.UpdateWatermark4Activity
+import com.hfgqzl.jrmfsyxjdk.splash.watermark.UpdateWatermark5Activity
+import com.hfgqzl.jrmfsyxjdk.splash.watermark.UpdateWatermarkActivity
 import com.hfgqzl.jrmfsyxjdk.utils.DataUtils
 import com.hfgqzl.jrmfsyxjdk.utils.SpContent
 import com.hfgqzl.jrmfsyxjdk.utils.ToolUtils
@@ -118,6 +125,13 @@ class CreameResultActivity : BaseActivity<ActivityCreameResultBinding>() {
         binding.ivBack.setOnClickListener { showExitConfirm() }
     }
 
+    override fun onResume() {
+        super.onResume()
+        applyCustomTimeIfNeeded(currentWatermarkMode)
+        applyWatermarkToPreview(currentWatermarkMode)
+        LogUtil.d(TAG, "onResume refresh watermark preview mode=$currentWatermarkMode")
+    }
+
     override fun observeData() {
     }
 
@@ -132,13 +146,6 @@ class CreameResultActivity : BaseActivity<ActivityCreameResultBinding>() {
         )
 
         binding.llActionWatermark.setOnClickListener {
-            if (saving) {
-                return@setOnClickListener
-            }
-            showWatermarkPopup()
-        }
-
-        binding.flWatermarkContainer.setOnClickListener {
             if (saving) {
                 return@setOnClickListener
             }
@@ -281,21 +288,152 @@ class CreameResultActivity : BaseActivity<ActivityCreameResultBinding>() {
         binding.flWatermarkContainer.addView(root, lp)
         watermarkRootView = root
 
-        root.setOnClickListener {
-            if (saving) {
-                return@setOnClickListener
-            }
-            showWatermarkPopup()
-        }
-
         root.findViewById<TextView?>(R.id.tvPreviewTime)?.text = previewTime
         root.findViewById<TextView?>(R.id.tvPreviewDate)?.text = previewDate
-        root.findViewById<TextView?>(R.id.tvPreviewLocation)?.text = previewLocation
+        root.findViewById<TextView?>(R.id.tvPreviewLocation)?.text = when {
+            previewLocation.isBlank() -> previewLocation
+            previewLocation.startsWith("地点：") -> previewLocation
+            previewLocation.startsWith("地点:") -> previewLocation.replaceFirst("地点:", "地点：")
+            else -> "地点：$previewLocation"
+        }
         root.findViewById<TextView?>(R.id.tvPreviewExtra)?.text = previewExtra
 
         applySimpleMarkEntryToPreview(mode, root)
+        applyVisibilityConfigToPreview(mode, root)
+        applyInspectFieldsToPreview(mode, root)
         updatePreviewMainWatermarkPosition(captureRotation)
         setupMainWatermarkDrag(root)
+    }
+
+    private fun applyCustomTimeIfNeeded(mode: Int) {
+        if (mode <= 0) {
+            return
+        }
+        val useCustomTime = MMKVUtils.getBoolean("watermark_${mode}_use_custom_time", false)
+        if (!useCustomTime) {
+            return
+        }
+        val entry = loadSimpleMarkEntryForMode(mode)
+        val time = entry?.time?.takeIf { it.isNotBlank() }
+        val date = entry?.data?.takeIf { it.isNotBlank() }
+        if (time != null && date != null) {
+            previewTime = time
+            previewDate = date
+            LogUtil.d(TAG, "applyCustomTimeIfNeeded apply mode=$mode time=$time date=$date")
+        } else {
+            LogUtil.d(TAG, "applyCustomTimeIfNeeded skip because entry empty mode=$mode entry=$entry")
+        }
+    }
+
+    private fun applyVisibilityConfigToPreview(mode: Int, root: View) {
+        val prefix = "watermark_${mode}_"
+        val showTitle = MMKVUtils.getBoolean("${prefix}show_title", true)
+        val showShootTime = MMKVUtils.getBoolean("${prefix}show_shoot_time", true)
+        val showWeather = MMKVUtils.getBoolean("${prefix}show_weather", true)
+        val showLocation = MMKVUtils.getBoolean("${prefix}show_location", true)
+        val showRemark = MMKVUtils.getBoolean("${prefix}show_remark", mode == 22)
+
+        val headerTitleView =
+            root.findViewById<TextView>(R.id.tvHeaderTitle) ?: root.findViewById<TextView>(R.id.tv_ti)
+        val savedTitle = MMKVUtils.getString("${prefix}title")?.takeIf { it.isNotBlank() }
+        if (headerTitleView != null) {
+            if (savedTitle != null && mode != 22) {
+                headerTitleView.text = savedTitle
+            }
+            headerTitleView.visibility = if (mode == 22 || showTitle) View.VISIBLE else View.GONE
+        } else {
+            LogUtil.d(TAG, "applyVisibilityConfigToPreview headerTitleView missing mode=$mode")
+        }
+
+        val timeView = root.findViewById<TextView?>(R.id.tvPreviewTime)
+        val timeRow = timeView?.parent as? View
+        if (timeRow != null) {
+            timeRow.visibility = if (showShootTime) View.VISIBLE else View.GONE
+        } else {
+            timeView?.visibility = if (showShootTime) View.VISIBLE else View.GONE
+            root.findViewById<TextView?>(R.id.tvPreviewDate)?.visibility =
+                if (showShootTime) View.VISIBLE else View.GONE
+        }
+
+        val weatherView =
+            root.findViewById<TextView>(R.id.tvPreviewWeather) ?: root.findViewById<TextView>(R.id.tvPreviewExtra)
+        val weatherRow = weatherView?.parent as? View
+        if (weatherRow != null) {
+            weatherRow.visibility = if (showWeather) View.VISIBLE else View.GONE
+        } else {
+            weatherView?.visibility = if (showWeather) View.VISIBLE else View.GONE
+        }
+
+        val locationView = root.findViewById<TextView?>(R.id.tvPreviewLocation)
+        val locationRow = locationView?.parent as? View
+        if (locationRow != null) {
+            locationRow.visibility = if (showLocation) View.VISIBLE else View.GONE
+        } else {
+            locationView?.visibility = if (showLocation) View.VISIBLE else View.GONE
+        }
+
+        val remarkContainer = root.findViewById<View?>(R.id.ll_bz)
+        val remarkView =
+            root.findViewById<TextView>(R.id.tv_bz) ?: root.findViewById<TextView>(R.id.tvPreviewRemark)
+        if (mode == 22 && remarkView != null) {
+            val raw = remarkView.text?.toString().orEmpty()
+            remarkView.text = if (raw.startsWith("备注：")) raw else "备注：$raw"
+        }
+        if (remarkContainer != null) {
+            remarkContainer.visibility = if (showRemark) View.VISIBLE else View.GONE
+        } else if (remarkView != null) {
+            remarkView.visibility = if (showRemark) View.VISIBLE else View.GONE
+        }
+
+        LogUtil.d(
+            TAG,
+            "applyVisibilityConfigToPreview mode=$mode title=$showTitle time=$showShootTime weather=$showWeather location=$showLocation remark=$showRemark"
+        )
+    }
+
+    private fun applyInspectFieldsToPreview(mode: Int, root: View) {
+        if (mode != 21 && mode != 22) {
+            return
+        }
+        val prefix = "watermark_${mode}_"
+        val enableContent = MMKVUtils.getBoolean("${prefix}enable_project_content", mode == 21)
+        val enableArea = MMKVUtils.getBoolean("${prefix}enable_project_area", mode == 21)
+        val enableLeader = MMKVUtils.getBoolean("${prefix}enable_leader", true)
+
+        val contentText = MMKVUtils.getString("${prefix}project_content").orEmpty()
+        val areaText = MMKVUtils.getString("${prefix}project_area").orEmpty()
+        val leaderText = MMKVUtils.getString("${prefix}leader").orEmpty()
+
+        val contentView = root.findViewById<TextView?>(R.id.tvPreviewContent)
+        if (contentView != null) {
+            val display = contentText.ifBlank { "请输入内容" }
+            contentView.text = "巡检类型： $display"
+            contentView.visibility = if (enableContent) View.VISIBLE else View.GONE
+        }
+
+        val problemView = root.findViewById<TextView?>(R.id.tvPreviewProblem)
+        if (problemView != null) {
+            val display = areaText.ifBlank { "输入问题备注" }
+            problemView.text = "问题描述： $display"
+            problemView.visibility = if (enableArea) View.VISIBLE else View.GONE
+        }
+
+        val leaderView =
+            root.findViewById<TextView>(R.id.tvPreviewLeader) ?: root.findViewById<TextView>(R.id.tv_name)
+        if (leaderView != null) {
+            leaderView.text = if (mode == 22) {
+                leaderText.ifBlank { "输入巡检人" }
+            } else {
+                val display = leaderText.ifBlank { "请输入巡检人" }
+                "巡检人： $display"
+            }
+            leaderView.visibility = if (enableLeader) View.VISIBLE else View.GONE
+        }
+
+        LogUtil.d(
+            TAG,
+            "applyInspectFieldsToPreview mode=$mode content=$enableContent area=$enableArea leader=$enableLeader"
+        )
     }
 
     private fun ensureMainWatermarkOverlayContainer() {
@@ -913,8 +1051,8 @@ class CreameResultActivity : BaseActivity<ActivityCreameResultBinding>() {
                                     "trans=(${watermarkView.translationX},${watermarkView.translationY})"
                         )
                     } else if (event.actionMasked == MotionEvent.ACTION_UP) {
-                        LogUtil.d(TAG, "main watermark tap showWatermarkPopup mode=$currentWatermarkMode")
-                        showWatermarkPopup()
+                        LogUtil.d(TAG, "main watermark tap open edit mode=$currentWatermarkMode")
+                        openWatermarkEditForMode(currentWatermarkMode)
                     }
                     true
                 }
@@ -922,6 +1060,52 @@ class CreameResultActivity : BaseActivity<ActivityCreameResultBinding>() {
                 else -> false
             }
         }
+    }
+
+    private fun openWatermarkEditForMode(mode: Int) {
+        if (mode <= 0) {
+            LogUtil.d(TAG, "openWatermarkEditForMode skip invalid mode=$mode")
+            return
+        }
+
+        val intent = when {
+            mode in 1..14 -> {
+                Intent(this, UpdateWatermarkActivity::class.java).apply {
+                    putExtra(UpdateWatermarkActivity.EXTRA_WATERMARK_MODE, mode)
+                }
+            }
+            mode in 15..20 -> {
+                Intent(this, UpdateWatermark1Activity::class.java).apply {
+                    putExtra(UpdateWatermark1Activity.EXTRA_WATERMARK_MODE, mode)
+                }
+            }
+            mode in 21..26 -> {
+                val templateIndex = mode - 20
+                when (templateIndex) {
+                    1, 2 -> Intent(this, UpdateWatermark2Activity::class.java).apply {
+                        putExtra(UpdateWatermark2Activity.EXTRA_WATERMARK_MODE, mode)
+                    }
+                    3 -> Intent(this, UpdateWatermark3Activity::class.java).apply {
+                        putExtra(UpdateWatermark3Activity.EXTRA_WATERMARK_MODE, mode)
+                    }
+                    4, 5 -> Intent(this, UpdateWatermark4Activity::class.java).apply {
+                        putExtra(UpdateWatermark4Activity.EXTRA_WATERMARK_MODE, mode)
+                    }
+                    6 -> Intent(this, UpdateWatermark5Activity::class.java).apply {
+                        putExtra(UpdateWatermark5Activity.EXTRA_WATERMARK_MODE, mode)
+                    }
+                    else -> Intent(this, UpdateWatermark2Activity::class.java).apply {
+                        putExtra(UpdateWatermark2Activity.EXTRA_WATERMARK_MODE, mode)
+                    }
+                }
+            }
+            else -> Intent(this, UpdateWatermarkActivity::class.java).apply {
+                putExtra(UpdateWatermarkActivity.EXTRA_WATERMARK_MODE, mode)
+            }
+        }
+
+        LogUtil.d(TAG, "openWatermarkEditForMode start activity=${intent.component} mode=$mode")
+        startActivity(intent)
     }
 
     private fun calculateTransformedBounds(
