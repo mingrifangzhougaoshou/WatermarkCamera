@@ -463,7 +463,7 @@ class WatermarkListPopup(
         }
     }
 
-    private fun inflatePreviewLayout(layoutResId: Int) {
+    private fun inflatePreviewLayout(layoutResId: Int, mode: Int) {
         // 动态加载预览水印布局，并绑定预览文案
         flPreviewWatermark.removeAllViews()
         val view = View.inflate(context, layoutResId, null)
@@ -484,10 +484,11 @@ class WatermarkListPopup(
 
         tvPreviewTime?.text = previewTime
         tvPreviewDate?.text = previewDate
-        val locationText = if (currentCategory == CATEGORY_PROJECT) {
+        val itemCategory = getCategoryForItem(mode)
+        val locationText = if (itemCategory == CATEGORY_PROJECT) {
             val stripped = stripLocationPrefix(previewLocation)
             if (stripped != previewLocation) {
-                LogUtil.d(TAG, "inflatePreviewLayout strip location prefix category=project before=$previewLocation after=$stripped")
+                LogUtil.d(TAG, "inflatePreviewLayout strip location prefix mode=$mode before=$previewLocation after=$stripped")
             }
             stripped
         } else {
@@ -515,11 +516,12 @@ class WatermarkListPopup(
     private fun applyPreviewStyleForItem(item: StatusItem) {
         // 根据选中项刷新预览布局
         val layoutResId = getLayoutResIdForItem(item)
+        val itemCategory = getCategoryForItem(item.id)
         LogUtil.d(
             TAG,
-            "applyPreviewStyleForItem id=${item.id} category=$currentCategory layoutResId=$layoutResId"
+            "applyPreviewStyleForItem id=${item.id} itemCategory=$itemCategory currentCategory=$currentCategory layoutResId=$layoutResId"
         )
-        inflatePreviewLayout(layoutResId)
+        inflatePreviewLayout(layoutResId, item.id)
         applySimpleMarkEntryToPreview(item.id)
     }
 
@@ -617,6 +619,9 @@ class WatermarkListPopup(
 
         if (entry == null) {
             LogUtil.d(TAG, "applySimpleMarkEntryToPreview no entry, only apply weather mode=$mode")
+            if (mode == 23) {
+                applyPropertyMode23ConfigToPreview(root)
+            }
             if (mode == 21 || mode == 22) {
                 val prefix = "watermark_${mode}_"
                 val showTitle = MMKVUtils.getBoolean("${prefix}show_title", true)
@@ -683,21 +688,45 @@ class WatermarkListPopup(
         val altitudeContainer = root.findViewById<View?>(R.id.ll_hb)
         val remarkContainer = root.findViewById<View?>(R.id.ll_bz)
 
-        val latView = root.findViewById<TextView?>(R.id.tv_jw)
-        val altitudeView = root.findViewById<TextView?>(R.id.tv_hb)
-        val remarkView = root.findViewById<TextView?>(R.id.tv_bz)
+        // 兼容两套布局：
+        // - 旧版/部分模板：ll_jwd/ll_hb/ll_bz + tv_jw/tv_hb/tv_bz（值区）
+        // - 部分物业模板：tvPreviewLatLng/tvPreviewAltitude/tvPreviewRemark（整行）
+        val latValueView = root.findViewById<TextView?>(R.id.tv_jw)
+        val altitudeValueView = root.findViewById<TextView?>(R.id.tv_hb)
+        val remarkValueView = root.findViewById<TextView?>(R.id.tv_bz)
+
+        val latLineView = root.findViewById<TextView?>(R.id.tvPreviewLatLng)
+        val altitudeLineView = root.findViewById<TextView?>(R.id.tvPreviewAltitude)
+        val remarkLineView = root.findViewById<TextView?>(R.id.tvPreviewRemark)
 
         val showLat = entry.isLatShow && entry.lat.isNotBlank()
         val showAltitude = entry.isShowElevation && entry.elevation.isNotBlank()
         val showRemark = entry.isShowRemark && entry.remark.isNotBlank()
 
-        latView?.text = entry.lat
-        altitudeView?.text = entry.elevation
-        remarkView?.text = wrapTextByCharCount(entry.remark, maxCharsPerLine = 14, tag = "popup_remark")
+        latValueView?.text = entry.lat
+        altitudeValueView?.text = entry.elevation
+        remarkValueView?.text = wrapTextByCharCount(entry.remark, maxCharsPerLine = 14, tag = "popup_remark")
+
+        latLineView?.text = if (entry.lat.isBlank()) "经纬度：" else "经纬度：${entry.lat}"
+        altitudeLineView?.text = if (entry.elevation.isBlank()) "海拔：" else "海拔：${entry.elevation}"
+        if (remarkLineView != null) {
+            val raw = entry.remark
+            val normalized = when {
+                raw.isBlank() -> "备注："
+                raw.startsWith("备注：") -> raw
+                raw.startsWith("备注:") -> raw.replaceFirst("备注:", "备注：")
+                else -> "备注：$raw"
+            }
+            remarkLineView.text = wrapTextByCharCount(normalized, maxCharsPerLine = 14, tag = "popup_remark_line")
+        }
 
         latLngContainer?.visibility = if (showLat) View.VISIBLE else View.GONE
         altitudeContainer?.visibility = if (showAltitude) View.VISIBLE else View.GONE
         remarkContainer?.visibility = if (showRemark) View.VISIBLE else View.GONE
+
+        latLineView?.visibility = if (showLat) View.VISIBLE else View.GONE
+        altitudeLineView?.visibility = if (showAltitude) View.VISIBLE else View.GONE
+        remarkLineView?.visibility = if (showRemark) View.VISIBLE else View.GONE
 
         val anyExtraVisible = showLat || showAltitude || showRemark
         otherContainer?.visibility = if (anyExtraVisible) View.VISIBLE else View.GONE
@@ -855,6 +884,156 @@ class WatermarkListPopup(
         LogUtil.d(
             TAG,
             "applySimpleMarkEntryToPreview mode=$mode showLat=$showLat showAltitude=$showAltitude showRemark=$showRemark weight=${entry.weight} colorS=${entry.colorS}"
+        )
+
+        if (mode == 23) {
+            applyPropertyMode23ConfigToPreview(root)
+        }
+    }
+
+    private fun applyPropertyMode23ConfigToPreview(root: View) {
+        val mode = 23
+        val prefix = "watermark_${mode}_"
+
+        val showWeather = MMKVUtils.getBoolean("${prefix}show_weather", false)
+        val showLocation = MMKVUtils.getBoolean("${prefix}show_location", false)
+        val showLatLng = MMKVUtils.getBoolean("${prefix}show_latlng", false)
+        val showAltitude = MMKVUtils.getBoolean("${prefix}show_altitude", false)
+        val showRemark = MMKVUtils.getBoolean("${prefix}show_remark", false)
+
+        val titleValue = MMKVUtils.getString("${prefix}title_value").orEmpty()
+        val repairPersonValue = MMKVUtils.getString("${prefix}repair_person").orEmpty()
+        val repairProjectValue = MMKVUtils.getString("${prefix}repair_project").orEmpty()
+        val propertyUnitValue = MMKVUtils.getString("${prefix}property_unit").orEmpty()
+
+        val repairContentValue = MMKVUtils.getString("${prefix}repair_content").orEmpty()
+        val repairLocationValue = MMKVUtils.getString("${prefix}repair_location").orEmpty()
+        val communityNameValue = MMKVUtils.getString("${prefix}community_name").orEmpty()
+        val buildingInfoValue = MMKVUtils.getString("${prefix}building_info").orEmpty()
+
+        val enableRepairContent = MMKVUtils.getBoolean("${prefix}enable_repair_content", false)
+        val enableRepairLocation = MMKVUtils.getBoolean("${prefix}enable_repair_location", false)
+        val enableCommunityName = MMKVUtils.getBoolean("${prefix}enable_community_name", false)
+        val enableBuildingInfo = MMKVUtils.getBoolean("${prefix}enable_building_info", false)
+
+        // 标题/时间/维修人/维修内容/物业单位 为核心字段，强制显示
+        root.findViewById<TextView?>(R.id.tvHeaderTitle)?.apply {
+            if (titleValue.isNotBlank()) {
+                text = wrapTextByCharCount(titleValue, maxCharsPerLine = 12, tag = "popup_title_23")
+            }
+            visibility = View.VISIBLE
+        }
+
+        root.findViewById<TextView?>(R.id.tvPreviewTime)?.visibility = View.VISIBLE
+        root.findViewById<TextView?>(R.id.tvPreviewDate)?.visibility = View.VISIBLE
+
+        root.findViewById<TextView?>(R.id.tvPreviewContent)?.apply {
+            val display = repairPersonValue.ifBlank { "请输入维修人" }
+            text = "维修人：$display"
+            visibility = View.VISIBLE
+        }
+
+        (root.findViewById<TextView?>(R.id.tvPreviewXm)
+            ?: root.findViewById(R.id.tvPreviewExtra)
+            ?: root.findViewById(R.id.tvPreviewProblem))?.apply {
+            val display = repairProjectValue.ifBlank { "请输入维修内容" }
+            text = formatLabeledValueForPreview(label = "维修内容：", value = display, maxCharsPerLine = 14, tag = "popup_repair_project_23")
+            visibility = View.VISIBLE
+        }
+
+        root.findViewById<TextView?>(R.id.tvFootTitle)?.apply {
+            val display = propertyUnitValue.ifBlank { "请输入物业单位" }
+            text = formatLabeledValueForPreview(label = "物业单位：", value = display, maxCharsPerLine = 14, tag = "popup_property_unit_23")
+            visibility = View.VISIBLE
+        }
+
+        root.findViewById<TextView?>(R.id.tvPreviewRepairContent)?.apply {
+            val display = repairContentValue.ifBlank { "请输入报修人" }
+            text = formatLabeledValueForPreview(label = "报修人：", value = display, maxCharsPerLine = 14, tag = "popup_repair_content_23")
+            visibility = if (enableRepairContent) View.VISIBLE else View.GONE
+        }
+
+        root.findViewById<TextView?>(R.id.tvPreviewRepairLocation)?.apply {
+            val display = repairLocationValue.ifBlank { "请输入维修位置" }
+            text = formatLabeledValueForPreview(label = "维修位置：", value = display, maxCharsPerLine = 14, tag = "popup_repair_location_23")
+            visibility = if (enableRepairLocation) View.VISIBLE else View.GONE
+        }
+
+        root.findViewById<TextView?>(R.id.tvPreviewCommunityName)?.apply {
+            val display = communityNameValue.ifBlank { "请输入小区名称" }
+            text = formatLabeledValueForPreview(label = "小区名称：", value = display, maxCharsPerLine = 14, tag = "popup_community_23")
+            visibility = if (enableCommunityName) View.VISIBLE else View.GONE
+        }
+
+        root.findViewById<TextView?>(R.id.tvPreviewBuildingInfo)?.apply {
+            val display = buildingInfoValue.ifBlank { "请输入楼宇门牌" }
+            text = formatLabeledValueForPreview(label = "楼宇门牌：", value = display, maxCharsPerLine = 14, tag = "popup_building_23")
+            visibility = if (enableBuildingInfo) View.VISIBLE else View.GONE
+        }
+
+        val weatherValue = MMKVUtils.getString("${prefix}weather_value").orEmpty()
+        root.findViewById<TextView?>(R.id.tvPreviewWeather)?.apply {
+            if (weatherValue.isNotBlank()) {
+                val normalized = when {
+                    weatherValue.startsWith("天气：") -> weatherValue
+                    weatherValue.startsWith("天气:") -> weatherValue.replaceFirst("天气:", "天气：")
+                    else -> "天气：$weatherValue"
+                }
+                text = wrapTextByCharCount(normalized, maxCharsPerLine = 14, tag = "popup_weather_23")
+            }
+            visibility = if (showWeather) View.VISIBLE else View.GONE
+        }
+
+        val locationValue = MMKVUtils.getString("${prefix}location_value").orEmpty()
+        root.findViewById<TextView?>(R.id.tvPreviewLocation)?.apply {
+            if (locationValue.isNotBlank()) {
+                val normalized = when {
+                    locationValue.startsWith("地点：") -> locationValue
+                    locationValue.startsWith("地点:") -> locationValue.replaceFirst("地点:", "地点：")
+                    else -> "地点：$locationValue"
+                }
+                text = wrapTextByCharCount(normalized, maxCharsPerLine = 14, tag = "popup_location_23")
+            }
+            visibility = if (showLocation) View.VISIBLE else View.GONE
+        }
+
+        val latLngValue = MMKVUtils.getString("${prefix}latlng_value").orEmpty()
+        root.findViewById<TextView?>(R.id.tvPreviewLatLng)?.apply {
+            val value = latLngValue
+                .removePrefix("经纬度：")
+                .removePrefix("经纬度:")
+                .trim()
+                .ifBlank { "暂无" }
+            text = wrapTextByCharCount("经纬度：$value", maxCharsPerLine = 14, tag = "popup_latlng_23")
+            visibility = if (showLatLng) View.VISIBLE else View.GONE
+        }
+
+        val altitudeValue = MMKVUtils.getString("${prefix}altitude_value").orEmpty()
+        root.findViewById<TextView?>(R.id.tvPreviewAltitude)?.apply {
+            val value = altitudeValue
+                .removePrefix("海拔：")
+                .removePrefix("海拔:")
+                .trim()
+                .ifBlank { "暂无" }
+            text = wrapTextByCharCount("海拔：$value", maxCharsPerLine = 14, tag = "popup_altitude_23")
+            visibility = if (showAltitude) View.VISIBLE else View.GONE
+        }
+
+        val remarkValue = MMKVUtils.getString("${prefix}remark_value").orEmpty()
+        root.findViewById<TextView?>(R.id.tvPreviewRemark)?.apply {
+            val value = remarkValue
+                .removePrefix("备注：")
+                .removePrefix("备注:")
+                .trim()
+                .ifBlank { "点击添加" }
+            text = wrapTextByCharCount("备注：$value", maxCharsPerLine = 14, tag = "popup_remark_23")
+            visibility = if (showRemark) View.VISIBLE else View.GONE
+        }
+
+        LogUtil.d(
+            TAG,
+            "applyPropertyMode23ConfigToPreview showWeather=$showWeather showLocation=$showLocation showLatLng=$showLatLng showAltitude=$showAltitude showRemark=$showRemark " +
+                    "enableRepairContent=$enableRepairContent enableRepairLocation=$enableRepairLocation enableCommunityName=$enableCommunityName enableBuildingInfo=$enableBuildingInfo"
         )
     }
 

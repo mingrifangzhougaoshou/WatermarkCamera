@@ -1441,7 +1441,8 @@ class MainActivity : BaseActivity<ActivtyMainBinding>() {
             currentWatermarkLocationStr = normalizeLocationTextForDisplay("未开启定位")
             currentWatermarkExtraStr = ""
             watermarkLocationView?.visibility = View.VISIBLE
-            watermarkLocationView?.text = currentWatermarkLocationStr
+            watermarkLocationView?.text =
+                formatLocationTextForMode(currentWatermarkMode, currentWatermarkLocationStr)
             watermarkExtraView?.text = ""
             watermarkExtraView?.visibility = View.GONE
         }
@@ -3285,6 +3286,7 @@ class MainActivity : BaseActivity<ActivtyMainBinding>() {
         val captureLocation = currentWatermarkLocationStr
         val captureExtra = currentWatermarkExtraStr
         val captureRotation = lastCaptureRotation
+        val capturePreviewRatio = lastCapturePreviewRatio
         Thread {
             try {
                 val buffer = image.planes[0].buffer
@@ -3353,6 +3355,10 @@ class MainActivity : BaseActivity<ActivtyMainBinding>() {
                                     putExtra(
                                         CreameResultActivity.EXTRA_CAPTURE_ROTATION,
                                         captureRotation
+                                    )
+                                    putExtra(
+                                        CreameResultActivity.EXTRA_PREVIEW_RATIO,
+                                        capturePreviewRatio.name
                                     )
                                 }
                             )
@@ -4301,13 +4307,16 @@ class MainActivity : BaseActivity<ActivtyMainBinding>() {
 
         watermarkTimeView?.text = currentWatermarkTimeStr
         watermarkDateView?.text = currentWatermarkDateStr
-        watermarkLocationView?.text = currentWatermarkLocationStr
+        watermarkLocationView?.text = formatLocationTextForMode(mode, currentWatermarkLocationStr)
         watermarkExtraView?.text = currentWatermarkExtraStr
 
         // 先应用保存的水印配置（含天气），再刷新位置，保证切换水印后内容同步
         applySimpleMarkEntryToWatermarkLayout(mode, view)
         if (mode == 21 || mode == 22) {
             applyInspectEntryToWatermarkLayout(mode, view)
+            applyPropertyVisibilityConfigToWatermarkLayout(mode, view)
+        }
+        if (mode == 23) {
             applyPropertyVisibilityConfigToWatermarkLayout(mode, view)
         }
         if (mode == 24 || mode == 25) {
@@ -4332,7 +4341,184 @@ class MainActivity : BaseActivity<ActivtyMainBinding>() {
         }
     }
 
+    private fun stripLocationPrefix(text: String): String {
+        val t = text.trim()
+        if (t.isBlank()) {
+            return t
+        }
+        val prefixCn = "\u5730\u70b9\uff1a" // 地点：
+        val prefixEn = "\u5730\u70b9:" // 地点:
+        return when {
+            t.startsWith(prefixCn) -> t.removePrefix(prefixCn).trimStart()
+            t.startsWith(prefixEn) -> t.removePrefix(prefixEn).trimStart()
+            else -> t
+        }
+    }
+
+    private fun formatLocationTextForMode(mode: Int, locationText: String): String {
+        if (locationText.isBlank()) {
+            return locationText
+        }
+        return if (mode in 15..20) {
+            stripLocationPrefix(locationText)
+        } else {
+            locationText
+        }
+    }
+
+    private fun applyPropertyMode23ConfigToWatermarkLayout(root: View) {
+        val mode = 23
+        val prefix = "watermark_${mode}_"
+
+        val showWeather = MMKVUtils.getBoolean("${prefix}show_weather", false)
+        val showLocation = MMKVUtils.getBoolean("${prefix}show_location", false)
+        val showLatLng = MMKVUtils.getBoolean("${prefix}show_latlng", false)
+        val showAltitude = MMKVUtils.getBoolean("${prefix}show_altitude", false)
+        val showRemark = MMKVUtils.getBoolean("${prefix}show_remark", false)
+
+        val titleValue = MMKVUtils.getString("${prefix}title_value").orEmpty()
+        val repairPersonValue = MMKVUtils.getString("${prefix}repair_person").orEmpty()
+        val repairProjectValue = MMKVUtils.getString("${prefix}repair_project").orEmpty()
+        val propertyUnitValue = MMKVUtils.getString("${prefix}property_unit").orEmpty()
+
+        val repairContentValue = MMKVUtils.getString("${prefix}repair_content").orEmpty()
+        val repairLocationValue = MMKVUtils.getString("${prefix}repair_location").orEmpty()
+        val communityNameValue = MMKVUtils.getString("${prefix}community_name").orEmpty()
+        val buildingInfoValue = MMKVUtils.getString("${prefix}building_info").orEmpty()
+
+        val enableRepairContent = MMKVUtils.getBoolean("${prefix}enable_repair_content", false)
+        val enableRepairLocation = MMKVUtils.getBoolean("${prefix}enable_repair_location", false)
+        val enableCommunityName = MMKVUtils.getBoolean("${prefix}enable_community_name", false)
+        val enableBuildingInfo = MMKVUtils.getBoolean("${prefix}enable_building_info", false)
+
+        // mode=23：标题/时间/维修人/维修内容/物业单位 为核心字段，强制显示
+        val headerTitleView = root.findViewById<TextView?>(R.id.tvHeaderTitle)
+        if (headerTitleView != null) {
+            if (titleValue.isNotBlank()) {
+                headerTitleView.text = titleValue
+            }
+            headerTitleView.visibility = View.VISIBLE
+        }
+
+        root.findViewById<TextView?>(R.id.tvPreviewTime)?.visibility = View.VISIBLE
+        root.findViewById<TextView?>(R.id.tvPreviewDate)?.visibility = View.VISIBLE
+
+        root.findViewById<TextView?>(R.id.tvPreviewContent)?.apply {
+            val display = repairPersonValue.ifBlank { "请输入维修人" }
+            text = "维修人：$display"
+            visibility = View.VISIBLE
+        }
+
+        (root.findViewById<TextView?>(R.id.tvPreviewXm)
+            ?: root.findViewById(R.id.tvPreviewExtra)
+            ?: root.findViewById(R.id.tvPreviewProblem))?.apply {
+            val display = repairProjectValue.ifBlank { "请输入维修内容" }
+            text = "维修内容：$display"
+            visibility = View.VISIBLE
+        }
+
+        root.findViewById<TextView?>(R.id.tvFootTitle)?.apply {
+            val display = propertyUnitValue.ifBlank { "请输入物业单位" }
+            text = "物业单位：$display"
+            visibility = View.VISIBLE
+        }
+
+        root.findViewById<TextView?>(R.id.tvPreviewRepairContent)?.apply {
+            val display = repairContentValue.ifBlank { "请输入报修人" }
+            text = "报修人：$display"
+            visibility = if (enableRepairContent) View.VISIBLE else View.GONE
+        }
+
+        root.findViewById<TextView?>(R.id.tvPreviewRepairLocation)?.apply {
+            val display = repairLocationValue.ifBlank { "请输入维修位置" }
+            text = "维修位置：$display"
+            visibility = if (enableRepairLocation) View.VISIBLE else View.GONE
+        }
+
+        root.findViewById<TextView?>(R.id.tvPreviewCommunityName)?.apply {
+            val display = communityNameValue.ifBlank { "请输入小区名称" }
+            text = "小区名称：$display"
+            visibility = if (enableCommunityName) View.VISIBLE else View.GONE
+        }
+
+        root.findViewById<TextView?>(R.id.tvPreviewBuildingInfo)?.apply {
+            val display = buildingInfoValue.ifBlank { "请输入楼宇门牌" }
+            text = "楼宇门牌：$display"
+            visibility = if (enableBuildingInfo) View.VISIBLE else View.GONE
+        }
+
+        // 天气/地点/经纬度/海拔/备注：按开关控制显隐，并优先使用编辑页保存的 value
+        val weatherValue = MMKVUtils.getString("${prefix}weather_value").orEmpty()
+        root.findViewById<TextView?>(R.id.tvPreviewWeather)?.apply {
+            val raw = weatherValue.ifBlank { text?.toString().orEmpty() }
+            val normalized = when {
+                raw.isBlank() -> "天气：暂无"
+                raw.startsWith("天气：") -> raw
+                raw.startsWith("天气:") -> raw.replaceFirst("天气:", "天气：")
+                else -> "天气：$raw"
+            }
+            text = normalized
+            visibility = if (showWeather) View.VISIBLE else View.GONE
+        }
+
+        val locationValue = MMKVUtils.getString("${prefix}location_value").orEmpty()
+        root.findViewById<TextView?>(R.id.tvPreviewLocation)?.apply {
+            val raw = locationValue.ifBlank { text?.toString().orEmpty() }
+            val normalized = when {
+                raw.isBlank() -> raw
+                raw.startsWith("地点：") -> raw
+                raw.startsWith("地点:") -> raw.replaceFirst("地点:", "地点：")
+                else -> "地点：$raw"
+            }
+            text = normalized
+            visibility = if (showLocation) View.VISIBLE else View.GONE
+        }
+
+        val latLngValue = MMKVUtils.getString("${prefix}latlng_value").orEmpty()
+        root.findViewById<TextView?>(R.id.tvPreviewLatLng)?.apply {
+            val value = latLngValue
+                .removePrefix("经纬度：")
+                .removePrefix("经纬度:")
+                .trim()
+                .ifBlank { "暂无" }
+            text = "经纬度：$value"
+            visibility = if (showLatLng) View.VISIBLE else View.GONE
+        }
+
+        val altitudeValue = MMKVUtils.getString("${prefix}altitude_value").orEmpty()
+        root.findViewById<TextView?>(R.id.tvPreviewAltitude)?.apply {
+            val value = altitudeValue
+                .removePrefix("海拔：")
+                .removePrefix("海拔:")
+                .trim()
+                .ifBlank { "暂无" }
+            text = "海拔：$value"
+            visibility = if (showAltitude) View.VISIBLE else View.GONE
+        }
+
+        val remarkValue = MMKVUtils.getString("${prefix}remark_value").orEmpty()
+        root.findViewById<TextView?>(R.id.tvPreviewRemark)?.apply {
+            val value = remarkValue
+                .removePrefix("备注：")
+                .removePrefix("备注:")
+                .trim()
+                .ifBlank { "点击添加" }
+            text = "备注：$value"
+            visibility = if (showRemark) View.VISIBLE else View.GONE
+        }
+
+        LogUtil.d(
+            TAG,
+            "applyPropertyMode23ConfigToWatermarkLayout showWeather=$showWeather showLocation=$showLocation showLatLng=$showLatLng showAltitude=$showAltitude showRemark=$showRemark " +
+                    "enableRepairContent=$enableRepairContent enableRepairLocation=$enableRepairLocation enableCommunityName=$enableCommunityName enableBuildingInfo=$enableBuildingInfo"
+        )
+    }
+
     private fun applyPropertyVisibilityConfigToWatermarkLayout(mode: Int, root: View) {
+        if (mode == 23) {
+            applyPropertyMode23ConfigToWatermarkLayout(root)
+            return
+        }
         if (mode != 21 && mode != 22) {
             return
         }
@@ -4356,13 +4542,10 @@ class MainActivity : BaseActivity<ActivtyMainBinding>() {
                 if (showShootTime) View.VISIBLE else View.GONE
         }
 
+        // 注意：部分物业模板(tvPreviewWeather)是直接挂在“内容容器”下面，
+        // 如果隐藏 parent 会把时间/地点等一起隐藏，只能隐藏 weatherView 自身。
         val weatherView = root.findViewById<TextView?>(R.id.tvPreviewWeather) ?: root.findViewById(R.id.tvPreviewExtra)
-        val weatherRow = weatherView?.parent as? View
-        if (weatherRow != null) {
-            weatherRow.visibility = if (showWeather) View.VISIBLE else View.GONE
-        } else {
-            weatherView?.visibility = if (showWeather) View.VISIBLE else View.GONE
-        }
+        weatherView?.visibility = if (showWeather) View.VISIBLE else View.GONE
 
         val locationView = root.findViewById<TextView?>(R.id.tvPreviewLocation)
         locationView?.visibility = if (showLocation) View.VISIBLE else View.GONE
@@ -4718,26 +4901,51 @@ class MainActivity : BaseActivity<ActivtyMainBinding>() {
         val altitudeContainer = root.findViewById<View?>(R.id.ll_hb)
         val remarkContainer = root.findViewById<View?>(R.id.ll_bz)
 
-        val latView = root.findViewById<TextView?>(R.id.tv_jw)
-        val altitudeView = root.findViewById<TextView?>(R.id.tv_hb)
-        val remarkView = root.findViewById<TextView?>(R.id.tv_bz)
+        // 兼容两套布局：
+        // - 旧版/部分模板：ll_jwd/ll_hb/ll_bz + tv_jw/tv_hb/tv_bz（值区）
+        // - 部分物业模板：tvPreviewLatLng/tvPreviewAltitude/tvPreviewRemark（整行）
+        val latValueView = root.findViewById<TextView?>(R.id.tv_jw)
+        val altitudeValueView = root.findViewById<TextView?>(R.id.tv_hb)
+        val remarkValueView = root.findViewById<TextView?>(R.id.tv_bz)
+
+        val latLineView = root.findViewById<TextView?>(R.id.tvPreviewLatLng)
+        val altitudeLineView = root.findViewById<TextView?>(R.id.tvPreviewAltitude)
+        val remarkLineView = root.findViewById<TextView?>(R.id.tvPreviewRemark)
 
         val showLat = entry.isLatShow && entry.lat.isNotBlank()
         val showAltitude = entry.isShowElevation && entry.elevation.isNotBlank()
         val showRemark = entry.isShowRemark && entry.remark.isNotBlank()
 
-        latView?.text = entry.lat
-        altitudeView?.text = entry.elevation
-        if (mode == 22 && remarkView != null) {
+        latValueView?.text = entry.lat
+        altitudeValueView?.text = entry.elevation
+        if (mode == 22 && remarkValueView != null) {
             val raw = entry.remark
-            remarkView.text = if (raw.startsWith("备注：")) raw else "备注：$raw"
+            remarkValueView.text = if (raw.startsWith("备注：")) raw else "备注：$raw"
         } else {
-            remarkView?.text = entry.remark
+            remarkValueView?.text = entry.remark
+        }
+
+        latLineView?.text = if (entry.lat.isBlank()) "经纬度：" else "经纬度：${entry.lat}"
+        altitudeLineView?.text = if (entry.elevation.isBlank()) "海拔：" else "海拔：${entry.elevation}"
+        if (remarkLineView != null) {
+            val raw = entry.remark
+            val normalized = when {
+                raw.isBlank() -> "备注："
+                raw.startsWith("备注：") -> raw
+                raw.startsWith("备注:") -> raw.replaceFirst("备注:", "备注：")
+                else -> "备注：$raw"
+            }
+            remarkLineView.text = normalized
         }
 
         latLngContainer?.visibility = if (showLat) View.VISIBLE else View.GONE
         altitudeContainer?.visibility = if (showAltitude) View.VISIBLE else View.GONE
         remarkContainer?.visibility = if (showRemark) View.VISIBLE else View.GONE
+
+        // 整行版没有容器时，直接控制 TextView 显隐
+        latLineView?.visibility = if (showLat) View.VISIBLE else View.GONE
+        altitudeLineView?.visibility = if (showAltitude) View.VISIBLE else View.GONE
+        remarkLineView?.visibility = if (showRemark) View.VISIBLE else View.GONE
 
         val anyExtraVisible = showLat || showAltitude || showRemark
         otherContainer?.visibility = if (anyExtraVisible) View.VISIBLE else View.GONE
@@ -4918,7 +5126,7 @@ class MainActivity : BaseActivity<ActivtyMainBinding>() {
             val displayAddress = normalizeLocationTextForDisplay(addressText)
             binding.locationTipContainer.visibility = View.GONE
             currentWatermarkLocationStr = displayAddress
-            watermarkLocationView?.text = displayAddress
+            watermarkLocationView?.text = formatLocationTextForMode(currentWatermarkMode, displayAddress)
             watermarkLocationView?.visibility = View.VISIBLE
             LogUtil.d(
                 TAG,
@@ -4988,7 +5196,8 @@ class MainActivity : BaseActivity<ActivtyMainBinding>() {
 
             val logoView = ImageView(this).apply {
                 layoutParams = LinearLayout.LayoutParams(dpToPx(50), dpToPx(40))
-                scaleType = ImageView.ScaleType.FIT_XY
+                // 保持 logo 原始比例：不拉伸控件尺寸，只让图片在固定区域内自适应
+                scaleType = ImageView.ScaleType.FIT_CENTER
                 setImageResource(iconRes)
                 background = null
             }
@@ -5683,7 +5892,7 @@ class MainActivity : BaseActivity<ActivtyMainBinding>() {
         currentWatermarkLocationStr = displayAddress
 
         // 相机预览水印布局同步更新地点文案（天气由天气接口或编辑页配置决定）
-        watermarkLocationView?.text = displayAddress
+        watermarkLocationView?.text = formatLocationTextForMode(currentWatermarkMode, displayAddress)
         watermarkLocationView?.visibility = View.VISIBLE
         val root = binding.llWatermarkContent.getChildAt(0)
         if (root != null) {

@@ -37,6 +37,7 @@ import com.hfgqzl.jrmfsyxjdk.splash.watermark.UpdateWatermark4Activity
 import com.hfgqzl.jrmfsyxjdk.splash.watermark.UpdateWatermark5Activity
 import com.hfgqzl.jrmfsyxjdk.splash.watermark.UpdateWatermarkActivity
 import com.hfgqzl.jrmfsyxjdk.utils.DataUtils
+import com.hfgqzl.jrmfsyxjdk.utils.EnumUtils
 import com.hfgqzl.jrmfsyxjdk.utils.SpContent
 import com.hfgqzl.jrmfsyxjdk.utils.ToolUtils
 import com.lxj.xpopup.XPopup
@@ -66,12 +67,14 @@ class CreameResultActivity : BaseActivity<ActivityCreameResultBinding>() {
         const val EXTRA_PREVIEW_LOCATION = "extra_preview_location"
         const val EXTRA_PREVIEW_EXTRA = "extra_preview_extra"
         const val EXTRA_CAPTURE_ROTATION = "extra_capture_rotation"
+        const val EXTRA_PREVIEW_RATIO = "extra_preview_ratio"
     }
 
     private var originalImagePath: String = ""
     private var currentWatermarkMode: Int = 1
     private var isWatermarkVisible: Boolean = true
     private var captureRotation: Int = 0
+    private var capturePreviewRatio: EnumUtils.PreviewRatio = EnumUtils.PreviewRatio.RATIO_3_4
 
     private var previewTime: String = ""
     private var previewDate: String = ""
@@ -114,6 +117,7 @@ class CreameResultActivity : BaseActivity<ActivityCreameResultBinding>() {
         if (!loaded) {
             return
         }
+        applyPreviewRatioToResultContainer()
         loadPreviewImage()
         applyWatermarkToPreview(currentWatermarkMode)
         binding.flWatermarkContainer.visibility = if (isWatermarkVisible) View.VISIBLE else View.GONE
@@ -123,6 +127,18 @@ class CreameResultActivity : BaseActivity<ActivityCreameResultBinding>() {
     override fun initView() {
         watermarkTouchSlop = ViewConfiguration.get(this).scaledTouchSlop
         binding.ivBack.setOnClickListener { showExitConfirm() }
+
+        // 3:4 比例时确认页预览容器高度和拍摄页不同，会导致“保存的 offsetDp”无法复现拖拽到顶的效果。
+        // 监听容器尺寸变化，自动按当前容器尺寸重算水印 translation，避免出现“顶不到左上角”。
+        binding.flPreviewWatermark.addOnLayoutChangeListener { _, left, top, right, bottom, oldLeft, oldTop, oldRight, oldBottom ->
+            val newW = right - left
+            val newH = bottom - top
+            val oldW = oldRight - oldLeft
+            val oldH = oldBottom - oldTop
+            if (newW != oldW || newH != oldH) {
+                updatePreviewMainWatermarkPosition(captureRotation)
+            }
+        }
     }
 
     override fun onResume() {
@@ -173,10 +189,11 @@ class CreameResultActivity : BaseActivity<ActivityCreameResultBinding>() {
         previewLocation = intent.getStringExtra(EXTRA_PREVIEW_LOCATION).orEmpty()
         previewExtra = intent.getStringExtra(EXTRA_PREVIEW_EXTRA).orEmpty()
         captureRotation = intent.getIntExtra(EXTRA_CAPTURE_ROTATION, 0)
+        val ratioName = intent.getStringExtra(EXTRA_PREVIEW_RATIO)
 
         LogUtil.d(
             TAG,
-            "loadFromIntent path=$originalImagePath mode=$currentWatermarkMode visible=$isWatermarkVisible rotation=$captureRotation time=$previewTime date=$previewDate location=$previewLocation extra=$previewExtra"
+            "loadFromIntent path=$originalImagePath mode=$currentWatermarkMode visible=$isWatermarkVisible rotation=$captureRotation ratio=$ratioName time=$previewTime date=$previewDate location=$previewLocation extra=$previewExtra"
         )
 
         if (originalImagePath.isBlank()) {
@@ -190,7 +207,63 @@ class CreameResultActivity : BaseActivity<ActivityCreameResultBinding>() {
             finish()
             return false
         }
+
+        capturePreviewRatio =
+            ratioName?.let { runCatching { EnumUtils.PreviewRatio.valueOf(it) }.getOrNull() }
+                ?: guessPreviewRatioFromImage(originalImagePath)
+                ?: EnumUtils.PreviewRatio.RATIO_3_4
         return true
+    }
+
+    private fun applyPreviewRatioToResultContainer() {
+        val (ratioStr, verticalBias) = when (capturePreviewRatio) {
+            EnumUtils.PreviewRatio.RATIO_1_1 -> "H,1:1" to 0.5f
+            EnumUtils.PreviewRatio.RATIO_3_4 -> "H,3:4" to 1f
+            EnumUtils.PreviewRatio.RATIO_9_16 -> "H,9:16" to 0f
+        }
+
+        val params =
+            binding.flPreviewWatermark.layoutParams as? androidx.constraintlayout.widget.ConstraintLayout.LayoutParams
+                ?: return
+
+        val needUpdate = params.dimensionRatio != ratioStr || params.verticalBias != verticalBias
+        if (!needUpdate) {
+            return
+        }
+
+        params.dimensionRatio = ratioStr
+        params.verticalBias = verticalBias
+        binding.flPreviewWatermark.layoutParams = params
+        binding.flPreviewWatermark.requestLayout()
+        binding.flPreviewWatermark.post {
+            updatePreviewMainWatermarkPosition(captureRotation)
+        }
+    }
+
+    private fun guessPreviewRatioFromImage(path: String): EnumUtils.PreviewRatio? {
+        return try {
+            val options = BitmapFactory.Options().apply {
+                inJustDecodeBounds = true
+            }
+            BitmapFactory.decodeFile(path, options)
+            val w = options.outWidth
+            val h = options.outHeight
+            if (w <= 0 || h <= 0) {
+                null
+            } else {
+                val aspect = w.toFloat() / h.toFloat()
+                val normalized = if (aspect > 1f) 1f / aspect else aspect
+
+                val candidates = listOf(
+                    EnumUtils.PreviewRatio.RATIO_1_1 to 1f,
+                    EnumUtils.PreviewRatio.RATIO_3_4 to (3f / 4f),
+                    EnumUtils.PreviewRatio.RATIO_9_16 to (9f / 16f),
+                )
+                candidates.minByOrNull { (_, target) -> kotlin.math.abs(normalized - target) }?.first
+            }
+        } catch (_: Exception) {
+            null
+        }
     }
 
     private fun loadPreviewImage() {
@@ -290,11 +363,19 @@ class CreameResultActivity : BaseActivity<ActivityCreameResultBinding>() {
 
         root.findViewById<TextView?>(R.id.tvPreviewTime)?.text = previewTime
         root.findViewById<TextView?>(R.id.tvPreviewDate)?.text = previewDate
-        root.findViewById<TextView?>(R.id.tvPreviewLocation)?.text = when {
+        val normalizedLocation = when {
             previewLocation.isBlank() -> previewLocation
             previewLocation.startsWith("地点：") -> previewLocation
             previewLocation.startsWith("地点:") -> previewLocation.replaceFirst("地点:", "地点：")
             else -> "地点：$previewLocation"
+        }
+        root.findViewById<TextView?>(R.id.tvPreviewLocation)?.text = if (mode in 15..20) {
+            normalizedLocation.trim()
+                .removePrefix("地点：")
+                .removePrefix("地点:")
+                .trimStart()
+        } else {
+            normalizedLocation
         }
         root.findViewById<TextView?>(R.id.tvPreviewExtra)?.text = previewExtra
 
@@ -1463,7 +1544,8 @@ class CreameResultActivity : BaseActivity<ActivityCreameResultBinding>() {
 
         val logoView = ImageView(this).apply {
             layoutParams = LinearLayout.LayoutParams(ToolUtils.dpToPx(50), ToolUtils.dpToPx(40))
-            scaleType = ImageView.ScaleType.FIT_XY
+            // 保持 logo 原始比例：不拉伸控件尺寸，只让图片在固定区域内自适应
+            scaleType = ImageView.ScaleType.FIT_CENTER
             setImageResource(iconRes)
             background = null
         }

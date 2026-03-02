@@ -89,8 +89,6 @@ class GlVideoWatermarkRecorder(
         )
     )
 
-    private var cameraTexBuffer: FloatBuffer = fullRectTexBuffer
-
     private val watermarkTexBuffer = createFloatBuffer(
         floatArrayOf(
             0f, 1f,
@@ -102,7 +100,12 @@ class GlVideoWatermarkRecorder(
 
     private val stMatrix = FloatArray(16)
     private val rotateMatrix = FloatArray(16)
+    private val cropMatrix = FloatArray(16)
     private val texMatrix = FloatArray(16)
+    private val tmpMatrix = FloatArray(16)
+
+    @Volatile
+    private var cropMatrixSwapAxes: Boolean? = null
 
     private val renderScheduled = AtomicBoolean(false)
     private val recordingStarted = AtomicBoolean(false)
@@ -124,6 +127,8 @@ class GlVideoWatermarkRecorder(
         Matrix.translateM(rotateMatrix, 0, 0.5f, 0.5f, 0f)
         Matrix.rotateM(rotateMatrix, 0, rotationDegrees.toFloat(), 0f, 0f, 1f)
         Matrix.translateM(rotateMatrix, 0, -0.5f, -0.5f, 0f)
+
+        Matrix.setIdentityM(cropMatrix, 0)
 
         val initError = AtomicReference<Throwable?>(null)
         val latch = CountDownLatch(1)
@@ -264,10 +269,9 @@ class GlVideoWatermarkRecorder(
         tex2dTexLoc = GLES20.glGetAttribLocation(tex2dProgram, "aTexCoord")
         tex2dSamplerLoc = GLES20.glGetUniformLocation(tex2dProgram, "sTexture")
 
-        cameraTexBuffer = createCameraCropTexBuffer()
         LogUtil.d(
             TAG,
-            "setupGl camera crop input=${inputWidth}x${inputHeight} output=${outputWidth}x${outputHeight}"
+            "setupGl camera crop(input=${inputWidth}x${inputHeight} output=${outputWidth}x${outputHeight}) by matrix"
         )
 
         val wmBmp = watermarkBitmap
@@ -334,7 +338,11 @@ class GlVideoWatermarkRecorder(
 
         val timestampNs = surfaceTexture.timestamp
         surfaceTexture.getTransformMatrix(stMatrix)
-        Matrix.multiplyMM(texMatrix, 0, stMatrix, 0, rotateMatrix, 0)
+        Matrix.multiplyMM(tmpMatrix, 0, stMatrix, 0, rotateMatrix, 0)
+        updateCameraCropMatrixIfNeeded(tmpMatrix)
+        // 裁剪应当作用在“屏幕空间/标准化纹理坐标”上，再交给 SurfaceTexture 的 transformMatrix 做旋转/翻转等映射。
+        // 如果把裁剪矩阵放在左边（crop * stMatrix），在 90/270 旋转时会出现裁剪轴不一致，导致 1:1/9:16 拉伸。
+        Matrix.multiplyMM(texMatrix, 0, tmpMatrix, 0, cropMatrix, 0)
 
         GLES20.glViewport(0, 0, outputWidth, outputHeight)
         GLES20.glClearColor(0f, 0f, 0f, 1f)
@@ -354,9 +362,9 @@ class GlVideoWatermarkRecorder(
         GLES20.glEnableVertexAttribArray(oesPosLoc)
         GLES20.glVertexAttribPointer(oesPosLoc, 2, GLES20.GL_FLOAT, false, 0, fullRectVertexBuffer)
 
-        cameraTexBuffer.position(0)
+        fullRectTexBuffer.position(0)
         GLES20.glEnableVertexAttribArray(oesTexLoc)
-        GLES20.glVertexAttribPointer(oesTexLoc, 2, GLES20.GL_FLOAT, false, 0, cameraTexBuffer)
+        GLES20.glVertexAttribPointer(oesTexLoc, 2, GLES20.GL_FLOAT, false, 0, fullRectTexBuffer)
 
         GLES20.glUniformMatrix4fv(oesTexMatrixLoc, 1, false, texMatrix, 0)
 
@@ -371,46 +379,67 @@ class GlVideoWatermarkRecorder(
         GLES20.glDisableVertexAttribArray(oesTexLoc)
     }
 
-    private fun createCameraCropTexBuffer(): FloatBuffer {
+    private fun updateCameraCropMatrixIfNeeded(transformMatrix: FloatArray) {
         val inW = inputWidth.coerceAtLeast(1)
         val inH = inputHeight.coerceAtLeast(1)
         val outW = outputWidth.coerceAtLeast(1)
         val outH = outputHeight.coerceAtLeast(1)
 
-        val inputAspect = inW.toFloat() / inH.toFloat()
         val outputAspect = outW.toFloat() / outH.toFloat()
+        if (!outputAspect.isFinite() || outputAspect <= 0f) return
 
-        val u0: Float
-        val u1: Float
-        val v0: Float
-        val v1: Float
-        if (inputAspect > outputAspect) {
-            val uSpan = (outputAspect / inputAspect).coerceIn(0f, 1f)
-            u0 = ((1f - uSpan) / 2f).coerceIn(0f, 1f)
-            u1 = (u0 + uSpan).coerceIn(0f, 1f)
-            v0 = 0f
-            v1 = 1f
+        // SurfaceTexture.getTransformMatrix() 可能包含 90/270 的旋转（交换 uv 轴）
+        // 如果按未旋转的 inputAspect 计算裁剪，会导致导出视频被横向/纵向拉伸。
+        val swapAxes = isUvAxisSwapped(transformMatrix)
+        if (cropMatrixSwapAxes == swapAxes) return
+        cropMatrixSwapAxes = swapAxes
+
+        val effectiveInputAspect = if (swapAxes) {
+            inH.toFloat() / inW.toFloat()
         } else {
-            val vSpan = (inputAspect / outputAspect).coerceIn(0f, 1f)
-            v0 = ((1f - vSpan) / 2f).coerceIn(0f, 1f)
-            v1 = (v0 + vSpan).coerceIn(0f, 1f)
-            u0 = 0f
-            u1 = 1f
+            inW.toFloat() / inH.toFloat()
         }
 
+        val scaleX: Float
+        val scaleY: Float
+        val transX: Float
+        val transY: Float
+        if (effectiveInputAspect > outputAspect) {
+            // 输入更宽：裁剪左右
+            val span = (outputAspect / effectiveInputAspect).coerceIn(0f, 1f)
+            scaleX = span
+            scaleY = 1f
+            transX = ((1f - span) / 2f).coerceIn(0f, 1f)
+            transY = 0f
+        } else {
+            // 输入更高：裁剪上下
+            val span = (effectiveInputAspect / outputAspect).coerceIn(0f, 1f)
+            scaleX = 1f
+            scaleY = span
+            transX = 0f
+            transY = ((1f - span) / 2f).coerceIn(0f, 1f)
+        }
+
+        Matrix.setIdentityM(cropMatrix, 0)
+        Matrix.translateM(cropMatrix, 0, transX, transY, 0f)
+        Matrix.scaleM(cropMatrix, 0, scaleX, scaleY, 1f)
         LogUtil.d(
             TAG,
-            "createCameraCropTexBuffer inputAspect=$inputAspect outputAspect=$outputAspect u=($u0,$u1) v=($v0,$v1)"
+            "updateCameraCropMatrix swapAxes=$swapAxes input=${inW}x${inH} output=${outW}x${outH} " +
+                    "inputAspect=$effectiveInputAspect outputAspect=$outputAspect " +
+                    "scale=($scaleX,$scaleY) trans=($transX,$transY)"
         )
+    }
 
-        return createFloatBuffer(
-            floatArrayOf(
-                u0, v0,
-                u1, v0,
-                u0, v1,
-                u1, v1
-            )
-        )
+    private fun isUvAxisSwapped(matrix: FloatArray): Boolean {
+        // 4x4 矩阵为列主序：m00=0, m01=4, m10=1, m11=5
+        val m00 = matrix.getOrNull(0) ?: return false
+        val m01 = matrix.getOrNull(4) ?: return false
+        val m10 = matrix.getOrNull(1) ?: return false
+        val m11 = matrix.getOrNull(5) ?: return false
+        val diag = kotlin.math.abs(m00) + kotlin.math.abs(m11)
+        val off = kotlin.math.abs(m01) + kotlin.math.abs(m10)
+        return off > diag + 1e-3f
     }
 
     private fun drawWatermark() {

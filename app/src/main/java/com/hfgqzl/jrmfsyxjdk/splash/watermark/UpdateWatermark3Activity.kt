@@ -1190,6 +1190,109 @@ class UpdateWatermark3Activity : BaseActivity<ActivityWatermark3Binding>() {
             MMKVUtils.put("${prefix}modify_time_value", binding.tvModifyTimeValue.text?.toString().orEmpty())
             
             LogUtil.d(TAG, "saveWatermarkConfig mode=$currentWatermarkMode")
+        syncSimpleMarkEntryForMode23()
+    }
+
+    private fun syncSimpleMarkEntryForMode23() {
+        if (currentWatermarkMode != 23) {
+            return
+        }
+
+        val prefix = "watermark_${currentWatermarkMode}_"
+        val key = getSimpleMarkKey()
+        val existingJson = MMKVUtils.getString(key)
+        val existing = try {
+            if (existingJson.isNullOrBlank()) null else GsonTools.fromJson(existingJson, SimpleMarkRntry::class.java)
+        } catch (e: Exception) {
+            LogUtil.e(TAG, "syncSimpleMarkEntryForMode23 parse exception=${e.message}")
+            null
+        }
+
+        val rawWeather =
+            MMKVUtils.getString("${prefix}weather_value").orEmpty().ifBlank {
+                binding.tvWeatherValue.text?.toString().orEmpty()
+            }
+        val weather = rawWeather
+            .removePrefix("天气：")
+            .removePrefix("天气:")
+            .trim()
+
+        val rawLocation =
+            MMKVUtils.getString("${prefix}location_value").orEmpty().ifBlank {
+                binding.tvLocationValue.text?.toString().orEmpty()
+            }
+        val address = rawLocation
+            .removePrefix("地点：")
+            .removePrefix("地点:")
+            .trim()
+
+        val rawLatLng =
+            MMKVUtils.getString("${prefix}latlng_value").orEmpty().ifBlank {
+                binding.tvLatLngValue.text?.toString().orEmpty()
+            }
+        val lat = rawLatLng
+            .removePrefix("经纬度：")
+            .removePrefix("经纬度:")
+            .trim()
+
+        val rawAltitude =
+            MMKVUtils.getString("${prefix}altitude_value").orEmpty().ifBlank {
+                binding.tvAltitudeValue.text?.toString().orEmpty()
+            }
+        val elevation = rawAltitude
+            .removePrefix("海拔：")
+            .removePrefix("海拔:")
+            .trim()
+
+        val rawRemark =
+            MMKVUtils.getString("${prefix}remark_value").orEmpty().ifBlank {
+                binding.tvRemarkValue.text?.toString().orEmpty()
+            }
+        val remark = rawRemark
+            .removePrefix("备注：")
+            .removePrefix("备注:")
+            .trim()
+
+        val showLat = binding.ivLatLngIcon.isChecked && lat.isNotBlank()
+        val showElevation = binding.ivAltitudeIcon.isChecked && elevation.isNotBlank()
+        val showRemark = binding.ivRemarkIcon.isChecked && remark.isNotBlank()
+
+        val entry = (existing ?: SimpleMarkRntry(
+            id = currentWatermarkMode,
+            data = "",
+            time = "",
+            week = "",
+            weather = "",
+            address = "",
+            lat = "",
+            isLatShow = false,
+            elevation = "",
+            isShowElevation = false,
+            remark = "",
+            isShowRemark = false,
+            weight = currentScaleProgress.toString(),
+            colorS = currentTextColor.toString()
+        )).apply {
+            this.weather = weather
+            this.address = address
+            this.lat = lat
+            this.isLatShow = showLat
+            this.elevation = elevation
+            this.isShowElevation = showElevation
+            this.remark = remark
+            this.isShowRemark = showRemark
+
+            // 保持样式同步
+            this.weight = currentScaleProgress.toString()
+            this.colorS = currentTextColor.toString()
+        }
+
+        val json = GsonTools.toJson(entry)
+        MMKVUtils.put(key, json)
+        LogUtil.d(
+            TAG,
+            "syncSimpleMarkEntryForMode23 mode=$currentWatermarkMode showLat=$showLat showElevation=$showElevation showRemark=$showRemark"
+        )
     }
 
     private fun restoreWatermarkConfig() {
