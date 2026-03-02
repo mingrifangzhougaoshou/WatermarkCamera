@@ -2,7 +2,7 @@
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:app="http://schemas.android.com/apk/res-auto"
     android:id="@+id/llPreviewWatermark"
-    android:layout_width="@dimen/dp_280"
+    android:layout_width="@dimen/dp_200"
     android:layout_height="wrap_content"
     android:layout_gravity="bottom"
     android:background="#CC333333"
@@ -28,7 +28,6 @@
                 android:paddingHorizontal="@dimen/dp_7"
                 android:paddingVertical="@dimen/dp_6"
                 android:background="#CC45C955"
-                android:layout_marginStart="@dimen/dp_8"
                 app:layout_constraintTop_toTopOf="parent"
                 app:layout_constraintStart_toStartOf="parent"/>
 
@@ -59,8 +58,7 @@
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:orientation="vertical"
-            android:background="#CC262626"
-            android:layout_marginStart="@dimen/dp_4">
+            android:background="#CC262626">
 
             <LinearLayout
                 android:layout_width="match_parent"
@@ -99,16 +97,6 @@
                 </LinearLayout>
 
             </LinearLayout>
-
-            <TextView
-                android:id="@+id/tvPreviewContent"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="@dimen/dp_4"
-                android:text="养护项目： "
-                android:textColor="@android:color/white"
-                android:textSize="13sp"
-                android:visibility="gone"/>
 
             <TextView
                 android:id="@+id/tvPreviewExtra"

@@ -23,6 +23,7 @@ import com.dream.senalib.advanced_popup.time_select.VisibilityConfig
 import com.dream.senalib.advanced_popup.tools.quickShow
 import com.hfgqzl.jrmfsyxjdk.R
 import com.hfgqzl.jrmfsyxjdk.databinding.ActivityWatermark4Binding
+import com.hfgqzl.jrmfsyxjdk.entry.WeatherInfo
 import com.hfgqzl.jrmfsyxjdk.entry.waterEntry.SimpleMarkRntry
 import com.hfgqzl.jrmfsyxjdk.splash.setting.ElevationActivity
 import com.hfgqzl.jrmfsyxjdk.splash.setting.LatActivity
@@ -108,6 +109,12 @@ class UpdateWatermark4Activity : BaseActivity<ActivityWatermark4Binding>() {
                 // 仅更新天气文案，不自动开启展示；是否显示由“天气开关”决定
                 val isWeatherEnabled = binding.ivWeatherIcon.isChecked
                 LogUtil.d(TAG, "weatherEditLauncher apply text only, isWeatherEnabled=$isWeatherEnabled")
+
+                val cachedWeather = getCachedWeatherText()
+                val prefix = "watermark_${currentWatermarkMode}_"
+                val trimmedValue = value.trim()
+                val isCustom = trimmedValue.isNotBlank() && trimmedValue != cachedWeather
+                MMKVUtils.put("${prefix}weather_custom", isCustom)
                 updatePreviewVisibility()
             }
         }
@@ -553,6 +560,21 @@ class UpdateWatermark4Activity : BaseActivity<ActivityWatermark4Binding>() {
             updatePreviewVisibility()
         }
 
+        binding.ivLatLngIcon.setOnCheckedChangeListener { _, isChecked ->
+            LogUtil.d(TAG, "check ivLatLngIcon isChecked=$isChecked")
+            updatePreviewVisibility()
+        }
+
+        binding.ivAltitudeIcon.setOnCheckedChangeListener { _, isChecked ->
+            LogUtil.d(TAG, "check ivAltitudeIcon isChecked=$isChecked")
+            updatePreviewVisibility()
+        }
+
+        binding.ivRemarkIcon.setOnCheckedChangeListener { _, isChecked ->
+            LogUtil.d(TAG, "check ivRemarkIcon isChecked=$isChecked")
+            updatePreviewVisibility()
+        }
+
         binding.itemWeather.setOnClickListener {
             LogUtil.d(TAG, "click itemWeather")
             val intent = Intent(this, UpdateWeatherActivity::class.java)
@@ -776,8 +798,9 @@ class UpdateWatermark4Activity : BaseActivity<ActivityWatermark4Binding>() {
         dynamicRemarkContainer?.visibility = if (showRemark) View.VISIBLE else View.GONE
 
         // 控制检查项目、区域、人显隐
+        val effectiveShowProjectContent = currentWatermarkMode != 24 && showProjectContent
         dynamicProjectContentView?.visibility =
-            if (showProjectContent && dynamicProjectContentView != null) View.VISIBLE else View.GONE
+            if (effectiveShowProjectContent && dynamicProjectContentView != null) View.VISIBLE else View.GONE
         dynamicProjectAreaView?.visibility =
             if (showProjectArea && dynamicProjectAreaView != null) View.VISIBLE else View.GONE
         dynamicLeaderView?.visibility =
@@ -1009,7 +1032,9 @@ class UpdateWatermark4Activity : BaseActivity<ActivityWatermark4Binding>() {
         MMKVUtils.put("${prefix}project_content", previewProjectContentText)
         MMKVUtils.put("${prefix}project_area", previewProjectAreaText)
         MMKVUtils.put("${prefix}leader", previewLeaderText)
-        MMKVUtils.put("${prefix}weather_value", binding.tvWeatherValue.text?.toString().orEmpty())
+        val weatherCustom = MMKVUtils.getBoolean("${prefix}weather_custom", false)
+        val weatherValue = binding.tvWeatherValue.text?.toString().orEmpty().trim()
+        MMKVUtils.put("${prefix}weather_value", if (weatherCustom) weatherValue else "")
         MMKVUtils.put("${prefix}location_value", binding.tvLocationValue.text?.toString().orEmpty())
         MMKVUtils.put("${prefix}latlng_value", binding.tvLatLngValue.text?.toString().orEmpty())
         MMKVUtils.put("${prefix}altitude_value", binding.tvAltitudeValue.text?.toString().orEmpty())
@@ -1024,6 +1049,30 @@ class UpdateWatermark4Activity : BaseActivity<ActivityWatermark4Binding>() {
     }
 
     // 恢复简单水印配置 (显隐状态和文案)
+    private fun getCachedWeatherText(): String {
+        val weatherJson = MMKVUtils.getString(SpContent.WEATHER_INFO)
+        if (weatherJson.isNullOrBlank()) {
+            return ""
+        }
+        return try {
+            val info = GsonTools.fromJson(weatherJson, WeatherInfo::class.java)
+            val builder = StringBuilder()
+            if (info != null) {
+                if (info.weather.isNotBlank()) {
+                    builder.append(info.weather)
+                }
+                if (info.temperature.isNotBlank()) {
+                    if (builder.isNotEmpty()) builder.append(" ")
+                    builder.append(info.temperature)
+                }
+            }
+            builder.toString()
+        } catch (e: Exception) {
+            LogUtil.e(TAG, "getCachedWeatherText parse WEATHER_INFO exception=${e.message}")
+            ""
+        }
+    }
+
     private fun restoreWatermarkConfig() {
         val prefix = "watermark_${currentWatermarkMode}_"
 
@@ -1038,7 +1087,7 @@ class UpdateWatermark4Activity : BaseActivity<ActivityWatermark4Binding>() {
             25 -> true
             else -> true
         }
-        val defaultShowWeather = false
+        val defaultShowWeather = binding.ivWeatherIcon.isChecked
         val defaultShowLocation = when (currentWatermarkMode) {
             24 -> true
             25 -> false
@@ -1084,7 +1133,14 @@ class UpdateWatermark4Activity : BaseActivity<ActivityWatermark4Binding>() {
         binding.ivProjectAreaIcon.isChecked = savedProjectAreaEnabled
         binding.ivLeaderIcon.isChecked = savedLeaderEnabled
 
-        MMKVUtils.getString("${prefix}weather_value")?.let { if (it.isNotBlank()) binding.tvWeatherValue.text = it }
+        val savedWeatherValue = MMKVUtils.getString("${prefix}weather_value").orEmpty().trim()
+        if (MMKVUtils.getBoolean("${prefix}weather_custom", false) && savedWeatherValue.isNotBlank()) {
+            binding.tvWeatherValue.text = savedWeatherValue
+        } else {
+            val cachedWeather = getCachedWeatherText()
+            val displayWeather = if (cachedWeather.isNotBlank()) cachedWeather else "暂无"
+            binding.tvWeatherValue.text = displayWeather
+        }
         MMKVUtils.getString("${prefix}location_value")?.let { if (it.isNotBlank()) binding.tvLocationValue.text = it }
         MMKVUtils.getString("${prefix}latlng_value")?.let { if (it.isNotBlank()) binding.tvLatLngValue.text = it }
         MMKVUtils.getString("${prefix}altitude_value")?.let { if (it.isNotBlank()) binding.tvAltitudeValue.text = it }
