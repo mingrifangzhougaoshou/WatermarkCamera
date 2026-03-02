@@ -253,6 +253,10 @@ class ChooseLocationActivity : BaseActivity<ActivityChooseLocationBinding>(),
         return if (n.startsWith(p)) n else p + n
     }
 
+    private fun buildLocationKey(item: LocationItem): String {
+        return "${item.title.trim()}|${item.subTitle.trim()}"
+    }
+
     private fun normalizeSavedItem(item: LocationItem): LocationItem {
         val province = item.province.trim()
         val city = item.city.trim().ifBlank { extractCityFromText(item.title) }
@@ -348,11 +352,11 @@ class ChooseLocationActivity : BaseActivity<ActivityChooseLocationBinding>(),
                 "onItemClick position=$position currentTabIndex=$currentTabIndex"
             )
             currentSelectedIndex = position
-            locationAdapter.setSelectedIndex(position)
-                val item = locationAdapter.data.getOrNull(position)
+            val item = locationAdapter.data.getOrNull(position)
             if (item != null) {
                 // 列表点击后同步地址到顶部当前定位文案
                 currentSelectedLocationItem = item
+                locationAdapter.setSelectedLocation(item)
                 val cityDisplay = resolveCityForTvCity(item, workingLocationInfo, item.title)
                 currentAddressPrefix = cityDisplay
                 updateCityHintText(currentAddressPrefix)
@@ -376,6 +380,9 @@ class ChooseLocationActivity : BaseActivity<ActivityChooseLocationBinding>(),
             val item = searchAdapter.data.getOrNull(position)
             if (item != null) {
                 currentSelectedLocationItem = item
+                currentSelectedIndex = -1
+                searchAdapter.setSelectedLocation(item)
+                locationAdapter.setSelectedLocation(item)
                 val cityDisplay = resolveCityForTvCity(item, workingLocationInfo, item.title)
                 currentAddressPrefix = cityDisplay
                 updateCityHintText(currentAddressPrefix)
@@ -677,12 +684,24 @@ class ChooseLocationActivity : BaseActivity<ActivityChooseLocationBinding>(),
     private fun bindLocationList(list: List<LocationItem>, disableAutoSelect: Boolean = false) {
         locationAdapter.setList(list.toMutableList())
         locationAdapter.updateFavorites(favoriteLocationList)
-        // 没有用户主动选择时，不显示选中按钮；列表刷新/切换 tab 时不做默认选中
-        currentSelectedIndex = -1
-        locationAdapter.setSelectedIndex(-1)
+        val selected = currentSelectedLocationItem
+        val selectedIndex = if (selected != null) {
+            val key = buildLocationKey(selected)
+            list.indexOfFirst { buildLocationKey(it) == key }
+        } else {
+            -1
+        }
+        val shouldKeepSelection = selectedIndex >= 0
+        if (disableAutoSelect && selected == null) {
+            currentSelectedIndex = -1
+            locationAdapter.setSelectedLocation(null)
+        } else {
+            currentSelectedIndex = selectedIndex
+            locationAdapter.setSelectedLocation(selected?.takeIf { shouldKeepSelection })
+        }
         LogUtil.d(
             TAG,
-            "bindLocationList size=${list.size} currentTabIndex=$currentTabIndex disableAutoSelect=$disableAutoSelect"
+            "bindLocationList size=${list.size} currentTabIndex=$currentTabIndex disableAutoSelect=$disableAutoSelect selectedIndex=$selectedIndex selected=$selected"
         )
         updateEmptyState(list)
     }

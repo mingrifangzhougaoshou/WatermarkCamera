@@ -1041,9 +1041,11 @@ class UpdateWatermark1Activity : BaseActivity<ActivityWatermark1Binding>() {
             dynamicExtraView?.visibility = View.GONE
         }
 
-        // 同步标题与基础信息到预览布局
-        dynamicTitleView?.text = binding.tvTitleValue.text?.toString().orEmpty()
-        dynamicLocationView?.text = locationText
+        // 同步标题与基础信息到预览布局（超长内容通过换行避免撑大水印）
+        dynamicTitleView?.text =
+            wrapTextByCharCount(binding.tvTitleValue.text?.toString().orEmpty(), maxCharsPerLine = 12, tag = "title")
+        dynamicLocationView?.text =
+            wrapTextByCharCount(locationText, maxCharsPerLine = 14, tag = "location")
         dynamicLatLngView?.text = latLngText
         dynamicAltitudeView?.text = altitudeText
         dynamicRemarkView?.text = remarkText
@@ -1363,7 +1365,7 @@ class UpdateWatermark1Activity : BaseActivity<ActivityWatermark1Binding>() {
 
         if (dynamicWeatherView != null) {
             val display = if (finalWeather.startsWith("天气：")) finalWeather else "天气： $finalWeather"
-            dynamicWeatherView?.text = display
+            dynamicWeatherView?.text = wrapTextByCharCount(display, maxCharsPerLine = 14, tag = "weather")
             dynamicWeatherView?.visibility = View.VISIBLE
             LogUtil.d(TAG, "applyWeatherToPreview use tvPreviewWeather weather=$display")
             return
@@ -1371,7 +1373,7 @@ class UpdateWatermark1Activity : BaseActivity<ActivityWatermark1Binding>() {
 
         val shouldApplyToExtra = dynamicExtraView != null && dynamicExtraView != dynamicProjectAreaView
         if (shouldApplyToExtra) {
-            dynamicExtraView?.text = finalWeather
+            dynamicExtraView?.text = wrapTextByCharCount(finalWeather, maxCharsPerLine = 14, tag = "weather_extra")
             dynamicExtraView?.visibility = View.VISIBLE
             LogUtil.d(TAG, "applyWeatherToPreview use tvPreviewExtra weather=$finalWeather")
             return
@@ -1512,7 +1514,8 @@ class UpdateWatermark1Activity : BaseActivity<ActivityWatermark1Binding>() {
         }
         val value = previewProjectContentText
         if (value.isNotBlank()) {
-            dynamicProjectContentView?.text = "施工内容： $value"
+            dynamicProjectContentView?.text =
+                formatLabeledValueForPreview(label = "施工内容：", value = value, maxCharsPerLine = 14, tag = "project_content")
         }
     }
 
@@ -1522,7 +1525,8 @@ class UpdateWatermark1Activity : BaseActivity<ActivityWatermark1Binding>() {
         }
         val value = previewProjectAreaText
         if (value.isNotBlank()) {
-            dynamicProjectAreaView?.text = "施工区域： $value"
+            dynamicProjectAreaView?.text =
+                formatLabeledValueForPreview(label = "施工区域：", value = value, maxCharsPerLine = 14, tag = "project_area")
         }
     }
 
@@ -1532,7 +1536,8 @@ class UpdateWatermark1Activity : BaseActivity<ActivityWatermark1Binding>() {
         }
         val value = previewLeaderText
         if (value.isNotBlank()) {
-            dynamicLeaderView?.text = "施工负责人： $value"
+            dynamicLeaderView?.text =
+                formatLabeledValueForPreview(label = "施工负责人：", value = value, maxCharsPerLine = 14, tag = "leader")
         }
     }
 
@@ -1542,7 +1547,8 @@ class UpdateWatermark1Activity : BaseActivity<ActivityWatermark1Binding>() {
         }
         val value = previewSupervisorText
         if (value.isNotBlank()) {
-            dynamicSupervisorView?.text = "监理负责人： $value"
+            dynamicSupervisorView?.text =
+                formatLabeledValueForPreview(label = "监理负责人：", value = value, maxCharsPerLine = 14, tag = "supervisor")
         }
     }
 
@@ -1552,7 +1558,8 @@ class UpdateWatermark1Activity : BaseActivity<ActivityWatermark1Binding>() {
         }
         val value = previewBuildUnitText
         if (value.isNotBlank()) {
-            dynamicBuildUnitView?.text = "建设单位： $value"
+            dynamicBuildUnitView?.text =
+                formatLabeledValueForPreview(label = "建设单位：", value = value, maxCharsPerLine = 14, tag = "build_unit")
         }
     }
 
@@ -1562,7 +1569,8 @@ class UpdateWatermark1Activity : BaseActivity<ActivityWatermark1Binding>() {
         }
         val value = previewMonitorUnitText
         if (value.isNotBlank()) {
-            dynamicMonitorUnitView?.text = "监理单位： $value"
+            dynamicMonitorUnitView?.text =
+                formatLabeledValueForPreview(label = "监理单位：", value = value, maxCharsPerLine = 14, tag = "monitor_unit")
         }
     }
 
@@ -1572,8 +1580,61 @@ class UpdateWatermark1Activity : BaseActivity<ActivityWatermark1Binding>() {
         }
         val value = previewDesignUnitText
         if (value.isNotBlank()) {
-            dynamicDesignUnitView?.text = "设计单位： $value"
+            dynamicDesignUnitView?.text =
+                formatLabeledValueForPreview(label = "设计单位：", value = value, maxCharsPerLine = 14, tag = "design_unit")
         }
+    }
+
+    private fun formatLabeledValueForPreview(
+        label: String,
+        value: String,
+        maxCharsPerLine: Int,
+        tag: String
+    ): String {
+        val trimmed = value.trim()
+        if (trimmed.isBlank()) {
+            return "$label "
+        }
+        val shouldBreakAfterLabel = trimmed.length >= maxCharsPerLine
+        val wrappedValue = wrapTextByCharCount(trimmed, maxCharsPerLine = maxCharsPerLine, tag = tag)
+        return if (shouldBreakAfterLabel) {
+            "$label\n$wrappedValue"
+        } else {
+            "$label $wrappedValue"
+        }
+    }
+
+    private fun wrapTextByCharCount(text: String, maxCharsPerLine: Int, tag: String): String {
+        if (text.isBlank()) {
+            return text
+        }
+        if (maxCharsPerLine <= 0) {
+            return text
+        }
+
+        val src = text.trim()
+        val out = StringBuilder(src.length + 8)
+        var lineCount = 0
+        var inserted = 0
+        for (ch in src) {
+            if (ch == '\n') {
+                out.append(ch)
+                lineCount = 0
+                continue
+            }
+            out.append(ch)
+            lineCount++
+            if (lineCount >= maxCharsPerLine) {
+                out.append('\n')
+                inserted++
+                lineCount = 0
+            }
+        }
+        val result = out.toString().trimEnd()
+        if (inserted > 0) {
+            LogUtil.d(TAG, "wrapTextByCharCount tag=$tag inserted=$inserted max=$maxCharsPerLine srcLen=${src.length}")
+        }
+        return result
     }
 
     private fun saveWatermarkConfig() {

@@ -19,11 +19,24 @@ class LocationAdapter(
     }
 
     private var selectedIndex: Int = -1
+    private var selectedKey: String? = null
     private val favoriteItems = mutableListOf<LocationItem>()
+
+    private fun buildKey(item: LocationItem): String {
+        return "${item.title.trim()}|${item.subTitle.trim()}"
+    }
 
     fun setSelectedIndex(index: Int) {
         selectedIndex = index
+        selectedKey = if (index in data.indices) buildKey(data[index]) else null
         LogUtil.d(TAG, "setSelectedIndex index=$index")
+        notifyDataSetChanged()
+    }
+
+    fun setSelectedLocation(item: LocationItem?) {
+        selectedKey = item?.let { buildKey(it) }
+        selectedIndex = -1
+        LogUtil.d(TAG, "setSelectedLocation key=$selectedKey")
         notifyDataSetChanged()
     }
 
@@ -42,8 +55,11 @@ class LocationAdapter(
         tvTitle.text = item.title
         tvSubTitle.text = item.subTitle
 
-        val position = holder.adapterPosition
-        val isSelected = position == selectedIndex
+        val position = holder.bindingAdapterPosition
+        val isSelected = when {
+            selectedKey != null -> buildKey(item) == selectedKey
+            else -> position == selectedIndex
+        }
         ivSelected.visibility = if (isSelected) View.VISIBLE else View.INVISIBLE
 
         val isFavorite = favoriteItems.any {
