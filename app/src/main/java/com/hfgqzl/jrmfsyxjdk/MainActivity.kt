@@ -1885,6 +1885,7 @@ class MainActivity : BaseActivity<ActivtyMainBinding>() {
                             videoElapsedSeconds = 0
                             binding.tvVideoDuration.text = "00:00"
                             binding.tvVideoPauseLabel.text = "暂停"
+                            binding.ivVideoPause.setImageResource(R.drawable.icon_video_pause)
                             updateModeUi()
                             updateVideoDurationText()
                             videoTimerHandler.removeCallbacks(videoTimerRunnable)
@@ -1947,6 +1948,7 @@ class MainActivity : BaseActivity<ActivtyMainBinding>() {
             videoElapsedSeconds = 0
             binding.tvVideoDuration.text = "00:00"
             binding.tvVideoPauseLabel.text = "暂停"
+            binding.ivVideoPause.setImageResource(R.drawable.icon_video_pause)
             updateModeUi()
             createCameraPreviewSession()
             if (!inputPath.isNullOrEmpty()) {
@@ -2028,6 +2030,7 @@ class MainActivity : BaseActivity<ActivtyMainBinding>() {
                 }
                 isVideoPaused = true
                 binding.tvVideoPauseLabel.text = "继续"
+                binding.ivVideoPause.setImageResource(R.drawable.icon_video_resume)
             } else {
                 LogUtil.d(TAG, "pauseOrResumeVideoRecording resume video")
                 mediaRecorder?.resume()
@@ -2036,6 +2039,7 @@ class MainActivity : BaseActivity<ActivtyMainBinding>() {
                 }
                 isVideoPaused = false
                 binding.tvVideoPauseLabel.text = "暂停"
+                binding.ivVideoPause.setImageResource(R.drawable.icon_video_pause)
                 videoTimerHandler.removeCallbacks(videoTimerRunnable)
                 videoTimerHandler.postDelayed(videoTimerRunnable, 1000L)
             }
