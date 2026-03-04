@@ -32,6 +32,7 @@
             android:textColor="@android:color/white"
             android:textSize="12sp" />
         <ImageView
+            android:id="@+id/ivPreviewLocationIcon"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:src="@drawable/icon_sy_location1"/>
@@ -47,81 +48,6 @@
 
     </LinearLayout>
 
-    <LinearLayout
-        android:layout_width="wrap_content"
-        android:layout_height="wrap_content"
-        android:orientation="vertical"
-        android:id="@+id/ll_other"
-        android:visibility="gone"
-        android:layout_marginTop="@dimen/dp_8"
-        android:padding="@dimen/dp_6">
-
-        <LinearLayout
-            android:id="@+id/ll_jwd"
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:visibility="gone">
-
-            <TextView
-                android:layout_width="@dimen/dp_50"
-                android:layout_height="wrap_content"
-                android:text="经纬度："
-                android:textColor="@color/white"
-                android:textSize="@dimen/sp_12"/>
-
-            <TextView
-                android:id="@+id/tv_jw"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:text="E117.29749074、N31.85393792"
-                android:textColor="@color/white"
-                android:textSize="@dimen/sp_12"/>
-
-        </LinearLayout>
-        <LinearLayout
-            android:id="@+id/ll_hb"
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:visibility="gone">
-
-            <TextView
-                android:layout_width="@dimen/dp_50"
-                android:layout_height="wrap_content"
-                android:text="海拔："
-                android:textColor="@color/white"
-                android:textSize="@dimen/sp_12"/>
-
-            <TextView
-                android:id="@+id/tv_hb"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:text="16米"
-                android:textColor="@color/white"
-                android:textSize="@dimen/sp_12"/>
-
-        </LinearLayout>
-        <LinearLayout
-            android:id="@+id/ll_bz"
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:visibility="gone">
-
-            <TextView
-                android:layout_width="@dimen/dp_50"
-                android:layout_height="wrap_content"
-                android:text="备注："
-                android:textColor="@color/white"
-                android:textSize="@dimen/sp_12"/>
-
-            <TextView
-                android:id="@+id/tv_bz"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:text="1软件园打卡证明"
-                android:textColor="@color/white"
-                android:textSize="@dimen/sp_12"/>
-
-        </LinearLayout>
-
-    </LinearLayout>
+    <include
+        layout="@layout/layout_watermark_other_common" />
 </LinearLayout>

@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Keep legacy IDs for backward compatibility.
+         Some templates previously used whole-line TextViews (tvPreviewLatLng/tvPreviewAltitude/tvPreviewRemark).
+         After refactoring to a shared include layout, code may still reference these IDs via findViewById
+         for compatibility, so we declare them here to avoid resource compile errors. -->
+    <item type="id" name="tvPreviewLatLng" />
+    <item type="id" name="tvPreviewAltitude" />
+    <item type="id" name="tvPreviewRemark" />
+</resources>

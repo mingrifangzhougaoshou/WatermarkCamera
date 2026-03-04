@@ -40,6 +40,7 @@ import com.hfgqzl.jrmfsyxjdk.utils.DataUtils
 import com.hfgqzl.jrmfsyxjdk.utils.EnumUtils
 import com.hfgqzl.jrmfsyxjdk.utils.SpContent
 import com.hfgqzl.jrmfsyxjdk.utils.ToolUtils
+import com.hfgqzl.jrmfsyxjdk.utils.WatermarkDateTimeUtils
 import com.lxj.xpopup.XPopup
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -78,6 +79,7 @@ class CreameResultActivity : BaseActivity<ActivityCreameResultBinding>() {
 
     private var previewTime: String = ""
     private var previewDate: String = ""
+    private var previewWeek: String = ""
     private var previewLocation: String = ""
     private var previewExtra: String = ""
 
@@ -361,8 +363,21 @@ class CreameResultActivity : BaseActivity<ActivityCreameResultBinding>() {
         binding.flWatermarkContainer.addView(root, lp)
         watermarkRootView = root
 
+        val weekView = root.findViewById<TextView?>(R.id.tvPreviewWeek)
+        val weekPrefix = WatermarkDateTimeUtils.detectWeekPrefix(weekView?.text)
+        val normalized = WatermarkDateTimeUtils.normalizeDateAndWeek(
+            dateText = previewDate,
+            weekText = previewWeek
+        )
         root.findViewById<TextView?>(R.id.tvPreviewTime)?.text = previewTime
-        root.findViewById<TextView?>(R.id.tvPreviewDate)?.text = previewDate
+        if (weekView != null) {
+            root.findViewById<TextView?>(R.id.tvPreviewDate)?.text = normalized.date
+            val week = normalized.week.trim()
+            weekView.text = if (week.isBlank()) "" else "${weekPrefix}${week}"
+        } else {
+            root.findViewById<TextView?>(R.id.tvPreviewDate)?.text =
+                WatermarkDateTimeUtils.formatDateWithWeek(normalized.date, normalized.week)
+        }
         val normalizedLocation = when {
             previewLocation.isBlank() -> previewLocation
             previewLocation.startsWith("地点：") -> previewLocation
@@ -398,9 +413,17 @@ class CreameResultActivity : BaseActivity<ActivityCreameResultBinding>() {
         val time = entry?.time?.takeIf { it.isNotBlank() }
         val date = entry?.data?.takeIf { it.isNotBlank() }
         if (time != null && date != null) {
+            val normalized = WatermarkDateTimeUtils.normalizeDateAndWeek(
+                dateText = date,
+                weekText = entry?.week.orEmpty()
+            )
             previewTime = time
-            previewDate = date
-            LogUtil.d(TAG, "applyCustomTimeIfNeeded apply mode=$mode time=$time date=$date")
+            previewDate = normalized.date
+            previewWeek = normalized.week
+            LogUtil.d(
+                TAG,
+                "applyCustomTimeIfNeeded apply mode=$mode time=$time date=${normalized.date} week=${normalized.week}"
+            )
         } else {
             LogUtil.d(TAG, "applyCustomTimeIfNeeded skip because entry empty mode=$mode entry=$entry")
         }
@@ -433,6 +456,8 @@ class CreameResultActivity : BaseActivity<ActivityCreameResultBinding>() {
         } else {
             timeView?.visibility = if (showShootTime) View.VISIBLE else View.GONE
             root.findViewById<TextView?>(R.id.tvPreviewDate)?.visibility =
+                if (showShootTime) View.VISIBLE else View.GONE
+            root.findViewById<TextView?>(R.id.tvPreviewWeek)?.visibility =
                 if (showShootTime) View.VISIBLE else View.GONE
         }
 
@@ -766,6 +791,8 @@ class CreameResultActivity : BaseActivity<ActivityCreameResultBinding>() {
         } else {
             timeView?.visibility = if (showShootTime) View.VISIBLE else View.GONE
             root.findViewById<TextView?>(R.id.tvPreviewDate)?.visibility =
+                if (showShootTime) View.VISIBLE else View.GONE
+            root.findViewById<TextView?>(R.id.tvPreviewWeek)?.visibility =
                 if (showShootTime) View.VISIBLE else View.GONE
         }
 

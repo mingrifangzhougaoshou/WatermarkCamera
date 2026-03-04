@@ -108,35 +108,8 @@
                 android:textSize="14sp"
                 android:visibility="gone"/>
 
-            <TextView
-                android:id="@+id/tvPreviewRemark"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="@dimen/dp_4"
-                android:text="备注： 已做详细安全检查"
-                android:textColor="@android:color/white"
-                android:textSize="14sp"
-                android:visibility="gone" />
-
-            <TextView
-                android:id="@+id/tv_jw"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="@dimen/dp_4"
-                android:text="经纬度："
-                android:textColor="@android:color/white"
-                android:textSize="14sp"
-                android:visibility="gone" />
-
-            <TextView
-                android:id="@+id/tv_hb"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="@dimen/dp_4"
-                android:text="海拔："
-                android:textColor="@android:color/white"
-                android:textSize="14sp"
-                android:visibility="gone" />
+            <include
+                layout="@layout/layout_watermark_other_common" />
 
         </LinearLayout>
 

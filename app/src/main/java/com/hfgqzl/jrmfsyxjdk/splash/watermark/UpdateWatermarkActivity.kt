@@ -72,7 +72,9 @@ class UpdateWatermarkActivity : BaseActivity<ActivityWatermarkBinding>() {
     private var dynamicWatermarkView: View? = null
     private var dynamicTimeView: TextView? = null
     private var dynamicDateView: TextView? = null
+    private var dynamicWeekView: TextView? = null
     private var dynamicLocationView: TextView? = null
+    private var dynamicLocationIconView: View? = null
     private var dynamicLatLngView: TextView? = null
     private var dynamicAltitudeView: TextView? = null
     private var dynamicRemarkView: TextView? = null
@@ -87,6 +89,25 @@ class UpdateWatermarkActivity : BaseActivity<ActivityWatermarkBinding>() {
     // 当前示例时间和日期文案
     private var previewTimeText: String = ""
     private var previewDateText: String = ""
+    private var previewWeekText: String = ""
+    private var previewWeekPrefix: String = ""
+
+    private fun buildDateDisplayText(): String {
+        val date = previewDateText.trim()
+        val week = previewWeekText.trim()
+        return listOf(date, week).filter { it.isNotBlank() }.joinToString(" ")
+    }
+
+    private fun applyPreviewDateTimeToViews() {
+        dynamicTimeView?.text = previewTimeText
+        if (dynamicWeekView != null) {
+            val week = previewWeekText.trim()
+            dynamicDateView?.text = previewDateText
+            dynamicWeekView?.text = if (week.isBlank()) "" else "${previewWeekPrefix}${week}"
+        } else {
+            dynamicDateView?.text = buildDateDisplayText()
+        }
+    }
 
     // 样式编辑相关状态
     private var currentScaleProgress: Int = 50
@@ -328,11 +349,14 @@ class UpdateWatermarkActivity : BaseActivity<ActivityWatermarkBinding>() {
         val currentTimeMillis = System.currentTimeMillis()
         val time = java.text.SimpleDateFormat("HH:mm", java.util.Locale.getDefault())
             .format(java.util.Date(currentTimeMillis))
-        val date = java.text.SimpleDateFormat("yyyy-MM-dd E", java.util.Locale.getDefault())
+        val date = java.text.SimpleDateFormat("yyyy-MM-dd", java.util.Locale.getDefault())
+            .format(java.util.Date(currentTimeMillis))
+        val week = java.text.SimpleDateFormat("E", java.util.Locale.getDefault())
             .format(java.util.Date(currentTimeMillis))
         previewTimeText = time
         previewDateText = date
-        LogUtil.d(TAG, "initPreviewSample time=$time date=$date")
+        previewWeekText = week
+        LogUtil.d(TAG, "initPreviewSample time=$time date=$date week=$week")
     }
 
     // 根据水印模式计算对应布局
@@ -391,7 +415,9 @@ class UpdateWatermarkActivity : BaseActivity<ActivityWatermarkBinding>() {
         dynamicWatermarkView = view
         dynamicTimeView = view.findViewById(R.id.tvPreviewTime)
         dynamicDateView = view.findViewById(R.id.tvPreviewDate)
+        dynamicWeekView = view.findViewById(R.id.tvPreviewWeek)
         dynamicLocationView = view.findViewById(R.id.tvPreviewLocation)
+        dynamicLocationIconView = view.findViewById(R.id.ivPreviewLocationIcon)
         dynamicWeatherView = view.findViewById(R.id.tvPreviewWeather)
         dynamicExtraView = view.findViewById(R.id.tvPreviewExtra)
         dynamicLatLngView = view.findViewById(R.id.tv_jw)
@@ -403,8 +429,11 @@ class UpdateWatermarkActivity : BaseActivity<ActivityWatermarkBinding>() {
         dynamicRemarkContainer = view.findViewById(R.id.ll_bz)
 
         // 将时间和日期文案写入当前水印布局
-        dynamicTimeView?.text = previewTimeText
-        dynamicDateView?.text = previewDateText
+        previewWeekPrefix = dynamicWeekView?.text?.toString()?.let { text ->
+            if (text.trimStart().startsWith("/")) "/" else ""
+        }.orEmpty()
+
+        applyPreviewDateTimeToViews()
 
         LogUtil.d(
             TAG,
@@ -475,6 +504,7 @@ class UpdateWatermarkActivity : BaseActivity<ActivityWatermarkBinding>() {
         currentTextColor = color
         dynamicTimeView?.setTextColor(color)
         dynamicDateView?.setTextColor(color)
+        dynamicWeekView?.setTextColor(color)
         dynamicLocationView?.setTextColor(color)
         dynamicLatLngView?.setTextColor(color)
         dynamicAltitudeView?.setTextColor(color)
@@ -610,7 +640,9 @@ class UpdateWatermarkActivity : BaseActivity<ActivityWatermarkBinding>() {
             val currentTimeMillis = System.currentTimeMillis()
             val time = java.text.SimpleDateFormat("HH:mm", java.util.Locale.getDefault())
                 .format(java.util.Date(currentTimeMillis))
-            val date = java.text.SimpleDateFormat("yyyy-MM-dd E", java.util.Locale.getDefault())
+            val date = java.text.SimpleDateFormat("yyyy-MM-dd", java.util.Locale.getDefault())
+                .format(java.util.Date(currentTimeMillis))
+            val week = java.text.SimpleDateFormat("E", java.util.Locale.getDefault())
                 .format(java.util.Date(currentTimeMillis))
             val dateTime =
                 java.text.SimpleDateFormat("yyyy-MM-dd HH:mm", java.util.Locale.getDefault())
@@ -618,14 +650,14 @@ class UpdateWatermarkActivity : BaseActivity<ActivityWatermarkBinding>() {
 
             previewTimeText = time
             previewDateText = date
+            previewWeekText = week
             binding.tvShootTimeValue.text = dateTime
             binding.tvModifyTimeValue.text = dateTime
-            dynamicTimeView?.text = previewTimeText
-            dynamicDateView?.text = previewDateText
+            applyPreviewDateTimeToViews()
 
             LogUtil.d(
                 TAG,
-                "click tvModifyRefresh time=$time date=$date dateTime=$dateTime"
+                "click tvModifyRefresh time=$time date=$date week=$week dateTime=$dateTime"
             )
             updatePreviewVisibility()
             MMKVUtils.put("watermark_${currentWatermarkMode}_use_custom_time", false)
@@ -907,7 +939,8 @@ class UpdateWatermarkActivity : BaseActivity<ActivityWatermarkBinding>() {
             }
 
             previewTimeText = entry.time
-            previewDateText = "${entry.data} ${entry.week}"
+            previewDateText = entry.data
+            previewWeekText = entry.week
 
             val dateTime = "${entry.data} ${entry.time}"
             binding.tvShootTimeValue.text = dateTime
@@ -929,8 +962,7 @@ class UpdateWatermarkActivity : BaseActivity<ActivityWatermarkBinding>() {
             binding.ivAltitudeIcon.isChecked = entry.isShowElevation
             binding.ivRemarkIcon.isChecked = entry.isShowRemark
 
-            dynamicTimeView?.text = previewTimeText
-            dynamicDateView?.text = previewDateText
+            applyPreviewDateTimeToViews()
 
             restoreVisibilityConfig()
             val savedScale = entry.weight
@@ -1062,9 +1094,11 @@ class UpdateWatermarkActivity : BaseActivity<ActivityWatermarkBinding>() {
 
         dynamicTimeView?.visibility = if (showShootTime) View.VISIBLE else View.GONE
         dynamicDateView?.visibility = if (showShootTime) View.VISIBLE else View.GONE
+        dynamicWeekView?.visibility = if (showShootTime) View.VISIBLE else View.GONE
 
         // 控制基础字段可见性：地点可关闭，经纬度/海拔/备注跟随选项
         dynamicLocationView?.visibility = if (showLocation) View.VISIBLE else View.GONE
+        dynamicLocationIconView?.visibility = if (showLocation) View.VISIBLE else View.GONE
         dynamicLatLngView?.visibility = if (showLatLng) View.VISIBLE else View.GONE
         dynamicAltitudeView?.visibility = if (showAltitude) View.VISIBLE else View.GONE
         dynamicRemarkView?.visibility = if (showRemark) View.VISIBLE else View.GONE
@@ -1325,7 +1359,11 @@ class UpdateWatermarkActivity : BaseActivity<ActivityWatermarkBinding>() {
                 java.util.Locale.getDefault()
             ).format(calendar.time)
             val selectedDate = java.text.SimpleDateFormat(
-                "yyyy-MM-dd E",
+                "yyyy-MM-dd",
+                java.util.Locale.getDefault()
+            ).format(calendar.time)
+            val selectedWeek = java.text.SimpleDateFormat(
+                "E",
                 java.util.Locale.getDefault()
             ).format(calendar.time)
             val selectedDateTime = java.text.SimpleDateFormat(
@@ -1335,14 +1373,14 @@ class UpdateWatermarkActivity : BaseActivity<ActivityWatermarkBinding>() {
 
             previewTimeText = selectedTime
             previewDateText = selectedDate
+            previewWeekText = selectedWeek
             binding.tvModifyTimeValue.text = selectedDateTime
             binding.tvShootTimeValue.text = selectedDateTime
-            dynamicTimeView?.text = previewTimeText
-            dynamicDateView?.text = previewDateText
+            applyPreviewDateTimeToViews()
 
             LogUtil.d(
                 TAG,
-                "showTimeSelectPopup confirm time=$selectedTime date=$selectedDate dateTime=$selectedDateTime"
+                "showTimeSelectPopup confirm time=$selectedTime date=$selectedDate week=$selectedWeek dateTime=$selectedDateTime"
             )
             updatePreviewVisibility()
             MMKVUtils.put("watermark_${currentWatermarkMode}_use_custom_time", true)

@@ -22,4 +22,14 @@
         <item name="android:windowFullscreen">true</item>
         <item name="android:windowContentOverlay">@null</item>
     </style>
-</resources>
+
+    <style name="ThemeOverlay.WatermarkOther.White" parent="ThemeOverlay.AppCompat">
+        <item name="android:textColorPrimary">@color/white</item>
+        <item name="android:textColorSecondary">@color/white</item>
+    </style>
+
+    <style name="ThemeOverlay.WatermarkOther.Dark" parent="ThemeOverlay.AppCompat">
+        <item name="android:textColorPrimary">@color/color_333333</item>
+        <item name="android:textColorSecondary">@color/color_333333</item>
+    </style>
+ </resources>

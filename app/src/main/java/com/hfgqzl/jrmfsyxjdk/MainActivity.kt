@@ -106,6 +106,7 @@ import com.hfgqzl.jrmfsyxjdk.utils.ToolUtils.dpToPx
 import com.hfgqzl.jrmfsyxjdk.utils.ToolUtils.getWindDirectionText
 import com.hfgqzl.jrmfsyxjdk.utils.ToolUtils.speedToWindLevel
 import com.hfgqzl.jrmfsyxjdk.utils.VipHelper
+import com.hfgqzl.jrmfsyxjdk.utils.WatermarkDateTimeUtils
 import com.hfgqzl.jrmfsyxjdk.vm.MainViewModel
 import com.lxj.xpopup.XPopup
 import com.manager.AccountManager
@@ -313,12 +314,15 @@ class MainActivity : BaseActivity<ActivtyMainBinding>() {
     private var currentWatermarkScaleForCapture: Float = 1f
     private var watermarkTimeView: TextView? = null
     private var watermarkDateView: TextView? = null
+    private var watermarkWeekView: TextView? = null
     private var watermarkLocationView: TextView? = null
     private var watermarkExtraView: TextView? = null
     private var watermarkWeatherView: TextView? = null
+    private var currentWatermarkWeekPrefix: String = ""
 
     private var currentWatermarkTimeStr: String = ""
     private var currentWatermarkDateStr: String = ""
+    private var currentWatermarkWeekStr: String = ""
     private var currentWatermarkLocationStr: String = "暂无定位"
     private var currentWatermarkExtraStr: String = ""
 
@@ -4196,6 +4200,20 @@ class MainActivity : BaseActivity<ActivtyMainBinding>() {
     /**
      * 刷新水印显示文案
      */
+    private fun applyCurrentWatermarkDateTimeToViews() {
+        watermarkTimeView?.text = currentWatermarkTimeStr
+
+        val date = currentWatermarkDateStr.trim()
+        val week = currentWatermarkWeekStr.trim()
+        if (watermarkWeekView != null) {
+            watermarkDateView?.text = date
+            watermarkWeekView?.text =
+                if (week.isBlank()) "" else "${currentWatermarkWeekPrefix}${week}"
+        } else {
+            watermarkDateView?.text = WatermarkDateTimeUtils.formatDateWithWeek(date, week)
+        }
+    }
+
     private fun refreshWatermarkTexts() {
         val mode = currentWatermarkMode
         val useCustomTime = MMKVUtils.getBoolean("watermark_${mode}_use_custom_time", false)
@@ -4204,25 +4222,32 @@ class MainActivity : BaseActivity<ActivtyMainBinding>() {
             val time = entry?.time?.takeIf { it.isNotBlank() }
             val date = entry?.data?.takeIf { it.isNotBlank() }
             if (time != null && date != null) {
+                val normalized = WatermarkDateTimeUtils.normalizeDateAndWeek(
+                    dateText = date,
+                    weekText = entry?.week.orEmpty()
+                )
                 currentWatermarkTimeStr = time
-                currentWatermarkDateStr = date
-                watermarkTimeView?.text = time
-                watermarkDateView?.text = date
-                LogUtil.d(TAG, "refreshWatermarkTexts use custom time mode=$mode time=$time date=$date")
+                currentWatermarkDateStr = normalized.date
+                currentWatermarkWeekStr = normalized.week
+                applyCurrentWatermarkDateTimeToViews()
+                LogUtil.d(
+                    TAG,
+                    "refreshWatermarkTexts use custom time mode=$mode time=$time date=${normalized.date} week=${normalized.week}"
+                )
                 return
             }
             LogUtil.d(TAG, "refreshWatermarkTexts customTime=true but entry empty mode=$mode entry=$entry")
         }
 
         val currentTimeMillis = System.currentTimeMillis()
-        val time = java.text.SimpleDateFormat("HH:mm", java.util.Locale.getDefault())
-            .format(java.util.Date(currentTimeMillis))
-        val date = java.text.SimpleDateFormat("yyyy-MM-dd E", java.util.Locale.getDefault())
-            .format(java.util.Date(currentTimeMillis))
+        val now = java.util.Date(currentTimeMillis)
+        val time = java.text.SimpleDateFormat("HH:mm", java.util.Locale.getDefault()).format(now)
+        val date = java.text.SimpleDateFormat("yyyy-MM-dd", java.util.Locale.getDefault()).format(now)
+        val week = java.text.SimpleDateFormat("E", java.util.Locale.getDefault()).format(now)
         currentWatermarkTimeStr = time
         currentWatermarkDateStr = date
-        watermarkTimeView?.text = time
-        watermarkDateView?.text = date
+        currentWatermarkWeekStr = week
+        applyCurrentWatermarkDateTimeToViews()
     }
 
     /**
@@ -4309,12 +4334,13 @@ class MainActivity : BaseActivity<ActivtyMainBinding>() {
 
         watermarkTimeView = view.findViewById(R.id.tvPreviewTime)
         watermarkDateView = view.findViewById(R.id.tvPreviewDate)
+        watermarkWeekView = view.findViewById(R.id.tvPreviewWeek)
         watermarkLocationView = view.findViewById(R.id.tvPreviewLocation)
         watermarkExtraView = view.findViewById(R.id.tvPreviewExtra)
         watermarkWeatherView = view.findViewById(R.id.tvPreviewWeather)
 
-        watermarkTimeView?.text = currentWatermarkTimeStr
-        watermarkDateView?.text = currentWatermarkDateStr
+        currentWatermarkWeekPrefix = WatermarkDateTimeUtils.detectWeekPrefix(watermarkWeekView?.text)
+        applyCurrentWatermarkDateTimeToViews()
         watermarkLocationView?.text = formatLocationTextForMode(mode, currentWatermarkLocationStr)
         watermarkExtraView?.text = currentWatermarkExtraStr
 
@@ -4486,36 +4512,68 @@ class MainActivity : BaseActivity<ActivtyMainBinding>() {
         }
 
         val latLngValue = MMKVUtils.getString("${prefix}latlng_value").orEmpty()
-        root.findViewById<TextView?>(R.id.tvPreviewLatLng)?.apply {
-            val value = latLngValue
-                .removePrefix("经纬度：")
-                .removePrefix("经纬度:")
-                .trim()
-                .ifBlank { "暂无" }
-            text = "经纬度：$value"
-            visibility = if (showLatLng) View.VISIBLE else View.GONE
-        }
-
         val altitudeValue = MMKVUtils.getString("${prefix}altitude_value").orEmpty()
-        root.findViewById<TextView?>(R.id.tvPreviewAltitude)?.apply {
-            val value = altitudeValue
-                .removePrefix("海拔：")
-                .removePrefix("海拔:")
-                .trim()
-                .ifBlank { "暂无" }
-            text = "海拔：$value"
-            visibility = if (showAltitude) View.VISIBLE else View.GONE
-        }
-
         val remarkValue = MMKVUtils.getString("${prefix}remark_value").orEmpty()
-        root.findViewById<TextView?>(R.id.tvPreviewRemark)?.apply {
-            val value = remarkValue
-                .removePrefix("备注：")
-                .removePrefix("备注:")
-                .trim()
-                .ifBlank { "点击添加" }
-            text = "备注：$value"
-            visibility = if (showRemark) View.VISIBLE else View.GONE
+
+        val latValue = latLngValue
+            .removePrefix("经纬度：")
+            .removePrefix("经纬度:")
+            .trim()
+            .ifBlank { "暂无" }
+        val altitudeDisplayValue = altitudeValue
+            .removePrefix("海拔：")
+            .removePrefix("海拔:")
+            .trim()
+            .ifBlank { "暂无" }
+        val remarkDisplayValue = remarkValue
+            .removePrefix("备注：")
+            .removePrefix("备注:")
+            .trim()
+            .ifBlank { "点击添加" }
+
+        // 兼容两套布局：
+        // - 新版：ll_other/ll_jwd/ll_hb/ll_bz + tv_jw/tv_hb/tv_bz（值区）
+        // - 旧版：tvPreviewLatLng/tvPreviewAltitude/tvPreviewRemark（整行）
+        val otherContainer = root.findViewById<View?>(R.id.ll_other)
+        val latLngContainer = root.findViewById<View?>(R.id.ll_jwd)
+        val altitudeContainer = root.findViewById<View?>(R.id.ll_hb)
+        val remarkContainer = root.findViewById<View?>(R.id.ll_bz)
+        val hasContainerLayout =
+            otherContainer != null || latLngContainer != null || altitudeContainer != null || remarkContainer != null
+
+        val latLineView = root.findViewById<TextView?>(R.id.tvPreviewLatLng)
+        val altitudeLineView = root.findViewById<TextView?>(R.id.tvPreviewAltitude)
+        val remarkLineView = root.findViewById<TextView?>(R.id.tvPreviewRemark)
+
+        if (hasContainerLayout) {
+            root.findViewById<TextView?>(R.id.tv_jw)?.text = latValue
+            root.findViewById<TextView?>(R.id.tv_hb)?.text = altitudeDisplayValue
+            root.findViewById<TextView?>(R.id.tv_bz)?.text = remarkDisplayValue
+
+            latLngContainer?.visibility = if (showLatLng) View.VISIBLE else View.GONE
+            altitudeContainer?.visibility = if (showAltitude) View.VISIBLE else View.GONE
+            remarkContainer?.visibility = if (showRemark) View.VISIBLE else View.GONE
+
+            val anyExtraVisible = showLatLng || showAltitude || showRemark
+            otherContainer?.visibility = if (anyExtraVisible) View.VISIBLE else View.GONE
+
+            // 容器版模板存在时，避免旧整行控件误显示导致重复
+            latLineView?.visibility = View.GONE
+            altitudeLineView?.visibility = View.GONE
+            remarkLineView?.visibility = View.GONE
+        } else {
+            latLineView?.apply {
+                text = "经纬度：$latValue"
+                visibility = if (showLatLng) View.VISIBLE else View.GONE
+            }
+            altitudeLineView?.apply {
+                text = "海拔：$altitudeDisplayValue"
+                visibility = if (showAltitude) View.VISIBLE else View.GONE
+            }
+            remarkLineView?.apply {
+                text = "备注：$remarkDisplayValue"
+                visibility = if (showRemark) View.VISIBLE else View.GONE
+            }
         }
 
         LogUtil.d(
@@ -4551,6 +4609,8 @@ class MainActivity : BaseActivity<ActivtyMainBinding>() {
             timeView?.visibility = if (showShootTime) View.VISIBLE else View.GONE
             root.findViewById<TextView?>(R.id.tvPreviewDate)?.visibility =
                 if (showShootTime) View.VISIBLE else View.GONE
+            root.findViewById<TextView?>(R.id.tvPreviewWeek)?.visibility =
+                if (showShootTime) View.VISIBLE else View.GONE
         }
 
         // 注意：部分物业模板(tvPreviewWeather)是直接挂在“内容容器”下面，
@@ -4568,8 +4628,19 @@ class MainActivity : BaseActivity<ActivtyMainBinding>() {
         val remarkView = root.findViewById<TextView?>(R.id.tv_bz)
 
         if (mode == 22 && remarkView != null) {
-            val raw = remarkView.text?.toString().orEmpty().ifBlank { "请输入备注" }
-            remarkView.text = if (raw.startsWith("备注：")) raw else "备注：$raw"
+            val remarkPrefixCn = "备注："
+            val remarkPrefixEn = "备注:"
+            val hasSeparateLabel = (remarkContainer as? ViewGroup)?.childCount?.let { it > 1 } == true
+            val raw = remarkView.text?.toString().orEmpty().ifBlank { "请输入备注" }.trimStart()
+            remarkView.text = if (hasSeparateLabel) {
+                raw.removePrefix(remarkPrefixCn).removePrefix(remarkPrefixEn).trimStart()
+            } else {
+                when {
+                    raw.startsWith(remarkPrefixCn) -> raw
+                    raw.startsWith(remarkPrefixEn) -> raw.replaceFirst(remarkPrefixEn, remarkPrefixCn)
+                    else -> remarkPrefixCn + raw
+                }
+            }
         }
 
         if (remarkContainer != null) {
@@ -4667,6 +4738,8 @@ class MainActivity : BaseActivity<ActivtyMainBinding>() {
             timeView?.visibility = if (showShootTime) View.VISIBLE else View.GONE
             root.findViewById<TextView?>(R.id.tvPreviewDate)?.visibility =
                 if (showShootTime) View.VISIBLE else View.GONE
+            root.findViewById<TextView?>(R.id.tvPreviewWeek)?.visibility =
+                if (showShootTime) View.VISIBLE else View.GONE
         }
 
         root.findViewById<TextView?>(R.id.tvPreviewWeather)?.visibility =
@@ -4705,27 +4778,63 @@ class MainActivity : BaseActivity<ActivtyMainBinding>() {
         val latPrefixEn = "\u7ecf\u7eac\u5ea6:"
         val altitudePrefixCn = "\u6d77\u62d4\uff1a"
         val altitudePrefixEn = "\u6d77\u62d4:"
+        val altitudePrefixSpacedCn = "\u6d77   \u62d4\uff1a"
+        val altitudePrefixSpacedEn = "\u6d77   \u62d4:"
         val remarkPrefixCn = "\u5907\u6ce8\uff1a"
         val remarkPrefixEn = "\u5907\u6ce8:"
+        val remarkPrefixSpacedCn = "\u5907   \u6ce8\uff1a"
+        val remarkPrefixSpacedEn = "\u5907   \u6ce8:"
 
         val latTrimmed = latDisplay.trimStart()
         val altitudeTrimmed = altitudeDisplay.trimStart()
         val remarkTrimmed = remarkDisplay.trimStart()
 
-        val latValueText = if (mode == 24) {
-            if (latTrimmed.startsWith(latPrefixCn) || latTrimmed.startsWith(latPrefixEn)) latTrimmed else latPrefixCn + latTrimmed
-        } else {
+        val latHasSeparateLabel = (latLngContainer as? ViewGroup)?.childCount?.let { it > 1 } == true
+        val altitudeHasSeparateLabel = (altitudeContainer as? ViewGroup)?.childCount?.let { it > 1 } == true
+        val remarkHasSeparateLabel = (remarkContainer as? ViewGroup)?.childCount?.let { it > 1 } == true
+
+        val latValueText = if (latHasSeparateLabel) {
             latTrimmed.removePrefix(latPrefixCn).removePrefix(latPrefixEn).trimStart()
-        }
-        val altitudeValueText = if (mode == 24) {
-            if (altitudeTrimmed.startsWith(altitudePrefixCn) || altitudeTrimmed.startsWith(altitudePrefixEn)) altitudeTrimmed else altitudePrefixCn + altitudeTrimmed
         } else {
-            altitudeTrimmed.removePrefix(altitudePrefixCn).removePrefix(altitudePrefixEn).trimStart()
+            if (latTrimmed.startsWith(latPrefixCn) || latTrimmed.startsWith(latPrefixEn)) latTrimmed else latPrefixCn + latTrimmed
         }
-        val remarkValueText = if (mode == 24) {
-            if (remarkTrimmed.startsWith(remarkPrefixCn) || remarkTrimmed.startsWith(remarkPrefixEn)) remarkTrimmed else remarkPrefixCn + remarkTrimmed
+        val altitudeValueText = if (altitudeHasSeparateLabel) {
+            altitudeTrimmed
+                .removePrefix(altitudePrefixCn)
+                .removePrefix(altitudePrefixEn)
+                .removePrefix(altitudePrefixSpacedCn)
+                .removePrefix(altitudePrefixSpacedEn)
+                .trimStart()
         } else {
-            remarkTrimmed.removePrefix(remarkPrefixCn).removePrefix(remarkPrefixEn).trimStart()
+            if (
+                altitudeTrimmed.startsWith(altitudePrefixCn) ||
+                altitudeTrimmed.startsWith(altitudePrefixEn) ||
+                altitudeTrimmed.startsWith(altitudePrefixSpacedCn) ||
+                altitudeTrimmed.startsWith(altitudePrefixSpacedEn)
+            ) {
+                altitudeTrimmed
+            } else {
+                altitudePrefixCn + altitudeTrimmed
+            }
+        }
+        val remarkValueText = if (remarkHasSeparateLabel) {
+            remarkTrimmed
+                .removePrefix(remarkPrefixCn)
+                .removePrefix(remarkPrefixEn)
+                .removePrefix(remarkPrefixSpacedCn)
+                .removePrefix(remarkPrefixSpacedEn)
+                .trimStart()
+        } else {
+            if (
+                remarkTrimmed.startsWith(remarkPrefixCn) ||
+                remarkTrimmed.startsWith(remarkPrefixEn) ||
+                remarkTrimmed.startsWith(remarkPrefixSpacedCn) ||
+                remarkTrimmed.startsWith(remarkPrefixSpacedEn)
+            ) {
+                remarkTrimmed
+            } else {
+                remarkPrefixCn + remarkTrimmed
+            }
         }
 
         latValueView?.text = latValueText
@@ -4818,21 +4927,70 @@ class MainActivity : BaseActivity<ActivtyMainBinding>() {
         val latPrefixEn = "经纬度:"
         val altitudePrefixCn = "海拔："
         val altitudePrefixEn = "海拔:"
+        val altitudePrefixSpacedCn = "海   拔："
+        val altitudePrefixSpacedEn = "海   拔:"
         val remarkPrefixCn = "备注："
         val remarkPrefixEn = "备注:"
+        val remarkPrefixSpacedCn = "备   注："
+        val remarkPrefixSpacedEn = "备   注:"
+
+        val latHasSeparateLabel = (latLngContainer as? ViewGroup)?.childCount?.let { it > 1 } == true
+        val altitudeHasSeparateLabel = (altitudeContainer as? ViewGroup)?.childCount?.let { it > 1 } == true
+        val remarkHasSeparateLabel = (remarkContainer as? ViewGroup)?.childCount?.let { it > 1 } == true
 
         latValueView?.let {
             val raw = latDisplay.trimStart()
-            it.text = if (raw.startsWith(latPrefixCn) || raw.startsWith(latPrefixEn)) raw else "$latPrefixCn $raw"
+            it.text = if (latHasSeparateLabel) {
+                raw.removePrefix(latPrefixCn).removePrefix(latPrefixEn).trimStart()
+            } else {
+                if (raw.startsWith(latPrefixCn) || raw.startsWith(latPrefixEn)) raw else "$latPrefixCn $raw"
+            }
         }
         altitudeValueView?.let {
             val raw = altitudeDisplay.trimStart()
-            it.text =
-                if (raw.startsWith(altitudePrefixCn) || raw.startsWith(altitudePrefixEn)) raw else "$altitudePrefixCn $raw"
+            val stripped = raw
+                .removePrefix(altitudePrefixCn)
+                .removePrefix(altitudePrefixEn)
+                .removePrefix(altitudePrefixSpacedCn)
+                .removePrefix(altitudePrefixSpacedEn)
+                .trimStart()
+            it.text = if (altitudeHasSeparateLabel) {
+                stripped
+            } else {
+                if (
+                    raw.startsWith(altitudePrefixCn) ||
+                    raw.startsWith(altitudePrefixEn) ||
+                    raw.startsWith(altitudePrefixSpacedCn) ||
+                    raw.startsWith(altitudePrefixSpacedEn)
+                ) {
+                    raw
+                } else {
+                    "$altitudePrefixCn $raw"
+                }
+            }
         }
         remarkValueView?.let {
             val raw = remarkDisplay.trimStart()
-            it.text = if (raw.startsWith(remarkPrefixCn) || raw.startsWith(remarkPrefixEn)) raw else "$remarkPrefixCn $raw"
+            val stripped = raw
+                .removePrefix(remarkPrefixCn)
+                .removePrefix(remarkPrefixEn)
+                .removePrefix(remarkPrefixSpacedCn)
+                .removePrefix(remarkPrefixSpacedEn)
+                .trimStart()
+            it.text = if (remarkHasSeparateLabel) {
+                stripped
+            } else {
+                if (
+                    raw.startsWith(remarkPrefixCn) ||
+                    raw.startsWith(remarkPrefixEn) ||
+                    raw.startsWith(remarkPrefixSpacedCn) ||
+                    raw.startsWith(remarkPrefixSpacedEn)
+                ) {
+                    raw
+                } else {
+                    "$remarkPrefixCn $raw"
+                }
+            }
         }
 
         latLngContainer?.visibility = if (showLatLng) View.VISIBLE else View.GONE
@@ -4916,6 +5074,7 @@ class MainActivity : BaseActivity<ActivtyMainBinding>() {
         } else {
             watermarkTimeView?.visibility = if (showShootTime) View.VISIBLE else View.GONE
             watermarkDateView?.visibility = if (showShootTime) View.VISIBLE else View.GONE
+            watermarkWeekView?.visibility = if (showShootTime) View.VISIBLE else View.GONE
         }
 
         val weatherView =

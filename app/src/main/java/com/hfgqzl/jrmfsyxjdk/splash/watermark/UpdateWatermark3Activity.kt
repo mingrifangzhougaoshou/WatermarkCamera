@@ -310,7 +310,7 @@ class UpdateWatermark3Activity : BaseActivity<ActivityWatermark3Binding>() {
         dynamicWeatherView = view.findViewById(R.id.tvPreviewWeather)
         dynamicLatLngView = view.findViewById(R.id.tvPreviewLatLng) ?: view.findViewById(R.id.tv_jw)
         dynamicAltitudeView = view.findViewById(R.id.tvPreviewAltitude) ?: view.findViewById(R.id.tv_hb)
-        dynamicRemarkView = view.findViewById(R.id.tvPreviewRemark)
+        dynamicRemarkView = view.findViewById(R.id.tvPreviewRemark) ?: view.findViewById(R.id.tv_bz)
         dynamicHeaderTitleView = view.findViewById(R.id.tvHeaderTitle)
         
         // 绑定物业管理相关的特定视图，支持多种 ID 兼容
@@ -863,9 +863,12 @@ class UpdateWatermark3Activity : BaseActivity<ActivityWatermark3Binding>() {
         // 将最新文案内容同步到水印预览布局中的 TextView
         dynamicWeatherView?.text = "天气：$weatherText"
         dynamicLocationView?.text = "地点：$locationText"
-        dynamicLatLngView?.text = "经纬度：$latLngText"
-        dynamicAltitudeView?.text = "海拔：$altitudeText"
-        dynamicRemarkView?.text = "备注：$remarkText"
+        dynamicLatLngView?.text =
+            if (dynamicLatLngView?.id == R.id.tv_jw) latLngText else "经纬度：$latLngText"
+        dynamicAltitudeView?.text =
+            if (dynamicAltitudeView?.id == R.id.tv_hb) altitudeText else "海拔：$altitudeText"
+        dynamicRemarkView?.text =
+            if (dynamicRemarkView?.id == R.id.tv_bz) remarkText else "备注：$remarkText"
 
         // 基础时间日期字段始终保持显示状态
         dynamicTimeView?.visibility = View.VISIBLE

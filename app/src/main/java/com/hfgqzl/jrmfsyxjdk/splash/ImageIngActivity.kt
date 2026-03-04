@@ -53,6 +53,7 @@ import com.hfgqzl.jrmfsyxjdk.splash.watermark.UpdateWatermarkActivity
 import com.hfgqzl.jrmfsyxjdk.utils.LocationHelper
 import com.hfgqzl.jrmfsyxjdk.utils.SpContent
 import com.hfgqzl.jrmfsyxjdk.utils.ToolUtils
+import com.hfgqzl.jrmfsyxjdk.utils.WatermarkDateTimeUtils
 import com.lxj.xpopup.XPopup
 import java.text.SimpleDateFormat
 import java.util.Date
@@ -91,6 +92,7 @@ class ImageIngActivity : BaseActivity<ActivityImageIngBinding>() {
 
     private var previewTime: String = ""
     private var previewDate: String = ""
+    private var previewWeek: String = ""
     private var previewLocation: String = ""
     private var previewExtra: String = ""
     private var previewLat: String = ""
@@ -99,8 +101,10 @@ class ImageIngActivity : BaseActivity<ActivityImageIngBinding>() {
     private var llPreviewWatermark: LinearLayout? = null
     private var tvPreviewTime: TextView? = null
     private var tvPreviewDate: TextView? = null
+    private var tvPreviewWeek: TextView? = null
     private var tvPreviewLocation: TextView? = null
     private var tvPreviewExtra: TextView? = null
+    private var previewWeekPrefix: String = ""
 
     private var pendingDeleteIndex: Int = -1
     private var pendingDeleteUri: Uri? = null
@@ -206,7 +210,8 @@ class ImageIngActivity : BaseActivity<ActivityImageIngBinding>() {
         val currentTimeMillis = System.currentTimeMillis()
         // 1. 同步时间，使用与首页一致的格式
         previewTime = SimpleDateFormat("HH:mm", Locale.getDefault()).format(Date(currentTimeMillis))
-        previewDate = SimpleDateFormat("yyyy-MM-dd E", Locale.getDefault()).format(Date(currentTimeMillis))
+        previewDate = SimpleDateFormat("yyyy-MM-dd", Locale.getDefault()).format(Date(currentTimeMillis))
+        previewWeek = SimpleDateFormat("E", Locale.getDefault()).format(Date(currentTimeMillis))
 
         // 2. 从持久化存储中获取最新的定位数据（由首页定位模块保存）
         val locationInfo = SpUtil.getObject<LocationHelper.LocationInfo>(SpContent.LOCATION_ADDRESS)
@@ -530,9 +535,17 @@ class ImageIngActivity : BaseActivity<ActivityImageIngBinding>() {
         val time = entry?.time?.takeIf { it.isNotBlank() }
         val date = entry?.data?.takeIf { it.isNotBlank() }
         if (time != null && date != null) {
+            val normalized = WatermarkDateTimeUtils.normalizeDateAndWeek(
+                dateText = date,
+                weekText = entry?.week.orEmpty()
+            )
             previewTime = time
-            previewDate = date
-            LogUtil.d(TAG, "applyCustomTimeIfNeeded apply mode=$mode time=$time date=$date")
+            previewDate = normalized.date
+            previewWeek = normalized.week
+            LogUtil.d(
+                TAG,
+                "applyCustomTimeIfNeeded apply mode=$mode time=$time date=${normalized.date} week=${normalized.week}"
+            )
         } else {
             LogUtil.d(TAG, "applyCustomTimeIfNeeded skip because entry empty mode=$mode entry=$entry")
         }
@@ -580,6 +593,33 @@ class ImageIngActivity : BaseActivity<ActivityImageIngBinding>() {
         }
     }
 
+    private fun applyDateTimeToWatermarkRoot(
+        root: View,
+        timeText: String,
+        dateText: String,
+        weekText: String,
+        weekPrefix: String
+    ) {
+        val timeView = root.findViewById<TextView?>(R.id.tvPreviewTime)
+        val dateView = root.findViewById<TextView?>(R.id.tvPreviewDate)
+        val weekView = root.findViewById<TextView?>(R.id.tvPreviewWeek)
+
+        val normalized = WatermarkDateTimeUtils.normalizeDateAndWeek(
+            dateText = dateText,
+            weekText = weekText
+        )
+
+        timeView?.text = timeText
+        if (weekView != null) {
+            val prefix = weekPrefix.ifBlank { WatermarkDateTimeUtils.detectWeekPrefix(weekView.text) }
+            dateView?.text = normalized.date
+            val week = normalized.week.trim()
+            weekView.text = if (week.isBlank()) "" else "${prefix}${week}"
+        } else {
+            dateView?.text = WatermarkDateTimeUtils.formatDateWithWeek(normalized.date, normalized.week)
+        }
+    }
+
     private fun inflatePreviewLayout(layoutResId: Int) {
         binding.flWatermarkContainer.removeAllViews()
         val view = View.inflate(this, layoutResId, null)
@@ -594,11 +634,18 @@ class ImageIngActivity : BaseActivity<ActivityImageIngBinding>() {
         llPreviewWatermark = view.findViewById(R.id.llPreviewWatermark)
         tvPreviewTime = view.findViewById(R.id.tvPreviewTime)
         tvPreviewDate = view.findViewById(R.id.tvPreviewDate)
+        tvPreviewWeek = view.findViewById(R.id.tvPreviewWeek)
         tvPreviewLocation = view.findViewById(R.id.tvPreviewLocation)
         tvPreviewExtra = view.findViewById(R.id.tvPreviewExtra)
 
-        tvPreviewTime?.text = previewTime
-        tvPreviewDate?.text = previewDate
+        previewWeekPrefix = WatermarkDateTimeUtils.detectWeekPrefix(tvPreviewWeek?.text)
+        applyDateTimeToWatermarkRoot(
+            root = view,
+            timeText = previewTime,
+            dateText = previewDate,
+            weekText = previewWeek,
+            weekPrefix = previewWeekPrefix
+        )
         tvPreviewLocation?.text = previewLocation
         tvPreviewExtra?.text = previewExtra
 
@@ -1142,8 +1189,16 @@ class ImageIngActivity : BaseActivity<ActivityImageIngBinding>() {
             val watermarkView = View.inflate(this@ImageIngActivity, layoutResId, null)
             
             // 填充数据
-            watermarkView.findViewById<TextView>(R.id.tvPreviewTime)?.text = previewTime
-            watermarkView.findViewById<TextView>(R.id.tvPreviewDate)?.text = previewDate
+            val exportWeekPrefix = WatermarkDateTimeUtils.detectWeekPrefix(
+                watermarkView.findViewById<TextView?>(R.id.tvPreviewWeek)?.text
+            )
+            applyDateTimeToWatermarkRoot(
+                root = watermarkView,
+                timeText = previewTime,
+                dateText = previewDate,
+                weekText = previewWeek,
+                weekPrefix = exportWeekPrefix
+            )
             watermarkView.findViewById<TextView>(R.id.tvPreviewLocation)?.text = previewLocation
             watermarkView.findViewById<TextView>(R.id.tvPreviewExtra)?.text = previewExtra
 

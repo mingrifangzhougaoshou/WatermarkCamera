@@ -35,6 +35,7 @@ import com.hfgqzl.jrmfsyxjdk.splash.watermark.UpdateWatermark4Activity
 import com.hfgqzl.jrmfsyxjdk.splash.watermark.UpdateWatermark5Activity
 import com.hfgqzl.jrmfsyxjdk.entry.waterEntry.SimpleMarkRntry
 import com.hfgqzl.jrmfsyxjdk.utils.ToolUtils
+import com.hfgqzl.jrmfsyxjdk.utils.WatermarkDateTimeUtils
 import com.lxj.xpopup.core.BottomPopupView
 import com.lxj.xpopup.util.XPopupUtils
 
@@ -78,9 +79,11 @@ class WatermarkListPopup(
     private var llPreviewWatermark: LinearLayout? = null
     private var tvPreviewTime: TextView? = null
     private var tvPreviewDate: TextView? = null
+    private var tvPreviewWeek: TextView? = null
     private var tvPreviewLocation: TextView? = null
     private var tvPreviewExtra: TextView? = null
     private var tvPreviewWeather: TextView? = null
+    private var previewWeekPrefix: String = ""
     private val watermarkAdapter = WatermarkListAdapter()
     private var currentCategory: Int = -1
     private var selectedItemId: Int = -1
@@ -478,12 +481,13 @@ class WatermarkListPopup(
         llPreviewWatermark = view.findViewById(R.id.llPreviewWatermark)
         tvPreviewTime = view.findViewById(R.id.tvPreviewTime)
         tvPreviewDate = view.findViewById(R.id.tvPreviewDate)
+        tvPreviewWeek = view.findViewById(R.id.tvPreviewWeek)
         tvPreviewLocation = view.findViewById(R.id.tvPreviewLocation)
         tvPreviewExtra = view.findViewById(R.id.tvPreviewExtra)
         tvPreviewWeather = view.findViewById(R.id.tvPreviewWeather)
 
-        tvPreviewTime?.text = previewTime
-        tvPreviewDate?.text = previewDate
+        previewWeekPrefix = WatermarkDateTimeUtils.detectWeekPrefix(tvPreviewWeek?.text)
+        applyDateTimeToPreviewRoot(view, timeText = previewTime, dateText = previewDate, weekText = "")
         val itemCategory = getCategoryForItem(mode)
         val locationText = if (itemCategory == CATEGORY_PROJECT) {
             val stripped = stripLocationPrefix(previewLocation)
@@ -502,6 +506,35 @@ class WatermarkListPopup(
             TAG,
             "inflatePreviewLayout layoutResId=$layoutResId time=$previewTime date=$previewDate location=$previewLocation extra=$previewExtra"
         )
+    }
+
+    private fun applyDateTimeToPreviewRoot(
+        root: View,
+        timeText: String,
+        dateText: String,
+        weekText: String
+    ) {
+        val timeView = root.findViewById<TextView?>(R.id.tvPreviewTime)
+        val dateView = root.findViewById<TextView?>(R.id.tvPreviewDate)
+        val weekView = root.findViewById<TextView?>(R.id.tvPreviewWeek)
+
+        val normalized = WatermarkDateTimeUtils.normalizeDateAndWeek(
+            dateText = dateText,
+            weekText = weekText
+        )
+
+        timeView?.text = timeText
+        if (weekView != null) {
+            val prefix = previewWeekPrefix.ifBlank { WatermarkDateTimeUtils.detectWeekPrefix(weekView.text) }
+            if (previewWeekPrefix.isBlank()) {
+                previewWeekPrefix = prefix
+            }
+            dateView?.text = normalized.date
+            val week = normalized.week.trim()
+            weekView.text = if (week.isBlank()) "" else "${prefix}${week}"
+        } else {
+            dateView?.text = WatermarkDateTimeUtils.formatDateWithWeek(normalized.date, normalized.week)
+        }
     }
 
     private fun stripLocationPrefix(text: String): String {
@@ -670,6 +703,8 @@ class WatermarkListPopup(
         } else {
             timeView?.visibility = if (showShootTime) View.VISIBLE else View.GONE
             root.findViewById<TextView?>(R.id.tvPreviewDate)?.visibility =
+                if (showShootTime) View.VISIBLE else View.GONE
+            root.findViewById<TextView?>(R.id.tvPreviewWeek)?.visibility =
                 if (showShootTime) View.VISIBLE else View.GONE
         }
 
@@ -878,6 +913,8 @@ class WatermarkListPopup(
                     timeView?.visibility = if (showShootTime) View.VISIBLE else View.GONE
                     root.findViewById<TextView?>(R.id.tvPreviewDate)?.visibility =
                         if (showShootTime) View.VISIBLE else View.GONE
+                    root.findViewById<TextView?>(R.id.tvPreviewWeek)?.visibility =
+                        if (showShootTime) View.VISIBLE else View.GONE
                 }
 
                 val weatherView = root.findViewById<TextView?>(R.id.tvPreviewWeather)
@@ -913,9 +950,16 @@ class WatermarkListPopup(
             val time = entry.time.takeIf { it.isNotBlank() }
             val date = entry.data.takeIf { it.isNotBlank() }
             if (time != null && date != null) {
-                root.findViewById<TextView?>(R.id.tvPreviewTime)?.text = time
-                root.findViewById<TextView?>(R.id.tvPreviewDate)?.text = date
-                LogUtil.d(TAG, "applySimpleMarkEntryToPreview use custom time mode=$mode time=$time date=$date")
+                applyDateTimeToPreviewRoot(
+                    root = root,
+                    timeText = time,
+                    dateText = date,
+                    weekText = entry.week
+                )
+                LogUtil.d(
+                    TAG,
+                    "applySimpleMarkEntryToPreview use custom time mode=$mode time=$time date=$date week=${entry.week}"
+                )
             }
         }
 
@@ -993,6 +1037,8 @@ class WatermarkListPopup(
                 timeView?.visibility = if (showShootTime) View.VISIBLE else View.GONE
                 root.findViewById<TextView?>(R.id.tvPreviewDate)?.visibility =
                     if (showShootTime) View.VISIBLE else View.GONE
+                root.findViewById<TextView?>(R.id.tvPreviewWeek)?.visibility =
+                    if (showShootTime) View.VISIBLE else View.GONE
             }
 
             val weatherView =
@@ -1054,6 +1100,8 @@ class WatermarkListPopup(
             } else {
                 timeView?.visibility = if (showShootTime) View.VISIBLE else View.GONE
                 root.findViewById<TextView?>(R.id.tvPreviewDate)?.visibility =
+                    if (showShootTime) View.VISIBLE else View.GONE
+                root.findViewById<TextView?>(R.id.tvPreviewWeek)?.visibility =
                     if (showShootTime) View.VISIBLE else View.GONE
             }
 
@@ -1162,6 +1210,7 @@ class WatermarkListPopup(
 
         root.findViewById<TextView?>(R.id.tvPreviewTime)?.visibility = View.VISIBLE
         root.findViewById<TextView?>(R.id.tvPreviewDate)?.visibility = View.VISIBLE
+        root.findViewById<TextView?>(R.id.tvPreviewWeek)?.visibility = View.VISIBLE
 
         root.findViewById<TextView?>(R.id.tvPreviewContent)?.apply {
             val display = repairPersonValue.ifBlank { "请输入维修人" }
@@ -1234,36 +1283,67 @@ class WatermarkListPopup(
         }
 
         val latLngValue = MMKVUtils.getString("${prefix}latlng_value").orEmpty()
-        root.findViewById<TextView?>(R.id.tvPreviewLatLng)?.apply {
-            val value = latLngValue
-                .removePrefix("经纬度：")
-                .removePrefix("经纬度:")
-                .trim()
-                .ifBlank { "暂无" }
-            text = wrapTextByCharCount("经纬度：$value", maxCharsPerLine = 14, tag = "popup_latlng_23")
-            visibility = if (showLatLng) View.VISIBLE else View.GONE
-        }
-
         val altitudeValue = MMKVUtils.getString("${prefix}altitude_value").orEmpty()
-        root.findViewById<TextView?>(R.id.tvPreviewAltitude)?.apply {
-            val value = altitudeValue
-                .removePrefix("海拔：")
-                .removePrefix("海拔:")
-                .trim()
-                .ifBlank { "暂无" }
-            text = wrapTextByCharCount("海拔：$value", maxCharsPerLine = 14, tag = "popup_altitude_23")
-            visibility = if (showAltitude) View.VISIBLE else View.GONE
-        }
-
         val remarkValue = MMKVUtils.getString("${prefix}remark_value").orEmpty()
-        root.findViewById<TextView?>(R.id.tvPreviewRemark)?.apply {
-            val value = remarkValue
-                .removePrefix("备注：")
-                .removePrefix("备注:")
-                .trim()
-                .ifBlank { "点击添加" }
-            text = wrapTextByCharCount("备注：$value", maxCharsPerLine = 14, tag = "popup_remark_23")
-            visibility = if (showRemark) View.VISIBLE else View.GONE
+
+        val latValue = latLngValue
+            .removePrefix("经纬度：")
+            .removePrefix("经纬度:")
+            .trim()
+            .ifBlank { "暂无" }
+        val altitudeDisplayValue = altitudeValue
+            .removePrefix("海拔：")
+            .removePrefix("海拔:")
+            .trim()
+            .ifBlank { "暂无" }
+        val remarkDisplayValue = remarkValue
+            .removePrefix("备注：")
+            .removePrefix("备注:")
+            .trim()
+            .ifBlank { "点击添加" }
+
+        val otherContainer = root.findViewById<View?>(R.id.ll_other)
+        val latLngContainer = root.findViewById<View?>(R.id.ll_jwd)
+        val altitudeContainer = root.findViewById<View?>(R.id.ll_hb)
+        val remarkContainer = root.findViewById<View?>(R.id.ll_bz)
+        val hasContainerLayout =
+            otherContainer != null || latLngContainer != null || altitudeContainer != null || remarkContainer != null
+
+        val latLineView = root.findViewById<TextView?>(R.id.tvPreviewLatLng)
+        val altitudeLineView = root.findViewById<TextView?>(R.id.tvPreviewAltitude)
+        val remarkLineView = root.findViewById<TextView?>(R.id.tvPreviewRemark)
+
+        if (hasContainerLayout) {
+            root.findViewById<TextView?>(R.id.tv_jw)?.text =
+                wrapTextByCharCount(latValue, maxCharsPerLine = 14, tag = "popup_latlng_23_value")
+            root.findViewById<TextView?>(R.id.tv_hb)?.text =
+                wrapTextByCharCount(altitudeDisplayValue, maxCharsPerLine = 14, tag = "popup_altitude_23_value")
+            root.findViewById<TextView?>(R.id.tv_bz)?.text =
+                wrapTextByCharCount(remarkDisplayValue, maxCharsPerLine = 14, tag = "popup_remark_23_value")
+
+            latLngContainer?.visibility = if (showLatLng) View.VISIBLE else View.GONE
+            altitudeContainer?.visibility = if (showAltitude) View.VISIBLE else View.GONE
+            remarkContainer?.visibility = if (showRemark) View.VISIBLE else View.GONE
+
+            val anyExtraVisible = showLatLng || showAltitude || showRemark
+            otherContainer?.visibility = if (anyExtraVisible) View.VISIBLE else View.GONE
+
+            latLineView?.visibility = View.GONE
+            altitudeLineView?.visibility = View.GONE
+            remarkLineView?.visibility = View.GONE
+        } else {
+            latLineView?.apply {
+                text = wrapTextByCharCount("经纬度：$latValue", maxCharsPerLine = 14, tag = "popup_latlng_23")
+                visibility = if (showLatLng) View.VISIBLE else View.GONE
+            }
+            altitudeLineView?.apply {
+                text = wrapTextByCharCount("海拔：$altitudeDisplayValue", maxCharsPerLine = 14, tag = "popup_altitude_23")
+                visibility = if (showAltitude) View.VISIBLE else View.GONE
+            }
+            remarkLineView?.apply {
+                text = wrapTextByCharCount("备注：$remarkDisplayValue", maxCharsPerLine = 14, tag = "popup_remark_23")
+                visibility = if (showRemark) View.VISIBLE else View.GONE
+            }
         }
 
         LogUtil.d(

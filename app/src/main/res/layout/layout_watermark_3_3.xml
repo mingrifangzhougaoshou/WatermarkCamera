@@ -138,35 +138,8 @@
                 android:textSize="14sp"
                 android:visibility="gone"/>
 
-            <TextView
-                android:id="@+id/tvPreviewLatLng"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="@dimen/dp_4"
-                android:text="经纬度："
-                android:textColor="@android:color/white"
-                android:textSize="14sp"
-                android:visibility="gone" />
-
-            <TextView
-                android:id="@+id/tvPreviewAltitude"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="@dimen/dp_4"
-                android:text="海拔："
-                android:textColor="@android:color/white"
-                android:textSize="14sp"
-                android:visibility="gone" />
-
-            <TextView
-                android:id="@+id/tvPreviewRemark"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="@dimen/dp_4"
-                android:text="备注："
-                android:textColor="@android:color/white"
-                android:textSize="14sp"
-                android:visibility="gone"/>
+            <include
+                layout="@layout/layout_watermark_other_common" />
 
         </LinearLayout>
 
