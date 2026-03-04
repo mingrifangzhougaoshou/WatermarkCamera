@@ -25,6 +25,7 @@
             android:id="@+id/tv_jw"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
+            android:maxWidth="@dimen/dp_230"
             android:text="E117.29749074、N31.85393792"
             android:textColor="?android:attr/textColorPrimary"
             android:textSize="@dimen/sp_14" />
@@ -48,6 +49,7 @@
             android:id="@+id/tv_hb"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
+            android:maxWidth="@dimen/dp_230"
             android:text="16米"
             android:textColor="?android:attr/textColorPrimary"
             android:textSize="@dimen/sp_14" />
@@ -71,6 +73,7 @@
             android:id="@+id/tv_bz"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
+            android:maxWidth="@dimen/dp_230"
             android:textColor="?android:attr/textColorPrimary"
             android:textSize="@dimen/sp_14" />
 

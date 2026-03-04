@@ -82,6 +82,29 @@ class UpdateWatermark2Activity : BaseActivity<ActivityWatermark2Binding>() {
     private var isLeaderEnabled: Boolean = false
     private var isWeatherEnabled: Boolean = false
     private var isLocationEnabled: Boolean = false
+    private var latLngManuallyEdited: Boolean = false
+
+    private fun isLatLngManuallyEditedValue(value: String): Boolean {
+        val raw = value.trim()
+        if (raw.isBlank() || raw == "暂无" || raw == "暂无经纬度") {
+            return false
+        }
+        // 用户在经纬度编辑页选择格式后，文本一般带有：中文前缀/英文方向/度数符号/逗号 等特征。
+        // 默认自动填充为“纬度、经度”(中文顿号)，不会命中这些特征。
+        val normalized = raw.replace(" ", "")
+        return normalized.contains("北纬") ||
+                normalized.contains("南纬") ||
+                normalized.contains("东经") ||
+                normalized.contains("西经") ||
+                normalized.contains('\u00B0') ||
+                normalized.contains('°') ||
+                normalized.contains(',') ||
+                normalized.contains('，') ||
+                normalized.endsWith("N", ignoreCase = true) ||
+                normalized.endsWith("S", ignoreCase = true) ||
+                normalized.endsWith("E", ignoreCase = true) ||
+                normalized.endsWith("W", ignoreCase = true)
+    }
 
     private var currentScaleProgress: Int = 50
     private var currentTextColor: Int = 0
@@ -153,6 +176,7 @@ class UpdateWatermark2Activity : BaseActivity<ActivityWatermark2Binding>() {
             if (value.isNotBlank()) {
                 binding.tvLatLngValue.text = value
                 binding.ivLatLngIcon.isChecked = true
+                latLngManuallyEdited = true
                 updatePreviewVisibility()
             }
         }
@@ -425,7 +449,14 @@ class UpdateWatermark2Activity : BaseActivity<ActivityWatermark2Binding>() {
         }
 
         val latLngText = LocationHelper.formatLatLngText(locationInfo.latitude, locationInfo.longitude)
-        binding.tvLatLngValue.text = latLngText
+        if (!latLngManuallyEdited) {
+            binding.tvLatLngValue.text = latLngText
+        } else {
+            LogUtil.d(
+                TAG,
+                "refreshLatLngAndAltitudeOnEnter skip latlng due to manual edit keep=${binding.tvLatLngValue.text}"
+            )
+        }
         LogUtil.d(
             TAG,
             "refreshLatLngAndAltitudeOnEnter set latlng=$latLngText city=${locationInfo.city} district=${locationInfo.district} provider=${locationInfo.provider}"
@@ -1213,12 +1244,20 @@ class UpdateWatermark2Activity : BaseActivity<ActivityWatermark2Binding>() {
             val locationText = LocationHelper.formatLocationAddress(savedAddress)
             binding.tvLocationValue.text = locationText
             binding.tvAltitudeValue.text = "${savedAddress.altitude}米"
-            binding.tvLatLngValue.text = "${savedAddress.latitude}、${savedAddress.longitude}"
+            if (!latLngManuallyEdited) {
+                binding.tvLatLngValue.text = "${savedAddress.latitude}、${savedAddress.longitude}"
+            } else {
+                LogUtil.d(
+                    TAG,
+                    "refreshLocationFromCache skip latlng due to manual edit keep=${binding.tvLatLngValue.text}"
+                )
+            }
             LogUtil.d(TAG, "refreshLocationFromCache use LOCATION_ADDRESS=$savedAddress")
         } else {
             binding.tvLocationValue.text = "请开启定位"
             binding.tvAltitudeValue.text = "0m"
             binding.tvLatLngValue.text = "暂无"
+            latLngManuallyEdited = false
             LogUtil.d(
                 TAG,
                 "refreshLocationFromCache no LOCATION_ADDRESS, use default location=请开启定位"
@@ -1432,6 +1471,8 @@ class UpdateWatermark2Activity : BaseActivity<ActivityWatermark2Binding>() {
                 binding.tvRemarkValue.text = value
             }
         }
+        latLngManuallyEdited =
+            isLatLngManuallyEditedValue(binding.tvLatLngValue.text?.toString().orEmpty())
         MMKVUtils.getString("${prefix}shoot_time_value")?.let { value ->
             if (value.isNotBlank()) {
                 binding.tvShootTimeValue.text = value

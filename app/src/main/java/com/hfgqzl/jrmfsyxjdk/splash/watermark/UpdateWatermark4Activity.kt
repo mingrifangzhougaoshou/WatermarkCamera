@@ -83,6 +83,29 @@ class UpdateWatermark4Activity : BaseActivity<ActivityWatermark4Binding>() {
     private var isProjectAreaEnabled: Boolean = false
     private var isLeaderEnabled: Boolean = false
     private var isTitleEnabled: Boolean = true
+    private var latLngManuallyEdited: Boolean = false
+
+    private fun isLatLngManuallyEditedValue(value: String): Boolean {
+        val raw = value.trim()
+        if (raw.isBlank() || raw == "暂无" || raw == "暂无经纬度") {
+            return false
+        }
+        // 用户在经纬度编辑页选择格式后，文本一般带有：中文前缀/英文方向/度数符号/逗号 等特征。
+        // 默认自动填充为“纬度、经度”(中文顿号)，不会命中这些特征。
+        val normalized = raw.replace(" ", "")
+        return normalized.contains("北纬") ||
+                normalized.contains("南纬") ||
+                normalized.contains("东经") ||
+                normalized.contains("西经") ||
+                normalized.contains('\u00B0') ||
+                normalized.contains('°') ||
+                normalized.contains(',') ||
+                normalized.contains('，') ||
+                normalized.endsWith("N", ignoreCase = true) ||
+                normalized.endsWith("S", ignoreCase = true) ||
+                normalized.endsWith("E", ignoreCase = true) ||
+                normalized.endsWith("W", ignoreCase = true)
+    }
 
     // 样式编辑相关状态
     private var currentScaleProgress: Int = 50
@@ -132,6 +155,7 @@ class UpdateWatermark4Activity : BaseActivity<ActivityWatermark4Binding>() {
             if (value.isNotBlank()) {
                 binding.tvLatLngValue.text = value
                 binding.ivLatLngIcon.isChecked = true
+                latLngManuallyEdited = true
                 updatePreviewVisibility()
             }
         }
@@ -433,7 +457,14 @@ class UpdateWatermark4Activity : BaseActivity<ActivityWatermark4Binding>() {
         }
 
         val latLngText = LocationHelper.formatLatLngText(locationInfo.latitude, locationInfo.longitude)
-        binding.tvLatLngValue.text = latLngText
+        if (!latLngManuallyEdited) {
+            binding.tvLatLngValue.text = latLngText
+        } else {
+            LogUtil.d(
+                TAG,
+                "refreshLatLngAndAltitudeOnEnter skip latlng due to manual edit keep=${binding.tvLatLngValue.text}"
+            )
+        }
         LogUtil.d(
             TAG,
             "refreshLatLngAndAltitudeOnEnter set latlng=$latLngText city=${locationInfo.city} district=${locationInfo.district} provider=${locationInfo.provider}"
@@ -1143,6 +1174,8 @@ class UpdateWatermark4Activity : BaseActivity<ActivityWatermark4Binding>() {
         }
         MMKVUtils.getString("${prefix}location_value")?.let { if (it.isNotBlank()) binding.tvLocationValue.text = it }
         MMKVUtils.getString("${prefix}latlng_value")?.let { if (it.isNotBlank()) binding.tvLatLngValue.text = it }
+        latLngManuallyEdited =
+            isLatLngManuallyEditedValue(binding.tvLatLngValue.text?.toString().orEmpty())
         MMKVUtils.getString("${prefix}altitude_value")?.let { if (it.isNotBlank()) binding.tvAltitudeValue.text = it }
         MMKVUtils.getString("${prefix}remark_value")?.let { if (it.isNotBlank()) binding.tvRemarkValue.text = it }
         MMKVUtils.getString("${prefix}shoot_time_value")?.let { if (it.isNotBlank()) binding.tvShootTimeValue.text = it }

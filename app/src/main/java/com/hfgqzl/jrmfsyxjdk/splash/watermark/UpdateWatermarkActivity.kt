@@ -12,8 +12,10 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.lifecycleScope
 import com.dream.baselib.base.BaseActivity
+import com.dream.baselib.ext.gone
 import com.dream.baselib.ext.startActivityExt
 import com.dream.baselib.ext.toast
+import com.dream.baselib.ext.visible
 import com.dream.baselib.utils.LogUtil
 import com.dream.baselib.utils.GsonTools
 import com.dream.baselib.utils.MMKVUtils
@@ -120,6 +122,30 @@ class UpdateWatermarkActivity : BaseActivity<ActivityWatermarkBinding>() {
     private var isLocationEnabled: Boolean = true
     private var lastAppliedLocationSignature: String? = null
     private var hasUnsavedChanges: Boolean = false
+    private var altitudeManuallyEdited: Boolean = false
+    private var latLngManuallyEdited: Boolean = false
+
+    private fun isLatLngManuallyEditedValue(value: String): Boolean {
+        val raw = value.trim()
+        if (raw.isBlank() || raw == "暂无" || raw == "暂无经纬度") {
+            return false
+        }
+        // 用户在经纬度编辑页选择格式后，文本一般带有：中文前缀/英文方向/度数符号/逗号 等特征。
+        // 默认自动填充为“纬度、经度”(中文顿号)，不会命中这些特征。
+        val normalized = raw.replace(" ", "")
+        return normalized.contains("北纬") ||
+                normalized.contains("南纬") ||
+                normalized.contains("东经") ||
+                normalized.contains("西经") ||
+                normalized.contains('\u00B0') ||
+                normalized.contains('°') ||
+                normalized.contains(',') ||
+                normalized.contains('，') ||
+                normalized.endsWith("N", ignoreCase = true) ||
+                normalized.endsWith("S", ignoreCase = true) ||
+                normalized.endsWith("E", ignoreCase = true) ||
+                normalized.endsWith("W", ignoreCase = true)
+    }
 
     private fun markDirty(reason: String) {
         hasUnsavedChanges = true
@@ -157,31 +183,51 @@ class UpdateWatermarkActivity : BaseActivity<ActivityWatermarkBinding>() {
         return "${info.latitude}_${info.longitude}_${info.altitude}_${city}_${district}_${provider}_${address}"
     }
 
-    private fun refreshLocationFromCache(trigger: String) {
+    private fun refreshLocationFromCache(trigger: String, shouldAutoEnable: Boolean) {
         val savedAddress = SpUtil.getObject<LocationHelper.LocationInfo>(SpContent.LOCATION_ADDRESS)
         if (savedAddress == null) {
             LogUtil.d(TAG, "refreshLocationFromCache no LOCATION_ADDRESS trigger=$trigger")
             binding.tvLocationValue.text = "请开启定位"
             binding.tvLatLngValue.text = "暂无"
             binding.tvAltitudeValue.text = "0m"
+            latLngManuallyEdited = false
             updatePreviewVisibility()
             return
         }
 
         val signature = buildLocationSignature(savedAddress)
         val locationText = LocationHelper.formatLocationAddress(savedAddress)
-        val latLngText = LocationHelper.formatLatLngText(savedAddress.latitude, savedAddress.longitude)
-        val altitudeText = "${savedAddress.altitude.roundToInt()}m"
+        val changed = signature != lastAppliedLocationSignature
 
         binding.tvLocationValue.text = locationText
-        binding.tvLatLngValue.text = latLngText
+        if (shouldAutoEnable) {
+            isLocationEnabled = true
+        }
+        binding.ivLocationIcon.setImageResource(if (isLocationEnabled) R.drawable.icon_xx_select else R.drawable.icon_xx_unselect)
+
+        if (!changed) {
+            LogUtil.d(
+                TAG,
+                "refreshLocationFromCache no change trigger=$trigger signature=$signature locationText=$locationText"
+            )
+            updatePreviewVisibility()
+            return
+        }
+
+        val latLngText = LocationHelper.formatLatLngText(savedAddress.latitude, savedAddress.longitude)
+        val altitudeText = "${savedAddress.altitude.roundToInt()}m"
+        if (!latLngManuallyEdited) {
+            binding.tvLatLngValue.text = latLngText
+        } else {
+            LogUtil.d(
+                TAG,
+                "refreshLocationFromCache skip latlng due to manual edit keep=${binding.tvLatLngValue.text}"
+            )
+        }
         binding.tvAltitudeValue.text = altitudeText
 
-        isLocationEnabled = true
-        binding.ivLocationIcon.setImageResource(R.drawable.icon_xx_select)
-
-        val changed = signature != lastAppliedLocationSignature
         lastAppliedLocationSignature = signature
+        altitudeManuallyEdited = false
         LogUtil.d(
             TAG,
             "refreshLocationFromCache trigger=$trigger changed=$changed signature=$signature locationText=$locationText latlng=$latLngText altitude=$altitudeText"
@@ -190,16 +236,14 @@ class UpdateWatermarkActivity : BaseActivity<ActivityWatermarkBinding>() {
         refreshLatLngAndAltitudeOnEnter()
         updatePreviewVisibility()
 
-        if (changed) {
-            markDirty("location_changed")
-            commitChanges("location_changed")
-        }
+        markDirty("location_changed")
+        commitChanges("location_changed")
     }
 
     private val locationEditLauncher =
         registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
             LogUtil.d(TAG, "locationEditLauncher resultCode=${result.resultCode}")
-            refreshLocationFromCache("locationEditLauncher")
+            refreshLocationFromCache("locationEditLauncher", shouldAutoEnable = true)
         }
 
     private fun launchChooseLocation() {
@@ -226,6 +270,8 @@ class UpdateWatermarkActivity : BaseActivity<ActivityWatermarkBinding>() {
             // 勾选海拔显示开关并刷新预览
             binding.ivAltitudeIcon.isChecked = true
             updatePreviewVisibility()
+            altitudeManuallyEdited = true
+            markDirty("altitude_edit")
         }
 
     // 备注编辑结果回调
@@ -247,6 +293,7 @@ class UpdateWatermarkActivity : BaseActivity<ActivityWatermarkBinding>() {
             // 有备注内容时默认勾选展示
             binding.ivRemarkIcon.isChecked = value.isNotBlank()
             updatePreviewVisibility()
+            markDirty("remark_edit")
         }
 
     // 天气编辑结果回调
@@ -261,7 +308,10 @@ class UpdateWatermarkActivity : BaseActivity<ActivityWatermarkBinding>() {
             LogUtil.d(TAG, "weatherEditLauncher value=$value")
             if (value.isNotBlank()) {
                 binding.tvWeatherValue.text = value
+                isWeatherEnabled = true
+                binding.ivWeatherIcon.setImageResource(R.drawable.icon_xx_select)
                 updatePreviewVisibility()
+                markDirty("weather_edit")
             }
         }
 
@@ -278,7 +328,9 @@ class UpdateWatermarkActivity : BaseActivity<ActivityWatermarkBinding>() {
             if (value.isNotBlank()) {
                 binding.tvLatLngValue.text = value
                 binding.ivLatLngIcon.isChecked = true
+                latLngManuallyEdited = true
                 updatePreviewVisibility()
+                markDirty("latlng_edit")
             }
         }
 
@@ -342,6 +394,11 @@ class UpdateWatermarkActivity : BaseActivity<ActivityWatermarkBinding>() {
         initOptionSample()
         restoreSimpleMarkEntry()
         initStylePanel()
+        if(currentWatermarkMode==2 ||currentWatermarkMode == 9){
+            binding.itemWeather.gone()
+        }else{
+            binding.itemWeather.visible()
+        }
     }
 
     // 初始化示例时间和日期文案
@@ -575,7 +632,7 @@ class UpdateWatermarkActivity : BaseActivity<ActivityWatermarkBinding>() {
 
     override fun onResume() {
         super.onResume()
-        refreshLocationFromCache("onResume")
+        refreshLocationFromCache("onResume", shouldAutoEnable = false)
     }
 
     override fun observeData() {
@@ -619,6 +676,7 @@ class UpdateWatermarkActivity : BaseActivity<ActivityWatermarkBinding>() {
             binding.ivShootTimeIcon.setImageResource(if (isShootTimeEnabled) R.drawable.icon_xx_select else R.drawable.icon_xx_unselect)
             LogUtil.d(TAG, "click ivShootTimeIcon toggle isShootTimeEnabled=$isShootTimeEnabled")
             updatePreviewVisibility()
+            markDirty("toggle_shoot_time")
         }
 
         binding.ivWeatherIcon.setOnClickListener {
@@ -626,6 +684,7 @@ class UpdateWatermarkActivity : BaseActivity<ActivityWatermarkBinding>() {
             binding.ivWeatherIcon.setImageResource(if (isWeatherEnabled) R.drawable.icon_xx_select else R.drawable.icon_xx_unselect)
             LogUtil.d(TAG, "click ivWeatherIcon toggle isWeatherEnabled=$isWeatherEnabled")
             updatePreviewVisibility()
+            markDirty("toggle_weather")
         }
 
         binding.ivLocationIcon.setOnClickListener {
@@ -633,6 +692,7 @@ class UpdateWatermarkActivity : BaseActivity<ActivityWatermarkBinding>() {
             binding.ivLocationIcon.setImageResource(if (isLocationEnabled) R.drawable.icon_xx_select else R.drawable.icon_xx_unselect)
             LogUtil.d(TAG, "click ivLocationIcon toggle isLocationEnabled=$isLocationEnabled")
             updatePreviewVisibility()
+            markDirty("toggle_location")
         }
 
         // 点击“刷新”按钮，更新拍摄时间/修改时间和预览时间
@@ -725,7 +785,12 @@ class UpdateWatermarkActivity : BaseActivity<ActivityWatermarkBinding>() {
             LogUtil.d(TAG, "click itemLatLng to LatActivity")
             val curLocation = SpUtil.getObject<LocationHelper.LocationInfo>(SpContent.LOCATION_ADDRESS)
             if (curLocation!=null){
-                val intent = Intent(this, LatActivity::class.java)
+                val intent = Intent(this, LatActivity::class.java).apply {
+                    putExtra(
+                        LatActivity.EXTRA_INITIAL_VALUE,
+                        binding.tvLatLngValue.text?.toString().orEmpty()
+                    )
+                }
                 latEditLauncher.launch(intent)
             }else{
                 "请先开启定位".toast()
@@ -761,16 +826,19 @@ class UpdateWatermarkActivity : BaseActivity<ActivityWatermarkBinding>() {
         binding.ivLatLngIcon.setOnCheckedChangeListener { _, isChecked ->
             LogUtil.d(TAG, "check ivLatLngIcon isChecked=$isChecked")
             updatePreviewVisibility()
+            markDirty("toggle_latlng")
         }
 
         binding.ivAltitudeIcon.setOnCheckedChangeListener { _, isChecked ->
             LogUtil.d(TAG, "check ivAltitudeIcon isChecked=$isChecked")
             updatePreviewVisibility()
+            markDirty("toggle_altitude")
         }
 
         binding.ivRemarkIcon.setOnCheckedChangeListener { _, isChecked ->
             LogUtil.d(TAG, "check ivRemarkIcon isChecked=$isChecked")
             updatePreviewVisibility()
+            markDirty("toggle_remark")
         }
 
         binding.seekWatermarkScale.setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
@@ -784,6 +852,7 @@ class UpdateWatermarkActivity : BaseActivity<ActivityWatermarkBinding>() {
 
             override fun onStopTrackingTouch(seekBar: SeekBar?) {
                 LogUtil.d(TAG, "seekWatermarkScale stop progress=$currentScaleProgress")
+                markDirty("scale_change")
             }
         })
 
@@ -791,36 +860,42 @@ class UpdateWatermarkActivity : BaseActivity<ActivityWatermarkBinding>() {
             val color = ContextCompat.getColor(this, android.R.color.white)
             LogUtil.d(TAG, "click viewColorWhite")
             applyTextColorToPreview(color)
+            markDirty("color_change")
         }
 
         binding.viewColorBlack.setOnClickListener {
             val color = ContextCompat.getColor(this, android.R.color.black)
             LogUtil.d(TAG, "click viewColorBlack")
             applyTextColorToPreview(color)
+            markDirty("color_change")
         }
 
         binding.viewColorBlue.setOnClickListener {
             val color = ContextCompat.getColor(this, R.color.color_288DFF)
             LogUtil.d(TAG, "click viewColorBlue")
             applyTextColorToPreview(color)
+            markDirty("color_change")
         }
 
         binding.viewColorYellow.setOnClickListener {
             val color = ContextCompat.getColor(this, R.color.color_FF8C2A)
             LogUtil.d(TAG, "click viewColorYellow")
             applyTextColorToPreview(color)
+            markDirty("color_change")
         }
 
         binding.viewColorGreen.setOnClickListener {
             val color = ContextCompat.getColor(this, R.color.color_1CCC54)
             LogUtil.d(TAG, "click viewColorGreen")
             applyTextColorToPreview(color)
+            markDirty("color_change")
         }
 
         binding.viewColorRed.setOnClickListener {
             val color = ContextCompat.getColor(this, R.color.color_EA2D2D)
             LogUtil.d(TAG, "click viewColorRed")
             applyTextColorToPreview(color)
+            markDirty("color_change")
         }
     }
 
@@ -957,6 +1032,7 @@ class UpdateWatermarkActivity : BaseActivity<ActivityWatermarkBinding>() {
             binding.tvLatLngValue.text = entry.lat
             binding.tvAltitudeValue.text = entry.elevation
             binding.tvRemarkValue.text = if (entry.remark.isBlank()) "点击添加" else entry.remark
+            latLngManuallyEdited = isLatLngManuallyEditedValue(entry.lat)
 
             binding.ivLatLngIcon.isChecked = entry.isLatShow
             binding.ivAltitudeIcon.isChecked = entry.isShowElevation
@@ -1044,6 +1120,7 @@ class UpdateWatermarkActivity : BaseActivity<ActivityWatermarkBinding>() {
             binding.tvLocationValue.text = locationText
             binding.tvAltitudeValue.text = "${savedAddress.altitude}米"
             binding.tvLatLngValue.text = "${savedAddress.latitude}、${savedAddress.longitude}"
+            latLngManuallyEdited = false
             LogUtil.d(
                 TAG,
                 "applyWeatherAndLocationDefaultsWhenNoEntry use LOCATION_ADDRESS=$savedAddress locationText=$locationText"
@@ -1052,6 +1129,7 @@ class UpdateWatermarkActivity : BaseActivity<ActivityWatermarkBinding>() {
             binding.tvLocationValue.text = "请开启定位"
             binding.tvAltitudeValue.text = "0m"
             binding.tvLatLngValue.text = "暂无"
+            latLngManuallyEdited = false
             LogUtil.d(
                 TAG,
                 "applyWeatherAndLocationDefaultsWhenNoEntry no LOCATION_ADDRESS, use default location=请开启定位"
@@ -1184,7 +1262,14 @@ class UpdateWatermarkActivity : BaseActivity<ActivityWatermarkBinding>() {
         val latText = String.format(Locale.getDefault(), "%.6f", locationInfo.latitude)
         val lngText = String.format(Locale.getDefault(), "%.6f", locationInfo.longitude)
         val latLngText = "$latText、$lngText"
-        binding.tvLatLngValue.text = latLngText
+        if (!latLngManuallyEdited) {
+            binding.tvLatLngValue.text = latLngText
+        } else {
+            LogUtil.d(
+                TAG,
+                "refreshLatLngAndAltitudeOnEnter skip latlng due to manual edit keep=${binding.tvLatLngValue.text}"
+            )
+        }
         LogUtil.d(
             TAG,
             "refreshLatLngAndAltitudeOnEnter set latlng=$latLngText city=${locationInfo.city} district=${locationInfo.district} provider=${locationInfo.provider}"
@@ -1197,6 +1282,13 @@ class UpdateWatermarkActivity : BaseActivity<ActivityWatermarkBinding>() {
             }
             if (elevation == null) {
                 LogUtil.d(TAG, "refreshLatLngAndAltitudeOnEnter elevation not found, keep=${binding.tvAltitudeValue.text}")
+                return@launch
+            }
+            if (altitudeManuallyEdited) {
+                LogUtil.d(
+                    TAG,
+                    "refreshLatLngAndAltitudeOnEnter skip auto altitude due to manual edit keep=${binding.tvAltitudeValue.text}"
+                )
                 return@launch
             }
 

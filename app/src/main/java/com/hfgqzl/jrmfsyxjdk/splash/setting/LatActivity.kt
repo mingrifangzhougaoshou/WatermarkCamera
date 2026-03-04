@@ -9,6 +9,7 @@ import android.widget.TextView
 import com.dream.baselib.base.BaseActivity
 import com.dream.baselib.ext.gone
 import com.dream.baselib.ext.setDebounceClickListener
+import com.dream.baselib.ext.toast
 import com.dream.baselib.ext.visible
 import com.dream.baselib.utils.LogUtil
 import com.dream.baselib.utils.SpUtil
@@ -27,7 +28,15 @@ class LatActivity : BaseActivity<ActivityLatBinding>() {
         const val EXTRA_RESULT_VALUE = "extra_result_value"
     }
 
-    val curLocation = SpUtil.getObject<LocationHelper.LocationInfo>(SpContent.LOCATION_ADDRESS)
+    private val curLocation = SpUtil.getObject<LocationHelper.LocationInfo>(SpContent.LOCATION_ADDRESS)
+    private val defaultFormatIndex = LatLngFormat.DEGREE.index
+
+    private enum class LatLngFormat(val index: Int) {
+        DEGREE(1),
+        LETTER(2),
+        CN_PREFIX(3),
+        PLAIN(4)
+    }
 
     override fun outNavigationBars(): View? {
         return binding.root
@@ -39,13 +48,26 @@ class LatActivity : BaseActivity<ActivityLatBinding>() {
 
         LogUtil.d(TAG, "initView")
 
-        if (curLocation!=null){
-            binding.etLat.setText("${curLocation.latitude}")
-            binding.etLng.setText("${curLocation.longitude}")
+        val initialValue = intent.getStringExtra(EXTRA_INITIAL_VALUE).orEmpty().trim()
+        val parsed = parseInitialLatLng(initialValue)
+        if (parsed != null) {
+            binding.etLat.setText(parsed.first)
+            binding.etLng.setText(parsed.second)
+            val detected = detectFormatIndex(parsed.first, parsed.second)
+            setSelectedFormat(detected)
+            LogUtil.d(TAG, "initView restore from EXTRA_INITIAL_VALUE format=$detected value=$initialValue")
+        } else if (curLocation != null) {
+            val (latText, lngText) = formatLatLngFromLocation(curLocation)
+            // 没有“更新选项/已选格式”时：默认选中第一个，并同步到输入框
+            applyFormatToInputs(defaultFormatIndex, latText, lngText)
+            setSelectedFormat(defaultFormatIndex)
+        } else {
+            // 无定位数据时仍保持默认选中第一个（仅影响底部勾选态，不强制覆盖输入框）
+            setSelectedFormat(defaultFormatIndex)
         }
 
-        // 根据保存的经纬度文案构造几种展示格式
-        val formats = buildLatFormats()
+        // 根据定位经纬度构造几种展示格式（底部格式示例）
+        val formats = buildLatFormats(curLocation)
         applyLatFormatsToUi(formats)
     }
 
@@ -65,40 +87,10 @@ class LatActivity : BaseActivity<ActivityLatBinding>() {
             finish()
         }
 
-        binding.apply {
-            rlLat1.setDebounceClickListener {
-                ivLat1.visible()
-                ivLat2.gone()
-                ivLat3.gone()
-                ivLat4.gone()
-                etLat.setText("${curLocation?.latitude}°E")
-                etLng.setText("${curLocation?.longitude}°N")
-            }
-            rlLat2.setDebounceClickListener {
-                ivLat2.visible()
-                ivLat1.gone()
-                ivLat3.gone()
-                ivLat4.gone()
-                etLat.setText("${curLocation?.latitude}E")
-                etLng.setText("${curLocation?.longitude}N")
-            }
-            rlLat3.setDebounceClickListener {
-                ivLat3.visible()
-                ivLat1.gone()
-                ivLat2.gone()
-                ivLat4.gone()
-                etLat.setText("东经${curLocation?.latitude}")
-                etLng.setText("北纬${curLocation?.longitude}")
-            }
-            rlLat4.setDebounceClickListener {
-                ivLat4.visible()
-                ivLat1.gone()
-                ivLat3.gone()
-                ivLat2.gone()
-                etLat.setText("${curLocation?.latitude}")
-                etLng.setText("${curLocation?.longitude}")
-            }
-        }
+        binding.rlLat1.setDebounceClickListener { applySelection(LatLngFormat.DEGREE.index) }
+        binding.rlLat2.setDebounceClickListener { applySelection(LatLngFormat.LETTER.index) }
+        binding.rlLat3.setDebounceClickListener { applySelection(LatLngFormat.CN_PREFIX.index) }
+        binding.rlLat4.setDebounceClickListener { applySelection(LatLngFormat.PLAIN.index) }
 
         binding.tvFinish.setOnClickListener {
             val r = binding.etLat.text?.toString()?.trim().orEmpty()
@@ -117,23 +109,115 @@ class LatActivity : BaseActivity<ActivityLatBinding>() {
         LogUtil.d(TAG, "showLoading")
     }
 
-    private fun buildLatFormats(): List<String> {
-        val list = mutableListOf<String>()
-        if (curLocation!=null){
-            list.add("${curLocation.latitude}°E,${curLocation.longitude}°N")
-            list.add("${curLocation.latitude}E,${curLocation.longitude}N")
-            list.add("东经${curLocation.latitude},北纬${curLocation.longitude}")
-            list.add("${curLocation.latitude},${curLocation.longitude}")
+    private fun applySelection(formatIndex: Int) {
+        val locationInfo = curLocation
+        if (locationInfo == null) {
+            "请先开启定位".toast()
+            return
         }
-        return list
+        val (latText, lngText) = formatLatLngFromLocation(locationInfo)
+        applyFormatToInputs(formatIndex, latText, lngText)
+        setSelectedFormat(formatIndex)
+    }
+
+    private fun parseInitialLatLng(value: String): Pair<String, String>? {
+        val trimmed = value
+            .trim()
+            .removePrefix("经纬度：")
+            .removePrefix("经纬度:")
+            .trim()
+        if (trimmed.isBlank() || trimmed == "暂无" || trimmed == "暂无经纬度") {
+            return null
+        }
+        val delimiter = when {
+            trimmed.contains('、') -> '、'
+            trimmed.contains('，') -> '，'
+            trimmed.contains(',') -> ','
+            else -> null
+        } ?: return null
+
+        val parts = trimmed.split(delimiter, limit = 2).map { it.trim() }
+        if (parts.size != 2) {
+            return null
+        }
+        val first = parts[0]
+        val second = parts[1]
+        if (first.isBlank() || second.isBlank()) {
+            return null
+        }
+        return Pair(first, second)
+    }
+
+    private fun detectFormatIndex(latText: String, lngText: String): Int {
+        val lat = latText.trim()
+        val lng = lngText.trim()
+        return when {
+            lat.contains("北纬") || lat.contains("南纬") || lng.contains("东经") || lng.contains("西经") -> LatLngFormat.CN_PREFIX.index
+            lat.contains('\u00B0') || lng.contains('\u00B0') || lat.contains('°') || lng.contains('°') -> LatLngFormat.DEGREE.index
+            lat.endsWith("N", ignoreCase = true) || lat.endsWith("S", ignoreCase = true) ||
+                    lng.endsWith("E", ignoreCase = true) || lng.endsWith("W", ignoreCase = true) ||
+                    lat.endsWith("E", ignoreCase = true) || lng.endsWith("N", ignoreCase = true) -> LatLngFormat.LETTER.index
+            else -> LatLngFormat.PLAIN.index
+        }
+    }
+
+    private fun setSelectedFormat(formatIndex: Int) {
+        binding.ivLat1.visibility = if (formatIndex == LatLngFormat.DEGREE.index) View.VISIBLE else View.GONE
+        binding.ivLat2.visibility = if (formatIndex == LatLngFormat.LETTER.index) View.VISIBLE else View.GONE
+        binding.ivLat3.visibility = if (formatIndex == LatLngFormat.CN_PREFIX.index) View.VISIBLE else View.GONE
+        binding.ivLat4.visibility = if (formatIndex == LatLngFormat.PLAIN.index) View.VISIBLE else View.GONE
+        LogUtil.d(TAG, "setSelectedFormat index=$formatIndex")
+    }
+
+    private fun formatLatLngFromLocation(info: LocationHelper.LocationInfo): Pair<String, String> {
+        val latText = String.format(java.util.Locale.getDefault(), "%.6f", info.latitude)
+        val lngText = String.format(java.util.Locale.getDefault(), "%.6f", info.longitude)
+        return Pair(latText, lngText)
+    }
+
+    private fun applyFormatToInputs(formatIndex: Int, latText: String, lngText: String) {
+        val degreeSymbol = '\u00B0'
+        when (formatIndex) {
+            LatLngFormat.DEGREE.index -> {
+                binding.etLat.setText("${latText}${degreeSymbol}N")
+                binding.etLng.setText("${lngText}${degreeSymbol}E")
+            }
+            LatLngFormat.LETTER.index -> {
+                binding.etLat.setText("${latText}N")
+                binding.etLng.setText("${lngText}E")
+            }
+            LatLngFormat.CN_PREFIX.index -> {
+                binding.etLat.setText("北纬${latText}")
+                binding.etLng.setText("东经${lngText}")
+            }
+            else -> {
+                binding.etLat.setText(latText)
+                binding.etLng.setText(lngText)
+            }
+        }
+    }
+
+    private fun buildLatFormats(locationInfo: LocationHelper.LocationInfo?): List<String> {
+        val (latText, lngText) = if (locationInfo != null) {
+            formatLatLngFromLocation(locationInfo)
+        } else {
+            Pair("", "")
+        }
+        val degreeSymbol = '\u00B0'
+        return listOf(
+            "${latText}${degreeSymbol}N,${lngText}${degreeSymbol}E",
+            "${latText}N,${lngText}E",
+            "北纬${latText},东经${lngText}",
+            "${latText},${lngText}"
+        )
     }
 
     private fun applyLatFormatsToUi(formats: List<String>) {
         binding.apply {
-            tvLat1.setText(formats[0])
-            tvLat2.setText(formats[1])
-            tvLat3.setText(formats[2])
-            tvLat4.setText(formats[3])
+            tvLat1.text = formats.getOrNull(0).orEmpty()
+            tvLat2.text = formats.getOrNull(1).orEmpty()
+            tvLat3.text = formats.getOrNull(2).orEmpty()
+            tvLat4.text = formats.getOrNull(3).orEmpty()
         }
     }
 }

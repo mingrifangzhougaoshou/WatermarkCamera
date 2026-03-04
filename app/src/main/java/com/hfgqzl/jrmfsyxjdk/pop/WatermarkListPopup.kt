@@ -942,6 +942,9 @@ class WatermarkListPopup(
                     "applySimpleMarkEntryToPreview property(no entry) mode=$mode title=$showTitle time=$showShootTime weather=$showWeather location=$showLocation remark=$showRemarkToggle"
                 )
             }
+            if (mode in 1..14) {
+                applyCommonVisibilityConfigToPreview(mode, root)
+            }
             return
         }
 
@@ -1164,6 +1167,9 @@ class WatermarkListPopup(
         }
 
         applyStyleToPreviewRoot(root, entry)
+        if (mode in 1..14) {
+            applyCommonVisibilityConfigToPreview(mode, root)
+        }
 
         LogUtil.d(
             TAG,
@@ -1173,6 +1179,103 @@ class WatermarkListPopup(
         if (mode == 23) {
             applyPropertyMode23ConfigToPreview(root)
         }
+    }
+
+    private fun applyCommonVisibilityConfigToPreview(mode: Int, root: View) {
+        if (mode !in 1..14) {
+            return
+        }
+        val prefix = "watermark_${mode}_"
+        val showShootTime = MMKVUtils.getBoolean("${prefix}show_shoot_time", true)
+        val showWeather = MMKVUtils.getBoolean("${prefix}show_weather", true)
+        val showLocation = MMKVUtils.getBoolean("${prefix}show_location", true)
+
+        val timeView = root.findViewById<TextView?>(R.id.tvPreviewTime)
+        val dateView = root.findViewById<TextView?>(R.id.tvPreviewDate)
+        val weekView = root.findViewById<TextView?>(R.id.tvPreviewWeek)
+        val timeRow = timeView?.parent as? View
+        val timeRowGroup = timeRow as? ViewGroup
+
+        val weatherView = root.findViewById<TextView?>(R.id.tvPreviewWeather)
+        val extraView = root.findViewById<TextView?>(R.id.tvPreviewExtra)
+        val weatherCarrier = weatherView ?: extraView
+
+        if (showShootTime) {
+            timeRow?.visibility = View.VISIBLE
+            timeView?.visibility = View.VISIBLE
+            dateView?.visibility = View.VISIBLE
+            weekView?.visibility = View.VISIBLE
+            // 兼容：如果之前为了隐藏时间把分隔线隐藏了，这里尝试恢复
+            if (timeRowGroup != null && timeView != null) {
+                val index = timeRowGroup.indexOfChild(timeView)
+                if (index >= 0 && index + 1 < timeRowGroup.childCount) {
+                    val maybeDivider = timeRowGroup.getChildAt(index + 1)
+                    if (maybeDivider !is TextView && maybeDivider !is ViewGroup) {
+                        maybeDivider.visibility = View.VISIBLE
+                    }
+                }
+            }
+        } else {
+            timeView?.visibility = View.GONE
+            dateView?.visibility = View.GONE
+            weekView?.visibility = View.GONE
+            // 尝试隐藏时间右侧的分隔线（多数模板 time 后会有一个无 id 的 View）
+            if (timeRowGroup != null && timeView != null) {
+                val index = timeRowGroup.indexOfChild(timeView)
+                if (index >= 0 && index + 1 < timeRowGroup.childCount) {
+                    val maybeDivider = timeRowGroup.getChildAt(index + 1)
+                    if (maybeDivider !is TextView && maybeDivider !is ViewGroup) {
+                        maybeDivider.visibility = View.GONE
+                    }
+                }
+            }
+
+            if (timeRow != null) {
+                val weatherInsideTimeRow =
+                    weatherCarrier != null && timeRowGroup != null && isDescendant(weatherCarrier, timeRowGroup)
+                if (!weatherInsideTimeRow || !showWeather) {
+                    timeRow.visibility = View.GONE
+                } else {
+                    timeRow.visibility = View.VISIBLE
+                }
+            }
+        }
+
+        if (showWeather) {
+            weatherCarrier?.visibility = View.VISIBLE
+        } else {
+            weatherView?.visibility = View.GONE
+            extraView?.visibility = View.GONE
+        }
+
+        val locationView = root.findViewById<TextView?>(R.id.tvPreviewLocation)
+        val locationIconView = root.findViewById<View?>(R.id.ivPreviewLocationIcon)
+        val locationRow = locationView?.parent as? View ?: locationIconView?.parent as? View
+        if (showLocation) {
+            locationRow?.visibility = View.VISIBLE
+            locationIconView?.visibility = View.VISIBLE
+            locationView?.visibility = View.VISIBLE
+        } else {
+            locationView?.visibility = View.GONE
+            locationIconView?.visibility = View.GONE
+            locationRow?.visibility = View.GONE
+        }
+
+        LogUtil.d(
+            TAG,
+            "applyCommonVisibilityConfigToPreview mode=$mode time=$showShootTime weather=$showWeather location=$showLocation"
+        )
+    }
+
+    private fun isDescendant(child: View, ancestor: ViewGroup): Boolean {
+        var parent = child.parent
+        while (parent is View) {
+            if (parent == ancestor) {
+                return true
+            }
+            parent = parent.parent
+        }
+        return false
     }
 
     private fun applyPropertyMode23ConfigToPreview(root: View) {

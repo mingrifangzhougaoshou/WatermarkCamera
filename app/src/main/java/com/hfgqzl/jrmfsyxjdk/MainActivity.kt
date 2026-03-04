@@ -4346,6 +4346,9 @@ class MainActivity : BaseActivity<ActivtyMainBinding>() {
 
         // 先应用保存的水印配置（含天气），再刷新位置，保证切换水印后内容同步
         applySimpleMarkEntryToWatermarkLayout(mode, view)
+        if (mode in 1..14) {
+            applyCommonVisibilityConfigToWatermarkLayout(mode, view)
+        }
         if (mode == 21 || mode == 22) {
             applyInspectEntryToWatermarkLayout(mode, view)
             applyPropertyVisibilityConfigToWatermarkLayout(mode, view)
@@ -4364,6 +4367,82 @@ class MainActivity : BaseActivity<ActivtyMainBinding>() {
             applyProjectEntryToWatermarkLayout(mode, view)
         }
         updatePreviewWatermarkPosition(deviceOrientationDegrees)
+    }
+
+    private fun applyCommonVisibilityConfigToWatermarkLayout(mode: Int, root: View) {
+        if (mode !in 1..14) {
+            return
+        }
+        val prefix = "watermark_${mode}_"
+        val showShootTime = MMKVUtils.getBoolean("${prefix}show_shoot_time", true)
+        val showWeather = MMKVUtils.getBoolean("${prefix}show_weather", true)
+        val showLocation = MMKVUtils.getBoolean("${prefix}show_location", true)
+
+        val timeView = root.findViewById<TextView?>(R.id.tvPreviewTime)
+        val dateView = root.findViewById<TextView?>(R.id.tvPreviewDate)
+        val weekView = root.findViewById<TextView?>(R.id.tvPreviewWeek)
+        val timeRow = timeView?.parent as? View
+
+        val weatherView = root.findViewById<TextView?>(R.id.tvPreviewWeather)
+        val extraView = root.findViewById<TextView?>(R.id.tvPreviewExtra)
+        val weatherCarrier = weatherView ?: extraView
+
+        if (showShootTime) {
+            timeRow?.visibility = View.VISIBLE
+            timeView?.visibility = View.VISIBLE
+            dateView?.visibility = View.VISIBLE
+            weekView?.visibility = View.VISIBLE
+        } else {
+            timeView?.visibility = View.GONE
+            dateView?.visibility = View.GONE
+            weekView?.visibility = View.GONE
+
+            if (timeRow != null) {
+                val weatherInsideTimeRow =
+                    weatherCarrier?.let { isDescendant(it, timeRow) } ?: false
+                if (!weatherInsideTimeRow || !showWeather) {
+                    timeRow.visibility = View.GONE
+                } else {
+                    timeRow.visibility = View.VISIBLE
+                }
+            }
+        }
+
+        if (showWeather) {
+            weatherCarrier?.visibility = View.VISIBLE
+        } else {
+            weatherView?.visibility = View.GONE
+            extraView?.visibility = View.GONE
+        }
+
+        val locationView = root.findViewById<TextView?>(R.id.tvPreviewLocation)
+        val locationIconView = root.findViewById<View?>(R.id.ivPreviewLocationIcon)
+        val locationRow = locationView?.parent as? View ?: locationIconView?.parent as? View
+        if (showLocation) {
+            locationRow?.visibility = View.VISIBLE
+            locationIconView?.visibility = View.VISIBLE
+            locationView?.visibility = View.VISIBLE
+        } else {
+            locationView?.visibility = View.GONE
+            locationIconView?.visibility = View.GONE
+            locationRow?.visibility = View.GONE
+        }
+
+        LogUtil.d(
+            TAG,
+            "applyCommonVisibilityConfigToWatermarkLayout mode=$mode time=$showShootTime weather=$showWeather location=$showLocation"
+        )
+    }
+
+    private fun isDescendant(child: View, ancestor: View): Boolean {
+        var parent = child.parent
+        while (parent is View) {
+            if (parent == ancestor) {
+                return true
+            }
+            parent = parent.parent
+        }
+        return false
     }
 
     private fun normalizeLocationTextForDisplay(raw: String): String {

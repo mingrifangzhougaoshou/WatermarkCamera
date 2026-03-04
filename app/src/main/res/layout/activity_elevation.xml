@@ -7,7 +7,7 @@
     android:layout_height="match_parent"
     android:background="#FFFFFF">
 
-    <LinearLayout
+    <RelativeLayout
         android:id="@+id/headerBar"
         android:layout_width="0dp"
         android:layout_height="wrap_content"
@@ -30,16 +30,17 @@
 
         <TextView
             android:id="@+id/tvTitle"
-            android:layout_width="0dp"
+            android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:layout_marginStart="8dp"
-            android:layout_weight="1"
             android:text="海拔修改"
             android:gravity="center"
+            android:layout_marginTop="8dp"
+            android:layout_centerHorizontal="true"
             android:textColor="@color/color_333333"
             android:textSize="16sp" />
 
-    </LinearLayout>
+    </RelativeLayout>
 
     <LinearLayout
         android:layout_width="match_parent"
