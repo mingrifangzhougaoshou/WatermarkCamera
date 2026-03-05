@@ -924,6 +924,15 @@ class WatermarkListPopup(
                 val locationView = root.findViewById<TextView?>(R.id.tvPreviewLocation)
                 locationView?.visibility = if (showLocation) View.VISIBLE else View.GONE
 
+                // 经纬度/海拔/备注：需要同时控制 ll_other 容器，否则仅切换子项显隐不会生效
+                val otherContainer = root.findViewById<View?>(R.id.ll_other)
+                val latLngContainer = root.findViewById<View?>(R.id.ll_jwd)
+                val altitudeContainer = root.findViewById<View?>(R.id.ll_hb)
+                val showLatToggle = MMKVUtils.getBoolean("${prefix}show_latlng", false)
+                val showAltitudeToggle = MMKVUtils.getBoolean("${prefix}show_altitude", false)
+                latLngContainer?.visibility = if (showLatToggle) View.VISIBLE else View.GONE
+                altitudeContainer?.visibility = if (showAltitudeToggle) View.VISIBLE else View.GONE
+
                 val remarkContainer = root.findViewById<View?>(R.id.ll_bz)
                 val remarkView =
                     root.findViewById<TextView>(R.id.tv_bz) ?: root.findViewById<TextView>(R.id.tvPreviewRemark)
@@ -938,9 +947,12 @@ class WatermarkListPopup(
                     remarkView.visibility = if (showRemarkToggle) View.VISIBLE else View.GONE
                 }
 
+                val anyExtraVisible = showLatToggle || showAltitudeToggle || showRemarkToggle
+                otherContainer?.visibility = if (anyExtraVisible) View.VISIBLE else View.GONE
+
                 LogUtil.d(
                     TAG,
-                    "applySimpleMarkEntryToPreview property(no entry) mode=$mode title=$showTitle time=$showShootTime weather=$showWeather location=$showLocation remark=$showRemarkToggle"
+                    "applySimpleMarkEntryToPreview property(no entry) mode=$mode title=$showTitle time=$showShootTime weather=$showWeather location=$showLocation latlng=$showLatToggle altitude=$showAltitudeToggle remark=$showRemarkToggle"
                 )
             }
             if (mode in 1..14) {

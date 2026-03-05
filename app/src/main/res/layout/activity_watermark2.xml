@@ -110,13 +110,13 @@
 
                 <HorizontalScrollView
                     android:layout_width="match_parent"
-                    android:layout_height="match_parent"
+                    android:layout_height="wrap_content"
                     android:fillViewport="true">
 
                     <FrameLayout
                         android:id="@+id/flDynamicWatermark"
                         android:layout_width="wrap_content"
-                        android:layout_height="match_parent"
+                        android:layout_height="wrap_content"
                         android:layout_gravity="center"
                         android:clipChildren="false"
                         android:clipToPadding="false">
@@ -176,6 +176,8 @@
                     android:id="@+id/tvTitleValue"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
+                    android:ellipsize="end"
+                    android:maxLines="2"
                     android:text="物业巡检水印"
                     android:textColor="@color/color_666666"
                     android:textSize="12sp" />
@@ -215,6 +217,8 @@
                     android:id="@+id/tvShootTimeValue"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
+                    android:ellipsize="end"
+                    android:maxLines="2"
                     android:text="2025-10-23 14:00"
                     android:textColor="@color/color_666666"
                     android:textSize="12sp" />
@@ -260,6 +264,8 @@
                     android:id="@+id/tvModifyTimeValue"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
+                    android:ellipsize="end"
+                    android:maxLines="2"
                     android:text="2025-10-23 14:00"
                     android:textColor="@color/color_666666"
                     android:textSize="12sp" />
@@ -299,6 +305,8 @@
                     android:id="@+id/tvProjectContentValue"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
+                    android:ellipsize="end"
+                    android:maxLines="2"
                     android:text="请输入内容"
                     android:textColor="@color/color_666666"
                     android:textSize="12sp" />
@@ -338,6 +346,8 @@
                     android:id="@+id/tvProjectAreaValue"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
+                    android:ellipsize="end"
+                    android:maxLines="2"
                     android:text="点击添加"
                     android:textColor="@color/color_666666"
                     android:textSize="12sp" />
@@ -377,6 +387,8 @@
                     android:id="@+id/tvLeaderValue"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
+                    android:ellipsize="end"
+                    android:maxLines="2"
                     android:text="点击添加"
                     android:textColor="@color/color_666666"
                     android:textSize="12sp" />
@@ -416,6 +428,8 @@
                     android:id="@+id/tvWeatherValue"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
+                    android:ellipsize="end"
+                    android:maxLines="2"
                     android:text="晴 10°"
                     android:textColor="@color/color_666666"
                     android:textSize="12sp" />
@@ -455,6 +469,8 @@
                     android:id="@+id/tvLocationValue"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
+                    android:ellipsize="end"
+                    android:maxLines="2"
                     android:text="合肥市软件产业园二期"
                     android:textColor="@color/color_666666"
                     android:textSize="12sp" />
@@ -494,6 +510,8 @@
                     android:id="@+id/tvLatLngValue"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
+                    android:ellipsize="end"
+                    android:maxLines="2"
                     android:text="68.686868°E, 68.686868°N"
                     android:textColor="@color/color_666666"
                     android:textSize="12sp" />
@@ -533,6 +551,8 @@
                     android:id="@+id/tvAltitudeValue"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
+                    android:ellipsize="end"
+                    android:maxLines="2"
                     android:text="16米"
                     android:textColor="@color/color_666666"
                     android:textSize="12sp" />
@@ -572,6 +592,8 @@
                     android:id="@+id/tvRemarkValue"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
+                    android:ellipsize="end"
+                    android:maxLines="2"
                     android:text="超级无敌帅"
                     android:textColor="@color/color_666666"
                     android:textSize="12sp" />

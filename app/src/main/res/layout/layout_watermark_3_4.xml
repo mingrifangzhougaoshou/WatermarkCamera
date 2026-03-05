@@ -108,6 +108,7 @@
                 android:text="检查项目："
                 android:textColor="@android:color/white"
                 android:textSize="14sp"
+                android:layout_marginStart="@dimen/dp_3"
                 android:visibility="visible"/>
 
             <TextView
@@ -116,6 +117,7 @@
                 android:layout_height="wrap_content"
                 android:layout_marginTop="@dimen/dp_4"
                 android:text="检查区域：请输入检查区域"
+                android:layout_marginStart="@dimen/dp_3"
                 android:textColor="@android:color/white"
                 android:textSize="14sp"
                 android:visibility="gone"/>
@@ -126,6 +128,7 @@
                 android:layout_height="wrap_content"
                 android:layout_marginTop="@dimen/dp_4"
                 android:text="检查人：请输入检查人"
+                android:layout_marginStart="@dimen/dp_3"
                 android:textColor="@android:color/white"
                 android:textSize="14sp" />
 
@@ -136,6 +139,7 @@
                 android:layout_marginTop="@dimen/dp_4"
                 android:ellipsize="end"
                 android:maxLines="2"
+                android:layout_marginStart="@dimen/dp_3"
                 android:text="地点： 合肥市软件园"
                 android:textColor="@android:color/white"
                 android:textSize="14sp"
@@ -147,6 +151,7 @@
                 android:layout_height="wrap_content"
                 android:layout_marginTop="@dimen/dp_4"
                 android:text="天气： 晴转多云"
+                android:layout_marginStart="@dimen/dp_3"
                 android:textColor="@android:color/white"
                 android:textSize="14sp"
                 android:visibility="gone"/>

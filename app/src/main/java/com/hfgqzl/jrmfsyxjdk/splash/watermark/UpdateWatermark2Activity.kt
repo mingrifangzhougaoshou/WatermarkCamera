@@ -84,6 +84,19 @@ class UpdateWatermark2Activity : BaseActivity<ActivityWatermark2Binding>() {
     private var isLocationEnabled: Boolean = false
     private var latLngManuallyEdited: Boolean = false
 
+    private fun loadSimpleMarkEntryOrNull(): SimpleMarkRntry? {
+        val json = MMKVUtils.getString(getSimpleMarkKey())
+        if (json.isNullOrBlank()) {
+            return null
+        }
+        return try {
+            GsonTools.fromJson(json, SimpleMarkRntry::class.java)
+        } catch (e: Exception) {
+            LogUtil.e(TAG, "loadSimpleMarkEntryOrNull exception=${e.message}")
+            null
+        }
+    }
+
     private fun isLatLngManuallyEditedValue(value: String): Boolean {
         val raw = value.trim()
         if (raw.isBlank() || raw == "暂无" || raw == "暂无经纬度") {
@@ -339,7 +352,7 @@ class UpdateWatermark2Activity : BaseActivity<ActivityWatermark2Binding>() {
             22 -> {
                 // 22 号模板：不显示标题编辑项
                 binding.itemTitle.gone()
-                titleTagView.text = "安保巡查"
+                titleTagView?.text = "安保巡查"
                 if (inspectorNameView != null) {
                     dynamicLeaderView = inspectorNameView
                 }
@@ -426,6 +439,11 @@ class UpdateWatermark2Activity : BaseActivity<ActivityWatermark2Binding>() {
         binding.tvModifyTimeValue.text = dateTime
         binding.tvTitleValue.text = previewTitleText
         binding.tvRemarkValue.text = getRemarkPlaceholderForMode()
+        // 清理 XML 示例文案，优先用当前水印配置/缓存填充
+        binding.tvWeatherValue.text = ""
+        binding.tvLocationValue.text = ""
+        binding.tvLatLngValue.text = ""
+        binding.tvAltitudeValue.text = ""
         LogUtil.d(TAG, "initOptionSample dateTime=$dateTime")
 
         restoreWatermarkConfig()
@@ -449,12 +467,15 @@ class UpdateWatermark2Activity : BaseActivity<ActivityWatermark2Binding>() {
         }
 
         val latLngText = LocationHelper.formatLatLngText(locationInfo.latitude, locationInfo.longitude)
-        if (!latLngManuallyEdited) {
+        val currentLatLng = binding.tvLatLngValue.text?.toString().orEmpty()
+        val shouldAutoFillLatLng =
+            !latLngManuallyEdited && (currentLatLng.isBlank() || currentLatLng == "暂无" || currentLatLng == "暂无经纬度")
+        if (shouldAutoFillLatLng) {
             binding.tvLatLngValue.text = latLngText
         } else {
             LogUtil.d(
                 TAG,
-                "refreshLatLngAndAltitudeOnEnter skip latlng due to manual edit keep=${binding.tvLatLngValue.text}"
+                "refreshLatLngAndAltitudeOnEnter skip latlng autoFill=false manualEdited=$latLngManuallyEdited current=$currentLatLng"
             )
         }
         LogUtil.d(
@@ -476,7 +497,11 @@ class UpdateWatermark2Activity : BaseActivity<ActivityWatermark2Binding>() {
             }
 
             val elevationText = "${elevation.roundToInt()}m"
-            binding.tvAltitudeValue.text = elevationText
+            val currentAltitude = binding.tvAltitudeValue.text?.toString().orEmpty().trim()
+            val shouldAutoFillAltitude = currentAltitude.isBlank() || currentAltitude == "0m"
+            if (shouldAutoFillAltitude) {
+                binding.tvAltitudeValue.text = elevationText
+            }
 
             val newInfo = locationInfo.copy(altitude = elevation)
             SpUtil.putObject(SpContent.LOCATION_ADDRESS, newInfo)
@@ -814,16 +839,61 @@ class UpdateWatermark2Activity : BaseActivity<ActivityWatermark2Binding>() {
 
         dynamicTitleView?.text = previewTitleText
 
-        // 更新预览布局中的文案，添加前缀
-        dynamicLocationView?.text = if (locationText.startsWith("地点：")) locationText else "地点：$locationText"
-        dynamicWeatherView?.text = if (weatherText.startsWith("天气：")) weatherText else "天气：$weatherText"
-        dynamicLatLngView?.text = if (latLngText.startsWith("经纬度：")) latLngText else "经纬度：$latLngText"
-        dynamicAltitudeView?.text = if (altitudeText.startsWith("海拔：")) altitudeText else "海拔：$altitudeText"
-        dynamicRemarkView?.text = if (remarkText.startsWith("备注：")) remarkText else "备注：$remarkText"
+        // 更新预览布局中的文案：
+        // - 地点/天气：整行文本，保留前缀
+        // - 经纬度/海拔/备注：部分模板为「标签 + 值」两列布局，此时 value TextView 不要重复写前缀
+        val latPrefixCn = "经纬度："
+        val latPrefixEn = "经纬度:"
+        val altitudePrefixCn = "海拔："
+        val altitudePrefixEn = "海拔:"
+        val remarkPrefixCn = "备注："
+        val remarkPrefixEn = "备注:"
 
-        // 时间开关控制时间+日期
-        dynamicTimeView?.visibility = if (showShootTime) View.VISIBLE else View.GONE
-        dynamicDateView?.visibility = if (showShootTime) View.VISIBLE else View.GONE
+        dynamicLocationView?.text =
+            if (locationText.startsWith("地点：")) locationText else "地点：$locationText"
+        dynamicWeatherView?.text =
+            if (weatherText.startsWith("天气：")) weatherText else "天气：$weatherText"
+
+        val hasLatLngLabel = (dynamicLatLngContainer as? ViewGroup)?.childCount?.let { it > 1 } == true
+        val normalizedLat = latLngText
+            .trimStart()
+            .removePrefix(latPrefixCn)
+            .removePrefix(latPrefixEn)
+            .trimStart()
+        dynamicLatLngView?.text = if (hasLatLngLabel) normalizedLat else {
+            if (latLngText.startsWith(latPrefixCn) || latLngText.startsWith(latPrefixEn)) latLngText else latPrefixCn + normalizedLat
+        }
+
+        val hasAltitudeLabel = (dynamicAltitudeContainer as? ViewGroup)?.childCount?.let { it > 1 } == true
+        val normalizedAltitude = altitudeText
+            .trimStart()
+            .removePrefix(altitudePrefixCn)
+            .removePrefix(altitudePrefixEn)
+            .trimStart()
+        dynamicAltitudeView?.text = if (hasAltitudeLabel) normalizedAltitude else {
+            if (altitudeText.startsWith(altitudePrefixCn) || altitudeText.startsWith(altitudePrefixEn)) altitudeText else altitudePrefixCn + normalizedAltitude
+        }
+
+        val hasRemarkLabel = (dynamicRemarkContainer as? ViewGroup)?.childCount?.let { it > 1 } == true
+        val normalizedRemark = remarkText
+            .trimStart()
+            .removePrefix(remarkPrefixCn)
+            .removePrefix(remarkPrefixEn)
+            .trimStart()
+        dynamicRemarkView?.text = if (hasRemarkLabel) normalizedRemark else {
+            if (remarkText.startsWith(remarkPrefixCn) || remarkText.startsWith(remarkPrefixEn)) remarkText else remarkPrefixCn + normalizedRemark
+        }
+
+        // 时间开关控制时间行（部分模板时间/周几/日期在同一行）
+        val timeRow = dynamicTimeView?.parent as? View
+        if (timeRow != null) {
+            timeRow.visibility = if (showShootTime) View.VISIBLE else View.GONE
+        } else {
+            dynamicTimeView?.visibility = if (showShootTime) View.VISIBLE else View.GONE
+            dynamicDateView?.visibility = if (showShootTime) View.VISIBLE else View.GONE
+            dynamicWatermarkView?.findViewById<TextView?>(R.id.tvPreviewWeek)?.visibility =
+                if (showShootTime) View.VISIBLE else View.GONE
+        }
 
         // 更新工程字段预览
         applyProjectContentToPreview()
@@ -1198,14 +1268,17 @@ class UpdateWatermark2Activity : BaseActivity<ActivityWatermark2Binding>() {
         val savedAddress = SpUtil.getObject<LocationHelper.LocationInfo>(SpContent.LOCATION_ADDRESS)
         if (savedAddress != null) {
             val locationText = LocationHelper.formatLocationAddress(savedAddress)
-            if (binding.tvLocationValue.text?.toString().orEmpty().isBlank()) {
+            val currentLocation = binding.tvLocationValue.text?.toString().orEmpty().trim()
+            if (currentLocation.isBlank() || currentLocation == "请开启定位") {
                 binding.tvLocationValue.text = locationText
             }
-            if (binding.tvAltitudeValue.text?.toString().orEmpty().isBlank()) {
-                binding.tvAltitudeValue.text = "${savedAddress.altitude}米"
+            val currentAltitude = binding.tvAltitudeValue.text?.toString().orEmpty().trim()
+            if (currentAltitude.isBlank() || currentAltitude == "0m") {
+                binding.tvAltitudeValue.text = "${savedAddress.altitude.roundToInt()}m"
             }
-            if (binding.tvLatLngValue.text?.toString().orEmpty().isBlank()) {
-                binding.tvLatLngValue.text = "${savedAddress.latitude}、${savedAddress.longitude}"
+            val currentLatLng = binding.tvLatLngValue.text?.toString().orEmpty().trim()
+            if (currentLatLng.isBlank() || currentLatLng == "暂无" || currentLatLng == "暂无经纬度") {
+                binding.tvLatLngValue.text = LocationHelper.formatLatLngText(savedAddress.latitude, savedAddress.longitude)
             }
             LogUtil.d(
                 TAG,
@@ -1243,9 +1316,9 @@ class UpdateWatermark2Activity : BaseActivity<ActivityWatermark2Binding>() {
         if (savedAddress != null) {
             val locationText = LocationHelper.formatLocationAddress(savedAddress)
             binding.tvLocationValue.text = locationText
-            binding.tvAltitudeValue.text = "${savedAddress.altitude}米"
+            binding.tvAltitudeValue.text = "${savedAddress.altitude.roundToInt()}m"
             if (!latLngManuallyEdited) {
-                binding.tvLatLngValue.text = "${savedAddress.latitude}、${savedAddress.longitude}"
+                binding.tvLatLngValue.text = LocationHelper.formatLatLngText(savedAddress.latitude, savedAddress.longitude)
             } else {
                 LogUtil.d(
                     TAG,
@@ -1321,8 +1394,8 @@ class UpdateWatermark2Activity : BaseActivity<ActivityWatermark2Binding>() {
         val elevation = binding.tvAltitudeValue.text?.toString().orEmpty().removePrefix("海拔：").trim()
 
         val remarkValue = binding.tvRemarkValue.text?.toString().orEmpty()
-        val showLat = binding.ivLatLngIcon.isChecked && lat.isNotBlank()
-        val showElevation = binding.ivAltitudeIcon.isChecked && elevation.isNotBlank()
+        val showLat = binding.ivLatLngIcon.isChecked
+        val showElevation = binding.ivAltitudeIcon.isChecked
 
         val entry = (existing ?: SimpleMarkRntry(
             id = currentWatermarkMode,
@@ -1354,7 +1427,7 @@ class UpdateWatermark2Activity : BaseActivity<ActivityWatermark2Binding>() {
                 val placeholder = getRemarkPlaceholderForMode()
                 val normalizedRemark = if (remarkValue.isBlank()) placeholder else remarkValue
                 this.remark = normalizedRemark
-                this.isShowRemark = binding.ivRemarkIcon.isChecked && normalizedRemark.isNotBlank()
+                this.isShowRemark = binding.ivRemarkIcon.isChecked
             }
 
             // 样式可能在同页面调整，保持同步
@@ -1372,17 +1445,18 @@ class UpdateWatermark2Activity : BaseActivity<ActivityWatermark2Binding>() {
 
     private fun restoreWatermarkConfig() {
         val prefix = "watermark_${currentWatermarkMode}_"
+        val entry = loadSimpleMarkEntryOrNull()
 
         val savedShowTitle =
             MMKVUtils.getBoolean("${prefix}show_title", isTitleEnabled)
         val savedShowShootTime =
             MMKVUtils.getBoolean("${prefix}show_shoot_time", isShootTimeEnabled)
         val savedShowLatLng =
-            MMKVUtils.getBoolean("${prefix}show_latlng", binding.ivLatLngIcon.isChecked)
+            MMKVUtils.getBoolean("${prefix}show_latlng", entry?.isLatShow ?: binding.ivLatLngIcon.isChecked)
         val savedShowAltitude =
-            MMKVUtils.getBoolean("${prefix}show_altitude", binding.ivAltitudeIcon.isChecked)
+            MMKVUtils.getBoolean("${prefix}show_altitude", entry?.isShowElevation ?: binding.ivAltitudeIcon.isChecked)
         val savedShowRemark =
-            MMKVUtils.getBoolean("${prefix}show_remark", binding.ivRemarkIcon.isChecked)
+            MMKVUtils.getBoolean("${prefix}show_remark", entry?.isShowRemark ?: binding.ivRemarkIcon.isChecked)
         val savedShowLocation =
             MMKVUtils.getBoolean("${prefix}show_location", isLocationEnabled)
         val savedShowWeather =
@@ -1446,29 +1520,67 @@ class UpdateWatermark2Activity : BaseActivity<ActivityWatermark2Binding>() {
             }
         }
 
-        MMKVUtils.getString("${prefix}weather_value")?.let { value ->
-            if (value.isNotBlank()) {
-                binding.tvWeatherValue.text = value
+        val entryWeather = entry?.weather?.trim().orEmpty()
+        if (entryWeather.isNotBlank()) {
+            binding.tvWeatherValue.text =
+                entryWeather.removePrefix("天气：").removePrefix("天气:").trimStart()
+        } else {
+            MMKVUtils.getString("${prefix}weather_value")?.let { value ->
+                if (value.isNotBlank()) {
+                    binding.tvWeatherValue.text = value
+                }
             }
         }
-        MMKVUtils.getString("${prefix}location_value")?.let { value ->
-            if (value.isNotBlank()) {
-                binding.tvLocationValue.text = value
+
+        val entryAddress = entry?.address?.trim().orEmpty()
+        if (entryAddress.isNotBlank()) {
+            binding.tvLocationValue.text =
+                entryAddress.removePrefix("地点：").removePrefix("地点:").trimStart()
+        } else {
+            MMKVUtils.getString("${prefix}location_value")?.let { value ->
+                if (value.isNotBlank()) {
+                    binding.tvLocationValue.text = value
+                }
             }
         }
-        MMKVUtils.getString("${prefix}latlng_value")?.let { value ->
-            if (value.isNotBlank()) {
-                binding.tvLatLngValue.text = value
+
+        val entryLatLng = entry?.lat?.trim().orEmpty()
+        if (entryLatLng.isNotBlank()) {
+            binding.tvLatLngValue.text = entryLatLng
+                .removePrefix("经纬度：")
+                .removePrefix("经纬度:")
+                .trimStart()
+        } else {
+            MMKVUtils.getString("${prefix}latlng_value")?.let { value ->
+                if (value.isNotBlank()) {
+                    binding.tvLatLngValue.text = value
+                }
             }
         }
-        MMKVUtils.getString("${prefix}altitude_value")?.let { value ->
-            if (value.isNotBlank()) {
-                binding.tvAltitudeValue.text = value
+
+        val entryAltitude = entry?.elevation?.trim().orEmpty()
+        if (entryAltitude.isNotBlank()) {
+            binding.tvAltitudeValue.text = entryAltitude
+                .removePrefix("海拔：")
+                .removePrefix("海拔:")
+                .trimStart()
+        } else {
+            MMKVUtils.getString("${prefix}altitude_value")?.let { value ->
+                if (value.isNotBlank()) {
+                    binding.tvAltitudeValue.text = value
+                }
             }
         }
-        MMKVUtils.getString("${prefix}remark_value")?.let { value ->
-            if (value.isNotBlank()) {
-                binding.tvRemarkValue.text = value
+
+        val entryRemark = entry?.remark?.trim().orEmpty()
+        if (currentWatermarkMode == 22 && entryRemark.isNotBlank()) {
+            binding.tvRemarkValue.text =
+                entryRemark.removePrefix("备注：").removePrefix("备注:").trimStart()
+        } else {
+            MMKVUtils.getString("${prefix}remark_value")?.let { value ->
+                if (value.isNotBlank()) {
+                    binding.tvRemarkValue.text = value
+                }
             }
         }
         latLngManuallyEdited =
