@@ -37,6 +37,7 @@ import com.hfgqzl.jrmfsyxjdk.utils.SpContent
 import com.hfgqzl.jrmfsyxjdk.utils.ToolUtils
 import com.hfgqzl.jrmfsyxjdk.utils.VipHelper
 import com.lxj.xpopup.XPopup
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -58,8 +59,10 @@ class UpdateWatermark1Activity : BaseActivity<ActivityWatermark1Binding>() {
     private var dynamicTimeView: TextView? = null
     private var dynamicDateView: TextView? = null
     private var dynamicLocationView: TextView? = null
+    private var dynamicLocationRow: View? = null
     private var dynamicWeatherView: TextView? = null
     private var dynamicExtraView: TextView? = null
+    private var dynamicWeatherRow: View? = null
     private var dynamicLatLngView: TextView? = null
     private var dynamicAltitudeView: TextView? = null
     private var dynamicRemarkView: TextView? = null
@@ -104,6 +107,7 @@ class UpdateWatermark1Activity : BaseActivity<ActivityWatermark1Binding>() {
     private var lastAppliedLocationSignature: String? = null
     private var hasUnsavedChanges: Boolean = false
     private var latLngManuallyEdited: Boolean = false
+    private var useCustomTime: Boolean = false
 
     private fun isLatLngManuallyEditedValue(value: String): Boolean {
         val raw = value.trim()
@@ -131,6 +135,9 @@ class UpdateWatermark1Activity : BaseActivity<ActivityWatermark1Binding>() {
     private var currentScaleProgress: Int = 50
     private var currentTextColor: Int = 0
     private var isStyleTab: Boolean = false
+
+    private var altitudeManuallyEdited: Boolean = false
+    private var elevationLookupJob: Job? = null
     
     private fun markDirty(reason: String) {
         hasUnsavedChanges = true
@@ -139,6 +146,11 @@ class UpdateWatermark1Activity : BaseActivity<ActivityWatermark1Binding>() {
     
     private fun commitChanges(trigger: String) {
         LogUtil.d(TAG, "commitChanges trigger=$trigger mode=$currentWatermarkMode dirty=$hasUnsavedChanges")
+        try {
+            MMKVUtils.put("watermark_${currentWatermarkMode}_use_custom_time", useCustomTime)
+        } catch (e: Exception) {
+            LogUtil.e(TAG, "commitChanges save use_custom_time exception=${e.message}")
+        }
         try {
             saveGCMarkEntry()
         } catch (e: Exception) {
@@ -170,7 +182,7 @@ class UpdateWatermark1Activity : BaseActivity<ActivityWatermark1Binding>() {
         return "${info.latitude}_${info.longitude}_${info.altitude}_${city}_${district}_${provider}_${address}"
     }
 
-    private fun refreshLocationFromCache(trigger: String) {
+    private fun refreshLocationFromCache(trigger: String, shouldAutoEnable: Boolean = false) {
         val savedAddress = SpUtil.getObject<LocationHelper.LocationInfo>(SpContent.LOCATION_ADDRESS)
         if (savedAddress == null) {
             LogUtil.d(TAG, "refreshLocationFromCache no LOCATION_ADDRESS trigger=$trigger")
@@ -178,6 +190,11 @@ class UpdateWatermark1Activity : BaseActivity<ActivityWatermark1Binding>() {
             binding.tvLatLngValue.text = "暂无"
             binding.tvAltitudeValue.text = "0m"
             latLngManuallyEdited = false
+            altitudeManuallyEdited = false
+            if (shouldAutoEnable) {
+                isLocationEnabled = true
+            }
+            binding.ivLocationIcon.setImageResource(if (isLocationEnabled) R.drawable.icon_xx_select else R.drawable.icon_xx_unselect)
             updatePreviewVisibility()
             return
         }
@@ -196,10 +213,19 @@ class UpdateWatermark1Activity : BaseActivity<ActivityWatermark1Binding>() {
                 "refreshLocationFromCache skip latlng due to manual edit keep=${binding.tvLatLngValue.text}"
             )
         }
-        binding.tvAltitudeValue.text = altitudeText
+        if (!altitudeManuallyEdited) {
+            binding.tvAltitudeValue.text = altitudeText
+        } else {
+            LogUtil.d(
+                TAG,
+                "refreshLocationFromCache skip altitude due to manual edit keep=${binding.tvAltitudeValue.text}"
+            )
+        }
 
-        isLocationEnabled = true
-        binding.ivLocationIcon.setImageResource(R.drawable.icon_xx_select)
+        if (shouldAutoEnable) {
+            isLocationEnabled = true
+        }
+        binding.ivLocationIcon.setImageResource(if (isLocationEnabled) R.drawable.icon_xx_select else R.drawable.icon_xx_unselect)
 
         val changed = signature != lastAppliedLocationSignature
         lastAppliedLocationSignature = signature
@@ -213,15 +239,16 @@ class UpdateWatermark1Activity : BaseActivity<ActivityWatermark1Binding>() {
         updatePreviewVisibility()
 
         if (changed) {
-            markDirty("location_changed")
-            commitChanges("location_changed")
+            if (shouldAutoEnable) {
+                markDirty("location_changed")
+            }
         }
     }
 
     private val locationEditLauncher =
         registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
             LogUtil.d(TAG, "locationEditLauncher resultCode=${result.resultCode}")
-            refreshLocationFromCache("locationEditLauncher")
+            refreshLocationFromCache("locationEditLauncher", shouldAutoEnable = true)
         }
 
     private fun launchChooseLocation() {
@@ -282,6 +309,9 @@ class UpdateWatermark1Activity : BaseActivity<ActivityWatermark1Binding>() {
             } else {
                 value
             }
+            altitudeManuallyEdited = true
+            elevationLookupJob?.cancel()
+            elevationLookupJob = null
             binding.tvAltitudeValue.text = displayText
             binding.ivAltitudeIcon.isChecked = true
             updatePreviewVisibility()
@@ -363,6 +393,7 @@ class UpdateWatermark1Activity : BaseActivity<ActivityWatermark1Binding>() {
         LogUtil.d(TAG, "initView")
         // 读取从水印列表弹窗传递过来的当前水印样式
         currentWatermarkMode = intent.getIntExtra(EXTRA_WATERMARK_MODE, 1)
+        useCustomTime = MMKVUtils.getBoolean("watermark_${currentWatermarkMode}_use_custom_time", false)
         LogUtil.d(TAG, "initView: currentWatermarkMode=$currentWatermarkMode") // 添加关键 Log
         initPreviewSample()
         inflateDynamicWatermark()
@@ -441,6 +472,18 @@ class UpdateWatermark1Activity : BaseActivity<ActivityWatermark1Binding>() {
         dynamicTimeView = view.findViewById(R.id.tvPreviewTime)
         dynamicDateView = view.findViewById(R.id.tvPreviewDate)
         dynamicLocationView = view.findViewById(R.id.tvPreviewLocation)
+        dynamicLocationRow = (dynamicLocationView?.parent as? ViewGroup)?.takeIf { parent ->
+            parent.childCount in 2..4 &&
+                    (0 until parent.childCount).any { index ->
+                        parent.getChildAt(index) === dynamicLocationView
+                    } &&
+                    (0 until parent.childCount).any { index ->
+                        val child = parent.getChildAt(index)
+                        child is TextView &&
+                                child !== dynamicLocationView &&
+                                child.text?.toString()?.contains("地点") == true
+                    }
+        }
         dynamicWeatherView = view.findViewById(R.id.tvPreviewWeather)
         // 预览布局中的经纬度与海拔文本
         dynamicLatLngView = view.findViewById(R.id.tv_jw)
@@ -471,6 +514,13 @@ class UpdateWatermark1Activity : BaseActivity<ActivityWatermark1Binding>() {
                 null
             }
         }
+
+        val weatherCarrier = when {
+            dynamicWeatherView != null -> dynamicWeatherView
+            previewExtraView != null && previewExtraView != dynamicProjectAreaView -> previewExtraView
+            else -> null
+        }
+        dynamicWeatherRow = weatherCarrier?.parent as? View
         dynamicLeaderView = view.findViewById(R.id.tvPreviewLeader)
         dynamicSupervisorView = view.findViewById(R.id.tvPreviewSupervisor)
         dynamicBuildUnitView = view.findViewById(R.id.tvPreviewBuildUnit)
@@ -489,7 +539,7 @@ class UpdateWatermark1Activity : BaseActivity<ActivityWatermark1Binding>() {
             TAG,
             "inflateDynamicWatermark bindViews hasOther=${dynamicOtherContainer != null} " +
                     "latLngView=${dynamicLatLngView != null} altitudeView=${dynamicAltitudeView != null} " +
-                    "remarkView=${dynamicRemarkView != null} weatherView=${dynamicWeatherView != null} extraView=${dynamicExtraView != null}"
+                    "remarkView=${dynamicRemarkView != null} weatherView=${dynamicWeatherView != null} extraView=${dynamicExtraView != null} weatherRow=${dynamicWeatherRow != null}"
         )
 
         updatePreviewVisibility()
@@ -602,7 +652,7 @@ class UpdateWatermark1Activity : BaseActivity<ActivityWatermark1Binding>() {
 
     override fun onResume() {
         super.onResume()
-        refreshLocationFromCache("onResume")
+        refreshLocationFromCache("onResume", shouldAutoEnable = false)
     }
 
     override fun initData() {
@@ -636,7 +686,16 @@ class UpdateWatermark1Activity : BaseActivity<ActivityWatermark1Binding>() {
         )
         updatePreviewVisibility()
 
-        lifecycleScope.launch {
+        if (altitudeManuallyEdited) {
+            LogUtil.d(
+                TAG,
+                "refreshLatLngAndAltitudeOnEnter skip elevation lookup due to manual edit keep=${binding.tvAltitudeValue.text}"
+            )
+            return
+        }
+
+        elevationLookupJob?.cancel()
+        elevationLookupJob = lifecycleScope.launch {
             val elevation = withContext(Dispatchers.IO) {
                 LocationHelper.lookupElevationFromLocalJson(this@UpdateWatermark1Activity, locationInfo)
             }
@@ -644,6 +703,14 @@ class UpdateWatermark1Activity : BaseActivity<ActivityWatermark1Binding>() {
                 LogUtil.d(
                     TAG,
                     "refreshLatLngAndAltitudeOnEnter elevation not found, keep=${binding.tvAltitudeValue.text}"
+                )
+                return@launch
+            }
+
+            if (altitudeManuallyEdited) {
+                LogUtil.d(
+                    TAG,
+                    "refreshLatLngAndAltitudeOnEnter skip apply elevation due to manual edit keep=${binding.tvAltitudeValue.text}"
                 )
                 return@launch
             }
@@ -670,9 +737,6 @@ class UpdateWatermark1Activity : BaseActivity<ActivityWatermark1Binding>() {
 
         binding.ivBack.setOnClickListener {
             LogUtil.d(TAG, "click ivBack finish WatermarkActivity dirty=$hasUnsavedChanges")
-            if (hasUnsavedChanges) {
-                commitChanges("ivBack")
-            }
             finish()
         }
 
@@ -734,7 +798,7 @@ class UpdateWatermark1Activity : BaseActivity<ActivityWatermark1Binding>() {
 
             LogUtil.d(TAG, "click tvModifyRefresh time=$time date=$date dateTime=$dateTime")
             updatePreviewVisibility()
-            MMKVUtils.put("watermark_${currentWatermarkMode}_use_custom_time", false)
+            useCustomTime = false
             markDirty("time_refresh_now")
         }
 
@@ -1010,6 +1074,7 @@ class UpdateWatermark1Activity : BaseActivity<ActivityWatermark1Binding>() {
 
             override fun onStopTrackingTouch(seekBar: SeekBar?) {
                 LogUtil.d(TAG, "seekWatermarkScale stop progress=$currentScaleProgress 仅更新预览不保存")
+                markDirty("style_scale")
             }
         })
 
@@ -1017,36 +1082,42 @@ class UpdateWatermark1Activity : BaseActivity<ActivityWatermark1Binding>() {
             val color = ContextCompat.getColor(this, android.R.color.white)
             LogUtil.d(TAG, "click viewColorWhite 仅更新预览颜色不保存")
             applyTextColorToPreview(color)
+            markDirty("style_color")
         }
 
         binding.viewColorBlack.setOnClickListener {
             val color = ContextCompat.getColor(this, android.R.color.black)
             LogUtil.d(TAG, "click viewColorBlack 仅更新预览颜色不保存")
             applyTextColorToPreview(color)
+            markDirty("style_color")
         }
 
         binding.viewColorBlue.setOnClickListener {
             val color = ContextCompat.getColor(this, R.color.color_288DFF)
             LogUtil.d(TAG, "click viewColorBlue 仅更新预览颜色不保存")
             applyTextColorToPreview(color)
+            markDirty("style_color")
         }
 
         binding.viewColorYellow.setOnClickListener {
             val color = ContextCompat.getColor(this, R.color.color_FF8C2A)
             LogUtil.d(TAG, "click viewColorYellow 仅更新预览颜色不保存")
             applyTextColorToPreview(color)
+            markDirty("style_color")
         }
 
         binding.viewColorGreen.setOnClickListener {
             val color = ContextCompat.getColor(this, R.color.color_1CCC54)
             LogUtil.d(TAG, "click viewColorGreen 仅更新预览颜色不保存")
             applyTextColorToPreview(color)
+            markDirty("style_color")
         }
 
         binding.viewColorRed.setOnClickListener {
             val color = ContextCompat.getColor(this, R.color.color_EA2D2D)
             LogUtil.d(TAG, "click viewColorRed 仅更新预览颜色不保存")
             applyTextColorToPreview(color)
+            markDirty("style_color")
         }
     }
 
@@ -1073,21 +1144,41 @@ class UpdateWatermark1Activity : BaseActivity<ActivityWatermark1Binding>() {
         val altitudeText = binding.tvAltitudeValue.text?.toString().orEmpty()
         val remarkText = binding.tvRemarkValue.text?.toString().orEmpty()
 
+        val extraAsWeather = dynamicExtraView != null && dynamicExtraView != dynamicProjectAreaView
+        val weatherCarrier = dynamicWeatherView ?: (if (extraAsWeather) dynamicExtraView else null)
+        val weatherRow = dynamicWeatherRow ?: (weatherCarrier?.parent as? View)
+
         if (showWeather) {
             applyWeatherToPreview(weatherText)
+            if (weatherRow != null) {
+                weatherRow.visibility = View.VISIBLE
+            } else {
+                weatherCarrier?.visibility = View.VISIBLE
+            }
         } else {
-            dynamicWeatherView?.visibility = View.GONE
-            dynamicExtraView?.visibility = View.GONE
+            if (weatherRow != null) {
+                weatherRow.visibility = View.GONE
+            } else {
+                dynamicWeatherView?.visibility = View.GONE
+                if (extraAsWeather) {
+                    dynamicExtraView?.visibility = View.GONE
+                }
+            }
         }
 
         // 同步标题与基础信息到预览布局（超长内容通过换行避免撑大水印）
         dynamicTitleView?.text =
-            wrapTextByCharCount(binding.tvTitleValue.text?.toString().orEmpty(), maxCharsPerLine = 12, tag = "title")
+            wrapTextByCharCount(
+                binding.tvTitleValue.text?.toString().orEmpty(),
+                maxCharsPerLine = 12,
+                tag = "title",
+                maxLines = 1
+            )
         dynamicLocationView?.text =
             wrapTextByCharCount(locationText, maxCharsPerLine = 14, tag = "location")
-        dynamicLatLngView?.text = latLngText
+        dynamicLatLngView?.text = wrapTextByCharCount(latLngText, maxCharsPerLine = 18, tag = "latlng", maxLines = 2)
         dynamicAltitudeView?.text = altitudeText
-        dynamicRemarkView?.text = remarkText
+        dynamicRemarkView?.text = wrapTextByCharCount(remarkText, maxCharsPerLine = 14, tag = "remark", maxLines = 2)
 
         // 同步拍摄时间行的显隐（时间开关控制时间+日期）
         dynamicTimeView?.visibility = if (showShootTime) View.VISIBLE else View.GONE
@@ -1105,8 +1196,10 @@ class UpdateWatermark1Activity : BaseActivity<ActivityWatermark1Binding>() {
         // 控制标题与其他基础字段显隐
         dynamicTitleView?.visibility =
             if (showTitle && dynamicTitleView != null) View.VISIBLE else View.GONE
-        dynamicLocationView?.visibility =
+        val locationVisibility =
             if (showLocation && dynamicLocationView != null) View.VISIBLE else View.GONE
+        dynamicLocationRow?.visibility = locationVisibility
+        dynamicLocationView?.visibility = locationVisibility
         dynamicLatLngView?.visibility = if (showLatLng) View.VISIBLE else View.GONE
         dynamicAltitudeView?.visibility = if (showAltitude) View.VISIBLE else View.GONE
         dynamicRemarkView?.visibility = if (showRemark) View.VISIBLE else View.GONE
@@ -1161,6 +1254,8 @@ class UpdateWatermark1Activity : BaseActivity<ActivityWatermark1Binding>() {
         ToolUtils.applyWatermarkScale(
             view = dynamicWatermarkView,
             progress = progress,
+            // 编辑页预览容器本身支持滚动，这里不做“按屏幕宽度限缩”，避免开关内容后缩放比例抖动
+            limitToScreenWidth = false,
             logTag = TAG
         )
     }
@@ -1536,7 +1631,8 @@ class UpdateWatermark1Activity : BaseActivity<ActivityWatermark1Binding>() {
             .autoOpenSoftInput(true)
             .dismissOnBackPressed(true)
             .dismissOnTouchOutside(true)
-            .asInputConfirm(title, current) { text ->
+            // 不预填上一次内容，避免每次编辑都需要手动删除
+            .asInputConfirm(title, "") { text ->
                 val value = text.trim()
                 LogUtil.d(TAG, "showProjectFieldInputDialog title=$title value=$value")
                 if (value.isEmpty()) {
@@ -1552,77 +1648,103 @@ class UpdateWatermark1Activity : BaseActivity<ActivityWatermark1Binding>() {
         if (dynamicProjectContentView == null) {
             return
         }
-        val value = previewProjectContentText
-        if (value.isNotBlank()) {
-            dynamicProjectContentView?.text =
-                formatLabeledValueForPreview(label = "施工内容：", value = value, maxCharsPerLine = 14, tag = "project_content")
-        }
+        val value = resolveProjectFieldValue(
+            previewValue = previewProjectContentText,
+            enabled = isProjectContentEnabled,
+            valueText = binding.tvProjectContentValue.text?.toString().orEmpty()
+        )
+        dynamicProjectContentView?.text =
+            formatLabeledValueForPreview(label = "施工内容：", value = value, maxCharsPerLine = 14, tag = "project_content")
     }
 
     private fun applyProjectAreaToPreview() {
         if (dynamicProjectAreaView == null) {
             return
         }
-        val value = previewProjectAreaText
-        if (value.isNotBlank()) {
-            dynamicProjectAreaView?.text =
-                formatLabeledValueForPreview(label = "施工区域：", value = value, maxCharsPerLine = 14, tag = "project_area")
-        }
+        val value = resolveProjectFieldValue(
+            previewValue = previewProjectAreaText,
+            enabled = isProjectAreaEnabled,
+            valueText = binding.tvProjectAreaValue.text?.toString().orEmpty()
+        )
+        dynamicProjectAreaView?.text =
+            formatLabeledValueForPreview(label = "施工区域：", value = value, maxCharsPerLine = 14, tag = "project_area")
     }
 
     private fun applyLeaderToPreview() {
         if (dynamicLeaderView == null) {
             return
         }
-        val value = previewLeaderText
-        if (value.isNotBlank()) {
-            dynamicLeaderView?.text =
-                formatLabeledValueForPreview(label = "施工负责人：", value = value, maxCharsPerLine = 14, tag = "leader")
-        }
+        val value = resolveProjectFieldValue(
+            previewValue = previewLeaderText,
+            enabled = isLeaderEnabled,
+            valueText = binding.tvLeaderValue.text?.toString().orEmpty()
+        )
+        dynamicLeaderView?.text =
+            formatLabeledValueForPreview(label = "施工负责人：", value = value, maxCharsPerLine = 14, tag = "leader")
     }
 
     private fun applySupervisorToPreview() {
         if (dynamicSupervisorView == null) {
             return
         }
-        val value = previewSupervisorText
-        if (value.isNotBlank()) {
-            dynamicSupervisorView?.text =
-                formatLabeledValueForPreview(label = "监理负责人：", value = value, maxCharsPerLine = 14, tag = "supervisor")
-        }
+        val value = resolveProjectFieldValue(
+            previewValue = previewSupervisorText,
+            enabled = isSupervisorEnabled,
+            valueText = binding.tvSupervisorValue.text?.toString().orEmpty()
+        )
+        dynamicSupervisorView?.text =
+            formatLabeledValueForPreview(label = "监理负责人：", value = value, maxCharsPerLine = 14, tag = "supervisor")
     }
 
     private fun applyBuildUnitToPreview() {
         if (dynamicBuildUnitView == null) {
             return
         }
-        val value = previewBuildUnitText
-        if (value.isNotBlank()) {
-            dynamicBuildUnitView?.text =
-                formatLabeledValueForPreview(label = "建设单位：", value = value, maxCharsPerLine = 14, tag = "build_unit")
-        }
+        val value = resolveProjectFieldValue(
+            previewValue = previewBuildUnitText,
+            enabled = isBuildUnitEnabled,
+            valueText = binding.tvBuildUnitValue.text?.toString().orEmpty()
+        )
+        dynamicBuildUnitView?.text =
+            formatLabeledValueForPreview(label = "建设单位：", value = value, maxCharsPerLine = 14, tag = "build_unit")
     }
 
     private fun applyMonitorUnitToPreview() {
         if (dynamicMonitorUnitView == null) {
             return
         }
-        val value = previewMonitorUnitText
-        if (value.isNotBlank()) {
-            dynamicMonitorUnitView?.text =
-                formatLabeledValueForPreview(label = "监理单位：", value = value, maxCharsPerLine = 14, tag = "monitor_unit")
-        }
+        val value = resolveProjectFieldValue(
+            previewValue = previewMonitorUnitText,
+            enabled = isMonitorUnitEnabled,
+            valueText = binding.tvMonitorUnitValue.text?.toString().orEmpty()
+        )
+        dynamicMonitorUnitView?.text =
+            formatLabeledValueForPreview(label = "监理单位：", value = value, maxCharsPerLine = 14, tag = "monitor_unit")
     }
 
     private fun applyDesignUnitToPreview() {
         if (dynamicDesignUnitView == null) {
             return
         }
-        val value = previewDesignUnitText
-        if (value.isNotBlank()) {
-            dynamicDesignUnitView?.text =
-                formatLabeledValueForPreview(label = "设计单位：", value = value, maxCharsPerLine = 14, tag = "design_unit")
+        val value = resolveProjectFieldValue(
+            previewValue = previewDesignUnitText,
+            enabled = isDesignUnitEnabled,
+            valueText = binding.tvDesignUnitValue.text?.toString().orEmpty()
+        )
+        dynamicDesignUnitView?.text =
+            formatLabeledValueForPreview(label = "设计单位：", value = value, maxCharsPerLine = 14, tag = "design_unit")
+    }
+
+    private fun resolveProjectFieldValue(
+        previewValue: String,
+        enabled: Boolean,
+        valueText: String
+    ): String {
+        if (previewValue.isNotBlank()) {
+            return previewValue
         }
+        // 条目开关打开但没数据时：兜底从右侧 value 文案读取，避免预览空白
+        return if (enabled) valueText else ""
     }
 
     private fun formatLabeledValueForPreview(
@@ -1633,48 +1755,101 @@ class UpdateWatermark1Activity : BaseActivity<ActivityWatermark1Binding>() {
     ): String {
         val trimmed = value.trim()
         if (trimmed.isBlank()) {
-            return "$label "
+            return label
         }
-        val shouldBreakAfterLabel = trimmed.length >= maxCharsPerLine
-        val wrappedValue = wrapTextByCharCount(trimmed, maxCharsPerLine = maxCharsPerLine, tag = tag)
-        return if (shouldBreakAfterLabel) {
-            "$label\n$wrappedValue"
-        } else {
-            "$label $wrappedValue"
-        }
+        val full = "$label$trimmed"
+        return wrapTextByCharCount(full, maxCharsPerLine = maxCharsPerLine, tag = tag, maxLines = 2)
     }
 
-    private fun wrapTextByCharCount(text: String, maxCharsPerLine: Int, tag: String): String {
-        if (text.isBlank()) {
-            return text
-        }
-        if (maxCharsPerLine <= 0) {
-            return text
-        }
+    private fun wrapTextByCharCount(
+        text: String,
+        maxCharsPerLine: Int,
+        tag: String,
+        maxLines: Int = 2
+    ): String {
+        if (text.isBlank()) return text
+        if (maxCharsPerLine <= 0) return text.trim()
+        if (maxLines <= 0) return ""
 
         val src = text.trim()
         val out = StringBuilder(src.length + 8)
-        var lineCount = 0
-        var inserted = 0
-        for (ch in src) {
+        var currentLineCharCount = 0
+        var currentLine = 1
+        var insertedNewLineCount = 0
+
+        var truncated = false
+
+        var index = 0
+        while (index < src.length) {
+            val ch = src[index]
             if (ch == '\n') {
-                out.append(ch)
-                lineCount = 0
+                if (currentLine >= maxLines) {
+                    truncated = hasRemainingNonWhitespace(src, startIndex = index + 1)
+                    break
+                }
+                out.append('\n')
+                currentLine++
+                currentLineCharCount = 0
+                index++
                 continue
             }
-            out.append(ch)
-            lineCount++
-            if (lineCount >= maxCharsPerLine) {
+
+            if (currentLineCharCount == maxCharsPerLine) {
+                if (currentLine >= maxLines) {
+                    truncated = hasRemainingNonWhitespace(src, startIndex = index)
+                    break
+                }
                 out.append('\n')
-                inserted++
-                lineCount = 0
+                insertedNewLineCount++
+                currentLine++
+                currentLineCharCount = 0
             }
+
+            out.append(ch)
+            currentLineCharCount++
+            index++
         }
-        val result = out.toString().trimEnd()
-        if (inserted > 0) {
-            LogUtil.d(TAG, "wrapTextByCharCount tag=$tag inserted=$inserted max=$maxCharsPerLine srcLen=${src.length}")
+
+        var result = out.toString().trimEnd()
+        if (truncated) {
+            result = appendEllipsis(result, maxCharsPerLine)
+        }
+
+        if (insertedNewLineCount > 0 || truncated) {
+            LogUtil.d(
+                TAG,
+                "wrapTextByCharCount tag=$tag inserted=$insertedNewLineCount truncated=$truncated max=$maxCharsPerLine maxLines=$maxLines srcLen=${src.length}"
+            )
         }
         return result
+    }
+
+    private fun hasRemainingNonWhitespace(src: String, startIndex: Int): Boolean {
+        if (startIndex >= src.length) {
+            return false
+        }
+        for (i in startIndex until src.length) {
+            if (!src[i].isWhitespace()) {
+                return true
+            }
+        }
+        return false
+    }
+
+    private fun appendEllipsis(text: String, maxCharsPerLine: Int): String {
+        val trimmed = text.trimEnd()
+        if (trimmed.isBlank()) return trimmed
+        if (trimmed.endsWith('…')) return trimmed
+
+        val lastNewlineIndex = trimmed.lastIndexOf('\n')
+        val lastLineLength = if (lastNewlineIndex >= 0) trimmed.length - lastNewlineIndex - 1 else trimmed.length
+        val normalizedMax = maxCharsPerLine.coerceAtLeast(1)
+
+        return if (lastLineLength >= normalizedMax) {
+            trimmed.dropLast(1) + '…'
+        } else {
+            trimmed + '…'
+        }
     }
 
     private fun saveWatermarkConfig() {
@@ -1686,6 +1861,7 @@ class UpdateWatermark1Activity : BaseActivity<ActivityWatermark1Binding>() {
         MMKVUtils.put("${prefix}show_latlng", binding.ivLatLngIcon.isChecked)
         MMKVUtils.put("${prefix}show_altitude", binding.ivAltitudeIcon.isChecked)
         MMKVUtils.put("${prefix}show_remark", binding.ivRemarkIcon.isChecked)
+        MMKVUtils.put("${prefix}altitude_manual", altitudeManuallyEdited)
         MMKVUtils.put("${prefix}enable_project_content", isProjectContentEnabled)
         MMKVUtils.put("${prefix}enable_project_area", isProjectAreaEnabled)
         MMKVUtils.put("${prefix}enable_leader", isLeaderEnabled)
@@ -1713,6 +1889,8 @@ class UpdateWatermark1Activity : BaseActivity<ActivityWatermark1Binding>() {
 
         // 优先从 SimpleMarkRntry 中恢复天气/地点/经纬度/海拔/备注等基础字段
         restoreSimpleMarkEntry()
+
+        altitudeManuallyEdited = MMKVUtils.getBoolean("${prefix}altitude_manual", false)
 
         // 优先从 GCMarkEntry 数据体中恢复工程数据
         val gcJson = MMKVUtils.getString(getGCMarkKey())
@@ -1924,7 +2102,7 @@ class UpdateWatermark1Activity : BaseActivity<ActivityWatermark1Binding>() {
                 "showTimeSelectPopup confirm time=$selectedTime date=$selectedDate dateTime=$selectedDateTime"
             )
             updatePreviewVisibility()
-            MMKVUtils.put("watermark_${currentWatermarkMode}_use_custom_time", true)
+            useCustomTime = true
             markDirty("time_select")
         }
         pop.quickShow(this)
@@ -1932,17 +2110,10 @@ class UpdateWatermark1Activity : BaseActivity<ActivityWatermark1Binding>() {
 
     override fun onBackPressed() {
         LogUtil.d(TAG, "onBackPressed dirty=$hasUnsavedChanges")
-        if (hasUnsavedChanges) {
-            commitChanges("onBackPressed")
-        }
         super.onBackPressed()
     }
 
     override fun onPause() {
-        if (isFinishing && hasUnsavedChanges) {
-            LogUtil.d(TAG, "onPause isFinishing=true auto commit")
-            commitChanges("onPause_finishing")
-        }
         super.onPause()
     }
 

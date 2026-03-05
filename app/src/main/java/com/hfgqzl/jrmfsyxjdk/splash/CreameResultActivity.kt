@@ -362,6 +362,7 @@ class CreameResultActivity : BaseActivity<ActivityCreameResultBinding>() {
         }
         binding.flWatermarkContainer.addView(root, lp)
         watermarkRootView = root
+        ToolUtils.applyMainWatermarkOtherInfoAlignment(root, mode)
 
         val weekView = root.findViewById<TextView?>(R.id.tvPreviewWeek)
         val weekPrefix = WatermarkDateTimeUtils.detectWeekPrefix(weekView?.text)

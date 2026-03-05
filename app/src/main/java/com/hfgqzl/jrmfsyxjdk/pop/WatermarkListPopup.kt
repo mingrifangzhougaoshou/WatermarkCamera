@@ -477,6 +477,7 @@ class WatermarkListPopup(
             gravity = Gravity.BOTTOM
         }
         flPreviewWatermark.addView(view, layoutParams)
+        ToolUtils.applyMainWatermarkOtherInfoAlignment(view, mode)
 
         llPreviewWatermark = view.findViewById(R.id.llPreviewWatermark)
         tvPreviewTime = view.findViewById(R.id.tvPreviewTime)
@@ -982,25 +983,58 @@ class WatermarkListPopup(
         val altitudeLineView = root.findViewById<TextView?>(R.id.tvPreviewAltitude)
         val remarkLineView = root.findViewById<TextView?>(R.id.tvPreviewRemark)
 
-        val showLat = entry.isLatShow && entry.lat.isNotBlank()
-        val showAltitude = entry.isShowElevation && entry.elevation.isNotBlank()
-        val showRemark = entry.isShowRemark && entry.remark.isNotBlank()
+        val modePrefix = "watermark_${mode}_"
+        val showLat = MMKVUtils.getBoolean("${modePrefix}show_latlng", entry.isLatShow)
+        val showAltitude = MMKVUtils.getBoolean("${modePrefix}show_altitude", entry.isShowElevation)
+        val showRemark = MMKVUtils.getBoolean("${modePrefix}show_remark", entry.isShowRemark)
 
-        latValueView?.text = entry.lat
-        altitudeValueView?.text = entry.elevation
-        remarkValueView?.text = wrapTextByCharCount(entry.remark, maxCharsPerLine = 14, tag = "popup_remark")
+        val latText = entry.lat.trim()
+        val altitudeText = entry.elevation.trim()
+        val remarkText = entry.remark.trim()
 
-        latLineView?.text = if (entry.lat.isBlank()) "经纬度：" else "经纬度：${entry.lat}"
-        altitudeLineView?.text = if (entry.elevation.isBlank()) "海拔：" else "海拔：${entry.elevation}"
-        if (remarkLineView != null) {
-            val raw = entry.remark
-            val normalized = when {
-                raw.isBlank() -> "备注："
-                raw.startsWith("备注：") -> raw
-                raw.startsWith("备注:") -> raw.replaceFirst("备注:", "备注：")
-                else -> "备注：$raw"
+        // 开关打开但没数据时：优先保留布局默认 value 文案（避免被空字符串覆盖）
+        if (latText.isNotBlank()) {
+            latValueView?.text = latText
+        } else if (showLat && latValueView != null && latValueView.text.isNullOrBlank()) {
+            latValueView.text = "暂无"
+        }
+        if (altitudeText.isNotBlank()) {
+            altitudeValueView?.text = altitudeText
+        } else if (showAltitude && altitudeValueView != null && altitudeValueView.text.isNullOrBlank()) {
+            altitudeValueView.text = "0m"
+        }
+        if (remarkText.isNotBlank()) {
+            remarkValueView?.text = wrapTextByCharCount(remarkText, maxCharsPerLine = 14, tag = "popup_remark")
+        } else if (showRemark && remarkValueView != null && remarkValueView.text.isNullOrBlank()) {
+            remarkValueView.text = "点击添加"
+        }
+
+        if (latLineView != null) {
+            if (latText.isNotBlank()) {
+                latLineView.text = "经纬度：$latText"
+            } else if (latLineView.text.isNullOrBlank()) {
+                latLineView.text = "经纬度："
             }
-            remarkLineView.text = wrapTextByCharCount(normalized, maxCharsPerLine = 14, tag = "popup_remark_line")
+        }
+        if (altitudeLineView != null) {
+            if (altitudeText.isNotBlank()) {
+                altitudeLineView.text = "海拔：$altitudeText"
+            } else if (altitudeLineView.text.isNullOrBlank()) {
+                altitudeLineView.text = "海拔："
+            }
+        }
+        if (remarkLineView != null) {
+            if (remarkText.isNotBlank()) {
+                val normalized = when {
+                    remarkText.startsWith("备注：") -> remarkText
+                    remarkText.startsWith("备注:") -> remarkText.replaceFirst("备注:", "备注：")
+                    else -> "备注：$remarkText"
+                }
+                remarkLineView.text =
+                    wrapTextByCharCount(normalized, maxCharsPerLine = 14, tag = "popup_remark_line")
+            } else if (remarkLineView.text.isNullOrBlank()) {
+                remarkLineView.text = "备注："
+            }
         }
 
         latLngContainer?.visibility = if (showLat) View.VISIBLE else View.GONE
@@ -1596,115 +1630,122 @@ class WatermarkListPopup(
     private fun applyGCMarkEntryToPreview(mode: Int, root: View) {
         val key = getGCMarkKeyForMode(mode)
         val json = MMKVUtils.getString(key)
-        if (json.isNullOrBlank()) {
-            LogUtil.d(TAG, "applyGCMarkEntryToPreview empty key=$key")
-            return
+        val prefix = "watermark_${mode}_"
+        val enableContent = MMKVUtils.getBoolean("${prefix}enable_project_content", true)
+        val enableArea = MMKVUtils.getBoolean("${prefix}enable_project_area", false)
+        val enableLeader = MMKVUtils.getBoolean("${prefix}enable_leader", false)
+        val enableSupervisor = MMKVUtils.getBoolean("${prefix}enable_supervisor", false)
+        val enableBuildUnit = MMKVUtils.getBoolean("${prefix}enable_build_unit", false)
+        val enableMonitorUnit = MMKVUtils.getBoolean("${prefix}enable_monitor_unit", false)
+        val enableDesignUnit = MMKVUtils.getBoolean("${prefix}enable_design_unit", false)
+
+        val contentView = root.findViewById<TextView?>(R.id.tvPreviewContent)
+        val areaWqView = root.findViewById<TextView?>(R.id.tvPreviewWq)
+        val extraView = root.findViewById<TextView?>(R.id.tvPreviewExtra)
+
+        val areaView = when {
+            areaWqView != null -> areaWqView
+            extraView != null && extraView.text?.startsWith("施工区域") == true -> extraView
+            else -> null
         }
-        try {
-            val entry = GsonTools.fromJson(json, GCMarkEntry::class.java)
-            if (entry == null) {
-                LogUtil.d(TAG, "applyGCMarkEntryToPreview parse null key=$key")
-                return
-            }
 
-            val prefix = "watermark_${mode}_"
-            val enableContent = MMKVUtils.getBoolean("${prefix}enable_project_content", true)
-            val enableArea = MMKVUtils.getBoolean("${prefix}enable_project_area", false)
-            val enableLeader = MMKVUtils.getBoolean("${prefix}enable_leader", false)
-            val enableSupervisor = MMKVUtils.getBoolean("${prefix}enable_supervisor", false)
-            val enableBuildUnit = MMKVUtils.getBoolean("${prefix}enable_build_unit", false)
-            val enableMonitorUnit = MMKVUtils.getBoolean("${prefix}enable_monitor_unit", false)
-            val enableDesignUnit = MMKVUtils.getBoolean("${prefix}enable_design_unit", false)
+        val leaderView = root.findViewById<TextView?>(R.id.tvPreviewLeader)
+        val supervisorView = root.findViewById<TextView?>(R.id.tvPreviewSupervisor)
+        val buildUnitView = root.findViewById<TextView?>(R.id.tvPreviewBuildUnit)
+        val monitorUnitView = root.findViewById<TextView?>(R.id.tvPreviewMonitorUnit)
+        val designUnitView = root.findViewById<TextView?>(R.id.tvPreviewDesignUnit)
 
-            val contentView = root.findViewById<TextView?>(R.id.tvPreviewContent)
-            val areaWqView = root.findViewById<TextView?>(R.id.tvPreviewWq)
-            val extraView = root.findViewById<TextView?>(R.id.tvPreviewExtra)
-
-            val areaView = when {
-                areaWqView != null -> areaWqView
-                extraView != null && extraView.text?.startsWith("施工区域") == true -> extraView
-                else -> null
+        val entry: GCMarkEntry? = try {
+            if (json.isNullOrBlank()) {
+                LogUtil.d(TAG, "applyGCMarkEntryToPreview empty key=$key")
+                null
+            } else {
+                val parsed = GsonTools.fromJson(json, GCMarkEntry::class.java)
+                if (parsed == null) {
+                    LogUtil.d(TAG, "applyGCMarkEntryToPreview parse null key=$key")
+                }
+                parsed
             }
-
-            val leaderView = root.findViewById<TextView?>(R.id.tvPreviewLeader)
-            val supervisorView = root.findViewById<TextView?>(R.id.tvPreviewSupervisor)
-            val buildUnitView = root.findViewById<TextView?>(R.id.tvPreviewBuildUnit)
-            val monitorUnitView = root.findViewById<TextView?>(R.id.tvPreviewMonitorUnit)
-            val designUnitView = root.findViewById<TextView?>(R.id.tvPreviewDesignUnit)
-
-            if (entry.sgConten.isNotBlank()) {
-                contentView?.text = formatLabeledValueForPreview(
-                    label = "施工内容：",
-                    value = entry.sgConten,
-                    maxCharsPerLine = 14,
-                    tag = "popup_gc_content"
-                )
-            }
-            contentView?.visibility = if (enableContent) View.VISIBLE else View.GONE
-            if (entry.sgArea.isNotBlank()) {
-                areaView?.text = formatLabeledValueForPreview(
-                    label = "施工区域：",
-                    value = entry.sgArea,
-                    maxCharsPerLine = 14,
-                    tag = "popup_gc_area"
-                )
-            }
-            areaView?.visibility = if (enableArea && entry.sgArea.isNotBlank()) View.VISIBLE else View.GONE
-            if (entry.leader.isNotBlank()) {
-                leaderView?.text = formatLabeledValueForPreview(
-                    label = "施工负责人：",
-                    value = entry.leader,
-                    maxCharsPerLine = 14,
-                    tag = "popup_gc_leader"
-                )
-            }
-            leaderView?.visibility = if (enableLeader && entry.leader.isNotBlank()) View.VISIBLE else View.GONE
-            if (entry.supervisor.isNotBlank()) {
-                supervisorView?.text = formatLabeledValueForPreview(
-                    label = "监理负责人：",
-                    value = entry.supervisor,
-                    maxCharsPerLine = 14,
-                    tag = "popup_gc_supervisor"
-                )
-            }
-            supervisorView?.visibility =
-                if (enableSupervisor && entry.supervisor.isNotBlank()) View.VISIBLE else View.GONE
-            if (entry.buildUnit.isNotBlank()) {
-                buildUnitView?.text = formatLabeledValueForPreview(
-                    label = "建设单位：",
-                    value = entry.buildUnit,
-                    maxCharsPerLine = 14,
-                    tag = "popup_gc_build_unit"
-                )
-            }
-            buildUnitView?.visibility =
-                if (enableBuildUnit && entry.buildUnit.isNotBlank()) View.VISIBLE else View.GONE
-            if (entry.monitorUnit.isNotBlank()) {
-                monitorUnitView?.text = formatLabeledValueForPreview(
-                    label = "监理单位：",
-                    value = entry.monitorUnit,
-                    maxCharsPerLine = 14,
-                    tag = "popup_gc_monitor_unit"
-                )
-            }
-            monitorUnitView?.visibility =
-                if (enableMonitorUnit && entry.monitorUnit.isNotBlank()) View.VISIBLE else View.GONE
-            if (entry.designUnit.isNotBlank()) {
-                designUnitView?.text = formatLabeledValueForPreview(
-                    label = "设计单位：",
-                    value = entry.designUnit,
-                    maxCharsPerLine = 14,
-                    tag = "popup_gc_design_unit"
-                )
-            }
-            designUnitView?.visibility =
-                if (enableDesignUnit && entry.designUnit.isNotBlank()) View.VISIBLE else View.GONE
-
-            LogUtil.d(TAG, "applyGCMarkEntryToPreview mode=$mode entry=$entry")
         } catch (e: Exception) {
-            LogUtil.e(TAG, "applyGCMarkEntryToPreview exception=${e.message}")
-            e.printStackTrace()
+            LogUtil.e(TAG, "applyGCMarkEntryToPreview parse exception=${e.message}")
+            null
         }
+
+        val placeholderContent = "请输入内容"
+        val placeholderClickAdd = "点击添加"
+
+        val contentValue =
+            entry?.sgConten?.takeIf { it.isNotBlank() } ?: MMKVUtils.getString("${prefix}project_content")
+                .orEmpty()
+        contentView?.text = formatLabeledValueForPreview(
+            label = "施工内容：",
+            value = contentValue.ifBlank { placeholderContent },
+            maxCharsPerLine = 14,
+            tag = "popup_gc_content"
+        )
+        contentView?.visibility = if (enableContent) View.VISIBLE else View.GONE
+
+        val areaValue =
+            entry?.sgArea?.takeIf { it.isNotBlank() } ?: MMKVUtils.getString("${prefix}project_area").orEmpty()
+        areaView?.text = formatLabeledValueForPreview(
+            label = "施工区域：",
+            value = areaValue.ifBlank { placeholderClickAdd },
+            maxCharsPerLine = 14,
+            tag = "popup_gc_area"
+        )
+        areaView?.visibility = if (enableArea) View.VISIBLE else View.GONE
+
+        val leaderValue =
+            entry?.leader?.takeIf { it.isNotBlank() } ?: MMKVUtils.getString("${prefix}leader").orEmpty()
+        leaderView?.text = formatLabeledValueForPreview(
+            label = "施工负责人：",
+            value = leaderValue.ifBlank { placeholderClickAdd },
+            maxCharsPerLine = 14,
+            tag = "popup_gc_leader"
+        )
+        leaderView?.visibility = if (enableLeader) View.VISIBLE else View.GONE
+
+        val supervisorValue =
+            entry?.supervisor?.takeIf { it.isNotBlank() } ?: MMKVUtils.getString("${prefix}supervisor").orEmpty()
+        supervisorView?.text = formatLabeledValueForPreview(
+            label = "监理负责人：",
+            value = supervisorValue.ifBlank { placeholderClickAdd },
+            maxCharsPerLine = 14,
+            tag = "popup_gc_supervisor"
+        )
+        supervisorView?.visibility = if (enableSupervisor) View.VISIBLE else View.GONE
+
+        val buildUnitValue =
+            entry?.buildUnit?.takeIf { it.isNotBlank() } ?: MMKVUtils.getString("${prefix}build_unit").orEmpty()
+        buildUnitView?.text = formatLabeledValueForPreview(
+            label = "建设单位：",
+            value = buildUnitValue.ifBlank { placeholderClickAdd },
+            maxCharsPerLine = 14,
+            tag = "popup_gc_build_unit"
+        )
+        buildUnitView?.visibility = if (enableBuildUnit) View.VISIBLE else View.GONE
+
+        val monitorUnitValue =
+            entry?.monitorUnit?.takeIf { it.isNotBlank() } ?: MMKVUtils.getString("${prefix}monitor_unit").orEmpty()
+        monitorUnitView?.text = formatLabeledValueForPreview(
+            label = "监理单位：",
+            value = monitorUnitValue.ifBlank { placeholderClickAdd },
+            maxCharsPerLine = 14,
+            tag = "popup_gc_monitor_unit"
+        )
+        monitorUnitView?.visibility = if (enableMonitorUnit) View.VISIBLE else View.GONE
+
+        val designUnitValue =
+            entry?.designUnit?.takeIf { it.isNotBlank() } ?: MMKVUtils.getString("${prefix}design_unit").orEmpty()
+        designUnitView?.text = formatLabeledValueForPreview(
+            label = "设计单位：",
+            value = designUnitValue.ifBlank { placeholderClickAdd },
+            maxCharsPerLine = 14,
+            tag = "popup_gc_design_unit"
+        )
+        designUnitView?.visibility = if (enableDesignUnit) View.VISIBLE else View.GONE
+
+        LogUtil.d(TAG, "applyGCMarkEntryToPreview mode=$mode enableContent=$enableContent enableArea=$enableArea enableLeader=$enableLeader")
     }
 
     private fun applyStyleToPreviewRoot(root: View, entry: SimpleMarkRntry) {
@@ -1720,6 +1761,8 @@ class WatermarkListPopup(
                     progress = progress,
                     useBottomLeftPivot = true,
                     useBenchmark = useBenchmark,
+                    // 预览弹窗本身可横向滚动，避免因内容变化触发限宽导致预览缩放抖动
+                    limitToScreenWidth = false,
                     logTag = TAG
                 )
             } catch (e: Exception) {
@@ -1762,48 +1805,101 @@ class WatermarkListPopup(
     ): String {
         val trimmed = value.trim()
         if (trimmed.isBlank()) {
-            return "$label "
+            return label
         }
-        val shouldBreakAfterLabel = trimmed.length >= maxCharsPerLine
-        val wrappedValue = wrapTextByCharCount(trimmed, maxCharsPerLine = maxCharsPerLine, tag = tag)
-        return if (shouldBreakAfterLabel) {
-            "$label\n$wrappedValue"
-        } else {
-            "$label $wrappedValue"
-        }
+        val full = "$label$trimmed"
+        return wrapTextByCharCount(full, maxCharsPerLine = maxCharsPerLine, tag = tag, maxLines = 2)
     }
 
-    private fun wrapTextByCharCount(text: String, maxCharsPerLine: Int, tag: String): String {
-        if (text.isBlank()) {
-            return text
-        }
-        if (maxCharsPerLine <= 0) {
-            return text
-        }
+    private fun wrapTextByCharCount(
+        text: String,
+        maxCharsPerLine: Int,
+        tag: String,
+        maxLines: Int = 2
+    ): String {
+        if (text.isBlank()) return text
+        if (maxCharsPerLine <= 0) return text.trim()
+        if (maxLines <= 0) return ""
 
         val src = text.trim()
         val out = StringBuilder(src.length + 8)
-        var lineCount = 0
-        var inserted = 0
-        for (ch in src) {
+        var currentLineCharCount = 0
+        var currentLine = 1
+        var insertedNewLineCount = 0
+        var truncated = false
+
+        var index = 0
+        while (index < src.length) {
+            val ch = src[index]
             if (ch == '\n') {
-                out.append(ch)
-                lineCount = 0
+                if (currentLine >= maxLines) {
+                    truncated = hasRemainingNonWhitespace(src, startIndex = index + 1)
+                    break
+                }
+                out.append('\n')
+                currentLine++
+                currentLineCharCount = 0
+                index++
                 continue
             }
-            out.append(ch)
-            lineCount++
-            if (lineCount >= maxCharsPerLine) {
+
+            if (currentLineCharCount == maxCharsPerLine) {
+                if (currentLine >= maxLines) {
+                    truncated = hasRemainingNonWhitespace(src, startIndex = index)
+                    break
+                }
                 out.append('\n')
-                inserted++
-                lineCount = 0
+                insertedNewLineCount++
+                currentLine++
+                currentLineCharCount = 0
             }
+
+            out.append(ch)
+            currentLineCharCount++
+            index++
         }
-        val result = out.toString().trimEnd()
-        if (inserted > 0) {
-            LogUtil.d(TAG, "wrapTextByCharCount tag=$tag inserted=$inserted max=$maxCharsPerLine srcLen=${src.length}")
+
+        var result = out.toString().trimEnd()
+        if (truncated) {
+            result = appendEllipsis(result, maxCharsPerLine)
+        }
+
+        if (insertedNewLineCount > 0 || truncated) {
+            LogUtil.d(
+                TAG,
+                "wrapTextByCharCount tag=$tag inserted=$insertedNewLineCount truncated=$truncated max=$maxCharsPerLine maxLines=$maxLines srcLen=${src.length}"
+            )
         }
         return result
+    }
+
+    private fun hasRemainingNonWhitespace(src: String, startIndex: Int): Boolean {
+        if (startIndex >= src.length) {
+            return false
+        }
+        for (i in startIndex until src.length) {
+            if (!src[i].isWhitespace()) {
+                return true
+            }
+        }
+        return false
+    }
+
+    private fun appendEllipsis(text: String, maxCharsPerLine: Int): String {
+        val trimmed = text.trimEnd()
+        if (trimmed.isBlank()) return trimmed
+        if (trimmed.endsWith('…')) return trimmed
+
+        val lastNewlineIndex = trimmed.lastIndexOf('\n')
+        val lastLineLength =
+            if (lastNewlineIndex >= 0) trimmed.length - lastNewlineIndex - 1 else trimmed.length
+        val normalizedMax = maxCharsPerLine.coerceAtLeast(1)
+
+        return if (lastLineLength >= normalizedMax) {
+            trimmed.dropLast(1) + '…'
+        } else {
+            trimmed + '…'
+        }
     }
 
     fun setOnItemClickListener(listener: (mode: Int) -> Unit) {

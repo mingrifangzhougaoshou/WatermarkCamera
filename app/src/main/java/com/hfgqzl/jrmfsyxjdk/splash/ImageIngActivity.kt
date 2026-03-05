@@ -42,6 +42,7 @@ import com.dream.common.adn.AdManager
 import com.hfgqzl.jrmfsyxjdk.R
 import com.hfgqzl.jrmfsyxjdk.databinding.ActivityImageIngBinding
 import com.hfgqzl.jrmfsyxjdk.entry.WeatherInfo
+import com.hfgqzl.jrmfsyxjdk.entry.waterEntry.GCMarkEntry
 import com.hfgqzl.jrmfsyxjdk.entry.waterEntry.SimpleMarkRntry
 import com.hfgqzl.jrmfsyxjdk.pop.WatermarkListPopup
 import com.hfgqzl.jrmfsyxjdk.splash.watermark.UpdateWatermark1Activity
@@ -98,6 +99,7 @@ class ImageIngActivity : BaseActivity<ActivityImageIngBinding>() {
     private var previewLat: String = ""
     private var previewAltitude: String = ""
 
+    private var watermarkPreviewRootView: View? = null
     private var llPreviewWatermark: LinearLayout? = null
     private var tvPreviewTime: TextView? = null
     private var tvPreviewDate: TextView? = null
@@ -555,8 +557,11 @@ class ImageIngActivity : BaseActivity<ActivityImageIngBinding>() {
         currentMarkMode = mode
         val layoutResId = getLayoutResIdForMode(mode)
         LogUtil.d(TAG, "applyWatermarkToPreview mode=$mode layoutResId=$layoutResId")
-        inflatePreviewLayout(layoutResId)
+        val root = inflatePreviewLayout(layoutResId, mode)
+        llPreviewWatermark?.let { ToolUtils.applyMainWatermarkOtherInfoAlignment(it, mode) }
         applySimpleMarkEntryToPreview(mode)
+        applyGCMarkEntryToPreview(mode, root)
+        applyVisibilityConfigToPreview(mode, root)
         applySavedOffsetToPreview(getCurrentIndex(), mode)
     }
 
@@ -620,7 +625,7 @@ class ImageIngActivity : BaseActivity<ActivityImageIngBinding>() {
         }
     }
 
-    private fun inflatePreviewLayout(layoutResId: Int) {
+    private fun inflatePreviewLayout(layoutResId: Int, mode: Int): View {
         binding.flWatermarkContainer.removeAllViews()
         val view = View.inflate(this, layoutResId, null)
         val layoutParams = FrameLayout.LayoutParams(
@@ -631,12 +636,13 @@ class ImageIngActivity : BaseActivity<ActivityImageIngBinding>() {
         }
         binding.flWatermarkContainer.addView(view, layoutParams)
 
+        watermarkPreviewRootView = view
         llPreviewWatermark = view.findViewById(R.id.llPreviewWatermark)
         tvPreviewTime = view.findViewById(R.id.tvPreviewTime)
         tvPreviewDate = view.findViewById(R.id.tvPreviewDate)
         tvPreviewWeek = view.findViewById(R.id.tvPreviewWeek)
         tvPreviewLocation = view.findViewById(R.id.tvPreviewLocation)
-        tvPreviewExtra = view.findViewById(R.id.tvPreviewExtra)
+        tvPreviewExtra = view.findViewById<TextView>(R.id.tvPreviewExtra)
 
         previewWeekPrefix = WatermarkDateTimeUtils.detectWeekPrefix(tvPreviewWeek?.text)
         applyDateTimeToWatermarkRoot(
@@ -648,6 +654,7 @@ class ImageIngActivity : BaseActivity<ActivityImageIngBinding>() {
         )
         tvPreviewLocation?.text = previewLocation
         tvPreviewExtra?.text = previewExtra
+        applyBasicFieldTextsToWatermark(mode, view, loadSimpleMarkEntryForMode(mode))
 
         llPreviewWatermark?.setOnTouchListener { v, event ->
             val watermarkView = v ?: return@setOnTouchListener false
@@ -746,6 +753,7 @@ class ImageIngActivity : BaseActivity<ActivityImageIngBinding>() {
                 else -> false
             }
         }
+        return view
     }
 
     private fun openWatermarkEditForMode(mode: Int) {
@@ -896,9 +904,15 @@ class ImageIngActivity : BaseActivity<ActivityImageIngBinding>() {
         val altitudeView = root.findViewById<TextView?>(R.id.tv_hb)
         val remarkView = root.findViewById<TextView?>(R.id.tv_bz)
 
-        // 优先使用同步自首页的最新定位/海拔数据，如果为空则回退到 entry 中保存的静态数据
-        val displayLat = if (previewLat.isNotBlank()) previewLat else entry.lat
-        val displayAltitude = if (previewAltitude.isNotBlank()) previewAltitude else entry.elevation
+        // 优先使用最新定位数据；但若用户在编辑页手动输入过经纬度/海拔，则需要保留手动值
+        val prefix = "watermark_${mode}_"
+        val altitudeManual = MMKVUtils.getBoolean("${prefix}altitude_manual", false)
+        val displayLat = resolveLatLngText(entry)
+        val displayAltitude = when {
+            altitudeManual -> entry.elevation
+            previewAltitude.isNotBlank() -> previewAltitude
+            else -> entry.elevation
+        }
 
         // 判断各模块是否需要显示：配置开启且文案不为空
         val showLat = entry.isLatShow && displayLat.isNotBlank()
@@ -942,6 +956,223 @@ class ImageIngActivity : BaseActivity<ActivityImageIngBinding>() {
                 )
             } catch (e: Exception) {
                 LogUtil.e(TAG, "applyStyleToPreviewRoot parse weight exception=${e.message}")
+            }
+        }
+
+        val colorValue = entry.colorS
+        if (!colorValue.isNullOrBlank()) {
+            try {
+                setTextColorForAllTextViews(root, colorValue.toInt())
+            } catch (_: Exception) {
+            }
+        }
+    }
+
+    private fun resolveLatLngText(entry: SimpleMarkRntry): String {
+        val saved = entry.lat.orEmpty()
+        // 若用户手动编辑过经纬度，则优先使用保存值；否则使用最新定位数据
+        return if (isLatLngManuallyEditedValue(saved)) {
+            saved
+        } else {
+            previewLat.ifBlank { saved }
+        }
+    }
+
+    private fun isLatLngManuallyEditedValue(value: String): Boolean {
+        val raw = value.trim()
+        if (raw.isBlank()) {
+            return false
+        }
+        // 手动格式通常带有：方向(N/E)、度数符号、英文/中文逗号等；默认自动填充一般不会包含这些特征
+        val normalized = raw.replace(" ", "")
+        return normalized.contains("北纬") ||
+                normalized.contains("南纬") ||
+                normalized.contains("东经") ||
+                normalized.contains("西经") ||
+                normalized.contains('\u00B0') ||
+                normalized.contains('掳') ||
+                normalized.contains(',') ||
+                normalized.contains('，') ||
+                normalized.endsWith("N", ignoreCase = true) ||
+                normalized.endsWith("S", ignoreCase = true) ||
+                normalized.endsWith("E", ignoreCase = true) ||
+                normalized.endsWith("W", ignoreCase = true)
+    }
+
+    private fun applyBasicFieldTextsToWatermark(mode: Int, root: View, entry: SimpleMarkRntry?) {
+        val locationView = root.findViewById<TextView?>(R.id.tvPreviewLocation)
+        if (locationView != null) {
+            val raw = previewLocation.trim()
+            val display = if (mode in 15..20) {
+                raw.removePrefix("地点：").removePrefix("地点:").trimStart()
+            } else {
+                raw
+            }
+            locationView.text = display
+        }
+
+        val weatherText = entry?.weather?.takeIf { it.isNotBlank() } ?: previewExtra
+        val weatherView =
+            root.findViewById<TextView?>(R.id.tvPreviewWeather) ?: root.findViewById<TextView?>(R.id.tvPreviewExtra)
+        if (weatherView != null) {
+            if (weatherView.id == R.id.tvPreviewWeather) {
+                val display = if (weatherText.isBlank()) "暂无" else weatherText
+                weatherView.text = if (display.startsWith("天气：")) display else "天气：$display"
+            } else {
+                weatherView.text = weatherText
+            }
+        }
+    }
+
+    private fun applyGCMarkEntryToPreview(mode: Int, root: View) {
+        if (mode !in 15..20) {
+            return
+        }
+        val json = MMKVUtils.getString(getGCMarkKeyForMode(mode))
+        if (json.isNullOrBlank()) {
+            return
+        }
+        try {
+            val entry = GsonTools.fromJson(json, GCMarkEntry::class.java) ?: return
+
+            val contentView = root.findViewById<TextView?>(R.id.tvPreviewContent)
+            val areaWqView = root.findViewById<TextView?>(R.id.tvPreviewWq)
+            val extraView = root.findViewById<TextView?>(R.id.tvPreviewExtra)
+
+            val areaView = when {
+                areaWqView != null -> areaWqView
+                extraView != null && extraView.text?.startsWith("施工区域") == true -> extraView
+                else -> null
+            }
+
+            val leaderView = root.findViewById<TextView?>(R.id.tvPreviewLeader)
+            val supervisorView = root.findViewById<TextView?>(R.id.tvPreviewSupervisor)
+            val buildUnitView = root.findViewById<TextView?>(R.id.tvPreviewBuildUnit)
+            val monitorUnitView = root.findViewById<TextView?>(R.id.tvPreviewMonitorUnit)
+            val designUnitView = root.findViewById<TextView?>(R.id.tvPreviewDesignUnit)
+
+            if (entry.sgConten.isNotBlank()) {
+                contentView?.text = "施工内容：${entry.sgConten}"
+            }
+            if (entry.sgArea.isNotBlank()) {
+                areaView?.text = "施工区域：${entry.sgArea}"
+            }
+            if (entry.leader.isNotBlank()) {
+                leaderView?.text = "施工负责人：${entry.leader}"
+            }
+            if (entry.supervisor.isNotBlank()) {
+                supervisorView?.text = "监理负责人：${entry.supervisor}"
+            }
+            if (entry.buildUnit.isNotBlank()) {
+                buildUnitView?.text = "建设单位：${entry.buildUnit}"
+            }
+            if (entry.monitorUnit.isNotBlank()) {
+                monitorUnitView?.text = "监理单位：${entry.monitorUnit}"
+            }
+            if (entry.designUnit.isNotBlank()) {
+                designUnitView?.text = "设计单位：${entry.designUnit}"
+            }
+        } catch (e: Exception) {
+            LogUtil.e(TAG, "applyGCMarkEntryToPreview exception=${e.message}")
+        }
+    }
+
+    private fun getGCMarkKeyForMode(mode: Int): String {
+        return "gc_mark_entry_$mode"
+    }
+
+    private fun applyVisibilityConfigToPreview(mode: Int, root: View) {
+        if (mode !in 15..20) {
+            return
+        }
+        val prefix = "watermark_${mode}_"
+        val defaultShowLocation = mode !in 17..20
+        val defaultShowShootTime = mode != 20
+        val defaultShowWeather = mode != 20
+
+        val showTitle = MMKVUtils.getBoolean("${prefix}show_title", true)
+        val showShootTime = MMKVUtils.getBoolean("${prefix}show_shoot_time", defaultShowShootTime)
+        val showWeather = MMKVUtils.getBoolean("${prefix}show_weather", defaultShowWeather)
+        val showLocation = MMKVUtils.getBoolean("${prefix}show_location", defaultShowLocation)
+
+        val showProjectContent = MMKVUtils.getBoolean("${prefix}enable_project_content", true)
+        val showProjectArea = MMKVUtils.getBoolean("${prefix}enable_project_area", mode in 17..20)
+        val showLeader = MMKVUtils.getBoolean("${prefix}enable_leader", mode == 20)
+        val showSupervisor = MMKVUtils.getBoolean("${prefix}enable_supervisor", false)
+        val showBuildUnit = MMKVUtils.getBoolean("${prefix}enable_build_unit", false)
+        val showMonitorUnit = MMKVUtils.getBoolean("${prefix}enable_monitor_unit", false)
+        val showDesignUnit = MMKVUtils.getBoolean("${prefix}enable_design_unit", false)
+
+        val headerTitleView = root.findViewById<TextView?>(R.id.tvHeaderTitle)
+        val savedTitle = MMKVUtils.getString("${prefix}title")?.takeIf { it.isNotBlank() }
+        if (headerTitleView != null) {
+            if (savedTitle != null) {
+                headerTitleView.text = savedTitle
+            }
+            headerTitleView.visibility = if (showTitle) View.VISIBLE else View.GONE
+        }
+
+        val timeView = root.findViewById<TextView?>(R.id.tvPreviewTime)
+        val timeRow = timeView?.parent as? View
+        if (timeRow != null) {
+            timeRow.visibility = if (showShootTime) View.VISIBLE else View.GONE
+        } else {
+            timeView?.visibility = if (showShootTime) View.VISIBLE else View.GONE
+            root.findViewById<TextView?>(R.id.tvPreviewDate)?.visibility =
+                if (showShootTime) View.VISIBLE else View.GONE
+        }
+
+        val weatherView =
+            root.findViewById<TextView?>(R.id.tvPreviewWeather) ?: root.findViewById<TextView?>(R.id.tvPreviewExtra)
+        val weatherRow = weatherView?.parent as? View
+        if (weatherRow != null) {
+            weatherRow.visibility = if (showWeather) View.VISIBLE else View.GONE
+        } else {
+            weatherView?.visibility = if (showWeather) View.VISIBLE else View.GONE
+        }
+
+        val locationView = root.findViewById<TextView?>(R.id.tvPreviewLocation)
+        val locationRow = locationView?.parent as? View
+        if (locationRow != null) {
+            locationRow.visibility = if (showLocation) View.VISIBLE else View.GONE
+        } else {
+            locationView?.visibility = if (showLocation) View.VISIBLE else View.GONE
+        }
+
+        root.findViewById<TextView?>(R.id.tvPreviewContent)?.visibility =
+            if (showProjectContent) View.VISIBLE else View.GONE
+        root.findViewById<TextView?>(R.id.tvPreviewWq)?.visibility =
+            if (showProjectArea) View.VISIBLE else View.GONE
+        root.findViewById<TextView?>(R.id.tvPreviewLeader)?.visibility =
+            if (showLeader) View.VISIBLE else View.GONE
+        root.findViewById<TextView?>(R.id.tvPreviewSupervisor)?.visibility =
+            if (showSupervisor) View.VISIBLE else View.GONE
+        root.findViewById<TextView?>(R.id.tvPreviewBuildUnit)?.visibility =
+            if (showBuildUnit) View.VISIBLE else View.GONE
+        root.findViewById<TextView?>(R.id.tvPreviewMonitorUnit)?.visibility =
+            if (showMonitorUnit) View.VISIBLE else View.GONE
+        root.findViewById<TextView?>(R.id.tvPreviewDesignUnit)?.visibility =
+            if (showDesignUnit) View.VISIBLE else View.GONE
+
+        LogUtil.d(
+            TAG,
+            "applyVisibilityConfigToPreview mode=$mode title=$showTitle time=$showShootTime weather=$showWeather location=$showLocation " +
+                    "content=$showProjectContent area=$showProjectArea leader=$showLeader"
+        )
+    }
+
+    private fun setTextColorForAllTextViews(view: View?, color: Int) {
+        if (view == null || color == 0) {
+            return
+        }
+        if (view is TextView) {
+            view.setTextColor(color)
+            return
+        }
+        if (view is ViewGroup) {
+            val childCount = view.childCount
+            for (i in 0 until childCount) {
+                setTextColorForAllTextViews(view.getChildAt(i), color)
             }
         }
     }
@@ -1199,14 +1430,20 @@ class ImageIngActivity : BaseActivity<ActivityImageIngBinding>() {
                 weekText = previewWeek,
                 weekPrefix = exportWeekPrefix
             )
-            watermarkView.findViewById<TextView>(R.id.tvPreviewLocation)?.text = previewLocation
-            watermarkView.findViewById<TextView>(R.id.tvPreviewExtra)?.text = previewExtra
+
+            val entry = loadSimpleMarkEntryForMode(mode)
+            applyBasicFieldTextsToWatermark(mode, watermarkView, entry)
 
             // 应用高级配置（经纬度、海拔、备注等）
-            val entry = loadSimpleMarkEntryForMode(mode)
             if (entry != null) {
-                val displayLat = if (previewLat.isNotBlank()) previewLat else entry.lat
-                val displayAltitude = if (previewAltitude.isNotBlank()) previewAltitude else entry.elevation
+                val prefix = "watermark_${mode}_"
+                val altitudeManual = MMKVUtils.getBoolean("${prefix}altitude_manual", false)
+                val displayLat = resolveLatLngText(entry)
+                val displayAltitude = when {
+                    altitudeManual -> entry.elevation
+                    previewAltitude.isNotBlank() -> previewAltitude
+                    else -> entry.elevation
+                }
                 
                 watermarkView.findViewById<TextView>(R.id.tv_jw)?.text = displayLat
                 watermarkView.findViewById<TextView>(R.id.tv_hb)?.text = displayAltitude
@@ -1220,6 +1457,16 @@ class ImageIngActivity : BaseActivity<ActivityImageIngBinding>() {
                                (entry.isShowElevation && displayAltitude.isNotBlank()) || 
                                (entry.isShowRemark && entry.remark.isNotBlank())
                 watermarkView.findViewById<View>(R.id.ll_other)?.visibility = if (anyExtra) View.VISIBLE else View.GONE
+            }
+
+            applyGCMarkEntryToPreview(mode, watermarkView)
+            applyVisibilityConfigToPreview(mode, watermarkView)
+            val colorValue = entry?.colorS
+            if (!colorValue.isNullOrBlank()) {
+                try {
+                    setTextColorForAllTextViews(watermarkView, colorValue.toInt())
+                } catch (_: Exception) {
+                }
             }
 
             // 获取预览时的缩放进度

@@ -10,10 +10,14 @@ import android.net.Uri
 import android.os.Build
 import android.os.Environment
 import android.provider.MediaStore
+import android.view.Gravity
 import android.view.View
+import android.widget.LinearLayout
+import android.widget.TextView
 import com.dream.baselib.utils.GlideUtils
 import com.dream.baselib.utils.GlobalUtils
 import com.dream.baselib.utils.LogUtil
+import com.hfgqzl.jrmfsyxjdk.R
 import java.io.File
 import java.io.FileOutputStream
 
@@ -348,6 +352,7 @@ object ToolUtils {
         progress: Int,
         useBottomLeftPivot: Boolean = false,
         useBenchmark: Boolean = false,
+        limitToScreenWidth: Boolean = true,
         logTag: String = "WatermarkScale"
     ) {
         if (view == null) {
@@ -368,10 +373,16 @@ object ToolUtils {
             baseScale
         }
 
+        // 不限宽模式下 finalScale 不依赖 view 的实际宽度，提前应用可以避免首次渲染出现“先 1 倍再缩放”的闪动
+        if (!limitToScreenWidth) {
+            view.scaleX = finalScale
+            view.scaleY = finalScale
+        }
+
         view.post {
             val currentWidth = view.width
             // 如果缩放后的宽度超过了屏幕，进行限宽处理
-            if (currentWidth > 0) {
+            if (limitToScreenWidth && currentWidth > 0) {
                 if (currentWidth * finalScale > screenWidth) {
                     finalScale = screenWidth.toFloat() / currentWidth
                     LogUtil.d(
@@ -394,5 +405,67 @@ object ToolUtils {
                 "applyWatermarkScale progress=$progress finalScale=$finalScale width=$currentWidth height=${view.height} useBottomLeftPivot=$useBottomLeftPivot pivotX=${view.pivotX} pivotY=${view.pivotY}"
             )
         }
+    }
+
+    /**
+     * 主水印（1-14）里「经纬度/海拔/备注」三行在部分样式（id=2/9）需要居中对齐。
+     * 其它样式保持默认左对齐，避免影响历史模板。
+     */
+    fun applyMainWatermarkOtherInfoAlignment(root: View?, mode: Int) {
+        if (root == null) {
+            return
+        }
+
+        val shouldCenter = mode == 2 || mode == 9
+        val layoutGravity = if (shouldCenter) Gravity.CENTER_HORIZONTAL else -1
+        val containerGravity = if (shouldCenter) Gravity.CENTER_HORIZONTAL else Gravity.NO_GRAVITY
+
+        val otherContainer = root.findViewById<View?>(R.id.ll_other)
+        val latLngContainer = root.findViewById<View?>(R.id.ll_jwd)
+        val altitudeContainer = root.findViewById<View?>(R.id.ll_hb)
+        val remarkContainer = root.findViewById<View?>(R.id.ll_bz)
+
+        // 让 ll_other 以及每一行作为子 View 在父容器内居中（不改变宽度，避免触发整体水印变宽导致缩放）
+        applyLinearLayoutChildGravity(otherContainer, layoutGravity)
+        applyLinearLayoutChildGravity(latLngContainer, layoutGravity)
+        applyLinearLayoutChildGravity(altitudeContainer, layoutGravity)
+        applyLinearLayoutChildGravity(remarkContainer, layoutGravity)
+
+        // 同时让容器自身对齐其子元素（用于 ll_other 宽度大于子项时，仍可居中）
+        (otherContainer as? LinearLayout)?.gravity = containerGravity
+        (latLngContainer as? LinearLayout)?.gravity = containerGravity
+        (altitudeContainer as? LinearLayout)?.gravity = containerGravity
+        (remarkContainer as? LinearLayout)?.gravity = containerGravity
+
+        val latValueView = root.findViewById<TextView?>(R.id.tv_jw)
+        val altitudeValueView = root.findViewById<TextView?>(R.id.tv_hb)
+        val remarkValueView = root.findViewById<TextView?>(R.id.tv_bz)
+        applyTextViewHorizontalAlignment(latValueView, shouldCenter)
+        applyTextViewHorizontalAlignment(altitudeValueView, shouldCenter)
+        applyTextViewHorizontalAlignment(remarkValueView, shouldCenter)
+
+        LogUtil.d(
+            "ToolUtils",
+            "applyMainWatermarkOtherInfoAlignment mode=$mode shouldCenter=$shouldCenter"
+        )
+    }
+
+    private fun applyLinearLayoutChildGravity(view: View?, gravity: Int) {
+        val lp = view?.layoutParams as? LinearLayout.LayoutParams ?: return
+        lp.gravity = gravity
+        view.layoutParams = lp
+    }
+
+    private fun applyTextViewHorizontalAlignment(view: TextView?, center: Boolean) {
+        if (view == null) {
+            return
+        }
+        if (center) {
+            view.gravity = Gravity.CENTER_HORIZONTAL
+            view.textAlignment = View.TEXT_ALIGNMENT_CENTER
+            return
+        }
+        view.gravity = Gravity.START
+        view.textAlignment = View.TEXT_ALIGNMENT_VIEW_START
     }
 }

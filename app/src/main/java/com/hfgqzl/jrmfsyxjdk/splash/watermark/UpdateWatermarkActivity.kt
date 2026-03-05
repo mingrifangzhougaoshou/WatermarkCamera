@@ -124,6 +124,7 @@ class UpdateWatermarkActivity : BaseActivity<ActivityWatermarkBinding>() {
     private var hasUnsavedChanges: Boolean = false
     private var altitudeManuallyEdited: Boolean = false
     private var latLngManuallyEdited: Boolean = false
+    private var useCustomTime: Boolean = false
 
     private fun isLatLngManuallyEditedValue(value: String): Boolean {
         val raw = value.trim()
@@ -157,6 +158,11 @@ class UpdateWatermarkActivity : BaseActivity<ActivityWatermarkBinding>() {
             TAG,
             "commitChanges trigger=$trigger mode=$currentWatermarkMode dirty=$hasUnsavedChanges"
         )
+        try {
+            MMKVUtils.put("watermark_${currentWatermarkMode}_use_custom_time", useCustomTime)
+        } catch (e: Exception) {
+            LogUtil.e(TAG, "commitChanges save use_custom_time exception=${e.message}")
+        }
         try {
             saveSimpleMarkEntry()
         } catch (e: Exception) {
@@ -236,8 +242,9 @@ class UpdateWatermarkActivity : BaseActivity<ActivityWatermarkBinding>() {
         refreshLatLngAndAltitudeOnEnter()
         updatePreviewVisibility()
 
-        markDirty("location_changed")
-        commitChanges("location_changed")
+        if (shouldAutoEnable) {
+            markDirty("location_changed")
+        }
     }
 
     private val locationEditLauncher =
@@ -388,6 +395,7 @@ class UpdateWatermarkActivity : BaseActivity<ActivityWatermarkBinding>() {
         LogUtil.d(TAG, "initView")
         // 读取从水印列表弹窗传递过来的当前水印样式
         currentWatermarkMode = intent.getIntExtra(EXTRA_WATERMARK_MODE, 1)
+        useCustomTime = MMKVUtils.getBoolean("watermark_${currentWatermarkMode}_use_custom_time", false)
         LogUtil.d(TAG, "initView currentWatermarkMode=$currentWatermarkMode")
         initPreviewSample()
         inflateDynamicWatermark()
@@ -491,6 +499,7 @@ class UpdateWatermarkActivity : BaseActivity<ActivityWatermarkBinding>() {
         }.orEmpty()
 
         applyPreviewDateTimeToViews()
+        ToolUtils.applyMainWatermarkOtherInfoAlignment(view, currentWatermarkMode)
 
         LogUtil.d(
             TAG,
@@ -647,17 +656,12 @@ class UpdateWatermarkActivity : BaseActivity<ActivityWatermarkBinding>() {
 
         binding.ivBack.setOnClickListener {
             LogUtil.d(TAG, "click ivBack finish WatermarkActivity dirty=$hasUnsavedChanges")
-            if (hasUnsavedChanges) {
-                commitChanges("ivBack")
-            }
             finish()
         }
 
         binding.tvsave.setOnClickListener {
-            LogUtil.d(TAG, "click tvsave save SimpleMarkRntry and finish")
-            saveSimpleMarkEntry()
-            saveVisibilityConfig()
-            notifyWatermarkConfigChanged()
+            LogUtil.d(TAG, "click tvsave commit and finish")
+            commitChanges("tvsave")
             finish()
         }
 
@@ -720,7 +724,7 @@ class UpdateWatermarkActivity : BaseActivity<ActivityWatermarkBinding>() {
                 "click tvModifyRefresh time=$time date=$date week=$week dateTime=$dateTime"
             )
             updatePreviewVisibility()
-            MMKVUtils.put("watermark_${currentWatermarkMode}_use_custom_time", false)
+            useCustomTime = false
             markDirty("time_refresh_now")
         }
 
@@ -1475,7 +1479,7 @@ class UpdateWatermarkActivity : BaseActivity<ActivityWatermarkBinding>() {
                 "showTimeSelectPopup confirm time=$selectedTime date=$selectedDate week=$selectedWeek dateTime=$selectedDateTime"
             )
             updatePreviewVisibility()
-            MMKVUtils.put("watermark_${currentWatermarkMode}_use_custom_time", true)
+            useCustomTime = true
             markDirty("modify_time_select")
         }
         pop.quickShow(this)
@@ -1483,17 +1487,10 @@ class UpdateWatermarkActivity : BaseActivity<ActivityWatermarkBinding>() {
 
     override fun onBackPressed() {
         LogUtil.d(TAG, "onBackPressed dirty=$hasUnsavedChanges")
-        if (hasUnsavedChanges) {
-            commitChanges("onBackPressed")
-        }
         super.onBackPressed()
     }
 
     override fun onPause() {
-        if (isFinishing && hasUnsavedChanges) {
-            LogUtil.d(TAG, "onPause isFinishing=true auto commit")
-            commitChanges("onPause_finishing")
-        }
         super.onPause()
     }
 

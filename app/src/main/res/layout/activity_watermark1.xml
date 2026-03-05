@@ -164,19 +164,24 @@
                     android:button="@drawable/check_boc_select" />
 
                 <TextView
-                    android:layout_width="0dp"
+                    android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
                     android:layout_marginStart="8dp"
-                    android:layout_weight="1"
                     android:text="标题"
                     android:textColor="@color/color_333333"
                     android:textSize="14sp" />
 
                 <TextView
                     android:id="@+id/tvTitleValue"
-                    android:layout_width="wrap_content"
+                    android:layout_width="0dp"
                     android:layout_height="wrap_content"
+                    android:layout_marginStart="8dp"
+                    android:layout_weight="1"
+                    android:ellipsize="end"
+                    android:gravity="end"
+                    android:maxLines="2"
                     android:text="工程记录"
+                    android:textAlignment="viewEnd"
                     android:textColor="@color/color_666666"
                     android:textSize="12sp" />
 
@@ -203,19 +208,24 @@
                     android:src="@drawable/icon_xx_none" />
 
                 <TextView
-                    android:layout_width="0dp"
+                    android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
                     android:layout_marginStart="8dp"
-                    android:layout_weight="1"
                     android:text="拍摄时间"
                     android:textColor="@color/color_333333"
                     android:textSize="14sp" />
 
                 <TextView
                     android:id="@+id/tvShootTimeValue"
-                    android:layout_width="wrap_content"
+                    android:layout_width="0dp"
                     android:layout_height="wrap_content"
+                    android:layout_marginStart="8dp"
+                    android:layout_weight="1"
+                    android:ellipsize="end"
+                    android:gravity="end"
+                    android:maxLines="2"
                     android:text="2025-10-26 14:20"
+                    android:textAlignment="viewEnd"
                     android:textColor="@color/color_666666"
                     android:textSize="12sp" />
 
@@ -249,18 +259,23 @@
                     android:textSize="12sp" />
 
                 <TextView
-                    android:layout_width="0dp"
+                    android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
-                    android:layout_weight="1"
                     android:text="修改时间"
                     android:textColor="@color/color_333333"
                     android:textSize="14sp" />
 
                 <TextView
                     android:id="@+id/tvModifyTimeValue"
-                    android:layout_width="wrap_content"
+                    android:layout_width="0dp"
                     android:layout_height="wrap_content"
+                    android:layout_marginStart="8dp"
+                    android:layout_weight="1"
+                    android:ellipsize="end"
+                    android:gravity="end"
+                    android:maxLines="2"
                     android:text="2025-10-26 14:20"
+                    android:textAlignment="viewEnd"
                     android:textColor="@color/color_666666"
                     android:textSize="12sp" />
 
@@ -287,19 +302,24 @@
                     android:button="@drawable/check_boc_select" />
 
                 <TextView
-                    android:layout_width="0dp"
+                    android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
                     android:layout_marginStart="8dp"
-                    android:layout_weight="1"
                     android:text="施工内容"
                     android:textColor="@color/color_333333"
                     android:textSize="14sp" />
 
                 <TextView
                     android:id="@+id/tvProjectContentValue"
-                    android:layout_width="wrap_content"
+                    android:layout_width="0dp"
                     android:layout_height="wrap_content"
+                    android:layout_marginStart="8dp"
+                    android:layout_weight="1"
+                    android:ellipsize="end"
+                    android:gravity="end"
+                    android:maxLines="2"
                     android:text="请输入内容"
+                    android:textAlignment="viewEnd"
                     android:textColor="@color/color_666666"
                     android:textSize="12sp" />
 
@@ -326,19 +346,24 @@
                     android:button="@drawable/check_boc_select" />
 
                 <TextView
-                    android:layout_width="0dp"
+                    android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
                     android:layout_marginStart="8dp"
-                    android:layout_weight="1"
                     android:text="施工区域"
                     android:textColor="@color/color_333333"
                     android:textSize="14sp" />
 
                 <TextView
                     android:id="@+id/tvProjectAreaValue"
-                    android:layout_width="wrap_content"
+                    android:layout_width="0dp"
                     android:layout_height="wrap_content"
+                    android:layout_marginStart="8dp"
+                    android:layout_weight="1"
+                    android:ellipsize="end"
+                    android:gravity="end"
+                    android:maxLines="2"
                     android:text="点击添加"
+                    android:textAlignment="viewEnd"
                     android:textColor="@color/color_666666"
                     android:textSize="12sp" />
 
@@ -365,19 +390,24 @@
                     android:button="@drawable/check_boc_select" />
 
                 <TextView
-                    android:layout_width="0dp"
+                    android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
                     android:layout_marginStart="8dp"
-                    android:layout_weight="1"
                     android:text="施工负责人"
                     android:textColor="@color/color_333333"
                     android:textSize="14sp" />
 
                 <TextView
                     android:id="@+id/tvLeaderValue"
-                    android:layout_width="wrap_content"
+                    android:layout_width="0dp"
                     android:layout_height="wrap_content"
+                    android:layout_marginStart="8dp"
+                    android:layout_weight="1"
+                    android:ellipsize="end"
+                    android:gravity="end"
+                    android:maxLines="2"
                     android:text="点击添加"
+                    android:textAlignment="viewEnd"
                     android:textColor="@color/color_666666"
                     android:textSize="12sp" />
 
@@ -404,19 +434,24 @@
                     android:button="@drawable/check_boc_select" />
 
                 <TextView
-                    android:layout_width="0dp"
+                    android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
                     android:layout_marginStart="8dp"
-                    android:layout_weight="1"
                     android:text="监理负责人"
                     android:textColor="@color/color_333333"
                     android:textSize="14sp" />
 
                 <TextView
                     android:id="@+id/tvSupervisorValue"
-                    android:layout_width="wrap_content"
+                    android:layout_width="0dp"
                     android:layout_height="wrap_content"
+                    android:layout_marginStart="8dp"
+                    android:layout_weight="1"
+                    android:ellipsize="end"
+                    android:gravity="end"
+                    android:maxLines="2"
                     android:text="点击添加"
+                    android:textAlignment="viewEnd"
                     android:textColor="@color/color_666666"
                     android:textSize="12sp" />
 
@@ -443,19 +478,24 @@
                     android:button="@drawable/check_boc_select" />
 
                 <TextView
-                    android:layout_width="0dp"
+                    android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
                     android:layout_marginStart="8dp"
-                    android:layout_weight="1"
                     android:text="建设单位"
                     android:textColor="@color/color_333333"
                     android:textSize="14sp" />
 
                 <TextView
                     android:id="@+id/tvBuildUnitValue"
-                    android:layout_width="wrap_content"
+                    android:layout_width="0dp"
                     android:layout_height="wrap_content"
+                    android:layout_marginStart="8dp"
+                    android:layout_weight="1"
+                    android:ellipsize="end"
+                    android:gravity="end"
+                    android:maxLines="2"
                     android:text="点击添加"
+                    android:textAlignment="viewEnd"
                     android:textColor="@color/color_666666"
                     android:textSize="12sp" />
 
@@ -482,19 +522,24 @@
                     android:button="@drawable/check_boc_select" />
 
                 <TextView
-                    android:layout_width="0dp"
+                    android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
                     android:layout_marginStart="8dp"
-                    android:layout_weight="1"
                     android:text="监理单位"
                     android:textColor="@color/color_333333"
                     android:textSize="14sp" />
 
                 <TextView
                     android:id="@+id/tvMonitorUnitValue"
-                    android:layout_width="wrap_content"
+                    android:layout_width="0dp"
                     android:layout_height="wrap_content"
+                    android:layout_marginStart="8dp"
+                    android:layout_weight="1"
+                    android:ellipsize="end"
+                    android:gravity="end"
+                    android:maxLines="2"
                     android:text="点击添加"
+                    android:textAlignment="viewEnd"
                     android:textColor="@color/color_666666"
                     android:textSize="12sp" />
 
@@ -521,19 +566,24 @@
                     android:button="@drawable/check_boc_select" />
 
                 <TextView
-                    android:layout_width="0dp"
+                    android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
                     android:layout_marginStart="8dp"
-                    android:layout_weight="1"
                     android:text="设计单位"
                     android:textColor="@color/color_333333"
                     android:textSize="14sp" />
 
                 <TextView
                     android:id="@+id/tvDesignUnitValue"
-                    android:layout_width="wrap_content"
+                    android:layout_width="0dp"
                     android:layout_height="wrap_content"
+                    android:layout_marginStart="8dp"
+                    android:layout_weight="1"
+                    android:ellipsize="end"
+                    android:gravity="end"
+                    android:maxLines="2"
                     android:text="点击添加"
+                    android:textAlignment="viewEnd"
                     android:textColor="@color/color_666666"
                     android:textSize="12sp" />
 
@@ -560,19 +610,24 @@
                     android:src="@drawable/icon_xx_none" />
 
                 <TextView
-                    android:layout_width="0dp"
+                    android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
                     android:layout_marginStart="8dp"
-                    android:layout_weight="1"
                     android:text="天气"
                     android:textColor="@color/color_333333"
                     android:textSize="14sp" />
 
                 <TextView
                     android:id="@+id/tvWeatherValue"
-                    android:layout_width="wrap_content"
+                    android:layout_width="0dp"
                     android:layout_height="wrap_content"
+                    android:layout_marginStart="8dp"
+                    android:layout_weight="1"
+                    android:ellipsize="end"
+                    android:gravity="end"
+                    android:maxLines="2"
                     android:text="晴 10℃"
+                    android:textAlignment="viewEnd"
                     android:textColor="@color/color_666666"
                     android:textSize="12sp" />
 
@@ -599,19 +654,24 @@
                     android:src="@drawable/icon_xx_none" />
 
                 <TextView
-                    android:layout_width="0dp"
+                    android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
                     android:layout_marginStart="8dp"
-                    android:layout_weight="1"
                     android:text="地点"
                     android:textColor="@color/color_333333"
                     android:textSize="14sp" />
 
                 <TextView
                     android:id="@+id/tvLocationValue"
-                    android:layout_width="wrap_content"
+                    android:layout_width="0dp"
                     android:layout_height="wrap_content"
+                    android:layout_marginStart="8dp"
+                    android:layout_weight="1"
+                    android:ellipsize="end"
+                    android:gravity="end"
+                    android:maxLines="2"
                     android:text="高新区软件园二期"
+                    android:textAlignment="viewEnd"
                     android:textColor="@color/color_666666"
                     android:textSize="12sp" />
 
@@ -638,19 +698,24 @@
                     android:button="@drawable/check_boc_select" />
 
                 <TextView
-                    android:layout_width="0dp"
+                    android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
                     android:layout_marginStart="8dp"
-                    android:layout_weight="1"
                     android:text="经纬度"
                     android:textColor="@color/color_333333"
                     android:textSize="14sp" />
 
                 <TextView
                     android:id="@+id/tvLatLngValue"
-                    android:layout_width="wrap_content"
+                    android:layout_width="0dp"
                     android:layout_height="wrap_content"
+                    android:layout_marginStart="8dp"
+                    android:layout_weight="1"
+                    android:ellipsize="end"
+                    android:gravity="end"
+                    android:maxLines="2"
                     android:text="暂无"
+                    android:textAlignment="viewEnd"
                     android:textColor="@color/color_666666"
                     android:textSize="12sp" />
 
@@ -677,19 +742,24 @@
                     android:button="@drawable/check_boc_select"/>
 
                 <TextView
-                    android:layout_width="0dp"
+                    android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
                     android:layout_marginStart="8dp"
-                    android:layout_weight="1"
                     android:text="海拔"
                     android:textColor="@color/color_333333"
                     android:textSize="14sp" />
 
                 <TextView
                     android:id="@+id/tvAltitudeValue"
-                    android:layout_width="wrap_content"
+                    android:layout_width="0dp"
                     android:layout_height="wrap_content"
+                    android:layout_marginStart="8dp"
+                    android:layout_weight="1"
+                    android:ellipsize="end"
+                    android:gravity="end"
+                    android:maxLines="2"
                     android:text="0米"
+                    android:textAlignment="viewEnd"
                     android:textColor="@color/color_666666"
                     android:textSize="12sp" />
 
@@ -716,19 +786,24 @@
                     android:button="@drawable/check_boc_select" />
 
                 <TextView
-                    android:layout_width="0dp"
+                    android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
                     android:layout_marginStart="8dp"
-                    android:layout_weight="1"
                     android:text="备注"
                     android:textColor="@color/color_333333"
                     android:textSize="14sp" />
 
                 <TextView
                     android:id="@+id/tvRemarkValue"
-                    android:layout_width="wrap_content"
+                    android:layout_width="0dp"
                     android:layout_height="wrap_content"
+                    android:layout_marginStart="8dp"
+                    android:layout_weight="1"
+                    android:ellipsize="end"
+                    android:gravity="end"
+                    android:maxLines="2"
                     android:text="点击添加"
+                    android:textAlignment="viewEnd"
                     android:textColor="@color/color_666666"
                     android:textSize="12sp" />
 

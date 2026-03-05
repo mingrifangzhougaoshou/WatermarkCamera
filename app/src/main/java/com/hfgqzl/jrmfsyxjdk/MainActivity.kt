@@ -4327,6 +4327,7 @@ class MainActivity : BaseActivity<ActivtyMainBinding>() {
         container.removeAllViews()
         val view = layoutInflater.inflate(layoutResId, container, false)
         container.addView(view)
+        ToolUtils.applyMainWatermarkOtherInfoAlignment(view, mode)
         container.scaleX = 1f
         container.scaleY = 1f
         currentWatermarkScaleForCapture = 1f
@@ -5173,6 +5174,41 @@ class MainActivity : BaseActivity<ActivtyMainBinding>() {
             locationView?.visibility = if (showLocation) View.VISIBLE else View.GONE
         }
 
+        val enableContent = MMKVUtils.getBoolean("${prefix}enable_project_content", true)
+        val enableArea = MMKVUtils.getBoolean("${prefix}enable_project_area", false)
+        val enableLeader = MMKVUtils.getBoolean("${prefix}enable_leader", false)
+        val enableSupervisor = MMKVUtils.getBoolean("${prefix}enable_supervisor", false)
+        val enableBuildUnit = MMKVUtils.getBoolean("${prefix}enable_build_unit", false)
+        val enableMonitorUnit = MMKVUtils.getBoolean("${prefix}enable_monitor_unit", false)
+        val enableDesignUnit = MMKVUtils.getBoolean("${prefix}enable_design_unit", false)
+
+        val contentView = root.findViewById<TextView?>(R.id.tvPreviewContent)
+        contentView?.visibility = if (enableContent) View.VISIBLE else View.GONE
+
+        val areaWqView = root.findViewById<TextView?>(R.id.tvPreviewWq)
+        val extraView = root.findViewById<TextView?>(R.id.tvPreviewExtra)
+        val areaView = when {
+            areaWqView != null -> areaWqView
+            extraView != null && extraView.text?.startsWith("施工区域") == true -> extraView
+            else -> null
+        }
+        areaView?.visibility = if (enableArea) View.VISIBLE else View.GONE
+
+        val leaderView = root.findViewById<TextView?>(R.id.tvPreviewLeader)
+        leaderView?.visibility = if (enableLeader) View.VISIBLE else View.GONE
+
+        val supervisorView = root.findViewById<TextView?>(R.id.tvPreviewSupervisor)
+        supervisorView?.visibility = if (enableSupervisor) View.VISIBLE else View.GONE
+
+        val buildUnitView = root.findViewById<TextView?>(R.id.tvPreviewBuildUnit)
+        buildUnitView?.visibility = if (enableBuildUnit) View.VISIBLE else View.GONE
+
+        val monitorUnitView = root.findViewById<TextView?>(R.id.tvPreviewMonitorUnit)
+        monitorUnitView?.visibility = if (enableMonitorUnit) View.VISIBLE else View.GONE
+
+        val designUnitView = root.findViewById<TextView?>(R.id.tvPreviewDesignUnit)
+        designUnitView?.visibility = if (enableDesignUnit) View.VISIBLE else View.GONE
+
         val gcJson = MMKVUtils.getString("gc_mark_entry_$mode")
         if (gcJson.isNullOrBlank()) {
             LogUtil.d(TAG, "applyProjectEntryToWatermarkLayout empty gc entry mode=$mode")
@@ -5185,67 +5221,27 @@ class MainActivity : BaseActivity<ActivtyMainBinding>() {
                 return
             }
 
-            val enableContent = MMKVUtils.getBoolean("${prefix}enable_project_content", true)
-            val enableArea = MMKVUtils.getBoolean("${prefix}enable_project_area", false)
-            val enableLeader = MMKVUtils.getBoolean("${prefix}enable_leader", false)
-            val enableSupervisor = MMKVUtils.getBoolean("${prefix}enable_supervisor", false)
-            val enableBuildUnit = MMKVUtils.getBoolean("${prefix}enable_build_unit", false)
-            val enableMonitorUnit = MMKVUtils.getBoolean("${prefix}enable_monitor_unit", false)
-            val enableDesignUnit = MMKVUtils.getBoolean("${prefix}enable_design_unit", false)
-
-            val contentView = root.findViewById<TextView?>(R.id.tvPreviewContent)
             if (entry.sgConten.isNotBlank()) {
                 contentView?.text = "施工内容： ${entry.sgConten}"
-            }
-            contentView?.visibility = if (enableContent) View.VISIBLE else View.GONE
-
-            val areaWqView = root.findViewById<TextView?>(R.id.tvPreviewWq)
-            val extraView = root.findViewById<TextView?>(R.id.tvPreviewExtra)
-            val areaView = when {
-                areaWqView != null -> areaWqView
-                extraView != null && extraView.text?.startsWith("施工区域") == true -> extraView
-                else -> null
             }
             if (entry.sgArea.isNotBlank()) {
                 areaView?.text = "施工区域： ${entry.sgArea}"
             }
-            areaView?.visibility =
-                if (enableArea && entry.sgArea.isNotBlank()) View.VISIBLE else View.GONE
-
-            val leaderView = root.findViewById<TextView?>(R.id.tvPreviewLeader)
             if (entry.leader.isNotBlank()) {
                 leaderView?.text = "施工负责人： ${entry.leader}"
             }
-            leaderView?.visibility =
-                if (enableLeader && entry.leader.isNotBlank()) View.VISIBLE else View.GONE
-
-            val supervisorView = root.findViewById<TextView?>(R.id.tvPreviewSupervisor)
             if (entry.supervisor.isNotBlank()) {
                 supervisorView?.text = "监理负责人： ${entry.supervisor}"
             }
-            supervisorView?.visibility =
-                if (enableSupervisor && entry.supervisor.isNotBlank()) View.VISIBLE else View.GONE
-
-            val buildUnitView = root.findViewById<TextView?>(R.id.tvPreviewBuildUnit)
             if (entry.buildUnit.isNotBlank()) {
                 buildUnitView?.text = "建设单位： ${entry.buildUnit}"
             }
-            buildUnitView?.visibility =
-                if (enableBuildUnit && entry.buildUnit.isNotBlank()) View.VISIBLE else View.GONE
-
-            val monitorUnitView = root.findViewById<TextView?>(R.id.tvPreviewMonitorUnit)
             if (entry.monitorUnit.isNotBlank()) {
                 monitorUnitView?.text = "监理单位： ${entry.monitorUnit}"
             }
-            monitorUnitView?.visibility =
-                if (enableMonitorUnit && entry.monitorUnit.isNotBlank()) View.VISIBLE else View.GONE
-
-            val designUnitView = root.findViewById<TextView?>(R.id.tvPreviewDesignUnit)
             if (entry.designUnit.isNotBlank()) {
                 designUnitView?.text = "设计单位： ${entry.designUnit}"
             }
-            designUnitView?.visibility =
-                if (enableDesignUnit && entry.designUnit.isNotBlank()) View.VISIBLE else View.GONE
 
             LogUtil.d(TAG, "applyProjectEntryToWatermarkLayout mode=$mode entry=$entry")
         } catch (e: Exception) {
@@ -5311,11 +5307,7 @@ class MainActivity : BaseActivity<ActivtyMainBinding>() {
         // 天气：优先使用该模式保存的 weather；没有则使用本地缓存或当前文案
         applyWeatherToWatermarkLayout(mode, root, entry)
 
-        if (entry == null) {
-            LogUtil.d(TAG, "applySimpleMarkEntryToWatermarkLayout no entry, only apply weather mode=$mode")
-            return
-        }
-
+        val prefix = "watermark_${mode}_"
         val otherContainer = root.findViewById<View?>(R.id.ll_other)
         val latLngContainer = root.findViewById<View?>(R.id.ll_jwd)
         val altitudeContainer = root.findViewById<View?>(R.id.ll_hb)
@@ -5332,30 +5324,70 @@ class MainActivity : BaseActivity<ActivtyMainBinding>() {
         val altitudeLineView = root.findViewById<TextView?>(R.id.tvPreviewAltitude)
         val remarkLineView = root.findViewById<TextView?>(R.id.tvPreviewRemark)
 
-        val showLat = entry.isLatShow && entry.lat.isNotBlank()
-        val showAltitude = entry.isShowElevation && entry.elevation.isNotBlank()
-        val showRemark = entry.isShowRemark && entry.remark.isNotBlank()
+        val showLatToggle = MMKVUtils.getBoolean("${prefix}show_latlng", entry?.isLatShow ?: false)
+        val showAltitudeToggle =
+            MMKVUtils.getBoolean("${prefix}show_altitude", entry?.isShowElevation ?: false)
+        val showRemarkToggle = MMKVUtils.getBoolean("${prefix}show_remark", entry?.isShowRemark ?: false)
 
-        latValueView?.text = entry.lat
-        altitudeValueView?.text = entry.elevation
-        if (mode == 22 && remarkValueView != null) {
-            val raw = entry.remark
-            remarkValueView.text = if (raw.startsWith("备注：")) raw else "备注：$raw"
+        val showLat = showLatToggle
+        val showAltitude = showAltitudeToggle
+        val showRemark = showRemarkToggle
+
+        val cachedLocationInfo = if (showLat || showAltitude) {
+            currentLocationInfo ?: SpUtil.getObject<LocationHelper.LocationInfo>(SpContent.LOCATION_ADDRESS)
         } else {
-            remarkValueView?.text = entry.remark
+            null
+        }
+        val cachedLatLngValue = cachedLocationInfo?.let {
+            LocationHelper.formatLatLngText(it.latitude, it.longitude)
+        }.orEmpty()
+        val cachedAltitudeValue = cachedLocationInfo?.let { "${it.altitude.roundToInt()}m" }.orEmpty()
+
+        val latDisplayValue =
+            entry?.lat?.takeIf { it.isNotBlank() } ?: cachedLatLngValue.takeIf { showLat && it.isNotBlank() }
+        val altitudeDisplayValue =
+            entry?.elevation?.takeIf { it.isNotBlank() }
+                ?: cachedAltitudeValue.takeIf { showAltitude && it.isNotBlank() }
+
+        if (!latDisplayValue.isNullOrBlank()) {
+            latValueView?.text = latDisplayValue
+            latLineView?.text = "经纬度：$latDisplayValue"
+        } else if (latLineView != null && latLineView.text.isNullOrBlank()) {
+            latLineView.text = "经纬度："
         }
 
-        latLineView?.text = if (entry.lat.isBlank()) "经纬度：" else "经纬度：${entry.lat}"
-        altitudeLineView?.text = if (entry.elevation.isBlank()) "海拔：" else "海拔：${entry.elevation}"
-        if (remarkLineView != null) {
-            val raw = entry.remark
-            val normalized = when {
-                raw.isBlank() -> "备注："
-                raw.startsWith("备注：") -> raw
-                raw.startsWith("备注:") -> raw.replaceFirst("备注:", "备注：")
-                else -> "备注：$raw"
+        if (!altitudeDisplayValue.isNullOrBlank()) {
+            altitudeValueView?.text = altitudeDisplayValue
+            altitudeLineView?.text = "海拔：$altitudeDisplayValue"
+        } else if (altitudeLineView != null && altitudeLineView.text.isNullOrBlank()) {
+            altitudeLineView.text = "海拔："
+        }
+
+        if (entry != null) {
+            if (mode == 22 && remarkValueView != null) {
+                val raw = entry.remark
+                remarkValueView.text = if (raw.startsWith("备注：")) raw else "备注：$raw"
+            } else if (entry.remark.isNotBlank()) {
+                remarkValueView?.text = entry.remark
             }
-            remarkLineView.text = normalized
+
+            if (remarkLineView != null) {
+                val raw = entry.remark
+                val normalized = when {
+                    raw.isBlank() -> "备注："
+                    raw.startsWith("备注：") -> raw
+                    raw.startsWith("备注:") -> raw.replaceFirst("备注:", "备注：")
+                    else -> "备注：$raw"
+                }
+                remarkLineView.text = normalized
+            }
+        } else {
+            // 没有 SimpleMarkEntry 时仍需要根据开关显示条目，文案使用布局默认值兜底
+            if (remarkLineView != null && remarkLineView.text.isNullOrBlank()) {
+                remarkLineView.text = "备注："
+            }
+
+            LogUtil.d(TAG, "applySimpleMarkEntryToWatermarkLayout no entry, only apply toggles mode=$mode")
         }
 
         latLngContainer?.visibility = if (showLat) View.VISIBLE else View.GONE
@@ -5370,11 +5402,13 @@ class MainActivity : BaseActivity<ActivtyMainBinding>() {
         val anyExtraVisible = showLat || showAltitude || showRemark
         otherContainer?.visibility = if (anyExtraVisible) View.VISIBLE else View.GONE
 
-        applyWatermarkStyleFromEntry(root, entry)
+        if (entry != null) {
+            applyWatermarkStyleFromEntry(root, entry)
+        }
 
         LogUtil.d(
             TAG,
-            "applySimpleMarkEntryToWatermarkLayout mode=$mode showLat=$showLat showAltitude=$showAltitude showRemark=$showRemark weight=${entry.weight} colorS=${entry.colorS}"
+            "applySimpleMarkEntryToWatermarkLayout mode=$mode showLat=$showLat showAltitude=$showAltitude showRemark=$showRemark weight=${entry?.weight} colorS=${entry?.colorS}"
         )
     }
 
