@@ -416,7 +416,7 @@
                     android:id="@+id/tvWeatherValue"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
-                    android:text="晴 10°"
+                    android:text="暂无"
                     android:textColor="@color/color_666666"
                     android:textSize="12sp" />
 
@@ -455,7 +455,7 @@
                     android:id="@+id/tvLocationValue"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
-                    android:text="合肥市软件产业园二期"
+                    android:text="未开启定位"
                     android:textColor="@color/color_666666"
                     android:textSize="12sp" />
 
@@ -494,7 +494,7 @@
                     android:id="@+id/tvLatLngValue"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
-                    android:text="68.686868°E, 68.686868°N"
+                    android:text="暂无经纬度"
                     android:textColor="@color/color_666666"
                     android:textSize="12sp" />
 
@@ -533,7 +533,7 @@
                     android:id="@+id/tvAltitudeValue"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
-                    android:text="16米"
+                    android:text="0m"
                     android:textColor="@color/color_666666"
                     android:textSize="12sp" />
 
@@ -572,7 +572,7 @@
                     android:id="@+id/tvRemarkValue"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
-                    android:text="超级无敌帅"
+                    android:text="点击添加"
                     android:textColor="@color/color_666666"
                     android:textSize="12sp" />
 

@@ -35,6 +35,7 @@ import com.hfgqzl.jrmfsyxjdk.utils.LocationHelper
 import com.hfgqzl.jrmfsyxjdk.utils.SpContent
 import com.hfgqzl.jrmfsyxjdk.utils.ToolUtils
 import com.hfgqzl.jrmfsyxjdk.utils.VipHelper
+import com.hfgqzl.jrmfsyxjdk.utils.WatermarkDateTimeUtils
 import com.lxj.xpopup.XPopup
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -55,6 +56,7 @@ class UpdateWatermark4Activity : BaseActivity<ActivityWatermark4Binding>() {
     private var dynamicWatermarkView: View? = null
     private var dynamicTimeView: TextView? = null
     private var dynamicDateView: TextView? = null
+    private var dynamicWeekView: TextView? = null
     private var dynamicLocationView: TextView? = null
     private var dynamicWeatherView: TextView? = null
     private var dynamicLatLngView: TextView? = null
@@ -303,6 +305,7 @@ class UpdateWatermark4Activity : BaseActivity<ActivityWatermark4Binding>() {
         dynamicWatermarkView = view
         dynamicTimeView = view.findViewById(R.id.tvPreviewTime)
         dynamicDateView = view.findViewById(R.id.tvPreviewDate)
+        dynamicWeekView = view.findViewById(R.id.tvPreviewWeek)
         dynamicLocationView = view.findViewById(R.id.tvPreviewLocation)
         dynamicWeatherView = view.findViewById(R.id.tvPreviewWeather)
         dynamicLatLngView = view.findViewById(R.id.tv_jw)
@@ -378,7 +381,34 @@ class UpdateWatermark4Activity : BaseActivity<ActivityWatermark4Binding>() {
 
         binding.tvShootTimeValue.text = dateTime
         binding.tvModifyTimeValue.text = dateTime
-        LogUtil.d(TAG, "initOptionSample default dateTime=$dateTime")
+
+        binding.tvRemarkValue.text = "点击添加"
+        binding.tvAltitudeValue.text = "0m"
+        binding.tvLatLngValue.text = "暂无经纬度"
+        binding.tvLocationValue.text = "未开启定位"
+
+        val cachedWeather = getCachedWeatherText()
+        binding.tvWeatherValue.text = if (cachedWeather.isNotBlank()) cachedWeather else "暂无"
+
+        val locationInfo = SpUtil.getObject<LocationHelper.LocationInfo>(SpContent.LOCATION_ADDRESS)
+        if (locationInfo != null) {
+            val addressText = LocationHelper.formatLocationAddress(locationInfo).trim()
+            if (addressText.isNotBlank()) {
+                binding.tvLocationValue.text = addressText
+            }
+            if (!latLngManuallyEdited) {
+                binding.tvLatLngValue.text =
+                    LocationHelper.formatLatLngText(locationInfo.latitude, locationInfo.longitude)
+            }
+            if (locationInfo.altitude > 0) {
+                binding.tvAltitudeValue.text = "${locationInfo.altitude.roundToInt()}m"
+            }
+        }
+
+        LogUtil.d(
+            TAG,
+            "initOptionSample default dateTime=$dateTime location=${binding.tvLocationValue.text} latlng=${binding.tvLatLngValue.text} remark=${binding.tvRemarkValue.text}"
+        )
 
         // 根据不同的水印模式应用默认显示逻辑
         if (currentWatermarkMode == 24) {
@@ -533,9 +563,8 @@ class UpdateWatermark4Activity : BaseActivity<ActivityWatermark4Binding>() {
                 .format(java.util.Date(currentTimeMillis))
             previewTimeText = time
             previewDateText = date
-            dynamicTimeView?.text = previewTimeText
-            dynamicDateView?.text = previewDateText
             MMKVUtils.put("watermark_${currentWatermarkMode}_use_custom_time", true)
+            updatePreviewVisibility()
             LogUtil.d(TAG, "click tvModifyRefresh newTime=$dateTime")
         }
 
@@ -795,6 +824,21 @@ class UpdateWatermark4Activity : BaseActivity<ActivityWatermark4Binding>() {
         val remarkText = binding.tvRemarkValue.text?.toString().orEmpty()
         val weatherText = binding.tvWeatherValue.text?.toString().orEmpty()
 
+        dynamicTimeView?.text = previewTimeText
+        val weekView = dynamicWeekView
+        if (weekView != null) {
+            val normalized = WatermarkDateTimeUtils.normalizeDateAndWeek(
+                dateText = previewDateText,
+                weekText = "",
+                locale = java.util.Locale.getDefault()
+            )
+            dynamicDateView?.text = normalized.date
+            weekView.text = normalized.week
+            LogUtil.d(TAG, "updatePreviewVisibility apply date=${normalized.date} week=${normalized.week}")
+        } else {
+            dynamicDateView?.text = previewDateText
+        }
+
         // 设置预览文本并添加前缀
         dynamicLocationView?.text = "地点： $locationText"
         dynamicLatLngView?.text = if (latLngText.startsWith("经纬度：")) latLngText else "经纬度： $latLngText"
@@ -802,10 +846,20 @@ class UpdateWatermark4Activity : BaseActivity<ActivityWatermark4Binding>() {
         dynamicRemarkView?.text = if (remarkText.startsWith("备注：")) remarkText else "备注： $remarkText"
         dynamicWeatherView?.text = if (weatherText.startsWith("天气：")) weatherText else "天气： $weatherText"
 
-        // 时间和日期始终显示（或者根据 showShootTime）
-        // ID 24/25 要求时间常显，所以我们可以根据 showShootTime 控制，而在 initOptionSample 中强制 showShootTime = true
-        dynamicTimeView?.visibility = if (showShootTime) View.VISIBLE else View.GONE
-        dynamicDateView?.visibility = if (showShootTime) View.VISIBLE else View.GONE
+        // 修复：部分模板(例如 layout_watermark_3_2) 将「时间/星期/日期」放在同一行，
+        // 仅隐藏 tvPreviewDate 会导致 tvPreviewWeek 仍然显示出默认文案（如“星期五”）。
+        // 优先隐藏整行，避免残留；若找不到整行容器，再逐个控件兜底控制。
+        val timeRow = dynamicTimeView?.parent as? View
+        if (timeRow != null) {
+            timeRow.visibility = if (showShootTime) View.VISIBLE else View.GONE
+            LogUtil.d(TAG, "updatePreviewVisibility timeRowVisibility=${timeRow.visibility} showShootTime=$showShootTime")
+        } else {
+            // ID 24/25 要求时间常显，所以我们可以根据 showShootTime 控制，而在 initOptionSample 中强制 showShootTime = true
+            dynamicTimeView?.visibility = if (showShootTime) View.VISIBLE else View.GONE
+            dynamicDateView?.visibility = if (showShootTime) View.VISIBLE else View.GONE
+            dynamicWatermarkView?.findViewById<TextView?>(R.id.tvPreviewWeek)?.visibility =
+                if (showShootTime) View.VISIBLE else View.GONE
+        }
 
         // 应用各字段到预览
         applyTitleToPreview()
@@ -1350,9 +1404,8 @@ class UpdateWatermark4Activity : BaseActivity<ActivityWatermark4Binding>() {
                 previewTimeText = selectedTime
                 previewDateText = selectedDate
                 binding.tvModifyTimeValue.text = selectedDateTime
-                dynamicTimeView?.text = previewTimeText
-                dynamicDateView?.text = previewDateText
                 MMKVUtils.put("watermark_${currentWatermarkMode}_use_custom_time", true)
+                updatePreviewVisibility()
             }
 
             LogUtil.d(
