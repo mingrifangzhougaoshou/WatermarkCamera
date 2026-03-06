@@ -631,8 +631,7 @@ class UpdateWatermark3Activity : BaseActivity<ActivityWatermark3Binding>() {
 
         binding.itemTitle.setOnClickListener {
             LogUtil.d(TAG, "click itemTitle")
-            val current = binding.tvTitleValue.text?.toString().orEmpty()
-            showPropertyFieldInputDialog("标题", current) { value ->
+            showPropertyFieldInputDialog("标题") { value ->
                 binding.tvTitleValue.text = if (value.isBlank()) "故障维修" else value
                 applyTitleToPreview()
             }
@@ -739,8 +738,7 @@ class UpdateWatermark3Activity : BaseActivity<ActivityWatermark3Binding>() {
         }
         binding.itemProjectArea.setOnClickListener {
             LogUtil.d(TAG, "click itemProjectArea")
-            val current = binding.tvProjectAreaValue.text?.toString().orEmpty()
-            showPropertyFieldInputDialog("维修人", current) { value ->
+            showPropertyFieldInputDialog("维修人") { value ->
                 previewRepairPersonText = value
                 binding.tvProjectAreaValue.text = if (value.isBlank()) "点击添加" else value
                 binding.ivProjectAreaIcon.isChecked = true
@@ -756,8 +754,7 @@ class UpdateWatermark3Activity : BaseActivity<ActivityWatermark3Binding>() {
         }
         binding.itemProjectContent.setOnClickListener {
             LogUtil.d(TAG, "click itemProjectContent")
-            val current = binding.tvProjectContentValue.text?.toString().orEmpty()
-            showPropertyFieldInputDialog("报修人", current) { value ->
+            showPropertyFieldInputDialog("报修人") { value ->
                 previewRepairContentText = value
                 binding.tvProjectContentValue.text = if (value.isBlank()) "点击添加" else value
                 binding.ivProjectContentIcon.isChecked = true
@@ -773,8 +770,7 @@ class UpdateWatermark3Activity : BaseActivity<ActivityWatermark3Binding>() {
         }
         binding.itemLeader.setOnClickListener {
             LogUtil.d(TAG, "click itemLeader")
-            val current = binding.tvLeaderValue.text?.toString().orEmpty()
-            showPropertyFieldInputDialog("维修内容", current) { value ->
+            showPropertyFieldInputDialog("维修内容") { value ->
                 previewRepairProjectText = value
                 binding.tvLeaderValue.text = if (value.isBlank()) "点击添加" else value
                 binding.ivLeaderIcon.isChecked = true
@@ -789,8 +785,7 @@ class UpdateWatermark3Activity : BaseActivity<ActivityWatermark3Binding>() {
         }
         binding.itemSupervisor.setOnClickListener {
             LogUtil.d(TAG, "click itemSupervisor")
-            val current = binding.tvSupervisorValue.text?.toString().orEmpty()
-            showPropertyFieldInputDialog("维修位置", current) { value ->
+            showPropertyFieldInputDialog("维修位置") { value ->
                 previewRepairLocationText = value
                 binding.tvSupervisorValue.text = if (value.isBlank()) "点击添加" else value
                 binding.ivSupervisorIcon.isChecked = true
@@ -806,8 +801,7 @@ class UpdateWatermark3Activity : BaseActivity<ActivityWatermark3Binding>() {
         }
         binding.itemBuildUnit.setOnClickListener {
             LogUtil.d(TAG, "click itemBuildUnit")
-            val current = binding.tvBuildUnitValue.text?.toString().orEmpty()
-            showPropertyFieldInputDialog("物业单位", current) { value ->
+            showPropertyFieldInputDialog("物业单位") { value ->
                 previewPropertyUnitText = value
                 binding.tvBuildUnitValue.text = if (value.isBlank()) "点击添加" else value
                 binding.ivBuildUnitIcon.isChecked = true
@@ -822,8 +816,7 @@ class UpdateWatermark3Activity : BaseActivity<ActivityWatermark3Binding>() {
         }
         binding.itemMonitorUnit.setOnClickListener {
             LogUtil.d(TAG, "click itemMonitorUnit")
-            val current = binding.tvMonitorUnitValue.text?.toString().orEmpty()
-            showPropertyFieldInputDialog("小区名称", current) { value ->
+            showPropertyFieldInputDialog("小区名称") { value ->
                 previewCommunityNameText = value
                 binding.tvMonitorUnitValue.text = if (value.isBlank()) "点击添加" else value
                 binding.ivMonitorUnitIcon.isChecked = true
@@ -838,8 +831,7 @@ class UpdateWatermark3Activity : BaseActivity<ActivityWatermark3Binding>() {
         }
         binding.itemDesignUnit.setOnClickListener {
             LogUtil.d(TAG, "click itemDesignUnit")
-            val current = binding.tvDesignUnitValue.text?.toString().orEmpty()
-            showPropertyFieldInputDialog("楼宇门窗", current) { value ->
+            showPropertyFieldInputDialog("楼宇门窗") { value ->
                 previewBuildingInfoText = value
                 binding.tvDesignUnitValue.text = if (value.isBlank()) "点击添加" else value
                 binding.ivDesignUnitIcon.isChecked = true
@@ -1219,14 +1211,14 @@ class UpdateWatermark3Activity : BaseActivity<ActivityWatermark3Binding>() {
      */
     private fun showPropertyFieldInputDialog(
         title: String,
-        current: String,
         onConfirm: (String) -> Unit
     ) {
+        LogUtil.d(TAG, "showPropertyFieldInputDialog open title=$title")
         XPopup.Builder(this)
             .autoOpenSoftInput(true)
             .dismissOnBackPressed(true)
             .dismissOnTouchOutside(true)
-            .asInputConfirm(title, current) { text ->
+            .asInputConfirm(title, "") { text ->
                 val value = text.trim()
                 LogUtil.d(TAG, "showPropertyFieldInputDialog title=$title value=$value")
                 if (value.isEmpty()) {

@@ -590,8 +590,7 @@ class UpdateWatermark4Activity : BaseActivity<ActivityWatermark4Binding>() {
         }
         binding.itemTitle.setOnClickListener {
             LogUtil.d(TAG, "click itemTitle")
-            val current = binding.tvTitleValue.text?.toString().orEmpty()
-            showCheckFieldInputDialog("标题", current) { value ->
+            showCheckFieldInputDialog("标题") { value ->
                 previewTitleText = value
                 binding.tvTitleValue.text = if (value.isBlank()) "消防检查" else value
                 applyTitleToPreview()
@@ -718,8 +717,7 @@ class UpdateWatermark4Activity : BaseActivity<ActivityWatermark4Binding>() {
         }
         binding.itemProjectContent.setOnClickListener {
             LogUtil.d(TAG, "click itemProjectContent")
-            val current = binding.tvProjectContentValue.text?.toString().orEmpty()
-            showCheckFieldInputDialog("检查项目", current) { value ->
+            showCheckFieldInputDialog("检查项目") { value ->
                 previewProjectContentText = value
                 binding.tvProjectContentValue.text = if (value.isBlank()) "点击添加" else value
                 applyProjectContentToPreview()
@@ -737,8 +735,7 @@ class UpdateWatermark4Activity : BaseActivity<ActivityWatermark4Binding>() {
         }
         binding.itemProjectArea.setOnClickListener {
             LogUtil.d(TAG, "click itemProjectArea")
-            val current = binding.tvProjectAreaValue.text?.toString().orEmpty()
-            showCheckFieldInputDialog("检查区域", current) { value ->
+            showCheckFieldInputDialog("检查区域") { value ->
                 previewProjectAreaText = value
                 binding.tvProjectAreaValue.text = if (value.isBlank()) "点击添加" else value
                 applyProjectAreaToPreview()
@@ -754,8 +751,7 @@ class UpdateWatermark4Activity : BaseActivity<ActivityWatermark4Binding>() {
         }
         binding.itemLeader.setOnClickListener {
             LogUtil.d(TAG, "click itemLeader")
-            val current = binding.tvLeaderValue.text?.toString().orEmpty()
-            showCheckFieldInputDialog("检查人", current) { value ->
+            showCheckFieldInputDialog("检查人") { value ->
                 previewLeaderText = value
                 binding.tvLeaderValue.text = if (value.isBlank()) "点击添加" else value
                 applyLeaderToPreview()
@@ -1418,14 +1414,13 @@ class UpdateWatermark4Activity : BaseActivity<ActivityWatermark4Binding>() {
 
     private fun showCheckFieldInputDialog(
         title: String,
-        current: String,
         onConfirm: (String) -> Unit
     ) {
         XPopup.Builder(this)
             .autoOpenSoftInput(true)
             .dismissOnBackPressed(true)
             .dismissOnTouchOutside(true)
-            .asInputConfirm(title, current) { text ->
+            .asInputConfirm(title, "") { text ->
                 val value = text.trim()
                 LogUtil.d(TAG, "showCheckFieldInputDialog title=$title value=$value")
                 if (value.isEmpty()) {

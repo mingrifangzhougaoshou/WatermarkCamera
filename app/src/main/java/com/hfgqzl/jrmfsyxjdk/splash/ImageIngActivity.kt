@@ -7,6 +7,7 @@ import android.net.Uri
 import android.graphics.BitmapFactory
 import android.graphics.Bitmap
 import android.graphics.RectF
+import android.graphics.drawable.Drawable
 import android.os.Build
 import android.provider.MediaStore
 import com.dream.baselib.utils.GlobalUtils
@@ -31,8 +32,12 @@ import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.recyclerview.widget.PagerSnapHelper
 import androidx.recyclerview.widget.RecyclerView
 import com.bumptech.glide.Glide
+import com.bumptech.glide.load.DataSource
 import com.bumptech.glide.load.engine.DiskCacheStrategy
+import com.bumptech.glide.load.engine.GlideException
+import com.bumptech.glide.request.RequestListener
 import com.bumptech.glide.request.RequestOptions
+import com.bumptech.glide.request.target.Target
 import com.dream.baselib.base.BaseActivity
 import com.dream.baselib.utils.GsonTools
 import com.dream.baselib.utils.LogUtil
@@ -58,6 +63,7 @@ import com.hfgqzl.jrmfsyxjdk.utils.WatermarkDateTimeUtils
 import com.lxj.xpopup.XPopup
 import java.text.SimpleDateFormat
 import java.util.Date
+import kotlin.math.roundToInt
 import java.util.Locale
 
 class ImageIngActivity : BaseActivity<ActivityImageIngBinding>() {
@@ -147,7 +153,7 @@ class ImageIngActivity : BaseActivity<ActivityImageIngBinding>() {
     private val glideOptions: RequestOptions by lazy {
         RequestOptions()
             .diskCacheStrategy(DiskCacheStrategy.AUTOMATIC)
-            .centerCrop()
+            .fitCenter()
     }
 
     override fun outNavigationBars(): View? {
@@ -515,6 +521,9 @@ class ImageIngActivity : BaseActivity<ActivityImageIngBinding>() {
             currentMarkMode = mode
             applyCustomTimeIfNeeded(mode)
             applyWatermarkToPreview(mode)
+            binding.flPreviewWatermark.post {
+                updateWatermarkContainerBoundsForCurrentIndex(reason = "updatePreview")
+            }
         } else {
             binding.flWatermarkContainer.removeAllViews()
         }
@@ -827,8 +836,131 @@ class ImageIngActivity : BaseActivity<ActivityImageIngBinding>() {
             // 还原到对应图片 + 水印模式的偏移
             root.translationX = offsetXdp * density
             root.translationY = -offsetYdp * density
+
+            val parent = binding.flWatermarkContainer
+            val viewWidth = root.width.toFloat()
+            val viewHeight = root.height.toFloat()
+            val parentWidth = parent.width.toFloat()
+            val parentHeight = parent.height.toFloat()
+            if (viewWidth > 0f && viewHeight > 0f && parentWidth > 0f && parentHeight > 0f) {
+                val bounds = calculateScaledBounds(
+                    width = viewWidth,
+                    height = viewHeight,
+                    scaleX = root.scaleX,
+                    scaleY = root.scaleY,
+                    pivotX = root.pivotX,
+                    pivotY = root.pivotY
+                )
+                val desiredLeft = 0f
+                val desiredTop = 0f
+                val desiredRight = parentWidth
+                val desiredBottom = parentHeight
+
+                val minTransX = desiredLeft - root.left - bounds.left
+                val maxTransX = desiredRight - root.left - bounds.right
+                val minTransY = desiredTop - root.top - bounds.top
+                val maxTransY = desiredBottom - root.top - bounds.bottom
+
+                val clampedX = root.translationX.coerceIn(minTransX, maxTransX)
+                val clampedY = root.translationY.coerceIn(minTransY, maxTransY)
+                if (clampedX != root.translationX || clampedY != root.translationY) {
+                    LogUtil.d(
+                        TAG,
+                        "applySavedOffsetToPreview clamp index=$index mode=$mode raw=(${root.translationX},${root.translationY}) " +
+                                "clamped=($clampedX,$clampedY) rangeX=($minTransX,$maxTransX) rangeY=($minTransY,$maxTransY)"
+                    )
+                    root.translationX = clampedX
+                    root.translationY = clampedY
+                }
+            }
+
             LogUtil.d(TAG, "applySavedOffsetToPreview index=$index mode=$mode offsetDp=($offsetXdp,$offsetYdp)")
         }
+    }
+
+    private fun updateWatermarkContainerBoundsForCurrentIndex(reason: String) {
+        val index = getCurrentIndex()
+        val holder = binding.rvPreviewPager.findViewHolderForAdapterPosition(index) as? PreviewImageHolder
+        val imageView = holder?.imageView
+        if (imageView == null) {
+            LogUtil.d(TAG, "updateWatermarkContainerBounds skip: holder null index=$index reason=$reason")
+            return
+        }
+        val drawable = imageView.drawable
+        if (drawable == null) {
+            LogUtil.d(TAG, "updateWatermarkContainerBounds skip: drawable null index=$index reason=$reason")
+            return
+        }
+        val fl = binding.flPreviewWatermark
+        if (fl.width <= 0 || fl.height <= 0) {
+            LogUtil.d(TAG, "updateWatermarkContainerBounds skip: parent not laid out reason=$reason")
+            return
+        }
+
+        val displayRect = calculateImageDisplayRectOnParent(
+            parent = fl,
+            imageView = imageView,
+            drawable = drawable
+        ) ?: return
+
+        val left = displayRect.left.roundToInt().coerceIn(0, fl.width)
+        val top = displayRect.top.roundToInt().coerceIn(0, fl.height)
+        val width = displayRect.width().roundToInt().coerceAtLeast(0)
+        val height = displayRect.height().roundToInt().coerceAtLeast(0)
+        if (width <= 0 || height <= 0) {
+            LogUtil.d(TAG, "updateWatermarkContainerBounds skip: invalid rect=$displayRect reason=$reason")
+            return
+        }
+
+        val lp = (binding.flWatermarkContainer.layoutParams as? FrameLayout.LayoutParams)
+            ?: FrameLayout.LayoutParams(width, height)
+        lp.width = width
+        lp.height = height
+        lp.leftMargin = left
+        lp.topMargin = top
+        lp.gravity = Gravity.NO_GRAVITY
+        binding.flWatermarkContainer.layoutParams = lp
+
+        LogUtil.d(
+            TAG,
+            "updateWatermarkContainerBounds done index=$index reason=$reason rect=$displayRect lp=($left,$top,$width,$height)"
+        )
+
+        val mode = imageWatermarkConfigs[index] ?: currentMarkMode
+        if (mode != -1) {
+            applySavedOffsetToPreview(index, mode)
+        }
+    }
+
+    private fun calculateImageDisplayRectOnParent(
+        parent: View,
+        imageView: ImageView,
+        drawable: Drawable
+    ): RectF? {
+        val dw = drawable.intrinsicWidth
+        val dh = drawable.intrinsicHeight
+        if (dw <= 0 || dh <= 0) {
+            LogUtil.d(TAG, "calculateImageDisplayRectOnParent invalid intrinsic=$dw x $dh")
+            return null
+        }
+        val rect = RectF(0f, 0f, dw.toFloat(), dh.toFloat())
+        imageView.imageMatrix.mapRect(rect)
+
+        val locImage = IntArray(2)
+        val locParent = IntArray(2)
+        imageView.getLocationOnScreen(locImage)
+        parent.getLocationOnScreen(locParent)
+        val dx = (locImage[0] - locParent[0]).toFloat()
+        val dy = (locImage[1] - locParent[1]).toFloat()
+        rect.offset(dx, dy)
+
+        val clamped = RectF(
+            rect.left.coerceIn(0f, parent.width.toFloat()),
+            rect.top.coerceIn(0f, parent.height.toFloat()),
+            rect.right.coerceIn(0f, parent.width.toFloat()),
+            rect.bottom.coerceIn(0f, parent.height.toFloat())
+        )
+        return clamped
     }
 
     private fun removeOffsetsForIndex(index: Int) {
@@ -1484,10 +1616,21 @@ class ImageIngActivity : BaseActivity<ActivityImageIngBinding>() {
                 .takeIf { it > 0 }
                 ?: binding.rvPreviewPager.height.takeIf { it > 0 }
                 ?: resources.displayMetrics.heightPixels
+
+            val fitScale = kotlin.math.min(
+                containerWidth.toFloat() / originalBitmap.width.toFloat(),
+                containerHeight.toFloat() / originalBitmap.height.toFloat()
+            ).takeIf { it > 0f } ?: 1f
+            val displayWidth = originalBitmap.width * fitScale
+            val displayHeight = originalBitmap.height * fitScale
+            val exportOffsetXpx = if (displayWidth > 0f) offsetXpx * (containerWidth / displayWidth) else offsetXpx
+            val exportOffsetYpx = if (displayHeight > 0f) offsetYpx * (containerHeight / displayHeight) else offsetYpx
+
             LogUtil.d(
                 TAG,
                 "renderWatermarkOnBitmap index=$index mode=$mode scaleFactor=$scaleFactor container=$containerWidth x $containerHeight " +
-                        "offsetDp=($offsetXdp,$offsetYdp) offsetPx=($offsetXpx,$offsetYpx)"
+                        "offsetDp=($offsetXdp,$offsetYdp) offsetPx=($offsetXpx,$offsetYpx) " +
+                        "display=$displayWidth x $displayHeight exportOffsetPx=($exportOffsetXpx,$exportOffsetYpx)"
             )
 
             ToolUtils.addWatermarkToBitmap(
@@ -1495,44 +1638,77 @@ class ImageIngActivity : BaseActivity<ActivityImageIngBinding>() {
                 watermarkView,
                 containerWidth,
                 scaleFactor,
-                offsetX = offsetXpx,
-                offsetY = offsetYpx,
+                offsetX = exportOffsetXpx,
+                offsetY = exportOffsetYpx,
                 containerHeight = containerHeight,
                 marginFraction = 0f
             )
         }
     }
 
-    private class PreviewImageAdapter(
+    private inner class PreviewImageAdapter(
         private val items: List<Uri>,
         private val glideOptions: RequestOptions,
-    ) : RecyclerView.Adapter<PreviewImageAdapter.ImageViewHolder>() {
+    ) : RecyclerView.Adapter<PreviewImageHolder>() {
 
-        override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): ImageViewHolder {
+        override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): PreviewImageHolder {
             val imageView = ImageView(parent.context).apply {
                 layoutParams = ViewGroup.LayoutParams(
                     ViewGroup.LayoutParams.MATCH_PARENT,
                     ViewGroup.LayoutParams.MATCH_PARENT
                 )
-                scaleType = ImageView.ScaleType.CENTER_CROP
-                adjustViewBounds = true
+                // 预览页需要展示完整照片（不裁剪），避免加水印时看起来“放大被切割”
+                scaleType = ImageView.ScaleType.FIT_CENTER
+                adjustViewBounds = false
             }
-            return ImageViewHolder(imageView)
+            return PreviewImageHolder(imageView)
         }
 
-        override fun onBindViewHolder(holder: ImageViewHolder, position: Int) {
+        override fun onBindViewHolder(holder: PreviewImageHolder, position: Int) {
             val uri = items.getOrNull(position) ?: return
             Glide.with(holder.imageView.context)
                 .load(uri)
                 .apply(glideOptions)
+                .listener(object : RequestListener<Drawable> {
+                    override fun onLoadFailed(
+                        e: GlideException?,
+                        model: Any?,
+                        target: Target<Drawable>,
+                        isFirstResource: Boolean
+                    ): Boolean {
+                        LogUtil.e(
+                            TAG,
+                            "preview image load failed pos=${holder.bindingAdapterPosition} msg=${e?.message}"
+                        )
+                        return false
+                    }
+
+                    override fun onResourceReady(
+                        resource: Drawable,
+                        model: Any,
+                        target: Target<Drawable>,
+                        dataSource: DataSource,
+                        isFirstResource: Boolean
+                    ): Boolean {
+                        holder.imageView.post {
+                            val adapterPos = holder.bindingAdapterPosition
+                            if (adapterPos == RecyclerView.NO_POSITION) {
+                                return@post
+                            }
+                            if (adapterPos == getCurrentIndex()) {
+                                updateWatermarkContainerBoundsForCurrentIndex(reason = "imageReady")
+                            }
+                        }
+                        return false
+                    }
+                })
                 .into(holder.imageView)
         }
 
         override fun getItemCount(): Int {
             return items.size
         }
-
-        class ImageViewHolder(val imageView: ImageView) :
-            RecyclerView.ViewHolder(imageView)
     }
+
+    private class PreviewImageHolder(val imageView: ImageView) : RecyclerView.ViewHolder(imageView)
 }
