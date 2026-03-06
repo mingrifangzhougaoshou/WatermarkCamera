@@ -288,13 +288,29 @@ class UpdateWatermark5Activity : BaseActivity<ActivityWatermark5Binding>() {
         val container = binding.flDynamicWatermark
         container.removeAllViews()
         val view = layoutInflater.inflate(layoutResId, container, false)
-        val layoutParams = android.widget.FrameLayout.LayoutParams(
-            ViewGroup.LayoutParams.WRAP_CONTENT,
-            ViewGroup.LayoutParams.WRAP_CONTENT
-        ).apply {
-            gravity = Gravity.CENTER
+        // 修复：id=26 预览区域存在 HorizontalScrollView，使用 WRAP_CONTENT 会被长文本撑宽导致宽度变化。
+        // 对 id=26 优先复用 XML 里定义的固定宽度，确保预览宽度稳定。
+        if (currentWatermarkMode == 26) {
+            val xmlLp = view.layoutParams as? android.widget.FrameLayout.LayoutParams
+            val lp = xmlLp ?: android.widget.FrameLayout.LayoutParams(
+                view.layoutParams?.width ?: ViewGroup.LayoutParams.WRAP_CONTENT,
+                view.layoutParams?.height ?: ViewGroup.LayoutParams.WRAP_CONTENT
+            )
+            lp.gravity = Gravity.CENTER
+            container.addView(view, lp)
+            LogUtil.d(
+                TAG,
+                "inflatePreviewWatermark(fixedWidth) mode=$currentWatermarkMode lpWidth=${lp.width} lpHeight=${lp.height} layoutResId=$layoutResId"
+            )
+        } else {
+            val layoutParams = android.widget.FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.WRAP_CONTENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT
+            ).apply {
+                gravity = Gravity.CENTER
+            }
+            container.addView(view, layoutParams)
         }
-        container.addView(view, layoutParams)
 
         dynamicWatermarkView = view
         dynamicTimeView = view.findViewById(R.id.tvPreviewTime)
@@ -421,7 +437,7 @@ class UpdateWatermark5Activity : BaseActivity<ActivityWatermark5Binding>() {
                 return@launch
             }
 
-            val elevationText = "${elevation.roundToInt()}m"
+            val elevationText = "${elevation.roundToInt()}"
             binding.tvAltitudeValue.text = elevationText
 
             val newInfo = locationInfo.copy(altitude = elevation)

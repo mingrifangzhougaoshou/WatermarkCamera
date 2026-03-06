@@ -56,7 +56,7 @@ class ElevationActivity : BaseActivity<ActivityElevationBinding>() {
         binding.tvFinish.setOnClickListener {
             val raw = binding.etInput.text?.toString()?.trim().orEmpty()
             // 为空时使用 0m 作为默认海拔展示
-            val resultText = if (raw.isBlank()) "0m" else raw
+            val resultText = if (raw.isBlank()) "0" else raw
             LogUtil.d(TAG, "click tvFinish resultText=$resultText")
             val intent = Intent().apply {
                 putExtra(EXTRA_RESULT_VALUE, resultText)

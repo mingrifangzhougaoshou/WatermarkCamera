@@ -322,13 +322,26 @@ class UpdateWatermark3Activity : BaseActivity<ActivityWatermark3Binding>() {
         
         // 动态加载预览布局
         val view = layoutInflater.inflate(layoutResId, container, false)
-        val layoutParams = android.widget.FrameLayout.LayoutParams(
-            ViewGroup.LayoutParams.WRAP_CONTENT,
-            ViewGroup.LayoutParams.WRAP_CONTENT
-        ).apply {
-            gravity = Gravity.CENTER
+        // 修复：id=23 使用 WRAP_CONTENT 时，长内容会撑宽水印预览，导致开关切换宽度变化。
+        // 对 id=23 优先复用 XML 里定义的固定宽度，保证预览宽度稳定。
+        if (currentWatermarkMode == 23) {
+            val xmlLp = view.layoutParams as? android.widget.FrameLayout.LayoutParams
+            val lp = xmlLp ?: android.widget.FrameLayout.LayoutParams(
+                view.layoutParams?.width ?: ViewGroup.LayoutParams.WRAP_CONTENT,
+                view.layoutParams?.height ?: ViewGroup.LayoutParams.WRAP_CONTENT
+            )
+            lp.gravity = Gravity.CENTER
+            container.addView(view, lp)
+            LogUtil.d(TAG, "inflatePreviewWatermark(mode23) attach lpWidth=${lp.width} lpHeight=${lp.height} layoutResId=$layoutResId")
+        } else {
+            val layoutParams = android.widget.FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.WRAP_CONTENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT
+            ).apply {
+                gravity = Gravity.CENTER
+            }
+            container.addView(view, layoutParams)
         }
-        container.addView(view, layoutParams)
 
         // 绑定预览布局中的各个 TextView
         dynamicWatermarkView = view
@@ -535,7 +548,7 @@ class UpdateWatermark3Activity : BaseActivity<ActivityWatermark3Binding>() {
                 return@launch
             }
 
-            val elevationText = "${elevation.roundToInt()}m"
+            val elevationText = "${elevation.roundToInt()}"
             binding.tvAltitudeValue.text = elevationText
 
             val newInfo = locationInfo.copy(altitude = elevation)

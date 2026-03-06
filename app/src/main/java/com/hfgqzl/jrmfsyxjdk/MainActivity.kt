@@ -5446,7 +5446,7 @@ class MainActivity : BaseActivity<ActivtyMainBinding>() {
         val cachedLatLngValue = cachedLocationInfo?.let {
             LocationHelper.formatLatLngText(it.latitude, it.longitude)
         }.orEmpty()
-        val cachedAltitudeValue = cachedLocationInfo?.let { "${it.altitude.roundToInt()}m" }.orEmpty()
+        val cachedAltitudeValue = cachedLocationInfo?.let { "${it.altitude.roundToInt()}" }.orEmpty()
 
         val latDisplayValue =
             entry?.lat?.takeIf { it.isNotBlank() } ?: cachedLatLngValue.takeIf { showLat && it.isNotBlank() }
@@ -6265,7 +6265,7 @@ class MainActivity : BaseActivity<ActivtyMainBinding>() {
         binding.tvPhotoAlbumLabel.setTextColor(textColor)
         binding.tvPhotoWatermarkLabel.setTextColor(textColor)
         binding.tvPhotoFlipLabel.setTextColor(textColor)
-        binding.bottomTopDivider.visibility = dividerVisibility
+//        binding.bottomTopDivider.visibility = dividerVisibility
         binding.tvPhotoTimerBadge.setTextColor(badgeTextColor)
 
         if (currentMode == EnumUtils.ShootMode.STITCH) {
@@ -6448,7 +6448,7 @@ class MainActivity : BaseActivity<ActivtyMainBinding>() {
             e.printStackTrace()
             0.0f
         }
-        val altitudeText = "海拔${altitude.toInt()}m"
+        val altitudeText = "海拔${altitude.toInt()}"
         currentLocationInfo!!.altitude = altitude.toDouble()
 
         // 将最新的定位地址、经纬度和海拔文案持久化，供水印编辑页使用

@@ -309,13 +309,29 @@ class UpdateWatermark4Activity : BaseActivity<ActivityWatermark4Binding>() {
         val container = binding.flDynamicWatermark
         container.removeAllViews()
         val view = layoutInflater.inflate(layoutResId, container, false)
-        val layoutParams = android.widget.FrameLayout.LayoutParams(
-            ViewGroup.LayoutParams.WRAP_CONTENT,
-            ViewGroup.LayoutParams.WRAP_CONTENT
-        ).apply {
-            gravity = Gravity.CENTER
+        // 修复：id=23/24/25 在预览区域存在 HorizontalScrollView，使用 WRAP_CONTENT 会被长文本撑宽。
+        // 对 id=23/24/25 优先复用 XML 里定义的固定宽度，避免开关切换时宽度抖动。
+        if (currentWatermarkMode == 23 || currentWatermarkMode == 24 || currentWatermarkMode == 25) {
+            val xmlLp = view.layoutParams as? android.widget.FrameLayout.LayoutParams
+            val lp = xmlLp ?: android.widget.FrameLayout.LayoutParams(
+                view.layoutParams?.width ?: ViewGroup.LayoutParams.WRAP_CONTENT,
+                view.layoutParams?.height ?: ViewGroup.LayoutParams.WRAP_CONTENT
+            )
+            lp.gravity = Gravity.CENTER
+            container.addView(view, lp)
+            LogUtil.d(
+                TAG,
+                "inflatePreviewWatermark(fixedWidth) mode=$currentWatermarkMode lpWidth=${lp.width} lpHeight=${lp.height} layoutResId=$layoutResId"
+            )
+        } else {
+            val layoutParams = android.widget.FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.WRAP_CONTENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT
+            ).apply {
+                gravity = Gravity.CENTER
+            }
+            container.addView(view, layoutParams)
         }
-        container.addView(view, layoutParams)
 
         dynamicWatermarkView = view
         dynamicTimeView = view.findViewById(R.id.tvPreviewTime)
@@ -416,7 +432,7 @@ class UpdateWatermark4Activity : BaseActivity<ActivityWatermark4Binding>() {
                     LocationHelper.formatLatLngText(locationInfo.latitude, locationInfo.longitude)
             }
             if (locationInfo.altitude > 0) {
-                binding.tvAltitudeValue.text = "${locationInfo.altitude.roundToInt()}m"
+                binding.tvAltitudeValue.text = "${locationInfo.altitude.roundToInt()}"
             }
         }
 
@@ -430,8 +446,8 @@ class UpdateWatermark4Activity : BaseActivity<ActivityWatermark4Binding>() {
             isTitleEnabled = true
             binding.ivTitleIcon.isChecked = true
             binding.itemTitle.visibility = View.GONE
-            isProjectContentEnabled = false
-            binding.ivProjectContentIcon.isChecked = false
+            isProjectContentEnabled = true
+            binding.ivProjectContentIcon.isChecked = true
             binding.ivProjectContentIcon.isEnabled = true
             isLeaderEnabled = true
             binding.ivLeaderIcon.isChecked = true
@@ -528,7 +544,7 @@ class UpdateWatermark4Activity : BaseActivity<ActivityWatermark4Binding>() {
                 return@launch
             }
 
-            val elevationText = "${elevation.roundToInt()}m"
+            val elevationText = "${elevation.roundToInt()}"
             binding.tvAltitudeValue.text = elevationText
 
             val newInfo = locationInfo.copy(altitude = elevation)
@@ -867,8 +883,9 @@ class UpdateWatermark4Activity : BaseActivity<ActivityWatermark4Binding>() {
             }
         }
 
-        val hasWeatherLabel =
-            (dynamicWeatherView?.parent as? ViewGroup)?.childCount?.let { it > 1 } == true
+        // 修复：部分模板（如 24/25）天气是单独一行 TextView，没有单独“天气：”标签兄弟节点，
+        // 但 parent(childCount>1) 会误判为“有标签”，导致把前缀去掉。
+        val hasWeatherLabel = hasSeparateWeatherLabel(dynamicWeatherView)
         val normalizedWeather = weatherText
             .trimStart()
             .removePrefix("天气：")
@@ -882,6 +899,12 @@ class UpdateWatermark4Activity : BaseActivity<ActivityWatermark4Binding>() {
             } else {
                 "天气： $normalizedWeather"
             }
+        }
+        if (currentWatermarkMode == 24 || currentWatermarkMode == 25) {
+            LogUtil.d(
+                TAG,
+                "updatePreviewVisibility(weatherPrefix) mode=$currentWatermarkMode hasLabel=$hasWeatherLabel raw=$weatherText normalized=$normalizedWeather"
+            )
         }
 
         val latPrefixCn = "经纬度："
@@ -964,13 +987,19 @@ class UpdateWatermark4Activity : BaseActivity<ActivityWatermark4Binding>() {
         dynamicRemarkContainer?.visibility = if (showRemark) View.VISIBLE else View.GONE
 
         // 控制检查项目、区域、人显隐
-        val effectiveShowProjectContent = currentWatermarkMode != 24 && showProjectContent
         dynamicProjectContentView?.visibility =
-            if (effectiveShowProjectContent && dynamicProjectContentView != null) View.VISIBLE else View.GONE
+            if (showProjectContent && dynamicProjectContentView != null) View.VISIBLE else View.GONE
         dynamicProjectAreaView?.visibility =
             if (showProjectArea && dynamicProjectAreaView != null) View.VISIBLE else View.GONE
         dynamicLeaderView?.visibility =
             if (showLeader && dynamicLeaderView != null) View.VISIBLE else View.GONE
+        if (currentWatermarkMode == 24 || currentWatermarkMode == 25) {
+            LogUtil.d(
+                TAG,
+                "updatePreviewVisibility(checkFields) mode=$currentWatermarkMode contentEnabled=$showProjectContent hasContentView=${dynamicProjectContentView != null} " +
+                    "areaEnabled=$showProjectArea hasAreaView=${dynamicProjectAreaView != null} leaderEnabled=$showLeader hasLeaderView=${dynamicLeaderView != null}"
+            )
+        }
 
         // 如果经纬度、海拔、备注任一显示，则显示“其他信息”容器
         val anyExtraVisible = showLatLng || showAltitude || showRemark
@@ -981,6 +1010,20 @@ class UpdateWatermark4Activity : BaseActivity<ActivityWatermark4Binding>() {
             "updatePreviewVisibility mode=$currentWatermarkMode title=$showTitle location=$showLocation latlng=$showLatLng altitude=$showAltitude remark=$showRemark " +
                 "content=$showProjectContent area=$showProjectArea leader=$showLeader anyExtraVisible=$anyExtraVisible"
         )
+    }
+
+    private fun hasSeparateWeatherLabel(valueView: TextView?): Boolean {
+        val parent = valueView?.parent as? ViewGroup ?: return false
+        for (i in 0 until parent.childCount) {
+            val child = parent.getChildAt(i)
+            if (child === valueView) continue
+            val tv = child as? TextView ?: continue
+            val label = tv.text?.toString()?.trim().orEmpty()
+            if (label == "天气：" || label == "天气:" || label == "天气") {
+                return true
+            }
+        }
+        return false
     }
 
     // 初始化样式面板默认值

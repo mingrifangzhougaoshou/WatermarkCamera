@@ -5,6 +5,7 @@ import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
 import android.view.Gravity
+import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
 import android.widget.FrameLayout
@@ -470,14 +471,26 @@ class WatermarkListPopup(
     private fun inflatePreviewLayout(layoutResId: Int, mode: Int) {
         // 动态加载预览水印布局，并绑定预览文案
         flPreviewWatermark.removeAllViews()
-        val view = View.inflate(context, layoutResId, null)
-        val layoutParams = FrameLayout.LayoutParams(
+        // 修复：id=23/24/25/26 预览容器使用 HorizontalScrollView，WRAP_CONTENT 会被长内容撑宽导致宽度抖动。
+        // 仅对 id=23/24/25/26 使用 parent inflate 复用 XML 固定宽度，确保弹窗预览宽度稳定。
+        val needFixedWidth = mode == 23 || mode == 24 || mode == 25 || mode == 26
+        val view = if (needFixedWidth) {
+            LayoutInflater.from(context).inflate(layoutResId, flPreviewWatermark, false)
+        } else {
+            View.inflate(context, layoutResId, null)
+        }
+        val layoutParams = (view.layoutParams as? FrameLayout.LayoutParams) ?: FrameLayout.LayoutParams(
             ViewGroup.LayoutParams.WRAP_CONTENT,
             ViewGroup.LayoutParams.WRAP_CONTENT
-        ).apply {
-            gravity = Gravity.BOTTOM
-        }
+        )
+        layoutParams.gravity = Gravity.BOTTOM
         flPreviewWatermark.addView(view, layoutParams)
+        if (needFixedWidth) {
+            LogUtil.d(
+                TAG,
+                "inflatePreviewLayout(fixedWidth) mode=$mode lpWidth=${layoutParams.width} lpHeight=${layoutParams.height} layoutResId=$layoutResId"
+            )
+        }
         ToolUtils.applyMainWatermarkOtherInfoAlignment(view, mode)
         applyOtherInfoLeftAlignForMode(view, mode)
 

@@ -524,7 +524,7 @@ class UpdateWatermark2Activity : BaseActivity<ActivityWatermark2Binding>() {
                 return@launch
             }
 
-            val elevationText = "${elevation.roundToInt()}m"
+            val elevationText = "${elevation.roundToInt()}"
             val currentAltitude = binding.tvAltitudeValue.text?.toString().orEmpty().trim()
             val shouldAutoFillAltitude = currentAltitude.isBlank() || currentAltitude == "0m"
             if (shouldAutoFillAltitude) {
@@ -1306,7 +1306,7 @@ class UpdateWatermark2Activity : BaseActivity<ActivityWatermark2Binding>() {
             }
             val currentAltitude = binding.tvAltitudeValue.text?.toString().orEmpty().trim()
             if (currentAltitude.isBlank() || currentAltitude == "0m") {
-                binding.tvAltitudeValue.text = "${savedAddress.altitude.roundToInt()}m"
+                binding.tvAltitudeValue.text = "${savedAddress.altitude.roundToInt()}"
             }
             val currentLatLng = binding.tvLatLngValue.text?.toString().orEmpty().trim()
             if (currentLatLng.isBlank() || currentLatLng == "暂无" || currentLatLng == "暂无经纬度") {
@@ -1357,7 +1357,7 @@ class UpdateWatermark2Activity : BaseActivity<ActivityWatermark2Binding>() {
                 locationText
             }
             binding.tvLocationValue.text = finalLocationText
-            binding.tvAltitudeValue.text = "${savedAddress.altitude.roundToInt()}m"
+            binding.tvAltitudeValue.text = "${savedAddress.altitude.roundToInt()}"
             if (!latLngManuallyEdited) {
                 binding.tvLatLngValue.text = LocationHelper.formatLatLngText(savedAddress.latitude, savedAddress.longitude)
             } else {

@@ -87,6 +87,16 @@
             </LinearLayout>
 
             <TextView
+                android:id="@+id/tvPreviewNo"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="@dimen/dp_4"
+                android:text="检查项目：请输入检查项目"
+                android:textColor="@android:color/white"
+                android:textSize="13sp"
+                android:visibility="gone" />
+
+            <TextView
                 android:id="@+id/tvPreviewArea"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
