@@ -452,6 +452,15 @@ class UpdateWatermark2Activity : BaseActivity<ActivityWatermark2Binding>() {
 
     override fun initData() {
         LogUtil.d(TAG, "initData")
+        val oldLatLng = binding.tvLatLngValue.text?.toString().orEmpty()
+        val oldLocation = binding.tvLocationValue.text?.toString().orEmpty()
+        val oldManual = latLngManuallyEdited
+        latLngManuallyEdited = false
+        LogUtil.d(
+            TAG,
+            "initData syncFromHome before manual=$oldManual location=$oldLocation latlng=$oldLatLng"
+        )
+        refreshLocationFromCache(shouldAutoEnable = false)
         refreshLatLngAndAltitudeOnEnter()
     }
 

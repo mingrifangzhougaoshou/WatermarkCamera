@@ -112,7 +112,7 @@
             android:maxLines="2"
             android:text="合肥市庐阳区淮河路步行街"
             android:textColor="@android:color/white"
-            android:textSize="12sp"
+            android:textSize="14sp"
             android:layout_marginStart="@dimen/dp_4" />
 
     </LinearLayout>

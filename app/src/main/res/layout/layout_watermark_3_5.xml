@@ -115,7 +115,7 @@
                 android:maxLines="2"
                 android:text="地点： 合肥市软件园"
                 android:textColor="@android:color/white"
-                android:textSize="13sp"
+                android:textSize="14sp"
                 android:visibility="gone"/>
 
             <TextView

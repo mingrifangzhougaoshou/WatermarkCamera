@@ -91,7 +91,7 @@
             android:maxLines="2"
             android:text="安徽省合肥市高新区彩虹路软件园二期J2A栋"
             android:textColor="@android:color/white"
-            android:textSize="12sp" />
+            android:textSize="14sp" />
 
     </LinearLayout>
 

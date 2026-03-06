@@ -639,26 +639,79 @@ class WatermarkListPopup(
         val altitudeValueView = root.findViewById<TextView?>(R.id.tv_hb)
         val remarkValueView = root.findViewById<TextView?>(R.id.tv_bz)
 
-        latValueView?.let {
-            val raw = latDisplay.trimStart()
-            it.text = if (raw.startsWith(latPrefixCn) || raw.startsWith(latPrefixEn)) raw else "$latPrefixCn $raw"
-        }
-        altitudeValueView?.let {
-            val raw = altitudeDisplay.trimStart()
-            it.text =
-                if (raw.startsWith(altitudePrefixCn) || raw.startsWith(altitudePrefixEn)) raw else "$altitudePrefixCn $raw"
-        }
-        remarkValueView?.let {
-            val raw = remarkDisplay.trimStart()
-            val text =
-                if (raw.startsWith(remarkPrefixCn) || raw.startsWith(remarkPrefixEn)) raw else "$remarkPrefixCn $raw"
-            it.text = wrapTextByCharCount(text, maxCharsPerLine = 14, tag = "popup_remark_26")
-        }
+        val latValueText = latDisplay
+            .trim()
+            .removePrefix(latPrefixCn)
+            .removePrefix(latPrefixEn)
+            .trimStart()
+            .ifBlank { placeholder }
+        val altitudeValueText = altitudeDisplay
+            .trim()
+            .removePrefix(altitudePrefixCn)
+            .removePrefix(altitudePrefixEn)
+            .removePrefix("海   拔：")
+            .removePrefix("海   拔:")
+            .removePrefix("海 拔：")
+            .removePrefix("海 拔:")
+            .trimStart()
+            .ifBlank { placeholder }
+        val remarkValueText = remarkDisplay
+            .trim()
+            .removePrefix(remarkPrefixCn)
+            .removePrefix(remarkPrefixEn)
+            .removePrefix("备   注：")
+            .removePrefix("备   注:")
+            .removePrefix("备 注：")
+            .removePrefix("备 注:")
+            .trimStart()
+            .ifBlank { placeholder }
+
+        latValueView?.text = wrapTextByCharCount(latValueText, maxCharsPerLine = 14, tag = "popup_latlng_26_value")
+        altitudeValueView?.text =
+            wrapTextByCharCount(altitudeValueText, maxCharsPerLine = 14, tag = "popup_altitude_26_value")
+        remarkValueView?.text = wrapTextByCharCount(remarkValueText, maxCharsPerLine = 14, tag = "popup_remark_26_value")
 
         val otherContainer = root.findViewById<View?>(R.id.ll_other)
         val latLngContainer = root.findViewById<View?>(R.id.ll_jwd)
         val altitudeContainer = root.findViewById<View?>(R.id.ll_hb)
         val remarkContainer = root.findViewById<View?>(R.id.ll_bz)
+
+        val latLineView = root.findViewById<TextView?>(R.id.tvPreviewLatLng)
+        val altitudeLineView = root.findViewById<TextView?>(R.id.tvPreviewAltitude)
+        val remarkLineView = root.findViewById<TextView?>(R.id.tvPreviewRemark)
+
+        val hasValueLayout =
+            otherContainer != null || latLngContainer != null || altitudeContainer != null || remarkContainer != null
+        val hasValueViews = latValueView != null || altitudeValueView != null || remarkValueView != null
+        val shouldUseValueLayout = hasValueLayout && hasValueViews
+
+        if (shouldUseValueLayout) {
+            latLineView?.visibility = View.GONE
+            altitudeLineView?.visibility = View.GONE
+            remarkLineView?.visibility = View.GONE
+        } else {
+            latLineView?.apply {
+                val raw = latDisplay.trimStart()
+                val valueText =
+                    raw.removePrefix(latPrefixCn).removePrefix(latPrefixEn).trimStart().ifBlank { placeholder }
+                text = wrapTextByCharCount("$latPrefixCn $valueText", maxCharsPerLine = 14, tag = "popup_latlng_26_line")
+                visibility = if (showLatLng) View.VISIBLE else View.GONE
+            }
+            altitudeLineView?.apply {
+                val raw = altitudeDisplay.trimStart()
+                val valueText = raw.removePrefix(altitudePrefixCn).removePrefix(altitudePrefixEn).trimStart()
+                    .ifBlank { placeholder }
+                text = wrapTextByCharCount("$altitudePrefixCn $valueText", maxCharsPerLine = 14, tag = "popup_altitude_26_line")
+                visibility = if (showAltitude) View.VISIBLE else View.GONE
+            }
+            remarkLineView?.apply {
+                val raw = remarkDisplay.trimStart()
+                val valueText =
+                    raw.removePrefix(remarkPrefixCn).removePrefix(remarkPrefixEn).trimStart().ifBlank { placeholder }
+                text = wrapTextByCharCount("$remarkPrefixCn $valueText", maxCharsPerLine = 14, tag = "popup_remark_26_line")
+                visibility = if (showRemark) View.VISIBLE else View.GONE
+            }
+        }
 
         latLngContainer?.visibility = if (showLatLng) View.VISIBLE else View.GONE
         altitudeContainer?.visibility = if (showAltitude) View.VISIBLE else View.GONE
@@ -670,7 +723,7 @@ class WatermarkListPopup(
         LogUtil.d(
             TAG,
             "applyMaintainModeConfigToPreview mode=$mode time=$showShootTime location=$showLocation weather=$showWeather latlng=$showLatLng altitude=$showAltitude remark=$showRemark " +
-                    "content=$showProjectContent area=$showProjectArea leader=$showLeader anyExtraVisible=$anyExtraVisible"
+                    "content=$showProjectContent area=$showProjectArea leader=$showLeader anyExtraVisible=$anyExtraVisible useValueLayout=$shouldUseValueLayout"
         )
     }
 
