@@ -85,6 +85,9 @@ class UpdateWatermark3Activity : BaseActivity<ActivityWatermark3Binding>() {
     private var previewBuildingInfoText: String = "" // 楼宇门窗预览文本
 
     // 物业字段是否在预览中展示的开关状态
+    // 标题/拍摄时间仅在 mode=23 允许关闭（其他模式保持原逻辑常显）
+    private var isTitleEnabled: Boolean = true
+    private var isShootTimeEnabled: Boolean = true
     private var isRepairPersonEnabled: Boolean = false
     private var isRepairProjectEnabled: Boolean = false
     private var isPropertyUnitEnabled: Boolean = false
@@ -93,6 +96,7 @@ class UpdateWatermark3Activity : BaseActivity<ActivityWatermark3Binding>() {
     private var isCommunityNameEnabled: Boolean = false
     private var isBuildingInfoEnabled: Boolean = false
     private var latLngManuallyEdited: Boolean = false
+    private var isRestoringConfig: Boolean = false
 
     private fun isLatLngManuallyEditedValue(value: String): Boolean {
         val raw = value.trim()
@@ -404,7 +408,12 @@ class UpdateWatermark3Activity : BaseActivity<ActivityWatermark3Binding>() {
             binding.ivLocationIcon.isChecked = false
         }
 
-        // 水印 id 为 23 时，标题 / 时间 / 维修人 / 维修内容 / 物业单位默认常显且开关禁用
+        // mode=23 默认标题/拍摄时间开启（可在本页手动关闭）
+        isTitleEnabled = true
+        isShootTimeEnabled = true
+        applyTitleAndShootTimeToggleUi(from = "initOptionSample")
+
+        // 水印 id 为 23 时，标题 / 时间 / 维修人 / 维修内容 / 物业单位默认常显
         if (currentWatermarkMode == 23) {
             isRepairPersonEnabled = true
             isRepairProjectEnabled = true
@@ -414,13 +423,13 @@ class UpdateWatermark3Activity : BaseActivity<ActivityWatermark3Binding>() {
             binding.ivLeaderIcon.isChecked = true
             binding.ivBuildUnitIcon.isChecked = true
             
-            binding.ivProjectAreaIcon.isEnabled = false
-            binding.ivLeaderIcon.isEnabled = false
-            binding.ivBuildUnitIcon.isEnabled = false
+            binding.ivProjectAreaIcon.isEnabled = true
+            binding.ivLeaderIcon.isEnabled = true
+            binding.ivBuildUnitIcon.isEnabled = true
             
             LogUtil.d(
                 TAG,
-                "initOptionSample enable default core fields for mode=23"
+                "initOptionSample enable default core fields for mode=23 (toggleable)"
             )
         } else {
             isRepairPersonEnabled = false
@@ -535,6 +544,30 @@ class UpdateWatermark3Activity : BaseActivity<ActivityWatermark3Binding>() {
      */
     override fun setListeners() {
         LogUtil.d(TAG, "setListeners")
+
+        // mode=23：标题/拍摄时间允许关闭（点击左侧开关图标）
+        binding.ivTitleIcon.setOnClickListener {
+            if (currentWatermarkMode != 23) {
+                LogUtil.d(TAG, "click ivTitleIcon ignored, mode=$currentWatermarkMode")
+                return@setOnClickListener
+            }
+            isTitleEnabled = !isTitleEnabled
+            applyTitleAndShootTimeToggleUi(from = "clickTitleToggle")
+            updatePreviewVisibility()
+            persistMode23ConfigIfNeeded(from = "clickTitleToggle")
+            LogUtil.d(TAG, "toggle title enabled=$isTitleEnabled mode=$currentWatermarkMode")
+        }
+        binding.ivShootTimeIcon.setOnClickListener {
+            if (currentWatermarkMode != 23) {
+                LogUtil.d(TAG, "click ivShootTimeIcon ignored, mode=$currentWatermarkMode")
+                return@setOnClickListener
+            }
+            isShootTimeEnabled = !isShootTimeEnabled
+            applyTitleAndShootTimeToggleUi(from = "clickShootTimeToggle")
+            updatePreviewVisibility()
+            persistMode23ConfigIfNeeded(from = "clickShootTimeToggle")
+            LogUtil.d(TAG, "toggle shootTime enabled=$isShootTimeEnabled mode=$currentWatermarkMode")
+        }
 
         binding.ivBack.setOnClickListener {
             LogUtil.d(TAG, "click ivBack finish Watermark3Activity")
@@ -702,11 +735,7 @@ class UpdateWatermark3Activity : BaseActivity<ActivityWatermark3Binding>() {
             isRepairPersonEnabled = isChecked
             LogUtil.d(TAG, "check ivProjectAreaIcon isChecked=$isChecked")
             updatePreviewVisibility()
-        }
-        binding.ivProjectAreaIcon.setOnCheckedChangeListener { _, isChecked ->
-            isRepairPersonEnabled = isChecked
-            LogUtil.d(TAG, "check ivProjectAreaIcon isChecked=$isChecked")
-            updatePreviewVisibility()
+            persistMode23ConfigIfNeeded(from = "toggleRepairPerson")
         }
         binding.itemProjectArea.setOnClickListener {
             LogUtil.d(TAG, "click itemProjectArea")
@@ -723,6 +752,7 @@ class UpdateWatermark3Activity : BaseActivity<ActivityWatermark3Binding>() {
             isRepairContentEnabled = isChecked
             LogUtil.d(TAG, "check ivProjectContentIcon isChecked=$isChecked")
             updatePreviewVisibility()
+            persistMode23ConfigIfNeeded(from = "toggleRepairContent")
         }
         binding.itemProjectContent.setOnClickListener {
             LogUtil.d(TAG, "click itemProjectContent")
@@ -739,6 +769,7 @@ class UpdateWatermark3Activity : BaseActivity<ActivityWatermark3Binding>() {
             isRepairProjectEnabled = isChecked
             LogUtil.d(TAG, "check ivLeaderIcon isChecked=$isChecked")
             updatePreviewVisibility()
+            persistMode23ConfigIfNeeded(from = "toggleRepairProject")
         }
         binding.itemLeader.setOnClickListener {
             LogUtil.d(TAG, "click itemLeader")
@@ -771,6 +802,7 @@ class UpdateWatermark3Activity : BaseActivity<ActivityWatermark3Binding>() {
             isPropertyUnitEnabled = isChecked
             LogUtil.d(TAG, "check ivBuildUnitIcon isChecked=$isChecked")
             updatePreviewVisibility()
+            persistMode23ConfigIfNeeded(from = "togglePropertyUnit")
         }
         binding.itemBuildUnit.setOnClickListener {
             LogUtil.d(TAG, "click itemBuildUnit")
@@ -883,6 +915,8 @@ class UpdateWatermark3Activity : BaseActivity<ActivityWatermark3Binding>() {
         val showLatLng = binding.ivLatLngIcon.isChecked
         val showAltitude = binding.ivAltitudeIcon.isChecked
         val showRemark = binding.ivRemarkIcon.isChecked
+        val showTitle = if (currentWatermarkMode == 23) isTitleEnabled else true
+        val showShootTime = if (currentWatermarkMode == 23) isShootTimeEnabled else true
 
         // 获取当前界面上的所有文案内容
         val weatherText = binding.tvWeatherValue.text?.toString().orEmpty()
@@ -901,9 +935,9 @@ class UpdateWatermark3Activity : BaseActivity<ActivityWatermark3Binding>() {
         dynamicRemarkView?.text =
             if (dynamicRemarkView?.id == R.id.tv_bz) remarkText else "备注：$remarkText"
 
-        // 基础时间日期字段始终保持显示状态
-        dynamicTimeView?.visibility = View.VISIBLE
-        dynamicDateView?.visibility = View.VISIBLE
+        // 基础时间日期字段：mode=23 允许关闭，其余模式保持常显
+        dynamicTimeView?.visibility = if (showShootTime) View.VISIBLE else View.GONE
+        dynamicDateView?.visibility = if (showShootTime) View.VISIBLE else View.GONE
 
         // 调用各个独立方法同步物业管理相关的字段内容到预览布局
         applyTitleToPreview()
@@ -927,22 +961,16 @@ class UpdateWatermark3Activity : BaseActivity<ActivityWatermark3Binding>() {
         dynamicAltitudeContainer?.visibility = if (showAltitude) View.VISIBLE else View.GONE
         dynamicRemarkContainer?.visibility = if (showRemark) View.VISIBLE else View.GONE
 
-        // 针对 mode 23 的强制显示逻辑
-        if (currentWatermarkMode == 23) {
-            dynamicHeaderTitleView?.visibility = View.VISIBLE
-            dynamicTimeView?.visibility = View.VISIBLE
-            dynamicDateView?.visibility = View.VISIBLE
-            dynamicRepairPersonView?.visibility = View.VISIBLE
-            dynamicRepairProjectView?.visibility = View.VISIBLE
-            dynamicPropertyUnitView?.visibility = View.VISIBLE
-        } else {
-            // 其他模式下的逻辑（保持原有逻辑或根据需要调整）
-            dynamicRepairPersonView?.visibility = View.VISIBLE
-            dynamicRepairProjectView?.visibility =
-                if (isRepairProjectEnabled && dynamicRepairProjectView != null) View.VISIBLE else View.GONE
-            dynamicPropertyUnitView?.visibility =
-                if (isPropertyUnitEnabled && dynamicPropertyUnitView != null) View.VISIBLE else View.GONE
-        }
+        // 标题显隐：mode=23 可关闭，其余模式常显
+        dynamicHeaderTitleView?.visibility = if (showTitle) View.VISIBLE else View.GONE
+
+        // 维修人/维修内容/物业单位：mode=23 也允许开关（不再强制常显）
+        dynamicRepairPersonView?.visibility =
+            if (isRepairPersonEnabled && dynamicRepairPersonView != null) View.VISIBLE else View.GONE
+        dynamicRepairProjectView?.visibility =
+            if (isRepairProjectEnabled && dynamicRepairProjectView != null) View.VISIBLE else View.GONE
+        dynamicPropertyUnitView?.visibility =
+            if (isPropertyUnitEnabled && dynamicPropertyUnitView != null) View.VISIBLE else View.GONE
 
         // 处理其他物业字段的显隐
         dynamicRepairContentView?.visibility =
@@ -962,8 +990,28 @@ class UpdateWatermark3Activity : BaseActivity<ActivityWatermark3Binding>() {
             TAG,
             "updatePreviewVisibility: complete. mode=$currentWatermarkMode, weather=$showWeather, address=$showAddress, latlng=$showLatLng, " +
                     "altitude=$showAltitude, remark=$showRemark, repairPerson=$isRepairPersonEnabled, " +
-                    "repairProject=$isRepairProjectEnabled, propertyUnit=$isPropertyUnitEnabled, anyExtraVisible=$anyExtraVisible"
+                    "repairProject=$isRepairProjectEnabled, propertyUnit=$isPropertyUnitEnabled, title=$showTitle shootTime=$showShootTime, anyExtraVisible=$anyExtraVisible"
         )
+    }
+
+    /**
+     * mode=23：标题/拍摄时间开关状态同步到 UI（图标+可点击状态）
+     */
+    private fun applyTitleAndShootTimeToggleUi(from: String) {
+        if (currentWatermarkMode != 23) {
+            binding.ivTitleIcon.setImageResource(R.drawable.icon_xx_none)
+            binding.ivShootTimeIcon.setImageResource(R.drawable.icon_xx_none)
+            binding.ivTitleIcon.isEnabled = false
+            binding.ivShootTimeIcon.isEnabled = false
+            LogUtil.d(TAG, "applyTitleAndShootTimeToggleUi skip (mode!=23) from=$from mode=$currentWatermarkMode")
+            return
+        }
+
+        binding.ivTitleIcon.setImageResource(if (isTitleEnabled) R.drawable.icon_xx_select else R.drawable.icon_xx_unselect)
+        binding.ivShootTimeIcon.setImageResource(if (isShootTimeEnabled) R.drawable.icon_xx_select else R.drawable.icon_xx_unselect)
+        binding.ivTitleIcon.isEnabled = true
+        binding.ivShootTimeIcon.isEnabled = true
+        LogUtil.d(TAG, "applyTitleAndShootTimeToggleUi from=$from title=$isTitleEnabled shootTime=$isShootTimeEnabled")
     }
 
     // 初始化样式面板默认值
@@ -1192,6 +1240,8 @@ class UpdateWatermark3Activity : BaseActivity<ActivityWatermark3Binding>() {
 
     private fun saveWatermarkConfig() {
         val prefix = "watermark_${currentWatermarkMode}_"
+        MMKVUtils.put("${prefix}show_title", isTitleEnabled)
+        MMKVUtils.put("${prefix}show_shoot_time", isShootTimeEnabled)
         MMKVUtils.put("${prefix}show_weather", binding.ivWeatherIcon.isChecked)
         MMKVUtils.put("${prefix}show_location", binding.ivLocationIcon.isChecked)
         MMKVUtils.put("${prefix}show_latlng", binding.ivLatLngIcon.isChecked)
@@ -1225,6 +1275,21 @@ class UpdateWatermark3Activity : BaseActivity<ActivityWatermark3Binding>() {
             
             LogUtil.d(TAG, "saveWatermarkConfig mode=$currentWatermarkMode")
         syncSimpleMarkEntryForMode23()
+    }
+
+    private fun persistMode23ConfigIfNeeded(from: String) {
+        if (currentWatermarkMode != 23) {
+            return
+        }
+        if (isRestoringConfig) {
+            LogUtil.d(TAG, "persistMode23ConfigIfNeeded skipped (restoring) from=$from mode=$currentWatermarkMode")
+            return
+        }
+        saveWatermarkConfig()
+        LogUtil.d(
+            TAG,
+            "persistMode23ConfigIfNeeded from=$from title=$isTitleEnabled time=$isShootTimeEnabled repairPerson=$isRepairPersonEnabled repairProject=$isRepairProjectEnabled propertyUnit=$isPropertyUnitEnabled"
+        )
     }
 
     private fun syncSimpleMarkEntryForMode23() {
@@ -1330,7 +1395,17 @@ class UpdateWatermark3Activity : BaseActivity<ActivityWatermark3Binding>() {
     }
 
     private fun restoreWatermarkConfig() {
-        val prefix = "watermark_${currentWatermarkMode}_"
+        isRestoringConfig = true
+        try {
+            val prefix = "watermark_${currentWatermarkMode}_"
+
+        val defaultShowTitle = true
+        val defaultShowShootTime = true
+        val savedShowTitle = MMKVUtils.getBoolean("${prefix}show_title", defaultShowTitle)
+        val savedShowShootTime = MMKVUtils.getBoolean("${prefix}show_shoot_time", defaultShowShootTime)
+        isTitleEnabled = savedShowTitle
+        isShootTimeEnabled = savedShowShootTime
+        applyTitleAndShootTimeToggleUi(from = "restoreWatermarkConfig")
 
         val defaultShowWeather = if (currentWatermarkMode == 23) false else binding.ivWeatherIcon.isChecked
         val defaultShowLocation = if (currentWatermarkMode == 23) false else binding.ivLocationIcon.isChecked
@@ -1412,25 +1487,12 @@ class UpdateWatermark3Activity : BaseActivity<ActivityWatermark3Binding>() {
             }
         }
 
-        // 水印 id 为 23 时强制五项（标题、时间、维修人、维修内容、物业单位）始终开启
+        // mode=23 不再强制“维修人/维修内容/物业单位”常显，交给开关控制并从配置恢复
         if (currentWatermarkMode == 23) {
-            isRepairPersonEnabled = true
-            isRepairProjectEnabled = true
-            isPropertyUnitEnabled = true
-            binding.ivProjectAreaIcon.isChecked = true
-            binding.ivLeaderIcon.isChecked = true
-            binding.ivBuildUnitIcon.isChecked = true
-            binding.ivProjectAreaIcon.isEnabled = false
-            binding.ivLeaderIcon.isEnabled = false
-            binding.ivBuildUnitIcon.isEnabled = false
-            
-            // 标题和时间在布局中默认就是 ImageView (icon_xx_none)，所以不需要额外禁用代码，
-            // 它们的可见性在 updatePreviewVisibility 中强制为 View.VISIBLE
-            
-            LogUtil.d(
-                TAG,
-                "restoreWatermarkConfig force enable core fields for mode=23"
-            )
+            binding.ivProjectAreaIcon.isEnabled = true
+            binding.ivLeaderIcon.isEnabled = true
+            binding.ivBuildUnitIcon.isEnabled = true
+            LogUtil.d(TAG, "restoreWatermarkConfig mode=23 toggles enabled for repair/person/unit")
         }
 
         MMKVUtils.getString("${prefix}repair_person")?.let { value ->
@@ -1497,7 +1559,10 @@ class UpdateWatermark3Activity : BaseActivity<ActivityWatermark3Binding>() {
         applyRepairLocationToPreview()
         applyCommunityNameToPreview()
         applyBuildingInfoToPreview()
-        updatePreviewVisibility()
+            updatePreviewVisibility()
+        } finally {
+            isRestoringConfig = false
+        }
     }
 
     /**

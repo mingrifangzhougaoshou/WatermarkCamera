@@ -154,8 +154,13 @@ class UpdateWatermark4Activity : BaseActivity<ActivityWatermark4Binding>() {
             val data = result.data
             val value = data?.getStringExtra(LatActivity.EXTRA_RESULT_VALUE).orEmpty()
             LogUtil.d(TAG, "latEditLauncher value=$value")
-            if (value.isNotBlank()) {
-                binding.tvLatLngValue.text = value
+            val normalized = value
+                .trim()
+                .removePrefix("经纬度：")
+                .removePrefix("经纬度:")
+                .trimStart()
+            if (normalized.isNotBlank()) {
+                binding.tvLatLngValue.text = normalized
                 binding.ivLatLngIcon.isChecked = true
                 latLngManuallyEdited = true
                 updatePreviewVisibility()
@@ -171,10 +176,15 @@ class UpdateWatermark4Activity : BaseActivity<ActivityWatermark4Binding>() {
             val data = result.data
             val value = data?.getStringExtra(ElevationActivity.EXTRA_RESULT_VALUE).orEmpty()
             LogUtil.d(TAG, "elevationEditLauncher value=$value")
-            val displayText = if (value.isBlank()) {
+            val normalized = value
+                .trim()
+                .removePrefix("海拔：")
+                .removePrefix("海拔:")
+                .trimStart()
+            val displayText = if (normalized.isBlank()) {
                 "0m"
             } else {
-                value
+                normalized
             }
             binding.tvAltitudeValue.text = displayText
             binding.ivAltitudeIcon.isChecked = true
@@ -190,13 +200,18 @@ class UpdateWatermark4Activity : BaseActivity<ActivityWatermark4Binding>() {
             val data = result.data
             val value = data?.getStringExtra(RemarkActivity.EXTRA_RESULT_VALUE).orEmpty()
             LogUtil.d(TAG, "remarkEditLauncher value=$value")
-            val displayText = if (value.isBlank()) {
+            val normalized = value
+                .trim()
+                .removePrefix("备注：")
+                .removePrefix("备注:")
+                .trimStart()
+            val displayText = if (normalized.isBlank()) {
                 "点击添加"
             } else {
-                value
+                normalized
             }
             binding.tvRemarkValue.text = displayText
-            binding.ivRemarkIcon.isChecked = value.isNotBlank()
+            binding.ivRemarkIcon.isChecked = normalized.isNotBlank()
             updatePreviewVisibility()
         }
 
@@ -307,7 +322,7 @@ class UpdateWatermark4Activity : BaseActivity<ActivityWatermark4Binding>() {
         dynamicDateView = view.findViewById(R.id.tvPreviewDate)
         dynamicWeekView = view.findViewById(R.id.tvPreviewWeek)
         dynamicLocationView = view.findViewById(R.id.tvPreviewLocation)
-        dynamicWeatherView = view.findViewById(R.id.tvPreviewWeather)
+        dynamicWeatherView = view.findViewById(R.id.tvPreviewWeather) ?: view.findViewById(R.id.tvPreviewExtra)
         dynamicLatLngView = view.findViewById(R.id.tv_jw)
         dynamicAltitudeView = view.findViewById(R.id.tv_hb)
         dynamicRemarkView = view.findViewById(R.id.tv_bz)
@@ -839,12 +854,82 @@ class UpdateWatermark4Activity : BaseActivity<ActivityWatermark4Binding>() {
             dynamicDateView?.text = previewDateText
         }
 
-        // 设置预览文本并添加前缀
-        dynamicLocationView?.text = "地点： $locationText"
-        dynamicLatLngView?.text = if (latLngText.startsWith("经纬度：")) latLngText else "经纬度： $latLngText"
-        dynamicAltitudeView?.text = if (altitudeText.startsWith("海拔：")) altitudeText else "海拔： $altitudeText"
-        dynamicRemarkView?.text = if (remarkText.startsWith("备注：")) remarkText else "备注： $remarkText"
-        dynamicWeatherView?.text = if (weatherText.startsWith("天气：")) weatherText else "天气： $weatherText"
+        val hasLocationLabel =
+            (dynamicLocationView?.parent as? ViewGroup)?.childCount?.let { it > 1 } == true
+        val normalizedLocation = locationText
+            .trimStart()
+            .removePrefix("地点：")
+            .removePrefix("地点:")
+            .trimStart()
+        dynamicLocationView?.text = if (hasLocationLabel) {
+            normalizedLocation
+        } else {
+            if (normalizedLocation.startsWith("地点：") || normalizedLocation.startsWith("地点:")) {
+                normalizedLocation
+            } else {
+                "地点： $normalizedLocation"
+            }
+        }
+
+        val hasWeatherLabel =
+            (dynamicWeatherView?.parent as? ViewGroup)?.childCount?.let { it > 1 } == true
+        val normalizedWeather = weatherText
+            .trimStart()
+            .removePrefix("天气：")
+            .removePrefix("天气:")
+            .trimStart()
+        dynamicWeatherView?.text = if (hasWeatherLabel) {
+            normalizedWeather
+        } else {
+            if (normalizedWeather.startsWith("天气：") || normalizedWeather.startsWith("天气:")) {
+                normalizedWeather
+            } else {
+                "天气： $normalizedWeather"
+            }
+        }
+
+        val latPrefixCn = "经纬度："
+        val latPrefixEn = "经纬度:"
+        val altitudePrefixCn = "海拔："
+        val altitudePrefixEn = "海拔:"
+        val remarkPrefixCn = "备注："
+        val remarkPrefixEn = "备注:"
+
+        val hasLatLngLabel = (dynamicLatLngContainer as? ViewGroup)?.childCount?.let { it > 1 } == true
+        val normalizedLat = latLngText
+            .trimStart()
+            .removePrefix(latPrefixCn)
+            .removePrefix(latPrefixEn)
+            .trimStart()
+        dynamicLatLngView?.text = if (hasLatLngLabel) normalizedLat else {
+            if (latLngText.startsWith(latPrefixCn) || latLngText.startsWith(latPrefixEn)) latLngText else "$latPrefixCn $normalizedLat"
+        }
+
+        val hasAltitudeLabel =
+            (dynamicAltitudeContainer as? ViewGroup)?.childCount?.let { it > 1 } == true
+        val normalizedAltitude = altitudeText
+            .trimStart()
+            .removePrefix(altitudePrefixCn)
+            .removePrefix(altitudePrefixEn)
+            .trimStart()
+        dynamicAltitudeView?.text = if (hasAltitudeLabel) normalizedAltitude else {
+            if (altitudeText.startsWith(altitudePrefixCn) || altitudeText.startsWith(altitudePrefixEn)) altitudeText else "$altitudePrefixCn $normalizedAltitude"
+        }
+
+        val hasRemarkLabel = (dynamicRemarkContainer as? ViewGroup)?.childCount?.let { it > 1 } == true
+        val normalizedRemark = remarkText
+            .trimStart()
+            .removePrefix(remarkPrefixCn)
+            .removePrefix(remarkPrefixEn)
+            .trimStart()
+        dynamicRemarkView?.text = if (hasRemarkLabel) normalizedRemark else {
+            if (remarkText.startsWith(remarkPrefixCn) || remarkText.startsWith(remarkPrefixEn)) remarkText else "$remarkPrefixCn $normalizedRemark"
+        }
+
+        LogUtil.d(
+            TAG,
+            "updatePreviewVisibility normalize labels locationLabel=$hasLocationLabel weatherLabel=$hasWeatherLabel latLabel=$hasLatLngLabel altitudeLabel=$hasAltitudeLabel remarkLabel=$hasRemarkLabel"
+        )
 
         // 修复：部分模板(例如 layout_watermark_3_2) 将「时间/星期/日期」放在同一行，
         // 仅隐藏 tvPreviewDate 会导致 tvPreviewWeek 仍然显示出默认文案（如“星期五”）。
@@ -1227,11 +1312,38 @@ class UpdateWatermark4Activity : BaseActivity<ActivityWatermark4Binding>() {
             binding.tvWeatherValue.text = displayWeather
         }
         MMKVUtils.getString("${prefix}location_value")?.let { if (it.isNotBlank()) binding.tvLocationValue.text = it }
-        MMKVUtils.getString("${prefix}latlng_value")?.let { if (it.isNotBlank()) binding.tvLatLngValue.text = it }
+        MMKVUtils.getString("${prefix}latlng_value")?.let { value ->
+            val normalized = value
+                .trim()
+                .removePrefix("经纬度：")
+                .removePrefix("经纬度:")
+                .trimStart()
+            if (normalized.isNotBlank()) {
+                binding.tvLatLngValue.text = normalized
+            }
+        }
         latLngManuallyEdited =
             isLatLngManuallyEditedValue(binding.tvLatLngValue.text?.toString().orEmpty())
-        MMKVUtils.getString("${prefix}altitude_value")?.let { if (it.isNotBlank()) binding.tvAltitudeValue.text = it }
-        MMKVUtils.getString("${prefix}remark_value")?.let { if (it.isNotBlank()) binding.tvRemarkValue.text = it }
+        MMKVUtils.getString("${prefix}altitude_value")?.let { value ->
+            val normalized = value
+                .trim()
+                .removePrefix("海拔：")
+                .removePrefix("海拔:")
+                .trimStart()
+            if (normalized.isNotBlank()) {
+                binding.tvAltitudeValue.text = normalized
+            }
+        }
+        MMKVUtils.getString("${prefix}remark_value")?.let { value ->
+            val normalized = value
+                .trim()
+                .removePrefix("备注：")
+                .removePrefix("备注:")
+                .trimStart()
+            if (normalized.isNotBlank()) {
+                binding.tvRemarkValue.text = normalized
+            }
+        }
         MMKVUtils.getString("${prefix}shoot_time_value")?.let { if (it.isNotBlank()) binding.tvShootTimeValue.text = it }
         MMKVUtils.getString("${prefix}modify_time_value")?.let {
             if (it.isNotBlank()) {

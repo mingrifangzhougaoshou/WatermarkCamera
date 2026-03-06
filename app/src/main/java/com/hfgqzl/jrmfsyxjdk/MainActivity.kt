@@ -4487,6 +4487,8 @@ class MainActivity : BaseActivity<ActivtyMainBinding>() {
         val mode = 23
         val prefix = "watermark_${mode}_"
 
+        val showTitle = MMKVUtils.getBoolean("${prefix}show_title", true)
+        val showShootTime = MMKVUtils.getBoolean("${prefix}show_shoot_time", true)
         val showWeather = MMKVUtils.getBoolean("${prefix}show_weather", false)
         val showLocation = MMKVUtils.getBoolean("${prefix}show_location", false)
         val showLatLng = MMKVUtils.getBoolean("${prefix}show_latlng", false)
@@ -4503,27 +4505,73 @@ class MainActivity : BaseActivity<ActivtyMainBinding>() {
         val communityNameValue = MMKVUtils.getString("${prefix}community_name").orEmpty()
         val buildingInfoValue = MMKVUtils.getString("${prefix}building_info").orEmpty()
 
+        val enableRepairPerson = MMKVUtils.getBoolean("${prefix}enable_repair_person", true)
+        val enableRepairProject = MMKVUtils.getBoolean("${prefix}enable_repair_project", true)
+        val enablePropertyUnit = MMKVUtils.getBoolean("${prefix}enable_property_unit", true)
         val enableRepairContent = MMKVUtils.getBoolean("${prefix}enable_repair_content", false)
         val enableRepairLocation = MMKVUtils.getBoolean("${prefix}enable_repair_location", false)
         val enableCommunityName = MMKVUtils.getBoolean("${prefix}enable_community_name", false)
         val enableBuildingInfo = MMKVUtils.getBoolean("${prefix}enable_building_info", false)
 
-        // mode=23：标题/时间/维修人/维修内容/物业单位 为核心字段，强制显示
         val headerTitleView = root.findViewById<TextView?>(R.id.tvHeaderTitle)
         if (headerTitleView != null) {
             if (titleValue.isNotBlank()) {
                 headerTitleView.text = titleValue
             }
-            headerTitleView.visibility = View.VISIBLE
+            headerTitleView.visibility = if (showTitle) View.VISIBLE else View.GONE
         }
 
-        root.findViewById<TextView?>(R.id.tvPreviewTime)?.visibility = View.VISIBLE
-        root.findViewById<TextView?>(R.id.tvPreviewDate)?.visibility = View.VISIBLE
+        val timeView = root.findViewById<TextView?>(R.id.tvPreviewTime)
+        val dateView = root.findViewById<TextView?>(R.id.tvPreviewDate)
+        val weekView = root.findViewById<TextView?>(R.id.tvPreviewWeek)
+        val timeRow = timeView?.parent as? View
+        val timeRowGroup = timeRow as? ViewGroup
+        val weatherView = root.findViewById<TextView?>(R.id.tvPreviewWeather)
+        val extraView = root.findViewById<TextView?>(R.id.tvPreviewExtra)
+        val weatherCarrier = weatherView ?: extraView
+
+        if (showShootTime) {
+            timeRow?.visibility = View.VISIBLE
+            timeView?.visibility = View.VISIBLE
+            dateView?.visibility = View.VISIBLE
+            weekView?.visibility = View.VISIBLE
+            if (timeRowGroup != null && timeView != null) {
+                val index = timeRowGroup.indexOfChild(timeView)
+                if (index >= 0 && index + 1 < timeRowGroup.childCount) {
+                    val maybeDivider = timeRowGroup.getChildAt(index + 1)
+                    if (maybeDivider !is TextView && maybeDivider !is ViewGroup) {
+                        maybeDivider.visibility = View.VISIBLE
+                    }
+                }
+            }
+        } else {
+            timeView?.visibility = View.GONE
+            dateView?.visibility = View.GONE
+            weekView?.visibility = View.GONE
+            if (timeRowGroup != null && timeView != null) {
+                val index = timeRowGroup.indexOfChild(timeView)
+                if (index >= 0 && index + 1 < timeRowGroup.childCount) {
+                    val maybeDivider = timeRowGroup.getChildAt(index + 1)
+                    if (maybeDivider !is TextView && maybeDivider !is ViewGroup) {
+                        maybeDivider.visibility = View.GONE
+                    }
+                }
+            }
+            if (timeRow != null) {
+                val weatherInsideTimeRow =
+                    weatherCarrier != null && timeRowGroup != null && isDescendant(weatherCarrier, timeRowGroup)
+                if (!weatherInsideTimeRow || !showWeather) {
+                    timeRow.visibility = View.GONE
+                } else {
+                    timeRow.visibility = View.VISIBLE
+                }
+            }
+        }
 
         root.findViewById<TextView?>(R.id.tvPreviewContent)?.apply {
             val display = repairPersonValue.ifBlank { "请输入维修人" }
             text = "维修人：$display"
-            visibility = View.VISIBLE
+            visibility = if (enableRepairPerson) View.VISIBLE else View.GONE
         }
 
         (root.findViewById<TextView?>(R.id.tvPreviewXm)
@@ -4531,13 +4579,13 @@ class MainActivity : BaseActivity<ActivtyMainBinding>() {
             ?: root.findViewById(R.id.tvPreviewProblem))?.apply {
             val display = repairProjectValue.ifBlank { "请输入维修内容" }
             text = "维修内容：$display"
-            visibility = View.VISIBLE
+            visibility = if (enableRepairProject) View.VISIBLE else View.GONE
         }
 
         root.findViewById<TextView?>(R.id.tvFootTitle)?.apply {
             val display = propertyUnitValue.ifBlank { "请输入物业单位" }
             text = "物业单位：$display"
-            visibility = View.VISIBLE
+            visibility = if (enablePropertyUnit) View.VISIBLE else View.GONE
         }
 
         root.findViewById<TextView?>(R.id.tvPreviewRepairContent)?.apply {
@@ -4658,8 +4706,9 @@ class MainActivity : BaseActivity<ActivtyMainBinding>() {
 
         LogUtil.d(
             TAG,
-            "applyPropertyMode23ConfigToWatermarkLayout showWeather=$showWeather showLocation=$showLocation showLatLng=$showLatLng showAltitude=$showAltitude showRemark=$showRemark " +
-                    "enableRepairContent=$enableRepairContent enableRepairLocation=$enableRepairLocation enableCommunityName=$enableCommunityName enableBuildingInfo=$enableBuildingInfo"
+            "applyPropertyMode23ConfigToWatermarkLayout title=$showTitle time=$showShootTime repairPerson=$enableRepairPerson repairProject=$enableRepairProject propertyUnit=$enablePropertyUnit " +
+                    "weather=$showWeather location=$showLocation latLng=$showLatLng altitude=$showAltitude remark=$showRemark " +
+                    "repairContent=$enableRepairContent repairLocation=$enableRepairLocation communityName=$enableCommunityName buildingInfo=$enableBuildingInfo"
         )
     }
 
@@ -4946,13 +4995,30 @@ class MainActivity : BaseActivity<ActivtyMainBinding>() {
         val prefix = "watermark_${mode}_"
         val placeholder = "请输入内容"
 
+        val showShootTime = MMKVUtils.getBoolean("${prefix}show_shoot_time", true)
         val showWeather = MMKVUtils.getBoolean("${prefix}show_weather", true)
+        val showLocation = MMKVUtils.getBoolean("${prefix}show_location", true)
         val showLatLng = MMKVUtils.getBoolean("${prefix}show_latlng", false)
         val showAltitude = MMKVUtils.getBoolean("${prefix}show_altitude", false)
         val showRemark = MMKVUtils.getBoolean("${prefix}show_remark", false)
         val showProjectContent = MMKVUtils.getBoolean("${prefix}enable_project_content", true)
         val showProjectArea = MMKVUtils.getBoolean("${prefix}enable_project_area", false)
         val showLeader = MMKVUtils.getBoolean("${prefix}enable_leader", true)
+
+        val timeView = root.findViewById<TextView?>(R.id.tvPreviewTime)
+        val timeRow = timeView?.parent as? View
+        if (timeRow != null) {
+            timeRow.visibility = if (showShootTime) View.VISIBLE else View.GONE
+        } else {
+            timeView?.visibility = if (showShootTime) View.VISIBLE else View.GONE
+            root.findViewById<TextView?>(R.id.tvPreviewDate)?.visibility =
+                if (showShootTime) View.VISIBLE else View.GONE
+            root.findViewById<TextView?>(R.id.tvPreviewWeek)?.visibility =
+                if (showShootTime) View.VISIBLE else View.GONE
+        }
+
+        root.findViewById<TextView?>(R.id.tvPreviewLocation)?.visibility =
+            if (showLocation) View.VISIBLE else View.GONE
 
         val projectContentText = MMKVUtils.getString("${prefix}project_content").orEmpty()
         val projectAreaText = MMKVUtils.getString("${prefix}project_area").orEmpty()
@@ -5082,7 +5148,7 @@ class MainActivity : BaseActivity<ActivtyMainBinding>() {
 
         LogUtil.d(
             TAG,
-            "applyMaintainVisibilityConfigToWatermarkLayout mode=$mode weather=$showWeather latlng=$showLatLng altitude=$showAltitude remark=$showRemark " +
+            "applyMaintainVisibilityConfigToWatermarkLayout mode=$mode time=$showShootTime location=$showLocation weather=$showWeather latlng=$showLatLng altitude=$showAltitude remark=$showRemark " +
                     "content=$showProjectContent area=$showProjectArea leader=$showLeader anyExtraVisible=$anyExtraVisible"
         )
     }

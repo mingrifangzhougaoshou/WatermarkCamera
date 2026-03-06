@@ -58,6 +58,7 @@
             android:layout_height="wrap_content"
             android:orientation="vertical"
             android:background="#CC262626"
+            android:paddingStart="@dimen/dp_5"
             android:paddingTop="@dimen/dp_8"
             android:paddingBottom="@dimen/dp_8">
 
