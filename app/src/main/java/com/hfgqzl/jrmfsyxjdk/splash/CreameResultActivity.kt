@@ -15,6 +15,7 @@ import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.TextView
 import android.widget.Toast
+import android.text.TextUtils
 import androidx.activity.OnBackPressedCallback
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.lifecycleScope
@@ -353,16 +354,19 @@ class CreameResultActivity : BaseActivity<ActivityCreameResultBinding>() {
 
         ensureMainWatermarkOverlayContainer()
         binding.flWatermarkContainer.removeAllViews()
-        val root = View.inflate(this, layoutResId, null)
-        val lp = FrameLayout.LayoutParams(
-            ViewGroup.LayoutParams.WRAP_CONTENT,
-            ViewGroup.LayoutParams.WRAP_CONTENT
-        ).apply {
-            gravity = Gravity.TOP or Gravity.START
-        }
+        // 需要保留水印布局 xml 里定义的最大宽度（例如 230dp/250dp），避免因内容长短导致整体宽度变化
+        val root = layoutInflater.inflate(layoutResId, binding.flWatermarkContainer, false)
+        val xmlLp = root.layoutParams as? FrameLayout.LayoutParams
+        val lp = xmlLp ?: FrameLayout.LayoutParams(
+            root.layoutParams?.width ?: ViewGroup.LayoutParams.WRAP_CONTENT,
+            root.layoutParams?.height ?: ViewGroup.LayoutParams.WRAP_CONTENT
+        )
+        lp.gravity = Gravity.TOP or Gravity.START
         binding.flWatermarkContainer.addView(root, lp)
         watermarkRootView = root
         ToolUtils.applyMainWatermarkOtherInfoAlignment(root, mode)
+        applyWatermarkTextMaxLines(root, mode)
+        LogUtil.d(TAG, "applyWatermarkToPreview attach lpWidth=${lp.width} lpHeight=${lp.height} mode=$mode")
 
         val weekView = root.findViewById<TextView?>(R.id.tvPreviewWeek)
         val weekPrefix = WatermarkDateTimeUtils.detectWeekPrefix(weekView?.text)
@@ -399,6 +403,38 @@ class CreameResultActivity : BaseActivity<ActivityCreameResultBinding>() {
         applyModeConfigToPreview(mode, root)
         updatePreviewMainWatermarkPosition(captureRotation)
         setupMainWatermarkDrag(root)
+    }
+
+    private fun applyWatermarkTextMaxLines(root: View, mode: Int) {
+        // 限制确认页水印中“内容类文案”最多两行，超出部分省略号；配合固定宽度实现自动换行
+        val ids = intArrayOf(
+            R.id.tvHeaderTitle,
+            R.id.tv_ti,
+            R.id.tvPreviewLocation,
+            R.id.tvPreviewWeather,
+            R.id.tvPreviewExtra,
+            R.id.tvPreviewRemark,
+            R.id.tvPreviewProblem,
+            R.id.tvPreviewContent,
+            R.id.tvPreviewArea,
+            R.id.tvPreviewWq,
+            R.id.tvPreviewLeader,
+            R.id.tvPreviewSupervisor,
+            R.id.tvPreviewBuildUnit,
+            R.id.tvPreviewMonitorUnit,
+            R.id.tvPreviewDesignUnit,
+            R.id.tv_jw,
+            R.id.tv_hb,
+            R.id.tv_bz
+        )
+        for (id in ids) {
+            val tv = root.findViewById<TextView?>(id) ?: continue
+            tv.isSingleLine = false
+            tv.maxLines = 2
+            tv.ellipsize = TextUtils.TruncateAt.END
+            tv.setHorizontallyScrolling(false)
+        }
+        LogUtil.d(TAG, "applyWatermarkTextMaxLines done mode=$mode")
     }
 
     private fun applyCustomTimeIfNeeded(mode: Int) {
