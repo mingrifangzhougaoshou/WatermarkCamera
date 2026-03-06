@@ -509,6 +509,7 @@ class UpdateWatermarkActivity : BaseActivity<ActivityWatermarkBinding>() {
 
         applyPreviewDateTimeToViews()
         ToolUtils.applyMainWatermarkOtherInfoAlignment(view, currentWatermarkMode)
+        applyOtherInfoLeftAlignForMode(currentWatermarkMode)
 
         LogUtil.d(
             TAG,
@@ -519,6 +520,40 @@ class UpdateWatermarkActivity : BaseActivity<ActivityWatermarkBinding>() {
 
         applyCurrentStyleToPreview()
         updatePreviewVisibility()
+    }
+
+    private fun applyOtherInfoLeftAlignForMode(mode: Int) {
+        if (mode != 2 && mode != 9) {
+            return
+        }
+
+        val other = dynamicOtherContainer
+        if (other == null) {
+            LogUtil.d(TAG, "applyOtherInfoLeftAlignForMode skip ll_other missing mode=$mode")
+            return
+        }
+
+        val paddingStartPx = (10f * resources.displayMetrics.density).roundToInt()
+        other.setPaddingRelative(paddingStartPx, other.paddingTop, other.paddingEnd, other.paddingBottom)
+
+        dynamicLatLngView?.apply {
+            gravity = Gravity.START or Gravity.CENTER_VERTICAL
+            textAlignment = View.TEXT_ALIGNMENT_VIEW_START
+        }
+        dynamicAltitudeView?.apply {
+            gravity = Gravity.START or Gravity.CENTER_VERTICAL
+            textAlignment = View.TEXT_ALIGNMENT_VIEW_START
+        }
+        dynamicRemarkView?.apply {
+            gravity = Gravity.START or Gravity.CENTER_VERTICAL
+            textAlignment = View.TEXT_ALIGNMENT_VIEW_START
+        }
+
+        LogUtil.d(
+            TAG,
+            "applyOtherInfoLeftAlignForMode done mode=$mode paddingStart=$paddingStartPx " +
+                    "latLngView=${dynamicLatLngView?.id} altitudeView=${dynamicAltitudeView?.id} remarkView=${dynamicRemarkView?.id}"
+        )
     }
 
     /**

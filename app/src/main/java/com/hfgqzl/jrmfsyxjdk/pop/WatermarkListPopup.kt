@@ -38,6 +38,7 @@ import com.hfgqzl.jrmfsyxjdk.utils.ToolUtils
 import com.hfgqzl.jrmfsyxjdk.utils.WatermarkDateTimeUtils
 import com.lxj.xpopup.core.BottomPopupView
 import com.lxj.xpopup.util.XPopupUtils
+import kotlin.math.roundToInt
 
 
 class WatermarkListPopup(
@@ -478,6 +479,7 @@ class WatermarkListPopup(
         }
         flPreviewWatermark.addView(view, layoutParams)
         ToolUtils.applyMainWatermarkOtherInfoAlignment(view, mode)
+        applyOtherInfoLeftAlignForMode(view, mode)
 
         llPreviewWatermark = view.findViewById(R.id.llPreviewWatermark)
         tvPreviewTime = view.findViewById(R.id.tvPreviewTime)
@@ -506,6 +508,56 @@ class WatermarkListPopup(
         LogUtil.d(
             TAG,
             "inflatePreviewLayout layoutResId=$layoutResId time=$previewTime date=$previewDate location=$previewLocation extra=$previewExtra"
+        )
+    }
+
+    private fun applyOtherInfoLeftAlignForMode(root: View, mode: Int) {
+        if (mode != 2 && mode != 9) {
+            return
+        }
+
+        val other = root.findViewById<View?>(R.id.ll_other)
+        if (other == null) {
+            LogUtil.d(TAG, "applyOtherInfoLeftAlignForMode(skip) ll_other missing mode=$mode")
+            return
+        }
+
+        val paddingStartPx = (10f * resources.displayMetrics.density).roundToInt()
+        other.setPaddingRelative(paddingStartPx, other.paddingTop, other.paddingEnd, other.paddingBottom)
+
+        val otherLp = other.layoutParams
+        when (otherLp) {
+            is LinearLayout.LayoutParams -> {
+                otherLp.gravity = Gravity.START
+                other.layoutParams = otherLp
+            }
+            is FrameLayout.LayoutParams -> {
+                otherLp.gravity = Gravity.START
+                other.layoutParams = otherLp
+            }
+        }
+
+        val latLngView = root.findViewById<TextView?>(R.id.tv_jw)
+        val altitudeView = root.findViewById<TextView?>(R.id.tv_hb)
+        val remarkView = root.findViewById<TextView?>(R.id.tvPreviewRemark) ?: root.findViewById(R.id.tv_bz)
+
+        latLngView?.apply {
+            gravity = Gravity.START or Gravity.CENTER_VERTICAL
+            textAlignment = View.TEXT_ALIGNMENT_VIEW_START
+        }
+        altitudeView?.apply {
+            gravity = Gravity.START or Gravity.CENTER_VERTICAL
+            textAlignment = View.TEXT_ALIGNMENT_VIEW_START
+        }
+        remarkView?.apply {
+            gravity = Gravity.START or Gravity.CENTER_VERTICAL
+            textAlignment = View.TEXT_ALIGNMENT_VIEW_START
+        }
+
+        LogUtil.d(
+            TAG,
+            "applyOtherInfoLeftAlignForMode(done) mode=$mode paddingStart=$paddingStartPx " +
+                "latLngView=${latLngView?.id} altitudeView=${altitudeView?.id} remarkView=${remarkView?.id}"
         )
     }
 
@@ -998,9 +1050,20 @@ class WatermarkListPopup(
                 val remarkView =
                     root.findViewById<TextView>(R.id.tv_bz) ?: root.findViewById<TextView>(R.id.tvPreviewRemark)
                 if (mode == 22 && remarkView != null) {
-                    val raw = remarkView.text?.toString().orEmpty().ifBlank { "请输入备注" }
-                    remarkView.text =
-                        wrapTextByCharCount(if (raw.startsWith("备注：")) raw else "备注：$raw", maxCharsPerLine = 14, tag = "popup_remark_no_entry")
+                    // mode=22：部分模板备注为“左侧标题 + 右侧值”的两列布局，值区不能再拼接“备注：”前缀，否则会出现两个备注标题
+                    val placeholder = "请输入备注"
+                    val raw = remarkView.text?.toString().orEmpty().ifBlank { placeholder }
+                    val valueText = stripRemarkPrefixForValue(raw).ifBlank { placeholder }
+                    val hasSeparateLabel = (remarkContainer as? ViewGroup)?.childCount?.let { it > 1 } == true
+                    remarkView.text = if (hasSeparateLabel) {
+                        wrapTextByCharCount(valueText, maxCharsPerLine = 14, tag = "popup_remark_22_no_entry_value")
+                    } else {
+                        wrapTextByCharCount("备注：$valueText", maxCharsPerLine = 14, tag = "popup_remark_22_no_entry_line")
+                    }
+                    LogUtil.d(
+                        TAG,
+                        "applySimpleMarkEntryToPreview inspect(no entry) mode=22 remark hasSeparateLabel=$hasSeparateLabel raw=$raw value=$valueText viewId=${remarkView.id}"
+                    )
                 }
                 if (remarkContainer != null) {
                     remarkContainer.visibility = if (showRemarkToggle) View.VISIBLE else View.GONE
@@ -1257,9 +1320,20 @@ class WatermarkListPopup(
             val remarkView =
                 root.findViewById<TextView>(R.id.tv_bz) ?: root.findViewById<TextView>(R.id.tvPreviewRemark)
             if (mode == 22 && remarkView != null) {
-                val raw = entry.remark.ifBlank { "请输入备注" }
-                remarkView.text =
-                    wrapTextByCharCount(if (raw.startsWith("备注：")) raw else "备注：$raw", maxCharsPerLine = 14, tag = "popup_remark_22")
+                // mode=22：同确认页逻辑，避免两列布局出现重复“备注”前缀
+                val placeholder = "请输入备注"
+                val raw = entry.remark.ifBlank { placeholder }
+                val valueText = stripRemarkPrefixForValue(raw).ifBlank { placeholder }
+                val hasSeparateLabel = (remarkContainer as? ViewGroup)?.childCount?.let { it > 1 } == true
+                remarkView.text = if (hasSeparateLabel) {
+                    wrapTextByCharCount(valueText, maxCharsPerLine = 14, tag = "popup_remark_22_value")
+                } else {
+                    wrapTextByCharCount("备注：$valueText", maxCharsPerLine = 14, tag = "popup_remark_22_line")
+                }
+                LogUtil.d(
+                    TAG,
+                    "applySimpleMarkEntryToPreview inspect mode=22 remark hasSeparateLabel=$hasSeparateLabel raw=$raw value=$valueText viewId=${remarkView.id}"
+                )
             }
             if (remarkContainer != null) {
                 remarkContainer.visibility = if (showRemarkToggle) View.VISIBLE else View.GONE
@@ -1930,6 +2004,17 @@ class WatermarkListPopup(
         }
         val full = "$label$trimmed"
         return wrapTextByCharCount(full, maxCharsPerLine = maxCharsPerLine, tag = tag, maxLines = 2)
+    }
+
+    private fun stripRemarkPrefixForValue(raw: String): String {
+        return raw.trimStart()
+            .removePrefix("备注：")
+            .removePrefix("备注:")
+            .removePrefix("备   注：")
+            .removePrefix("备   注:")
+            .removePrefix("备 注：")
+            .removePrefix("备 注:")
+            .trimStart()
     }
 
     private fun wrapTextByCharCount(

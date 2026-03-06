@@ -371,13 +371,13 @@ class MineActivity : BaseActivity<ActivityMineBinding>() {
 
     private fun initVipWithValid() {
         binding.tvVipText.text = "畅享会员权益！"
+        binding.tvGrantVip.visibility = View.GONE
+        binding.tvVipTime.visibility = View.VISIBLE
         if (VipHelper.isPerpetualVip()){
             binding.tvVipTime.text ="永久会员"
         }else{
             binding.tvVipTime.text = VipHelper.getVipValidTime()
         }
-        binding.tvVipTime.visibility = View.VISIBLE
-        binding.tvGrantVip.visibility = View.INVISIBLE
         binding.rlSale.gone()
         binding.clVipBanner.setOnClickListener { "您已是超级会员".toast() }
         binding.shimm.stopShimmerAnimation()

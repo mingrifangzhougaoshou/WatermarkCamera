@@ -437,6 +437,17 @@ class CreameResultActivity : BaseActivity<ActivityCreameResultBinding>() {
         LogUtil.d(TAG, "applyWatermarkTextMaxLines done mode=$mode")
     }
 
+    private fun stripRemarkPrefixForValue(raw: String): String {
+        return raw.trimStart()
+            .removePrefix("备注：")
+            .removePrefix("备注:")
+            .removePrefix("备   注：")
+            .removePrefix("备   注:")
+            .removePrefix("备 注：")
+            .removePrefix("备 注:")
+            .trimStart()
+    }
+
     private fun applyCustomTimeIfNeeded(mode: Int) {
         if (mode <= 0) {
             return
@@ -1386,8 +1397,16 @@ class CreameResultActivity : BaseActivity<ActivityCreameResultBinding>() {
         val remarkView =
             root.findViewById<TextView?>(R.id.tv_bz) ?: root.findViewById<TextView?>(R.id.tvPreviewRemark)
         if (mode == 22 && remarkView != null) {
-            val raw = entry?.remark?.ifBlank { "请输入备注" } ?: "请输入备注"
-            remarkView.text = if (raw.startsWith("备注：")) raw else "备注：$raw"
+            // mode=22 的备注区在部分模板中存在“左侧标题 + 右侧值”的两列布局，值区不能再拼接“备注：”前缀，否则会出现两个备注标题
+            val placeholder = "请输入备注"
+            val raw = entry?.remark?.ifBlank { placeholder } ?: placeholder
+            val valueText = stripRemarkPrefixForValue(raw).ifBlank { placeholder }
+            val hasSeparateLabel = (remarkContainer as? ViewGroup)?.childCount?.let { it > 1 } == true
+            remarkView.text = if (hasSeparateLabel) valueText else "备注：$valueText"
+            LogUtil.d(
+                TAG,
+                "applyInspectModeConfigToPreview mode=22 remark hasSeparateLabel=$hasSeparateLabel raw=$raw value=$valueText viewId=${remarkView.id}"
+            )
         }
         if (remarkContainer != null) {
             remarkContainer.visibility = if (showRemarkToggle) View.VISIBLE else View.GONE

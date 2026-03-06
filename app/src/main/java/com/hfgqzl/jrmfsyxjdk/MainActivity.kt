@@ -4328,6 +4328,7 @@ class MainActivity : BaseActivity<ActivtyMainBinding>() {
         val view = layoutInflater.inflate(layoutResId, container, false)
         container.addView(view)
         ToolUtils.applyMainWatermarkOtherInfoAlignment(view, mode)
+        applyOtherInfoLeftAlignForMode(view, mode)
         container.scaleX = 1f
         container.scaleY = 1f
         currentWatermarkScaleForCapture = 1f
@@ -4368,6 +4369,44 @@ class MainActivity : BaseActivity<ActivtyMainBinding>() {
             applyProjectEntryToWatermarkLayout(mode, view)
         }
         updatePreviewWatermarkPosition(deviceOrientationDegrees)
+    }
+
+    private fun applyOtherInfoLeftAlignForMode(root: View, mode: Int) {
+        if (mode != 2 && mode != 9) {
+            return
+        }
+
+        val other = root.findViewById<View?>(R.id.ll_other)
+        if (other == null) {
+            LogUtil.d(TAG, "applyOtherInfoLeftAlignForMode skip ll_other missing mode=$mode")
+            return
+        }
+
+        val paddingStartPx = (10f * resources.displayMetrics.density).roundToInt()
+        other.setPaddingRelative(paddingStartPx, other.paddingTop, other.paddingEnd, other.paddingBottom)
+
+        val latLngView = root.findViewById<TextView?>(R.id.tv_jw)
+        val altitudeView = root.findViewById<TextView?>(R.id.tv_hb)
+        val remarkView = root.findViewById<TextView?>(R.id.tvPreviewRemark) ?: root.findViewById(R.id.tv_bz)
+
+        latLngView?.apply {
+            gravity = Gravity.START or Gravity.CENTER_VERTICAL
+            textAlignment = View.TEXT_ALIGNMENT_VIEW_START
+        }
+        altitudeView?.apply {
+            gravity = Gravity.START or Gravity.CENTER_VERTICAL
+            textAlignment = View.TEXT_ALIGNMENT_VIEW_START
+        }
+        remarkView?.apply {
+            gravity = Gravity.START or Gravity.CENTER_VERTICAL
+            textAlignment = View.TEXT_ALIGNMENT_VIEW_START
+        }
+
+        LogUtil.d(
+            TAG,
+            "applyOtherInfoLeftAlignForMode done mode=$mode paddingStart=$paddingStartPx " +
+                "latLngView=${latLngView?.id} altitudeView=${altitudeView?.id} remarkView=${remarkView?.id}"
+        )
     }
 
     private fun applyCommonVisibilityConfigToWatermarkLayout(mode: Int, root: View) {

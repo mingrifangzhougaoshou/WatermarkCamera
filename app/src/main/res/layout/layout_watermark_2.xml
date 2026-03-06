@@ -25,7 +25,7 @@
         <TextView
             android:id="@+id/tvPreviewLocation"
             android:layout_width="@dimen/dp_150"
-            android:layout_height="@dimen/dp_30"
+            android:layout_height="wrap_content"
             android:ellipsize="end"
             android:gravity="end|center_vertical"
             android:maxLines="2"
