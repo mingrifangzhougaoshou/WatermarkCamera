@@ -1753,7 +1753,17 @@ class UpdateWatermark1Activity : BaseActivity<ActivityWatermark1Binding>() {
             return previewValue
         }
         // 条目开关打开但没数据时：兜底从右侧 value 文案读取，避免预览空白
-        return if (enabled) valueText else ""
+        if (!enabled) {
+            return ""
+        }
+        val candidate = valueText.trim()
+        val shouldUsePlaceholder = (currentWatermarkMode == 15 || currentWatermarkMode == 20) &&
+            (candidate.isBlank() || candidate == "点击添加")
+        if (shouldUsePlaceholder) {
+            LogUtil.d(TAG, "resolveProjectFieldValue placeholder mode=$currentWatermarkMode valueText=$valueText")
+            return "请输入内容"
+        }
+        return candidate
     }
 
     private fun formatLabeledValueForPreview(
