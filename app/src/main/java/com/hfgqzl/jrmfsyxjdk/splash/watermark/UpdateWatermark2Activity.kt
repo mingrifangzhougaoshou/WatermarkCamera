@@ -1271,10 +1271,19 @@ class UpdateWatermark2Activity : BaseActivity<ActivityWatermark2Binding>() {
 
         val savedAddress = SpUtil.getObject<LocationHelper.LocationInfo>(SpContent.LOCATION_ADDRESS)
         if (savedAddress != null) {
-            val locationText = LocationHelper.formatLocationAddress(savedAddress)
+            val locationText = LocationHelper.formatLocationAddress(savedAddress).trim()
+            val finalLocationText = if (locationText.isBlank()) {
+                LogUtil.d(
+                    TAG,
+                    "applyWeatherAndLocationDefaults empty locationText, fallback placeholder provider=${savedAddress.provider} lat=${savedAddress.latitude} lng=${savedAddress.longitude}"
+                )
+                "请开启定位"
+            } else {
+                locationText
+            }
             val currentLocation = binding.tvLocationValue.text?.toString().orEmpty().trim()
             if (currentLocation.isBlank() || currentLocation == "请开启定位") {
-                binding.tvLocationValue.text = locationText
+                binding.tvLocationValue.text = finalLocationText
             }
             val currentAltitude = binding.tvAltitudeValue.text?.toString().orEmpty().trim()
             if (currentAltitude.isBlank() || currentAltitude == "0m") {
@@ -1318,8 +1327,17 @@ class UpdateWatermark2Activity : BaseActivity<ActivityWatermark2Binding>() {
     private fun refreshLocationFromCache(shouldAutoEnable: Boolean = false) {
         val savedAddress = SpUtil.getObject<LocationHelper.LocationInfo>(SpContent.LOCATION_ADDRESS)
         if (savedAddress != null) {
-            val locationText = LocationHelper.formatLocationAddress(savedAddress)
-            binding.tvLocationValue.text = locationText
+            val locationText = LocationHelper.formatLocationAddress(savedAddress).trim()
+            val finalLocationText = if (locationText.isBlank()) {
+                LogUtil.d(
+                    TAG,
+                    "refreshLocationFromCache empty locationText, fallback placeholder provider=${savedAddress.provider} lat=${savedAddress.latitude} lng=${savedAddress.longitude}"
+                )
+                "请开启定位"
+            } else {
+                locationText
+            }
+            binding.tvLocationValue.text = finalLocationText
             binding.tvAltitudeValue.text = "${savedAddress.altitude.roundToInt()}m"
             if (!latLngManuallyEdited) {
                 binding.tvLatLngValue.text = LocationHelper.formatLatLngText(savedAddress.latitude, savedAddress.longitude)

@@ -54,15 +54,7 @@ class LocationHelper(private val context: Context) {
             if (streetNumPart.isNotEmpty()) {
                 builder.append(streetNumPart)
             }
-            var addressText = builder.toString()
-            if (addressText.isEmpty()) {
-                addressText = if (savedAddress.isNotEmpty()) {
-                    savedAddress
-                } else {
-                    "纬度:${info.latitude}, 经度:${info.longitude}"
-                }
-            }
-            return addressText
+            return builder.toString().ifBlank { savedAddress }
         }
 
         @Volatile

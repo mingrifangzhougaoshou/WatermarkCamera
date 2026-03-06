@@ -200,11 +200,20 @@ class UpdateWatermark1Activity : BaseActivity<ActivityWatermark1Binding>() {
         }
 
         val signature = buildLocationSignature(savedAddress)
-        val locationText = LocationHelper.formatLocationAddress(savedAddress)
+        val locationText = LocationHelper.formatLocationAddress(savedAddress).trim()
+        val finalLocationText = if (locationText.isBlank()) {
+            LogUtil.d(
+                TAG,
+                "refreshLocationFromCache empty locationText, fallback placeholder provider=${savedAddress.provider} lat=${savedAddress.latitude} lng=${savedAddress.longitude}"
+            )
+            "请开启定位"
+        } else {
+            locationText
+        }
         val latLngText = LocationHelper.formatLatLngText(savedAddress.latitude, savedAddress.longitude)
         val altitudeText = "${savedAddress.altitude.roundToInt()}m"
 
-        binding.tvLocationValue.text = locationText
+        binding.tvLocationValue.text = finalLocationText
         if (!latLngManuallyEdited) {
             binding.tvLatLngValue.text = latLngText
         } else {
@@ -232,7 +241,7 @@ class UpdateWatermark1Activity : BaseActivity<ActivityWatermark1Binding>() {
 
         LogUtil.d(
             TAG,
-            "refreshLocationFromCache trigger=$trigger changed=$changed signature=$signature locationText=$locationText latlng=$latLngText altitude=$altitudeText"
+            "refreshLocationFromCache trigger=$trigger changed=$changed signature=$signature locationText=$finalLocationText latlng=$latLngText altitude=$altitudeText"
         )
 
         refreshLatLngAndAltitudeOnEnter()

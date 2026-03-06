@@ -396,10 +396,7 @@ class CreameResultActivity : BaseActivity<ActivityCreameResultBinding>() {
         root.findViewById<TextView?>(R.id.tvPreviewExtra)?.text = previewExtra
 
         applySimpleMarkEntryToPreview(mode, root)
-        applyVisibilityConfigToPreview(mode, root)
-        applyInspectFieldsToPreview(mode, root)
-        // mode=26 的“工程养护”水印在相机预览页有独立的开关与前缀处理，这里保持一致
-        applyMaintainVisibilityConfigToPreview(mode, root)
+        applyModeConfigToPreview(mode, root)
         updatePreviewMainWatermarkPosition(captureRotation)
         setupMainWatermarkDrag(root)
     }
@@ -433,6 +430,9 @@ class CreameResultActivity : BaseActivity<ActivityCreameResultBinding>() {
     }
 
     private fun applyVisibilityConfigToPreview(mode: Int, root: View) {
+        if (mode in 15..26) {
+            return
+        }
         val prefix = "watermark_${mode}_"
         val showTitle = MMKVUtils.getBoolean("${prefix}show_title", true)
         val showShootTime = MMKVUtils.getBoolean("${prefix}show_shoot_time", true)
@@ -498,6 +498,36 @@ class CreameResultActivity : BaseActivity<ActivityCreameResultBinding>() {
             TAG,
             "applyVisibilityConfigToPreview mode=$mode title=$showTitle time=$showShootTime weather=$showWeather location=$showLocation remark=$showRemark"
         )
+    }
+
+    private fun applyModeConfigToPreview(mode: Int, root: View) {
+        when {
+            mode in 15..20 -> {
+                applyGCModeVisibilityConfigToPreview(mode, root)
+                applyGCMarkEntryToPreview(mode, root)
+            }
+
+            mode == 21 || mode == 22 -> {
+                applyInspectModeConfigToPreview(mode, root)
+            }
+
+            mode == 23 -> {
+                applyPropertyMode23ConfigToPreview(root)
+            }
+
+            mode == 24 || mode == 25 -> {
+                applyCheckModeConfigToPreview(mode, root)
+            }
+
+            mode == 26 -> {
+                applyMaintainVisibilityConfigToPreview(mode, root)
+            }
+
+            else -> {
+                applyVisibilityConfigToPreview(mode, root)
+                applyInspectFieldsToPreview(mode, root)
+            }
+        }
     }
 
     private fun applyInspectFieldsToPreview(mode: Int, root: View) {
@@ -1085,11 +1115,27 @@ class CreameResultActivity : BaseActivity<ActivityCreameResultBinding>() {
     private fun applyGCMarkEntryToPreview(mode: Int, root: View) {
         val key = getGCMarkKeyForMode(mode)
         val json = MMKVUtils.getString(key)
-        if (json.isNullOrBlank()) {
-            return
-        }
+        val prefix = "watermark_${mode}_"
+        val enableContent = MMKVUtils.getBoolean("${prefix}enable_project_content", true)
+        val enableArea = MMKVUtils.getBoolean("${prefix}enable_project_area", false)
+        val enableLeader = MMKVUtils.getBoolean("${prefix}enable_leader", false)
+        val enableSupervisor = MMKVUtils.getBoolean("${prefix}enable_supervisor", false)
+        val enableBuildUnit = MMKVUtils.getBoolean("${prefix}enable_build_unit", false)
+        val enableMonitorUnit = MMKVUtils.getBoolean("${prefix}enable_monitor_unit", false)
+        val enableDesignUnit = MMKVUtils.getBoolean("${prefix}enable_design_unit", false)
+
+        val placeholderContent = "请输入内容"
+        val placeholderClickAdd = "点击添加"
         try {
-            val entry = GsonTools.fromJson(json, GCMarkEntry::class.java) ?: return
+            val entry: GCMarkEntry? = try {
+                if (json.isNullOrBlank()) {
+                    null
+                } else {
+                    GsonTools.fromJson(json, GCMarkEntry::class.java)
+                }
+            } catch (_: Exception) {
+                null
+            }
 
             val contentView = root.findViewById<TextView?>(R.id.tvPreviewContent)
             val areaWqView = root.findViewById<TextView?>(R.id.tvPreviewWq)
@@ -1107,30 +1153,384 @@ class CreameResultActivity : BaseActivity<ActivityCreameResultBinding>() {
             val monitorUnitView = root.findViewById<TextView?>(R.id.tvPreviewMonitorUnit)
             val designUnitView = root.findViewById<TextView?>(R.id.tvPreviewDesignUnit)
 
-            if (entry.sgConten.isNotBlank()) {
-                contentView?.text = "施工内容： ${entry.sgConten}"
-            }
-            if (entry.sgArea.isNotBlank()) {
-                areaView?.text = "施工区域： ${entry.sgArea}"
-            }
-            if (entry.leader.isNotBlank()) {
-                leaderView?.text = "施工负责人： ${entry.leader}"
-            }
-            if (entry.supervisor.isNotBlank()) {
-                supervisorView?.text = "监理负责人： ${entry.supervisor}"
-            }
-            if (entry.buildUnit.isNotBlank()) {
-                buildUnitView?.text = "建设单位： ${entry.buildUnit}"
-            }
-            if (entry.monitorUnit.isNotBlank()) {
-                monitorUnitView?.text = "监理单位： ${entry.monitorUnit}"
-            }
-            if (entry.designUnit.isNotBlank()) {
-                designUnitView?.text = "设计单位： ${entry.designUnit}"
-            }
+            val contentValue =
+                entry?.sgConten?.takeIf { it.isNotBlank() } ?: MMKVUtils.getString("${prefix}project_content")
+                    .orEmpty()
+            contentView?.text = "施工内容： ${contentValue.ifBlank { placeholderContent }}"
+            contentView?.visibility = if (enableContent) View.VISIBLE else View.GONE
+
+            val areaValue =
+                entry?.sgArea?.takeIf { it.isNotBlank() } ?: MMKVUtils.getString("${prefix}project_area").orEmpty()
+            areaView?.text = "施工区域： ${areaValue.ifBlank { placeholderClickAdd }}"
+            areaView?.visibility = if (enableArea) View.VISIBLE else View.GONE
+
+            val leaderValue =
+                entry?.leader?.takeIf { it.isNotBlank() } ?: MMKVUtils.getString("${prefix}leader").orEmpty()
+            leaderView?.text = "施工负责人： ${leaderValue.ifBlank { placeholderClickAdd }}"
+            leaderView?.visibility = if (enableLeader) View.VISIBLE else View.GONE
+
+            val supervisorValue =
+                entry?.supervisor?.takeIf { it.isNotBlank() } ?: MMKVUtils.getString("${prefix}supervisor").orEmpty()
+            supervisorView?.text = "监理负责人： ${supervisorValue.ifBlank { placeholderClickAdd }}"
+            supervisorView?.visibility = if (enableSupervisor) View.VISIBLE else View.GONE
+
+            val buildUnitValue =
+                entry?.buildUnit?.takeIf { it.isNotBlank() } ?: MMKVUtils.getString("${prefix}build_unit").orEmpty()
+            buildUnitView?.text = "建设单位： ${buildUnitValue.ifBlank { placeholderClickAdd }}"
+            buildUnitView?.visibility = if (enableBuildUnit) View.VISIBLE else View.GONE
+
+            val monitorUnitValue =
+                entry?.monitorUnit?.takeIf { it.isNotBlank() } ?: MMKVUtils.getString("${prefix}monitor_unit").orEmpty()
+            monitorUnitView?.text = "监理单位： ${monitorUnitValue.ifBlank { placeholderClickAdd }}"
+            monitorUnitView?.visibility = if (enableMonitorUnit) View.VISIBLE else View.GONE
+
+            val designUnitValue =
+                entry?.designUnit?.takeIf { it.isNotBlank() } ?: MMKVUtils.getString("${prefix}design_unit").orEmpty()
+            designUnitView?.text = "设计单位： ${designUnitValue.ifBlank { placeholderClickAdd }}"
+            designUnitView?.visibility = if (enableDesignUnit) View.VISIBLE else View.GONE
+
+            LogUtil.d(
+                TAG,
+                "applyGCMarkEntryToPreview mode=$mode enableContent=$enableContent enableArea=$enableArea enableLeader=$enableLeader enableSupervisor=$enableSupervisor " +
+                        "enableBuildUnit=$enableBuildUnit enableMonitorUnit=$enableMonitorUnit enableDesignUnit=$enableDesignUnit"
+            )
         } catch (e: Exception) {
             LogUtil.e(TAG, "applyGCMarkEntryToPreview exception=${e.message}")
         }
+    }
+
+    private fun applyGCModeVisibilityConfigToPreview(mode: Int, root: View) {
+        if (mode !in 15..20) {
+            return
+        }
+        val prefix = "watermark_${mode}_"
+        val defaultShowLocation = mode !in 17..20
+        val defaultShowShootTime = mode != 20
+        val defaultShowWeather = mode != 20
+
+        val showTitle = MMKVUtils.getBoolean("${prefix}show_title", true)
+        val showShootTime = MMKVUtils.getBoolean("${prefix}show_shoot_time", defaultShowShootTime)
+        val showWeather = MMKVUtils.getBoolean("${prefix}show_weather", defaultShowWeather)
+        val showLocation = MMKVUtils.getBoolean("${prefix}show_location", defaultShowLocation)
+
+        val showProjectContent = MMKVUtils.getBoolean("${prefix}enable_project_content", true)
+        val showProjectArea = MMKVUtils.getBoolean("${prefix}enable_project_area", mode in 17..20)
+        val showLeader = MMKVUtils.getBoolean("${prefix}enable_leader", mode == 20)
+        val showSupervisor = MMKVUtils.getBoolean("${prefix}enable_supervisor", false)
+        val showBuildUnit = MMKVUtils.getBoolean("${prefix}enable_build_unit", false)
+        val showMonitorUnit = MMKVUtils.getBoolean("${prefix}enable_monitor_unit", false)
+        val showDesignUnit = MMKVUtils.getBoolean("${prefix}enable_design_unit", false)
+
+        val headerTitleView = root.findViewById<TextView?>(R.id.tvHeaderTitle)
+        val savedTitle = MMKVUtils.getString("${prefix}title")?.takeIf { it.isNotBlank() }
+        if (headerTitleView != null) {
+            if (savedTitle != null) {
+                headerTitleView.text = savedTitle
+            }
+            headerTitleView.visibility = if (showTitle) View.VISIBLE else View.GONE
+        }
+
+        val timeView = root.findViewById<TextView?>(R.id.tvPreviewTime)
+        val timeRow = timeView?.parent as? View
+        if (timeRow != null) {
+            timeRow.visibility = if (showShootTime) View.VISIBLE else View.GONE
+        } else {
+            timeView?.visibility = if (showShootTime) View.VISIBLE else View.GONE
+            root.findViewById<TextView?>(R.id.tvPreviewDate)?.visibility =
+                if (showShootTime) View.VISIBLE else View.GONE
+        }
+
+        val weatherView =
+            root.findViewById<TextView?>(R.id.tvPreviewWeather) ?: root.findViewById<TextView?>(R.id.tvPreviewExtra)
+        val weatherRow = weatherView?.parent as? View
+        if (weatherRow != null) {
+            weatherRow.visibility = if (showWeather) View.VISIBLE else View.GONE
+        } else {
+            weatherView?.visibility = if (showWeather) View.VISIBLE else View.GONE
+        }
+
+        val locationView = root.findViewById<TextView?>(R.id.tvPreviewLocation)
+        val locationRow = locationView?.parent as? View
+        if (locationRow != null) {
+            locationRow.visibility = if (showLocation) View.VISIBLE else View.GONE
+        } else {
+            locationView?.visibility = if (showLocation) View.VISIBLE else View.GONE
+        }
+
+        root.findViewById<TextView?>(R.id.tvPreviewContent)?.visibility =
+            if (showProjectContent) View.VISIBLE else View.GONE
+        root.findViewById<TextView?>(R.id.tvPreviewWq)?.visibility =
+            if (showProjectArea) View.VISIBLE else View.GONE
+        root.findViewById<TextView?>(R.id.tvPreviewLeader)?.visibility =
+            if (showLeader) View.VISIBLE else View.GONE
+        root.findViewById<TextView?>(R.id.tvPreviewSupervisor)?.visibility =
+            if (showSupervisor) View.VISIBLE else View.GONE
+        root.findViewById<TextView?>(R.id.tvPreviewBuildUnit)?.visibility =
+            if (showBuildUnit) View.VISIBLE else View.GONE
+        root.findViewById<TextView?>(R.id.tvPreviewMonitorUnit)?.visibility =
+            if (showMonitorUnit) View.VISIBLE else View.GONE
+        root.findViewById<TextView?>(R.id.tvPreviewDesignUnit)?.visibility =
+            if (showDesignUnit) View.VISIBLE else View.GONE
+
+        LogUtil.d(
+            TAG,
+            "applyGCModeVisibilityConfigToPreview mode=$mode title=$showTitle time=$showShootTime weather=$showWeather location=$showLocation " +
+                    "content=$showProjectContent area=$showProjectArea leader=$showLeader supervisor=$showSupervisor buildUnit=$showBuildUnit monitorUnit=$showMonitorUnit designUnit=$showDesignUnit"
+        )
+    }
+
+    private fun applyInspectModeConfigToPreview(mode: Int, root: View) {
+        if (mode != 21 && mode != 22) {
+            return
+        }
+        val prefix = "watermark_${mode}_"
+        val showTitle = MMKVUtils.getBoolean("${prefix}show_title", true)
+        val showShootTime = MMKVUtils.getBoolean("${prefix}show_shoot_time", true)
+        val showWeather = MMKVUtils.getBoolean("${prefix}show_weather", mode == 21)
+        val showLocation = MMKVUtils.getBoolean("${prefix}show_location", mode == 22)
+        val showRemarkToggle = MMKVUtils.getBoolean("${prefix}show_remark", mode == 22)
+
+        val enableContent = MMKVUtils.getBoolean("${prefix}enable_project_content", mode == 21)
+        val enableArea = MMKVUtils.getBoolean("${prefix}enable_project_area", mode == 21)
+        val enableLeader = MMKVUtils.getBoolean("${prefix}enable_leader", true)
+
+        val savedContent = MMKVUtils.getString("${prefix}project_content").orEmpty()
+        val savedArea = MMKVUtils.getString("${prefix}project_area").orEmpty()
+        val savedLeader = MMKVUtils.getString("${prefix}leader").orEmpty()
+
+        val headerTitleView =
+            root.findViewById<TextView?>(R.id.tvHeaderTitle) ?: root.findViewById<TextView?>(R.id.tv_ti)
+        headerTitleView?.visibility = if (mode == 22 || showTitle) View.VISIBLE else View.GONE
+
+        val timeView = root.findViewById<TextView?>(R.id.tvPreviewTime)
+        val timeRow = timeView?.parent as? View
+        if (timeRow != null) {
+            timeRow.visibility = if (showShootTime) View.VISIBLE else View.GONE
+        } else {
+            timeView?.visibility = if (showShootTime) View.VISIBLE else View.GONE
+            root.findViewById<TextView?>(R.id.tvPreviewDate)?.visibility =
+                if (showShootTime) View.VISIBLE else View.GONE
+            root.findViewById<TextView?>(R.id.tvPreviewWeek)?.visibility =
+                if (showShootTime) View.VISIBLE else View.GONE
+        }
+
+        root.findViewById<TextView?>(R.id.tvPreviewWeather)?.visibility =
+            if (showWeather) View.VISIBLE else View.GONE
+        root.findViewById<TextView?>(R.id.tvPreviewLocation)?.visibility =
+            if (showLocation) View.VISIBLE else View.GONE
+
+        root.findViewById<TextView?>(R.id.tvPreviewContent)?.apply {
+            val display = savedContent.ifBlank { "请输入内容" }
+            text = "巡检类型： $display"
+            visibility = if (enableContent) View.VISIBLE else View.GONE
+        }
+
+        val entry = loadSimpleMarkEntryForMode(mode)
+        root.findViewById<TextView?>(R.id.tvPreviewProblem)?.apply {
+            val display = if (mode == 21) {
+                entry?.remark?.takeIf { it.isNotBlank() } ?: "输入问题备注"
+            } else {
+                savedArea.ifBlank { "输入问题备注" }
+            }
+            text = "问题描述： $display"
+            visibility = if (enableArea) View.VISIBLE else View.GONE
+        }
+
+        (root.findViewById<TextView?>(R.id.tvPreviewLeader) ?: root.findViewById<TextView?>(R.id.tv_name))?.apply {
+            text = if (mode == 22) {
+                savedLeader.ifBlank { "输入巡检人" }
+            } else {
+                val display = savedLeader.ifBlank { "请输入巡检人" }
+                "巡检人： $display"
+            }
+            visibility = if (enableLeader) View.VISIBLE else View.GONE
+        }
+
+        val remarkContainer = root.findViewById<View?>(R.id.ll_bz)
+        val remarkView =
+            root.findViewById<TextView?>(R.id.tv_bz) ?: root.findViewById<TextView?>(R.id.tvPreviewRemark)
+        if (mode == 22 && remarkView != null) {
+            val raw = entry?.remark?.ifBlank { "请输入备注" } ?: "请输入备注"
+            remarkView.text = if (raw.startsWith("备注：")) raw else "备注：$raw"
+        }
+        if (remarkContainer != null) {
+            remarkContainer.visibility = if (showRemarkToggle) View.VISIBLE else View.GONE
+        } else if (remarkView != null) {
+            remarkView.visibility = if (showRemarkToggle) View.VISIBLE else View.GONE
+        }
+
+        LogUtil.d(
+            TAG,
+            "applyInspectModeConfigToPreview mode=$mode title=$showTitle time=$showShootTime weather=$showWeather location=$showLocation remark=$showRemarkToggle " +
+                    "content=$enableContent area=$enableArea leader=$enableLeader"
+        )
+    }
+
+    private fun applyPropertyMode23ConfigToPreview(root: View) {
+        val mode = 23
+        val prefix = "watermark_${mode}_"
+
+        val showTitle = MMKVUtils.getBoolean("${prefix}show_title", true)
+        val showShootTime = MMKVUtils.getBoolean("${prefix}show_shoot_time", true)
+        val showWeather = MMKVUtils.getBoolean("${prefix}show_weather", false)
+        val showLocation = MMKVUtils.getBoolean("${prefix}show_location", false)
+        val showLatLng = MMKVUtils.getBoolean("${prefix}show_latlng", false)
+        val showAltitude = MMKVUtils.getBoolean("${prefix}show_altitude", false)
+        val showRemark = MMKVUtils.getBoolean("${prefix}show_remark", false)
+
+        val titleValue = MMKVUtils.getString("${prefix}title_value").orEmpty()
+        val repairPersonValue = MMKVUtils.getString("${prefix}repair_person").orEmpty()
+        val repairProjectValue = MMKVUtils.getString("${prefix}repair_project").orEmpty()
+        val propertyUnitValue = MMKVUtils.getString("${prefix}property_unit").orEmpty()
+
+        val repairContentValue = MMKVUtils.getString("${prefix}repair_content").orEmpty()
+        val repairLocationValue = MMKVUtils.getString("${prefix}repair_location").orEmpty()
+        val communityNameValue = MMKVUtils.getString("${prefix}community_name").orEmpty()
+        val buildingInfoValue = MMKVUtils.getString("${prefix}building_info").orEmpty()
+
+        val enableRepairPerson = MMKVUtils.getBoolean("${prefix}enable_repair_person", true)
+        val enableRepairProject = MMKVUtils.getBoolean("${prefix}enable_repair_project", true)
+        val enablePropertyUnit = MMKVUtils.getBoolean("${prefix}enable_property_unit", true)
+        val enableRepairContent = MMKVUtils.getBoolean("${prefix}enable_repair_content", false)
+        val enableRepairLocation = MMKVUtils.getBoolean("${prefix}enable_repair_location", false)
+        val enableCommunityName = MMKVUtils.getBoolean("${prefix}enable_community_name", false)
+        val enableBuildingInfo = MMKVUtils.getBoolean("${prefix}enable_building_info", false)
+
+        root.findViewById<TextView?>(R.id.tvHeaderTitle)?.apply {
+            if (titleValue.isNotBlank()) {
+                text = titleValue
+            }
+            visibility = if (showTitle) View.VISIBLE else View.GONE
+        }
+
+        val timeView = root.findViewById<TextView?>(R.id.tvPreviewTime)
+        val dateView = root.findViewById<TextView?>(R.id.tvPreviewDate)
+        val weekView = root.findViewById<TextView?>(R.id.tvPreviewWeek)
+        val timeRow = timeView?.parent as? View
+        if (timeRow != null) {
+            timeRow.visibility = if (showShootTime) View.VISIBLE else View.GONE
+        } else {
+            timeView?.visibility = if (showShootTime) View.VISIBLE else View.GONE
+            dateView?.visibility = if (showShootTime) View.VISIBLE else View.GONE
+            weekView?.visibility = if (showShootTime) View.VISIBLE else View.GONE
+        }
+
+        root.findViewById<TextView?>(R.id.tvPreviewContent)?.apply {
+            val display = repairPersonValue.ifBlank { "请输入维修人" }
+            text = "维修人：$display"
+            visibility = if (enableRepairPerson) View.VISIBLE else View.GONE
+        }
+
+        (root.findViewById<TextView?>(R.id.tvPreviewXm)
+            ?: root.findViewById<TextView?>(R.id.tvPreviewExtra)
+            ?: root.findViewById<TextView?>(R.id.tvPreviewProblem))?.apply {
+            val display = repairProjectValue.ifBlank { "请输入维修内容" }
+            text = "维修内容：$display"
+            visibility = if (enableRepairProject) View.VISIBLE else View.GONE
+        }
+
+        root.findViewById<TextView?>(R.id.tvFootTitle)?.apply {
+            val display = propertyUnitValue.ifBlank { "请输入物业单位" }
+            text = "物业单位：$display"
+            visibility = if (enablePropertyUnit) View.VISIBLE else View.GONE
+        }
+
+        root.findViewById<TextView?>(R.id.tvPreviewRepairContent)?.apply {
+            val display = repairContentValue.ifBlank { "请输入报修人" }
+            text = "报修人：$display"
+            visibility = if (enableRepairContent) View.VISIBLE else View.GONE
+        }
+
+        root.findViewById<TextView?>(R.id.tvPreviewRepairLocation)?.apply {
+            val display = repairLocationValue.ifBlank { "请输入维修位置" }
+            text = "维修位置：$display"
+            visibility = if (enableRepairLocation) View.VISIBLE else View.GONE
+        }
+
+        root.findViewById<TextView?>(R.id.tvPreviewCommunityName)?.apply {
+            val display = communityNameValue.ifBlank { "请输入小区名称" }
+            text = "小区名称：$display"
+            visibility = if (enableCommunityName) View.VISIBLE else View.GONE
+        }
+
+        root.findViewById<TextView?>(R.id.tvPreviewBuildingInfo)?.apply {
+            val display = buildingInfoValue.ifBlank { "请输入楼宇门牌" }
+            text = "楼宇门牌：$display"
+            visibility = if (enableBuildingInfo) View.VISIBLE else View.GONE
+        }
+
+        val weatherValue = MMKVUtils.getString("${prefix}weather_value").orEmpty()
+        root.findViewById<TextView?>(R.id.tvPreviewWeather)?.apply {
+            if (weatherValue.isNotBlank()) {
+                val normalized = when {
+                    weatherValue.startsWith("天气：") -> weatherValue
+                    weatherValue.startsWith("天气:") -> weatherValue.replaceFirst("天气:", "天气：")
+                    else -> "天气：$weatherValue"
+                }
+                text = normalized
+            }
+            visibility = if (showWeather) View.VISIBLE else View.GONE
+        }
+
+        val locationValue = MMKVUtils.getString("${prefix}location_value").orEmpty()
+        root.findViewById<TextView?>(R.id.tvPreviewLocation)?.apply {
+            if (locationValue.isNotBlank()) {
+                val normalized = when {
+                    locationValue.startsWith("地点：") -> locationValue
+                    locationValue.startsWith("地点:") -> locationValue.replaceFirst("地点:", "地点：")
+                    else -> "地点：$locationValue"
+                }
+                text = normalized
+            }
+            visibility = if (showLocation) View.VISIBLE else View.GONE
+        }
+
+        val latLngValue = MMKVUtils.getString("${prefix}latlng_value").orEmpty()
+        val altitudeValue = MMKVUtils.getString("${prefix}altitude_value").orEmpty()
+        val remarkValue = MMKVUtils.getString("${prefix}remark_value").orEmpty()
+
+        val latValue = latLngValue
+            .removePrefix("经纬度：")
+            .removePrefix("经纬度:")
+            .trim()
+            .ifBlank { "暂无" }
+        val altitudeDisplayValue = altitudeValue
+            .removePrefix("海拔：")
+            .removePrefix("海拔:")
+            .removePrefix("海   拔：")
+            .removePrefix("海   拔:")
+            .trim()
+            .ifBlank { "暂无" }
+        val remarkDisplayValue = remarkValue
+            .removePrefix("备注：")
+            .removePrefix("备注:")
+            .removePrefix("备   注：")
+            .removePrefix("备   注:")
+            .trim()
+            .ifBlank { "点击添加" }
+
+        val otherContainer = root.findViewById<View?>(R.id.ll_other)
+        val latLngContainer = root.findViewById<View?>(R.id.ll_jwd)
+        val altitudeContainer = root.findViewById<View?>(R.id.ll_hb)
+        val remarkContainer = root.findViewById<View?>(R.id.ll_bz)
+
+        root.findViewById<TextView?>(R.id.tv_jw)?.text = latValue
+        root.findViewById<TextView?>(R.id.tv_hb)?.text = altitudeDisplayValue
+        root.findViewById<TextView?>(R.id.tv_bz)?.text = remarkDisplayValue
+
+        latLngContainer?.visibility = if (showLatLng) View.VISIBLE else View.GONE
+        altitudeContainer?.visibility = if (showAltitude) View.VISIBLE else View.GONE
+        remarkContainer?.visibility = if (showRemark) View.VISIBLE else View.GONE
+
+        val anyExtraVisible = showLatLng || showAltitude || showRemark
+        otherContainer?.visibility = if (anyExtraVisible) View.VISIBLE else View.GONE
+
+        LogUtil.d(
+            TAG,
+            "applyPropertyMode23ConfigToPreview title=$showTitle time=$showShootTime repairPerson=$enableRepairPerson repairProject=$enableRepairProject propertyUnit=$enablePropertyUnit " +
+                    "weather=$showWeather location=$showLocation latLng=$showLatLng altitude=$showAltitude remark=$showRemark " +
+                    "repairContent=$enableRepairContent repairLocation=$enableRepairLocation communityName=$enableCommunityName buildingInfo=$enableBuildingInfo"
+        )
     }
 
     private fun applyStyleToPreviewRoot(root: View, entry: SimpleMarkRntry) {

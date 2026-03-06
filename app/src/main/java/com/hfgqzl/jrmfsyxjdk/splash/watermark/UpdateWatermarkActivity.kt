@@ -202,10 +202,19 @@ class UpdateWatermarkActivity : BaseActivity<ActivityWatermarkBinding>() {
         }
 
         val signature = buildLocationSignature(savedAddress)
-        val locationText = LocationHelper.formatLocationAddress(savedAddress)
+        val locationText = LocationHelper.formatLocationAddress(savedAddress).trim()
+        val finalLocationText = if (locationText.isBlank()) {
+            LogUtil.d(
+                TAG,
+                "refreshLocationFromCache empty locationText, fallback placeholder provider=${savedAddress.provider} lat=${savedAddress.latitude} lng=${savedAddress.longitude}"
+            )
+            "请开启定位"
+        } else {
+            locationText
+        }
         val changed = signature != lastAppliedLocationSignature
 
-        binding.tvLocationValue.text = locationText
+        binding.tvLocationValue.text = finalLocationText
         if (shouldAutoEnable) {
             isLocationEnabled = true
         }
@@ -1032,7 +1041,22 @@ class UpdateWatermarkActivity : BaseActivity<ActivityWatermarkBinding>() {
                 entry.weather
             }
             binding.tvWeatherValue.text = restoredWeather
-            binding.tvLocationValue.text = entry.address
+            val rawAddress = entry.address.trim()
+            val shouldFixLegacyCoordAddress =
+                rawAddress.contains("纬度") && rawAddress.contains("经度") && entry.lat.isNotBlank()
+            val restoredAddress = if (shouldFixLegacyCoordAddress) {
+                val cachedInfo = SpUtil.getObject<LocationHelper.LocationInfo>(SpContent.LOCATION_ADDRESS)
+                val cachedAddress = LocationHelper.formatLocationAddress(cachedInfo).trim()
+                val finalAddress = if (cachedAddress.isBlank()) "请开启定位" else cachedAddress
+                LogUtil.d(
+                    TAG,
+                    "restoreSimpleMarkEntry fix legacy coord address raw=$rawAddress lat=${entry.lat} cachedAddress=$cachedAddress final=$finalAddress"
+                )
+                finalAddress
+            } else {
+                entry.address
+            }
+            binding.tvLocationValue.text = restoredAddress
             binding.tvLatLngValue.text = entry.lat
             binding.tvAltitudeValue.text = entry.elevation
             binding.tvRemarkValue.text = if (entry.remark.isBlank()) "点击添加" else entry.remark
@@ -1120,14 +1144,23 @@ class UpdateWatermarkActivity : BaseActivity<ActivityWatermarkBinding>() {
         val savedAddress = SpUtil.getObject<LocationHelper.LocationInfo>(SpContent.LOCATION_ADDRESS)
 
         if (savedAddress != null) {
-            val locationText = LocationHelper.formatLocationAddress(savedAddress)
-            binding.tvLocationValue.text = locationText
+            val locationText = LocationHelper.formatLocationAddress(savedAddress).trim()
+            val finalLocationText = if (locationText.isBlank()) {
+                LogUtil.d(
+                    TAG,
+                    "applyWeatherAndLocationDefaultsWhenNoEntry empty locationText, fallback placeholder provider=${savedAddress.provider} lat=${savedAddress.latitude} lng=${savedAddress.longitude}"
+                )
+                "请开启定位"
+            } else {
+                locationText
+            }
+            binding.tvLocationValue.text = finalLocationText
             binding.tvAltitudeValue.text = "${savedAddress.altitude}米"
             binding.tvLatLngValue.text = "${savedAddress.latitude}、${savedAddress.longitude}"
             latLngManuallyEdited = false
             LogUtil.d(
                 TAG,
-                "applyWeatherAndLocationDefaultsWhenNoEntry use LOCATION_ADDRESS=$savedAddress locationText=$locationText"
+                "applyWeatherAndLocationDefaultsWhenNoEntry use LOCATION_ADDRESS=$savedAddress locationText=$finalLocationText"
             )
         } else {
             binding.tvLocationValue.text = "请开启定位"

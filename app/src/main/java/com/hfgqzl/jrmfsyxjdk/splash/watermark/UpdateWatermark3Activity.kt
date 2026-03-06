@@ -480,7 +480,17 @@ class UpdateWatermark3Activity : BaseActivity<ActivityWatermark3Binding>() {
         }
         val addressText = LocationHelper.formatLocationAddress(locationInfo).trim()
         if (addressText.isBlank()) {
-            LogUtil.d(TAG, "refreshLocationFromCache skip, blank address from=$from locationInfo=$locationInfo")
+            val current = binding.tvLocationValue.text?.toString().orEmpty().trim()
+            if (current.contains("纬度") && current.contains("经度")) {
+                binding.tvLocationValue.text = "请开启定位"
+                updatePreviewVisibility()
+                LogUtil.d(
+                    TAG,
+                    "refreshLocationFromCache clear coord-like locationText from=$from current=$current provider=${locationInfo.provider}"
+                )
+            } else {
+                LogUtil.d(TAG, "refreshLocationFromCache skip, blank address from=$from locationInfo=$locationInfo")
+            }
             return
         }
         binding.tvLocationValue.text = addressText
