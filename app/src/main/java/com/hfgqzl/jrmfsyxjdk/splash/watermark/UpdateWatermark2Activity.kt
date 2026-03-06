@@ -288,19 +288,38 @@ class UpdateWatermark2Activity : BaseActivity<ActivityWatermark2Binding>() {
         }
     }
 
+    private fun resolvePreviewWatermarkWidthPx(layoutResId: Int): Int? {
+        return when (layoutResId) {
+            R.layout.layout_watermark_3_1,
+            R.layout.layout_watermark_3_2,
+            R.layout.layout_watermark_3_4,
+            R.layout.layout_watermark_3_5,
+            R.layout.layout_watermark_3_6 -> resources.getDimensionPixelSize(R.dimen.dp_200)
+            R.layout.layout_watermark_3_3 -> resources.getDimensionPixelSize(R.dimen.dp_250)
+            else -> null
+        }
+    }
+
     private fun inflatePreviewWatermark() {
         val layoutResId = getLayoutResIdForWatermarkMode(currentWatermarkMode)
         LogUtil.d(TAG, "inflatePreviewWatermark mode=$currentWatermarkMode layoutResId=$layoutResId")
         val container = binding.flDynamicWatermark
         container.removeAllViews()
         val view = layoutInflater.inflate(layoutResId, container, false)
-        val layoutParams = android.widget.FrameLayout.LayoutParams(
-            ViewGroup.LayoutParams.WRAP_CONTENT,
-            ViewGroup.LayoutParams.WRAP_CONTENT
-        ).apply {
-            gravity = Gravity.CENTER
+        val xmlLp = view.layoutParams as? android.widget.FrameLayout.LayoutParams
+        val lp = xmlLp ?: android.widget.FrameLayout.LayoutParams(
+            view.layoutParams?.width ?: ViewGroup.LayoutParams.WRAP_CONTENT,
+            view.layoutParams?.height ?: ViewGroup.LayoutParams.WRAP_CONTENT
+        )
+        val fixedWidthPx = resolvePreviewWatermarkWidthPx(layoutResId)
+        if (fixedWidthPx != null) {
+            val oldWidth = lp.width
+            lp.width = fixedWidthPx
+            LogUtil.d(TAG, "inflatePreviewWatermark forceFixedWidth oldWidth=$oldWidth newWidth=$fixedWidthPx layoutResId=$layoutResId")
         }
-        container.addView(view, layoutParams)
+        lp.gravity = Gravity.CENTER
+        container.addView(view, lp)
+        LogUtil.d(TAG, "inflatePreviewWatermark attach lpWidth=${lp.width} lpHeight=${lp.height} mode=$currentWatermarkMode")
 
         // 绑定预览布局中的各个文本控件
         dynamicWatermarkView = view
