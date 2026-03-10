@@ -92,6 +92,7 @@ import com.hfgqzl.jrmfsyxjdk.splash.watermark.UpdateWatermark1Activity
 import com.hfgqzl.jrmfsyxjdk.splash.watermark.UpdateWatermark2Activity
 import com.hfgqzl.jrmfsyxjdk.splash.watermark.UpdateWatermark3Activity
 import com.hfgqzl.jrmfsyxjdk.splash.watermark.UpdateWatermark4Activity
+import com.hfgqzl.jrmfsyxjdk.splash.watermark.UpdateWatermark42Activity
 import com.hfgqzl.jrmfsyxjdk.splash.watermark.UpdateWatermark5Activity
 import com.hfgqzl.jrmfsyxjdk.splash.watermark.UpdateWatermarkActivity
 import com.hfgqzl.jrmfsyxjdk.splash.vip.VipShowActivity
@@ -1402,10 +1403,16 @@ class MainActivity : BaseActivity<ActivtyMainBinding>() {
                             putExtra(UpdateWatermark3Activity.EXTRA_WATERMARK_MODE, mode)
                         }
                     }
-                    // Template 4-5 -> UpdateWatermark4Activity
-                    4, 5 -> {
+                    // Template 4 -> UpdateWatermark4Activity
+                    4 -> {
                         Intent(this, UpdateWatermark4Activity::class.java).apply {
                             putExtra(UpdateWatermark4Activity.EXTRA_WATERMARK_MODE, mode)
+                        }
+                    }
+                    // Template 5 -> UpdateWatermark42Activity
+                    5 -> {
+                        Intent(this, UpdateWatermark42Activity::class.java).apply {
+                            putExtra(UpdateWatermark42Activity.EXTRA_WATERMARK_MODE, mode)
                         }
                     }
                     // Template 6 -> UpdateWatermark5Activity
@@ -4874,7 +4881,7 @@ class MainActivity : BaseActivity<ActivtyMainBinding>() {
         }
         val prefix = "watermark_${mode}_"
         val defaultShowTitle = true
-        val defaultShowShootTime = mode == 25
+        val defaultShowShootTime = true
         val defaultShowWeather = false
         val defaultShowLocation = mode == 24
 

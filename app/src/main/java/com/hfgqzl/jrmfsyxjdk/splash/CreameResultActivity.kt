@@ -35,6 +35,7 @@ import com.hfgqzl.jrmfsyxjdk.splash.watermark.UpdateWatermark1Activity
 import com.hfgqzl.jrmfsyxjdk.splash.watermark.UpdateWatermark2Activity
 import com.hfgqzl.jrmfsyxjdk.splash.watermark.UpdateWatermark3Activity
 import com.hfgqzl.jrmfsyxjdk.splash.watermark.UpdateWatermark4Activity
+import com.hfgqzl.jrmfsyxjdk.splash.watermark.UpdateWatermark42Activity
 import com.hfgqzl.jrmfsyxjdk.splash.watermark.UpdateWatermark5Activity
 import com.hfgqzl.jrmfsyxjdk.splash.watermark.UpdateWatermarkActivity
 import com.hfgqzl.jrmfsyxjdk.utils.DataUtils
@@ -1957,8 +1958,11 @@ class CreameResultActivity : BaseActivity<ActivityCreameResultBinding>() {
                     3 -> Intent(this, UpdateWatermark3Activity::class.java).apply {
                         putExtra(UpdateWatermark3Activity.EXTRA_WATERMARK_MODE, mode)
                     }
-                    4, 5 -> Intent(this, UpdateWatermark4Activity::class.java).apply {
+                    4 -> Intent(this, UpdateWatermark4Activity::class.java).apply {
                         putExtra(UpdateWatermark4Activity.EXTRA_WATERMARK_MODE, mode)
+                    }
+                    5 -> Intent(this, UpdateWatermark42Activity::class.java).apply {
+                        putExtra(UpdateWatermark42Activity.EXTRA_WATERMARK_MODE, mode)
                     }
                     6 -> Intent(this, UpdateWatermark5Activity::class.java).apply {
                         putExtra(UpdateWatermark5Activity.EXTRA_WATERMARK_MODE, mode)

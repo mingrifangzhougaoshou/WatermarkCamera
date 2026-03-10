@@ -128,6 +128,10 @@
             android:exported="false"
             android:screenOrientation="portrait" />
         <activity
+            android:name=".splash.watermark.UpdateWatermark42Activity"
+            android:exported="false"
+            android:screenOrientation="portrait" />
+        <activity
             android:name=".splash.watermark.UpdateWatermark5Activity"
             android:exported="false"
             android:screenOrientation="portrait" />

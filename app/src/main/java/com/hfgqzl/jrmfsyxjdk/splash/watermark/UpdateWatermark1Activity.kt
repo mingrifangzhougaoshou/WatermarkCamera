@@ -477,6 +477,11 @@ class UpdateWatermark1Activity : BaseActivity<ActivityWatermark1Binding>() {
                     ViewGroup.LayoutParams.WRAP_CONTENT,
                     ViewGroup.LayoutParams.WRAP_CONTENT
                 )
+        if (currentWatermarkMode in 15..20 &&
+            (layoutParams.width <= 0 || layoutParams.width == ViewGroup.LayoutParams.WRAP_CONTENT)
+        ) {
+            layoutParams.width = resources.getDimensionPixelSize(R.dimen.dp_200)
+        }
         layoutParams.gravity = Gravity.CENTER
         container.addView(view, layoutParams)
 

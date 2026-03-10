@@ -149,45 +149,6 @@
             android:orientation="vertical">
 
             <LinearLayout
-                android:id="@+id/itemTitle"
-                android:layout_width="match_parent"
-                android:layout_height="52dp"
-                android:gravity="center_vertical"
-                android:orientation="horizontal"
-                android:paddingStart="16dp"
-                android:paddingEnd="16dp">
-
-                <CheckBox
-                    android:id="@+id/ivTitleIcon"
-                    android:layout_width="42dp"
-                    android:layout_height="24dp"
-                    android:button="@drawable/check_boc_select" />
-
-                <TextView
-                    android:layout_width="0dp"
-                    android:layout_height="wrap_content"
-                    android:layout_marginStart="8dp"
-                    android:layout_weight="1"
-                    android:text="标题"
-                    android:textColor="@color/color_333333"
-                    android:textSize="14sp" />
-
-                <TextView
-                    android:id="@+id/tvTitleValue"
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:text="消防检查"
-                    android:textColor="@color/color_666666"
-                    android:textSize="12sp" />
-
-            </LinearLayout>
-
-            <View
-                android:layout_width="match_parent"
-                android:layout_height="0.5dp"
-                android:background="#EEEEEE" />
-
-            <LinearLayout
                 android:id="@+id/itemShootTime"
                 android:layout_width="match_parent"
                 android:layout_height="52dp"

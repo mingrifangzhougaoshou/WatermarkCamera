@@ -33,6 +33,7 @@ import com.hfgqzl.jrmfsyxjdk.splash.watermark.UpdateWatermark1Activity
 import com.hfgqzl.jrmfsyxjdk.splash.watermark.UpdateWatermark2Activity
 import com.hfgqzl.jrmfsyxjdk.splash.watermark.UpdateWatermark3Activity
 import com.hfgqzl.jrmfsyxjdk.splash.watermark.UpdateWatermark4Activity
+import com.hfgqzl.jrmfsyxjdk.splash.watermark.UpdateWatermark42Activity
 import com.hfgqzl.jrmfsyxjdk.splash.watermark.UpdateWatermark5Activity
 import com.hfgqzl.jrmfsyxjdk.entry.waterEntry.SimpleMarkRntry
 import com.hfgqzl.jrmfsyxjdk.utils.ToolUtils
@@ -200,11 +201,20 @@ class WatermarkListPopup(
                                     )
                                 }
                             }
-                            // 第四个、第五个：UpdateWatermark4Activity
-                            4, 5 -> {
+                            // 第四个：UpdateWatermark4Activity
+                            4 -> {
                                 Intent(context, UpdateWatermark4Activity::class.java).apply {
                                     putExtra(
                                         UpdateWatermark4Activity.EXTRA_WATERMARK_MODE,
+                                        item.id
+                                    )
+                                }
+                            }
+                            // 第五个：UpdateWatermark42Activity
+                            5 -> {
+                                Intent(context, UpdateWatermark42Activity::class.java).apply {
+                                    putExtra(
+                                        UpdateWatermark42Activity.EXTRA_WATERMARK_MODE,
                                         item.id
                                     )
                                 }
@@ -802,7 +812,7 @@ class WatermarkListPopup(
         val placeholder = "请输入内容"
 
         val defaultShowTitle = true
-        val defaultShowShootTime = mode == 25
+        val defaultShowShootTime = true
         val defaultShowWeather = false
         val defaultShowLocation = mode == 24
 
