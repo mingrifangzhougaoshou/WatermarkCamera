@@ -4243,7 +4243,7 @@ class MainActivity : BaseActivity<ActivtyMainBinding>() {
         val now = java.util.Date(currentTimeMillis)
         val time = java.text.SimpleDateFormat("HH:mm", java.util.Locale.getDefault()).format(now)
         val date = java.text.SimpleDateFormat("yyyy-MM-dd", java.util.Locale.getDefault()).format(now)
-        val week = java.text.SimpleDateFormat("E", java.util.Locale.getDefault()).format(now)
+        val week = java.text.SimpleDateFormat("EEEE", java.util.Locale.getDefault()).format(now)
         currentWatermarkTimeStr = time
         currentWatermarkDateStr = date
         currentWatermarkWeekStr = week
@@ -4515,7 +4515,7 @@ class MainActivity : BaseActivity<ActivtyMainBinding>() {
         if (locationText.isBlank()) {
             return locationText
         }
-        return if (mode in 15..20) {
+        return if (mode in 1..14 || mode in 15..20) {
             stripLocationPrefix(locationText)
         } else {
             locationText

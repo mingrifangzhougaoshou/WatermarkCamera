@@ -36,6 +36,7 @@ import com.hfgqzl.jrmfsyxjdk.utils.LocationHelper
 import com.hfgqzl.jrmfsyxjdk.utils.SpContent
 import com.hfgqzl.jrmfsyxjdk.utils.ToolUtils
 import com.hfgqzl.jrmfsyxjdk.utils.VipHelper
+import com.hfgqzl.jrmfsyxjdk.utils.WatermarkDateTimeUtils
 import com.lxj.xpopup.XPopup
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.Dispatchers
@@ -416,7 +417,7 @@ class UpdateWatermark1Activity : BaseActivity<ActivityWatermark1Binding>() {
         val currentTimeMillis = System.currentTimeMillis()
         val time = java.text.SimpleDateFormat("HH:mm", java.util.Locale.getDefault())
             .format(java.util.Date(currentTimeMillis))
-        val date = java.text.SimpleDateFormat("yyyy-MM-dd E", java.util.Locale.getDefault())
+        val date = java.text.SimpleDateFormat("yyyy-MM-dd EEEE", java.util.Locale.getDefault())
             .format(java.util.Date(currentTimeMillis))
         previewTimeText = time
         previewDateText = date
@@ -468,12 +469,15 @@ class UpdateWatermark1Activity : BaseActivity<ActivityWatermark1Binding>() {
         val container = binding.flDynamicWatermark
         container.removeAllViews()
         val view = layoutInflater.inflate(layoutResId, container, false)
-        val layoutParams = android.widget.FrameLayout.LayoutParams(
-            ViewGroup.LayoutParams.WRAP_CONTENT,
-            ViewGroup.LayoutParams.WRAP_CONTENT
-        ).apply {
-            gravity = Gravity.CENTER
-        }
+        // 修复：工程水印（id=15..20）编辑页预览宽度抖动
+        // 这里不能强行用 WRAP_CONTENT 覆盖 XML 的固定宽度，否则在 HorizontalScrollView 中会被长内容撑宽。
+        val layoutParams =
+            (view.layoutParams as? android.widget.FrameLayout.LayoutParams)
+                ?: android.widget.FrameLayout.LayoutParams(
+                    ViewGroup.LayoutParams.WRAP_CONTENT,
+                    ViewGroup.LayoutParams.WRAP_CONTENT
+                )
+        layoutParams.gravity = Gravity.CENTER
         container.addView(view, layoutParams)
 
         dynamicWatermarkView = view
@@ -790,7 +794,7 @@ class UpdateWatermark1Activity : BaseActivity<ActivityWatermark1Binding>() {
             val currentTimeMillis = System.currentTimeMillis()
             val time = java.text.SimpleDateFormat("HH:mm", java.util.Locale.getDefault())
                 .format(java.util.Date(currentTimeMillis))
-            val date = java.text.SimpleDateFormat("yyyy-MM-dd E", java.util.Locale.getDefault())
+            val date = java.text.SimpleDateFormat("yyyy-MM-dd EEEE", java.util.Locale.getDefault())
                 .format(java.util.Date(currentTimeMillis))
             val dateTime = java.text.SimpleDateFormat("yyyy-MM-dd HH:mm", java.util.Locale.getDefault())
                 .format(java.util.Date(currentTimeMillis))
@@ -1480,7 +1484,11 @@ class UpdateWatermark1Activity : BaseActivity<ActivityWatermark1Binding>() {
         }
 
         previewTimeText = entry.time
-        previewDateText = entry.data
+        val normalized = WatermarkDateTimeUtils.normalizeDateAndWeek(
+            dateText = entry.data,
+            weekText = entry.week
+        )
+        previewDateText = WatermarkDateTimeUtils.formatDateWithWeek(normalized.date, normalized.week)
         dynamicTimeView?.text = previewTimeText
         dynamicDateView?.text = previewDateText
 
@@ -2099,7 +2107,7 @@ class UpdateWatermark1Activity : BaseActivity<ActivityWatermark1Binding>() {
                 java.util.Locale.getDefault()
             ).format(calendar.time)
             val selectedDate = java.text.SimpleDateFormat(
-                "yyyy-MM-dd E",
+                "yyyy-MM-dd EEEE",
                 java.util.Locale.getDefault()
             ).format(calendar.time)
             val selectedDateTime = java.text.SimpleDateFormat(

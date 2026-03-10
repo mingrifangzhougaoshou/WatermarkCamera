@@ -505,7 +505,7 @@ class WatermarkListPopup(
         previewWeekPrefix = WatermarkDateTimeUtils.detectWeekPrefix(tvPreviewWeek?.text)
         applyDateTimeToPreviewRoot(view, timeText = previewTime, dateText = previewDate, weekText = "")
         val itemCategory = getCategoryForItem(mode)
-        val locationText = if (itemCategory == CATEGORY_PROJECT) {
+        val locationText = if (itemCategory == CATEGORY_COMMON || itemCategory == CATEGORY_CHECKIN || itemCategory == CATEGORY_PROJECT) {
             val stripped = stripLocationPrefix(previewLocation)
             if (stripped != previewLocation) {
                 LogUtil.d(TAG, "inflatePreviewLayout strip location prefix mode=$mode before=$previewLocation after=$stripped")

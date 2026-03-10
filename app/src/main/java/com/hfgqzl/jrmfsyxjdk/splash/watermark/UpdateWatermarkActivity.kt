@@ -189,6 +189,24 @@ class UpdateWatermarkActivity : BaseActivity<ActivityWatermarkBinding>() {
         return "${info.latitude}_${info.longitude}_${info.altitude}_${city}_${district}_${provider}_${address}"
     }
 
+    private fun shouldStripLocationPrefixForMode(mode: Int): Boolean {
+        // 通用(1..8) & 考勤(9..14) 都走 UpdateWatermarkActivity；
+        // 主水印地点不展示“地点：/地点:”前缀，避免与模板内标签重复。
+        return mode in 1..14
+    }
+
+    private fun stripLocationPrefix(text: String): String {
+        val t = text.trim()
+        if (t.isBlank()) return t
+        val prefixCn = "\u5730\u70b9\uff1a" // 地点：
+        val prefixEn = "\u5730\u70b9:" // 地点:
+        return when {
+            t.startsWith(prefixCn) -> t.removePrefix(prefixCn).trimStart()
+            t.startsWith(prefixEn) -> t.removePrefix(prefixEn).trimStart()
+            else -> t
+        }
+    }
+
     private fun refreshLocationFromCache(trigger: String, shouldAutoEnable: Boolean) {
         val savedAddress = SpUtil.getObject<LocationHelper.LocationInfo>(SpContent.LOCATION_ADDRESS)
         if (savedAddress == null) {
@@ -214,7 +232,9 @@ class UpdateWatermarkActivity : BaseActivity<ActivityWatermarkBinding>() {
         }
         val changed = signature != lastAppliedLocationSignature
 
-        binding.tvLocationValue.text = finalLocationText
+        val displayLocationText =
+            if (shouldStripLocationPrefixForMode(currentWatermarkMode)) stripLocationPrefix(finalLocationText) else finalLocationText
+        binding.tvLocationValue.text = displayLocationText
         if (shouldAutoEnable) {
             isLocationEnabled = true
         }
@@ -1091,7 +1111,9 @@ class UpdateWatermarkActivity : BaseActivity<ActivityWatermarkBinding>() {
             } else {
                 entry.address
             }
-            binding.tvLocationValue.text = restoredAddress
+            val displayAddress =
+                if (shouldStripLocationPrefixForMode(currentWatermarkMode)) stripLocationPrefix(restoredAddress) else restoredAddress
+            binding.tvLocationValue.text = displayAddress
             binding.tvLatLngValue.text = entry.lat
             binding.tvAltitudeValue.text = entry.elevation
             binding.tvRemarkValue.text = if (entry.remark.isBlank()) "点击添加" else entry.remark
@@ -1189,7 +1211,9 @@ class UpdateWatermarkActivity : BaseActivity<ActivityWatermarkBinding>() {
             } else {
                 locationText
             }
-            binding.tvLocationValue.text = finalLocationText
+            val displayLocationText =
+                if (shouldStripLocationPrefixForMode(currentWatermarkMode)) stripLocationPrefix(finalLocationText) else finalLocationText
+            binding.tvLocationValue.text = displayLocationText
             binding.tvAltitudeValue.text = "${savedAddress.altitude}米"
             binding.tvLatLngValue.text = "${savedAddress.latitude}、${savedAddress.longitude}"
             latLngManuallyEdited = false
@@ -1237,7 +1261,9 @@ class UpdateWatermarkActivity : BaseActivity<ActivityWatermarkBinding>() {
         }
 
         // 同步选项文案到当前水印布局
-        dynamicLocationView?.text = locationText
+        val displayLocationText =
+            if (shouldStripLocationPrefixForMode(currentWatermarkMode)) stripLocationPrefix(locationText) else locationText
+        dynamicLocationView?.text = displayLocationText
         dynamicLatLngView?.text = latLngText
         dynamicAltitudeView?.text = altitudeText
         dynamicRemarkView?.text = remarkText

@@ -54,10 +54,55 @@ object WatermarkDateTimeUtils {
     ): DateWeek {
         val fromDate = extractDateAndWeek(dateText)
         val datePart = fromDate.date.trim()
-        val weekPart = weekText.trim().ifBlank {
+        val weekPart = normalizeWeekText(weekText.trim().ifBlank {
             fromDate.week.trim().ifBlank { computeWeekFromDatePart(datePart, locale) }
-        }
+        })
         return DateWeek(datePart, weekPart)
+    }
+
+    /**
+     * 统一星期文案：将 “周X / 週X / 星期天” 规范为 “星期X”，兼容历史数据。
+     *
+     * 目标：主水印统一显示“星期几”（如：星期一）。
+     */
+    fun normalizeWeekText(weekText: String): String {
+        val raw = weekText.trim()
+        if (raw.isBlank()) {
+            return ""
+        }
+
+        // 部分模板会用 “/星期X” 的样式；前缀由布局控制，这里只处理内容。
+        val text = raw.trimStart().removePrefix("/").trimStart()
+
+        // 兼容：周一/週一/星期一/星期天 等
+        return when {
+            text.startsWith("周") || text.startsWith("週") -> {
+                val day = text.drop(1).trimStart().take(1)
+                val normalizedDay = when (day) {
+                    "天", "日" -> "日"
+                    "一", "二", "三", "四", "五", "六" -> day
+                    else -> day
+                }
+                "星期$normalizedDay"
+            }
+
+            text.startsWith("星期") -> {
+                // 统一 “星期天” 为 “星期日”
+                if (text == "星期天") "星期日" else text
+            }
+
+            text.startsWith("礼拜") -> {
+                val day = text.removePrefix("礼拜").trimStart().take(1)
+                val normalizedDay = when (day) {
+                    "天", "日" -> "日"
+                    "一", "二", "三", "四", "五", "六" -> day
+                    else -> day
+                }
+                "星期$normalizedDay"
+            }
+
+            else -> text
+        }.trim()
     }
 
     fun nowTimeText(locale: Locale = Locale.getDefault()): String {
@@ -69,7 +114,7 @@ object WatermarkDateTimeUtils {
     }
 
     fun nowWeekText(locale: Locale = Locale.getDefault()): String {
-        return SimpleDateFormat("E", locale).format(Date(System.currentTimeMillis()))
+        return SimpleDateFormat("EEEE", locale).format(Date(System.currentTimeMillis()))
     }
 
     private fun computeWeekFromDatePart(datePart: String, locale: Locale): String {
@@ -88,11 +133,10 @@ object WatermarkDateTimeUtils {
             try {
                 val parser = SimpleDateFormat(pattern, locale).apply { isLenient = false }
                 val parsed = parser.parse(date) ?: continue
-                return SimpleDateFormat("E", locale).format(parsed)
+                return SimpleDateFormat("EEEE", locale).format(parsed)
             } catch (_: Exception) {
             }
         }
         return ""
     }
 }
-

@@ -374,7 +374,7 @@ class UpdateWatermark4Activity : BaseActivity<ActivityWatermark4Binding>() {
         val currentTimeMillis = System.currentTimeMillis()
         val time = java.text.SimpleDateFormat("HH:mm", java.util.Locale.getDefault())
             .format(java.util.Date(currentTimeMillis))
-        val date = java.text.SimpleDateFormat("yyyy-MM-dd E", java.util.Locale.getDefault())
+        val date = java.text.SimpleDateFormat("yyyy-MM-dd EEEE", java.util.Locale.getDefault())
             .format(java.util.Date(currentTimeMillis))
         previewTimeText = time
         previewDateText = date
@@ -590,7 +590,7 @@ class UpdateWatermark4Activity : BaseActivity<ActivityWatermark4Binding>() {
             binding.tvModifyTimeValue.text = dateTime
             val time = java.text.SimpleDateFormat("HH:mm", java.util.Locale.getDefault())
                 .format(java.util.Date(currentTimeMillis))
-            val date = java.text.SimpleDateFormat("yyyy-MM-dd E", java.util.Locale.getDefault())
+            val date = java.text.SimpleDateFormat("yyyy-MM-dd EEEE", java.util.Locale.getDefault())
                 .format(java.util.Date(currentTimeMillis))
             previewTimeText = time
             previewDateText = date
@@ -1392,7 +1392,7 @@ class UpdateWatermark4Activity : BaseActivity<ActivityWatermark4Binding>() {
                     val date = sdf.parse(it)
                     if (date != null) {
                         previewTimeText = java.text.SimpleDateFormat("HH:mm", java.util.Locale.getDefault()).format(date)
-                        previewDateText = java.text.SimpleDateFormat("yyyy-MM-dd E", java.util.Locale.getDefault()).format(date)
+                        previewDateText = java.text.SimpleDateFormat("yyyy-MM-dd EEEE", java.util.Locale.getDefault()).format(date)
                         dynamicTimeView?.text = previewTimeText
                         dynamicDateView?.text = previewDateText
                         MMKVUtils.put("watermark_${currentWatermarkMode}_use_custom_time", true)
@@ -1539,7 +1539,7 @@ class UpdateWatermark4Activity : BaseActivity<ActivityWatermark4Binding>() {
                 java.util.Locale.getDefault()
             ).format(calendar.time)
             val selectedDate = java.text.SimpleDateFormat(
-                "yyyy-MM-dd E",
+                "yyyy-MM-dd EEEE",
                 java.util.Locale.getDefault()
             ).format(calendar.time)
             val selectedDateTime = java.text.SimpleDateFormat(

@@ -63,6 +63,8 @@
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:layout_marginTop="@dimen/dp_4"
+                android:ellipsize="end"
+                android:maxLines="2"
                 android:text="施工内容：请输入内容"
                 android:textColor="@android:color/white"
                 android:textSize="14sp" />

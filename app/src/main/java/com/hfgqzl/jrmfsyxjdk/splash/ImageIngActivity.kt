@@ -219,7 +219,7 @@ class ImageIngActivity : BaseActivity<ActivityImageIngBinding>() {
         // 1. 同步时间，使用与首页一致的格式
         previewTime = SimpleDateFormat("HH:mm", Locale.getDefault()).format(Date(currentTimeMillis))
         previewDate = SimpleDateFormat("yyyy-MM-dd", Locale.getDefault()).format(Date(currentTimeMillis))
-        previewWeek = SimpleDateFormat("E", Locale.getDefault()).format(Date(currentTimeMillis))
+        previewWeek = SimpleDateFormat("EEEE", Locale.getDefault()).format(Date(currentTimeMillis))
 
         // 2. 从持久化存储中获取最新的定位数据（由首页定位模块保存）
         val locationInfo = SpUtil.getObject<LocationHelper.LocationInfo>(SpContent.LOCATION_ADDRESS)
