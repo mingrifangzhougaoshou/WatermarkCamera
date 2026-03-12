@@ -5042,7 +5042,8 @@ class MainActivity : BaseActivity<ActivtyMainBinding>() {
         val placeholder = "请输入内容"
 
         val showShootTime = MMKVUtils.getBoolean("${prefix}show_shoot_time", true)
-        val showWeather = MMKVUtils.getBoolean("${prefix}show_weather", true)
+        // mode=26：默认只展示“检查项目/日期/检查人/地点”，天气默认不展示（与编辑页一致）
+        val showWeather = MMKVUtils.getBoolean("${prefix}show_weather", false)
         val showLocation = MMKVUtils.getBoolean("${prefix}show_location", true)
         val showLatLng = MMKVUtils.getBoolean("${prefix}show_latlng", false)
         val showAltitude = MMKVUtils.getBoolean("${prefix}show_altitude", false)
@@ -5076,16 +5077,24 @@ class MainActivity : BaseActivity<ActivtyMainBinding>() {
         val altitudeValue = MMKVUtils.getString("${prefix}altitude_value").orEmpty()
         val remarkValue = MMKVUtils.getString("${prefix}remark_value").orEmpty()
 
-        val headerTitleView = root.findViewById<TextView?>(R.id.tv_name) ?: root.findViewById(R.id.tvHeaderTitle)
-        headerTitleView?.text = projectContentText.ifBlank { placeholder }
+        val headerTitleView =
+            root.findViewById<TextView?>(R.id.tv_name) ?: root.findViewById(R.id.tvHeaderTitle)
+        if (projectContentText.isNotBlank()) {
+            // mode=26：未编辑前保持模板默认文案（如“检查项目”），避免首屏变成“请输入内容”
+            headerTitleView?.text = projectContentText
+        }
         headerTitleView?.visibility = if (showProjectContent) View.VISIBLE else View.GONE
 
         val areaView = root.findViewById<TextView?>(R.id.tvPreviewExtra) ?: root.findViewById(R.id.tvPreviewArea)
         areaView?.text = "养护区域： ${projectAreaText.ifBlank { placeholder }}"
         areaView?.visibility = if (showProjectArea) View.VISIBLE else View.GONE
 
-        val leaderView = root.findViewById<TextView?>(R.id.tvPreviewLeader) ?: root.findViewById(R.id.tvPreviewContent)
-        leaderView?.text = "养护人： ${leaderText.ifBlank { placeholder }}"
+        val leaderView =
+            root.findViewById<TextView?>(R.id.tvPreviewLeader) ?: root.findViewById(R.id.tvPreviewContent)
+        if (leaderText.isNotBlank()) {
+            // mode=26：检查人（与编辑页一致）
+            leaderView?.text = "检查人： ${leaderText.trim()}"
+        }
         leaderView?.visibility = if (showLeader) View.VISIBLE else View.GONE
 
         val weatherView = root.findViewById<TextView?>(R.id.tvPreviewWeather) ?: root.findViewById(R.id.tvPreviewExtra)

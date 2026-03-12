@@ -3,6 +3,7 @@ package com.hfgqzl.jrmfsyxjdk.splash.watermark
 import android.app.Activity
 import android.content.Intent
 import android.icu.util.Calendar
+import android.text.TextUtils
 import android.view.Gravity
 import android.view.View
 import android.view.ViewGroup
@@ -544,6 +545,7 @@ class UpdateWatermark1Activity : BaseActivity<ActivityWatermark1Binding>() {
         dynamicBuildUnitView = view.findViewById(R.id.tvPreviewBuildUnit)
         dynamicMonitorUnitView = view.findViewById(R.id.tvPreviewMonitorUnit)
         dynamicDesignUnitView = view.findViewById(R.id.tvPreviewDesignUnit)
+        configurePreviewTextViews()
 
         val weatherValue = binding.tvWeatherValue.text?.toString().orEmpty()
         applyWeatherToPreview(weatherValue)
@@ -566,6 +568,34 @@ class UpdateWatermark1Activity : BaseActivity<ActivityWatermark1Binding>() {
     /**
      * 初始化选项区域示例数据
      */
+    private fun configurePreviewTextViews() {
+        // 预览文本交给 TextView 根据真实像素宽度自动换行 + 省略，
+        // 避免“按字符数插入换行”与 TextView 自动换行叠加，导致第二行只剩 1~2 个字就被 …。
+        configurePreviewTextView(dynamicTitleView, maxLines = 1)
+        configurePreviewTextView(dynamicTimeView, maxLines = 1)
+        configurePreviewTextView(dynamicDateView, maxLines = 1)
+        configurePreviewTextView(dynamicWeatherView, maxLines = 2)
+        configurePreviewTextView(dynamicExtraView, maxLines = 2)
+        configurePreviewTextView(dynamicLocationView, maxLines = 2)
+        configurePreviewTextView(dynamicLatLngView, maxLines = 2)
+        configurePreviewTextView(dynamicAltitudeView, maxLines = 2)
+        configurePreviewTextView(dynamicRemarkView, maxLines = 2)
+        configurePreviewTextView(dynamicProjectContentView, maxLines = 2)
+        configurePreviewTextView(dynamicProjectAreaView, maxLines = 2)
+        configurePreviewTextView(dynamicLeaderView, maxLines = 2)
+        configurePreviewTextView(dynamicSupervisorView, maxLines = 2)
+        configurePreviewTextView(dynamicBuildUnitView, maxLines = 2)
+        configurePreviewTextView(dynamicMonitorUnitView, maxLines = 2)
+        configurePreviewTextView(dynamicDesignUnitView, maxLines = 2)
+    }
+
+    private fun configurePreviewTextView(view: TextView?, maxLines: Int) {
+        if (view == null) return
+        view.setHorizontallyScrolling(false)
+        view.maxLines = maxLines.coerceAtLeast(1)
+        view.ellipsize = TextUtils.TruncateAt.END
+    }
+
     private fun initOptionSample() {
         val currentTimeMillis = System.currentTimeMillis()
         val dateTime = java.text.SimpleDateFormat("yyyy-MM-dd HH:mm", java.util.Locale.getDefault())
@@ -1186,17 +1216,11 @@ class UpdateWatermark1Activity : BaseActivity<ActivityWatermark1Binding>() {
 
         // 同步标题与基础信息到预览布局（超长内容通过换行避免撑大水印）
         dynamicTitleView?.text =
-            wrapTextByCharCount(
-                binding.tvTitleValue.text?.toString().orEmpty(),
-                maxCharsPerLine = 12,
-                tag = "title",
-                maxLines = 1
-            )
-        dynamicLocationView?.text =
-            wrapTextByCharCount(locationText, maxCharsPerLine = 14, tag = "location")
-        dynamicLatLngView?.text = wrapTextByCharCount(latLngText, maxCharsPerLine = 18, tag = "latlng", maxLines = 2)
+            binding.tvTitleValue.text?.toString().orEmpty().trim()
+        dynamicLocationView?.text = locationText.trim()
+        dynamicLatLngView?.text = latLngText.trim()
         dynamicAltitudeView?.text = altitudeText
-        dynamicRemarkView?.text = wrapTextByCharCount(remarkText, maxCharsPerLine = 14, tag = "remark", maxLines = 2)
+        dynamicRemarkView?.text = remarkText.trim()
 
         // 同步拍摄时间行的显隐（时间开关控制时间+日期）
         dynamicTimeView?.visibility = if (showShootTime) View.VISIBLE else View.GONE
@@ -1522,7 +1546,7 @@ class UpdateWatermark1Activity : BaseActivity<ActivityWatermark1Binding>() {
 
         if (dynamicWeatherView != null) {
             val display = if (finalWeather.startsWith("天气：")) finalWeather else "天气： $finalWeather"
-            dynamicWeatherView?.text = wrapTextByCharCount(display, maxCharsPerLine = 14, tag = "weather")
+            dynamicWeatherView?.text = display.trim()
             dynamicWeatherView?.visibility = View.VISIBLE
             LogUtil.d(TAG, "applyWeatherToPreview use tvPreviewWeather weather=$display")
             return
@@ -1530,7 +1554,7 @@ class UpdateWatermark1Activity : BaseActivity<ActivityWatermark1Binding>() {
 
         val shouldApplyToExtra = dynamicExtraView != null && dynamicExtraView != dynamicProjectAreaView
         if (shouldApplyToExtra) {
-            dynamicExtraView?.text = wrapTextByCharCount(finalWeather, maxCharsPerLine = 14, tag = "weather_extra")
+            dynamicExtraView?.text = finalWeather.trim()
             dynamicExtraView?.visibility = View.VISIBLE
             LogUtil.d(TAG, "applyWeatherToPreview use tvPreviewExtra weather=$finalWeather")
             return
@@ -1790,7 +1814,7 @@ class UpdateWatermark1Activity : BaseActivity<ActivityWatermark1Binding>() {
             return label
         }
         val full = "$label$trimmed"
-        return wrapTextByCharCount(full, maxCharsPerLine = maxCharsPerLine, tag = tag, maxLines = 2)
+        return full
     }
 
     private fun wrapTextByCharCount(

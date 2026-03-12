@@ -440,7 +440,10 @@ class UpdateWatermark4Activity : BaseActivity<ActivityWatermark4Binding>() {
         if (currentWatermarkMode == 24) {
             isProjectContentEnabled = true
             binding.ivProjectContentIcon.isChecked = true
-            binding.ivProjectContentIcon.isEnabled = true
+            // 模板 3_4：检查项目显示在 header(tv_name) 上，不单独作为一行条目展示，
+            // 因此不提供开关，仅保留点击编辑内容。
+            binding.ivProjectContentIcon.isClickable = false
+            binding.ivProjectContentIcon.isFocusable = false
             isLeaderEnabled = true
             binding.ivLeaderIcon.isChecked = true
             binding.ivLeaderIcon.isEnabled = true
@@ -930,8 +933,10 @@ class UpdateWatermark4Activity : BaseActivity<ActivityWatermark4Binding>() {
         dynamicRemarkContainer?.visibility = if (showRemark) View.VISIBLE else View.GONE
 
         // 控制检查项目、区域、人显隐
+        // mode=24（模板 3_4）检查项目显示在 header(tv_name) 上，不单独占一行。
+        val shouldShowProjectContentLine = showProjectContent && currentWatermarkMode != 24
         dynamicProjectContentView?.visibility =
-            if (showProjectContent && dynamicProjectContentView != null) View.VISIBLE else View.GONE
+            if (shouldShowProjectContentLine && dynamicProjectContentView != null) View.VISIBLE else View.GONE
         dynamicProjectAreaView?.visibility =
             if (showProjectArea && dynamicProjectAreaView != null) View.VISIBLE else View.GONE
         dynamicLeaderView?.visibility =
@@ -1259,8 +1264,11 @@ class UpdateWatermark4Activity : BaseActivity<ActivityWatermark4Binding>() {
         binding.ivRemarkIcon.isChecked = savedShowRemark
 
         // 恢复内容字段使能状态
-        val savedProjectContentEnabled =
+        val savedProjectContentEnabledRaw =
             MMKVUtils.getBoolean("${prefix}enable_project_content", isProjectContentEnabled)
+        // mode=24（模板 3_4）检查项目固定显示在 header(tv_name)，不作为独立条目开关项。
+        val savedProjectContentEnabled =
+            if (currentWatermarkMode == 24) true else savedProjectContentEnabledRaw
         val savedProjectAreaEnabled =
             MMKVUtils.getBoolean("${prefix}enable_project_area", isProjectAreaEnabled)
         val savedLeaderEnabled =
@@ -1270,6 +1278,10 @@ class UpdateWatermark4Activity : BaseActivity<ActivityWatermark4Binding>() {
         isProjectAreaEnabled = savedProjectAreaEnabled
         isLeaderEnabled = savedLeaderEnabled
         binding.ivProjectContentIcon.isChecked = savedProjectContentEnabled
+        if (currentWatermarkMode == 24) {
+            binding.ivProjectContentIcon.isClickable = false
+            binding.ivProjectContentIcon.isFocusable = false
+        }
         binding.ivProjectAreaIcon.isChecked = savedProjectAreaEnabled
         binding.ivLeaderIcon.isChecked = savedLeaderEnabled
 

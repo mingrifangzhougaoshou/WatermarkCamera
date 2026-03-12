@@ -121,16 +121,6 @@
                     android:textSize="14sp" />
 
             </LinearLayout>
-            <TextView
-                android:id="@+id/tvPreviewContent"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="@dimen/dp_4"
-                android:ellipsize="end"
-                android:maxLines="2"
-                android:text="施工内容：请输入内容"
-                android:textColor="@color/color_333333"
-                android:textSize="13sp" />
 
             <TextView
                 android:id="@+id/tvPreviewWq"
@@ -142,11 +132,22 @@
                 android:textSize="13sp"/>
 
             <TextView
+                android:id="@+id/tvPreviewContent"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="@dimen/dp_4"
+                android:ellipsize="end"
+                android:maxLines="2"
+                android:text="施工内容：请输入施工内容"
+                android:textColor="@color/color_333333"
+                android:textSize="13sp" />
+
+            <TextView
                 android:id="@+id/tvPreviewLeader"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:layout_marginTop="@dimen/dp_4"
-                android:text="施工负责人： "
+                android:text="施工负责人： 请输入施工负责人"
                 android:textColor="@color/color_333333"
                 android:textSize="14sp"
                 android:visibility="gone" />
@@ -156,7 +157,7 @@
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:layout_marginTop="@dimen/dp_4"
-                android:text="监理负责人： "
+                android:text="监理负责人： 请输入监理负责人"
                 android:textColor="@color/color_333333"
                 android:textSize="14sp"
                 android:visibility="gone"/>
@@ -166,7 +167,7 @@
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:layout_marginTop="@dimen/dp_4"
-                android:text="建设单位： "
+                android:text="建设单位： 请输入建设单位"
                 android:textColor="@color/color_333333"
                 android:textSize="14sp"
                 android:visibility="gone" />
@@ -176,7 +177,7 @@
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:layout_marginTop="@dimen/dp_4"
-                android:text="监理单位： "
+                android:text="监理单位： 请输入监理单位"
                 android:textColor="@color/color_333333"
                 android:textSize="14sp"
                 android:visibility="gone" />

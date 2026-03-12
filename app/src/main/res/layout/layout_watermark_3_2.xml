@@ -124,7 +124,7 @@
                 android:layout_marginStart="@dimen/dp_5"
                 android:ellipsize="end"
                 android:maxLines="2"
-                android:text="巡检类型： 个人保修"
+                android:text="巡检类型： 请输入巡检类型"
                 android:textColor="@android:color/white"
                 android:textSize="14sp"
                 android:visibility="gone" />
@@ -137,7 +137,7 @@
                 android:layout_marginStart="@dimen/dp_5"
                 android:ellipsize="end"
                 android:maxLines="2"
-                android:text="问题描述： 输入问题备注"
+                android:text="问题描述： 请输入问题备注"
                 android:textColor="@android:color/white"
                 android:textSize="14sp"
                 android:visibility="gone" />

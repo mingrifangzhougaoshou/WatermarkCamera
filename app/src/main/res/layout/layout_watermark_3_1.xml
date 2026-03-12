@@ -77,7 +77,7 @@
                 android:layout_marginTop="@dimen/dp_4"
                 android:ellipsize="end"
                 android:maxLines="2"
-                android:text="问题描述： 输入问题备注"
+                android:text="问题描述： 输入问题描述"
                 android:textColor="@android:color/white"
                 android:textSize="14sp" />
 

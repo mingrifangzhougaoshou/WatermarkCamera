@@ -114,7 +114,7 @@
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:layout_marginTop="@dimen/dp_4"
-                android:text="养护人：请输入养护人"
+                android:text="检查人：请输入检查人"
                 android:textColor="@android:color/white"
                 android:textSize="14sp" />
 

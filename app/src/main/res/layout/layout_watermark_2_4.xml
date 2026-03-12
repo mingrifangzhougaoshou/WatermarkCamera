@@ -121,6 +121,16 @@
                     android:textSize="14sp" />
 
             </LinearLayout>
+
+            <TextView
+                android:id="@+id/tvPreviewWq"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="@dimen/dp_4"
+                android:text="施工区域： 请输入施工区域"
+                android:textColor="@color/color_333333"
+                android:textSize="13sp"/>
+
             <TextView
                 android:id="@+id/tvPreviewContent"
                 android:layout_width="wrap_content"
@@ -131,15 +141,6 @@
                 android:text="施工内容：请输入内容"
                 android:textColor="@color/color_333333"
                 android:textSize="13sp" />
-
-            <TextView
-                android:id="@+id/tvPreviewWq"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="@dimen/dp_4"
-                android:text="施工区域： 请输入施工区域"
-                android:textColor="@color/color_333333"
-                android:textSize="13sp"/>
 
             <TextView
                 android:id="@+id/tvPreviewLeader"

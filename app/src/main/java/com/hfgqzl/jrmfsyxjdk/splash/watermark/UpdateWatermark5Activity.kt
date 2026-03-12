@@ -33,6 +33,7 @@ import com.hfgqzl.jrmfsyxjdk.splash.vip.VipShowActivity
 import com.hfgqzl.jrmfsyxjdk.utils.LocationHelper
 import com.hfgqzl.jrmfsyxjdk.utils.SpContent
 import com.hfgqzl.jrmfsyxjdk.utils.ToolUtils
+import com.hfgqzl.jrmfsyxjdk.utils.WatermarkDateTimeUtils
 import com.hfgqzl.jrmfsyxjdk.utils.VipHelper
 import com.lxj.xpopup.XPopup
 import kotlinx.coroutines.Dispatchers
@@ -329,8 +330,7 @@ class UpdateWatermark5Activity : BaseActivity<ActivityWatermark5Binding>() {
         dynamicAltitudeContainer = view.findViewById(R.id.ll_hb)
         dynamicRemarkContainer = view.findViewById(R.id.ll_bz)
 
-        dynamicTimeView?.text = previewTimeText
-        dynamicDateView?.text = previewDateText
+        applyPreviewDateTimeToViews()
 
         LogUtil.d(
             TAG,
@@ -357,13 +357,31 @@ class UpdateWatermark5Activity : BaseActivity<ActivityWatermark5Binding>() {
         LogUtil.d(TAG, "initPreviewSample time=$time date=$date")
     }
 
+    private fun applyPreviewDateTimeToViews() {
+        dynamicTimeView?.text = previewTimeText
+
+        val weekView =
+            dynamicWeekView ?: dynamicWatermarkView?.findViewById<TextView?>(R.id.tvPreviewWeek)
+        if (weekView != null) {
+            val normalized = WatermarkDateTimeUtils.normalizeDateAndWeek(
+                dateText = previewDateText,
+                weekText = "",
+                locale = java.util.Locale.getDefault()
+            )
+            dynamicDateView?.text = normalized.date
+            weekView.text = normalized.week
+        } else {
+            dynamicDateView?.text = previewDateText
+        }
+    }
+
     private fun initOptionSample() {
         val currentTimeMillis = System.currentTimeMillis()
         val dateTime = java.text.SimpleDateFormat("yyyy-MM-dd HH:mm", java.util.Locale.getDefault())
             .format(java.util.Date(currentTimeMillis))
 
-        // 经纬度、海拔、备注默认关闭，天气默认开启
-        binding.ivWeatherIcon.isChecked = true
+        // 经纬度、海拔、备注默认关闭；天气默认开启（mode=26 默认关闭，满足“检查项目/日期/检查人/地点”初始展示）
+        binding.ivWeatherIcon.isChecked = currentWatermarkMode != 26
         binding.ivLatLngIcon.isChecked = false
         binding.ivAltitudeIcon.isChecked = false
         binding.ivRemarkIcon.isChecked = false
@@ -630,7 +648,8 @@ class UpdateWatermark5Activity : BaseActivity<ActivityWatermark5Binding>() {
         }
         binding.itemProjectContent.setOnClickListener {
             LogUtil.d(TAG, "click itemProjectContent")
-            showMaintainFieldInputDialog("养护项目") { value ->
+            val title = if (currentWatermarkMode == 26) "检查项目" else "养护项目"
+            showMaintainFieldInputDialog(title) { value ->
                 previewProjectContentText = value
                 binding.tvProjectContentValue.text = if (value.isBlank()) "点击添加" else value
                 applyProjectContentToPreview()
@@ -662,7 +681,8 @@ class UpdateWatermark5Activity : BaseActivity<ActivityWatermark5Binding>() {
         }
         binding.itemLeader.setOnClickListener {
             LogUtil.d(TAG, "click itemLeader")
-            showMaintainFieldInputDialog("养护人") { value ->
+            val title = if (currentWatermarkMode == 26) "检查人" else "养护人"
+            showMaintainFieldInputDialog(title) { value ->
                 previewLeaderText = value
                 binding.tvLeaderValue.text = if (value.isBlank()) "点击添加" else value
                 applyLeaderToPreview()
@@ -749,6 +769,8 @@ class UpdateWatermark5Activity : BaseActivity<ActivityWatermark5Binding>() {
         val altitudeText = binding.tvAltitudeValue.text?.toString().orEmpty()
         val remarkText = binding.tvRemarkValue.text?.toString().orEmpty()
         val placeholder = "请输入内容"
+
+        applyPreviewDateTimeToViews()
 
         val latPrefixCn = "经纬度："
         val latPrefixEn = "经纬度:"
@@ -1035,8 +1057,12 @@ class UpdateWatermark5Activity : BaseActivity<ActivityWatermark5Binding>() {
             return
         }
         val placeholder = "请输入内容"
+        if (currentWatermarkMode == 26 && previewProjectContentText.isBlank()) {
+            // 主水印 3-6：未编辑前保持模板默认文案（如“检查项目”），避免首屏变成“请输入内容”
+            return
+        }
         val value = previewProjectContentText.ifBlank { placeholder }
-        // mode=26 模板标题栏控件承载“养护项目”，直接展示内容，避免重复前缀
+        // mode=26 模板标题栏控件承载“检查项目/养护项目”类内容，直接展示内容，避免重复前缀
         dynamicProjectContentView?.text = if (currentWatermarkMode == 26) value else "养护项目： $value"
     }
 
@@ -1054,8 +1080,13 @@ class UpdateWatermark5Activity : BaseActivity<ActivityWatermark5Binding>() {
             return
         }
         val placeholder = "请输入内容"
+        if (currentWatermarkMode == 26 && previewLeaderText.isBlank()) {
+            // 主水印 3-6：未编辑前保持模板默认文案（如“检查人：请输入检查人”），避免首屏变成“检查人： 请输入内容”
+            return
+        }
         val value = previewLeaderText.ifBlank { placeholder }
-        dynamicLeaderView?.text = "养护人： $value"
+        val prefix = if (currentWatermarkMode == 26) "检查人：" else "养护人："
+        dynamicLeaderView?.text = "$prefix $value"
     }
 
     // 初始化样式面板默认值
@@ -1295,8 +1326,7 @@ class UpdateWatermark5Activity : BaseActivity<ActivityWatermark5Binding>() {
                 previewTimeText = selectedTime
                 previewDateText = selectedDate
                 binding.tvModifyTimeValue.text = selectedDateTime
-                dynamicTimeView?.text = previewTimeText
-                dynamicDateView?.text = previewDateText
+                applyPreviewDateTimeToViews()
             }
 
             LogUtil.d(
