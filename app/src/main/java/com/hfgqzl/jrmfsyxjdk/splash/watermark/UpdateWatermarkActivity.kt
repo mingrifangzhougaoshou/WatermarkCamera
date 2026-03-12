@@ -38,6 +38,7 @@ import com.hfgqzl.jrmfsyxjdk.utils.LocationHelper
 import com.hfgqzl.jrmfsyxjdk.utils.SpContent
 import com.hfgqzl.jrmfsyxjdk.utils.ToolUtils
 import com.hfgqzl.jrmfsyxjdk.utils.VipHelper
+import com.hfgqzl.jrmfsyxjdk.utils.WatermarkDateTimeUtils
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -64,7 +65,7 @@ class UpdateWatermarkActivity : BaseActivity<ActivityWatermarkBinding>() {
         val city: String?,
         val longitude: Double,
         val latitude: Double,
-        val elevation: Double
+        val elevation: Double,
     )
 
     // 当前编辑的水印样式模式 id
@@ -82,6 +83,7 @@ class UpdateWatermarkActivity : BaseActivity<ActivityWatermarkBinding>() {
     private var dynamicRemarkView: TextView? = null
     private var dynamicWeatherView: TextView? = null
     private var dynamicExtraView: TextView? = null
+
     // 动态水印布局中“其他信息”容器
     private var dynamicOtherContainer: View? = null
     private var dynamicLatLngContainer: View? = null
@@ -125,6 +127,12 @@ class UpdateWatermarkActivity : BaseActivity<ActivityWatermarkBinding>() {
     private var altitudeManuallyEdited: Boolean = false
     private var latLngManuallyEdited: Boolean = false
     private var useCustomTime: Boolean = false
+
+    private fun defaultWeatherEnabledForMode(mode: Int): Boolean {
+        // 考勤打卡 1_4（id=12）、1_5（id=13）模板中“额外信息/天气”默认隐藏（XML 为 gone），
+        // 初始进入编辑页时不应强制展示天气。
+        return mode != 12 && mode != 13
+    }
 
     private fun isLatLngManuallyEditedValue(value: String): Boolean {
         val raw = value.trim()
@@ -233,7 +241,9 @@ class UpdateWatermarkActivity : BaseActivity<ActivityWatermarkBinding>() {
         val changed = signature != lastAppliedLocationSignature
 
         val displayLocationText =
-            if (shouldStripLocationPrefixForMode(currentWatermarkMode)) stripLocationPrefix(finalLocationText) else finalLocationText
+            if (shouldStripLocationPrefixForMode(currentWatermarkMode)) stripLocationPrefix(
+                finalLocationText
+            ) else finalLocationText
         binding.tvLocationValue.text = displayLocationText
         if (shouldAutoEnable) {
             isLocationEnabled = true
@@ -249,7 +259,8 @@ class UpdateWatermarkActivity : BaseActivity<ActivityWatermarkBinding>() {
             return
         }
 
-        val latLngText = LocationHelper.formatLatLngText(savedAddress.latitude, savedAddress.longitude)
+        val latLngText =
+            LocationHelper.formatLatLngText(savedAddress.latitude, savedAddress.longitude)
         val altitudeText = "${savedAddress.altitude.roundToInt()}"
         if (!latLngManuallyEdited) {
             binding.tvLatLngValue.text = latLngText
@@ -373,7 +384,10 @@ class UpdateWatermarkActivity : BaseActivity<ActivityWatermarkBinding>() {
     // 会员充值结果回调，用于充值成功后继续执行当前操作（修改时间 / 编辑地点）
     private val vipPayLauncher =
         registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
-            LogUtil.d(TAG, "vipPayLauncher resultCode=${result.resultCode} pendingAction=$pendingVipAction")
+            LogUtil.d(
+                TAG,
+                "vipPayLauncher resultCode=${result.resultCode} pendingAction=$pendingVipAction"
+            )
             if (result.resultCode != Activity.RESULT_OK) {
                 pendingVipAction = VipAction.NONE
                 return@registerForActivityResult
@@ -390,10 +404,12 @@ class UpdateWatermarkActivity : BaseActivity<ActivityWatermarkBinding>() {
                     LogUtil.d(TAG, "vipPayLauncher resume MODIFY_TIME")
                     showTimeSelectPopup()
                 }
+
                 VipAction.EDIT_LOCATION -> {
                     LogUtil.d(TAG, "vipPayLauncher resume EDIT_LOCATION")
                     launchChooseLocation()
                 }
+
                 else -> {
                     LogUtil.d(TAG, "vipPayLauncher no pending action")
                 }
@@ -419,21 +435,22 @@ class UpdateWatermarkActivity : BaseActivity<ActivityWatermarkBinding>() {
      * 初始化水印编辑页面视图
      */
     override fun initView() {
-        AdManager.showHalfScreenAd("ad_watermark_edit_half",this)
+        AdManager.showHalfScreenAd("ad_watermark_edit_half", this)
 
         LogUtil.d(TAG, "initView")
         // 读取从水印列表弹窗传递过来的当前水印样式
         currentWatermarkMode = intent.getIntExtra(EXTRA_WATERMARK_MODE, 1)
-        useCustomTime = MMKVUtils.getBoolean("watermark_${currentWatermarkMode}_use_custom_time", false)
+        useCustomTime =
+            MMKVUtils.getBoolean("watermark_${currentWatermarkMode}_use_custom_time", false)
         LogUtil.d(TAG, "initView currentWatermarkMode=$currentWatermarkMode")
         initPreviewSample()
         inflateDynamicWatermark()
         initOptionSample()
         restoreSimpleMarkEntry()
         initStylePanel()
-        if(currentWatermarkMode==2 ||currentWatermarkMode == 9){
+        if (currentWatermarkMode == 2 || currentWatermarkMode == 9) {
             binding.itemWeather.gone()
-        }else{
+        } else {
             binding.itemWeather.visible()
         }
     }
@@ -441,12 +458,12 @@ class UpdateWatermarkActivity : BaseActivity<ActivityWatermarkBinding>() {
     // 初始化示例时间和日期文案
     private fun initPreviewSample() {
         val currentTimeMillis = System.currentTimeMillis()
-        val time = java.text.SimpleDateFormat("HH:mm", java.util.Locale.getDefault())
-            .format(java.util.Date(currentTimeMillis))
-        val date = java.text.SimpleDateFormat("yyyy-MM-dd", java.util.Locale.getDefault())
-            .format(java.util.Date(currentTimeMillis))
-        val week = java.text.SimpleDateFormat("E", java.util.Locale.getDefault())
-            .format(java.util.Date(currentTimeMillis))
+        val now = java.util.Date(currentTimeMillis)
+        val time =
+            java.text.SimpleDateFormat("HH:mm", java.util.Locale.getDefault()).format(now)
+        val date = WatermarkDateTimeUtils.formatDateForMode(currentWatermarkMode, now)
+        val week =
+            java.text.SimpleDateFormat("E", java.util.Locale.getDefault()).format(now)
         previewTimeText = time
         previewDateText = date
         previewWeekText = week
@@ -476,6 +493,7 @@ class UpdateWatermarkActivity : BaseActivity<ActivityWatermarkBinding>() {
                     else -> R.layout.layout_watermark_1
                 }
             }
+
             mode in 9..14 -> {
                 when (templateIndex) {
                     1 -> R.layout.layout_watermark_1_1
@@ -487,6 +505,7 @@ class UpdateWatermarkActivity : BaseActivity<ActivityWatermarkBinding>() {
                     else -> R.layout.layout_watermark_1_1
                 }
             }
+
             else -> R.layout.layout_watermark_1
         }
     }
@@ -494,7 +513,10 @@ class UpdateWatermarkActivity : BaseActivity<ActivityWatermarkBinding>() {
     // 加载当前样式对应的水印布局，并与示例数据联动
     private fun inflateDynamicWatermark() {
         val layoutResId = getLayoutResIdForWatermarkMode(currentWatermarkMode)
-        LogUtil.d(TAG, "inflateDynamicWatermark mode=$currentWatermarkMode layoutResId=$layoutResId")
+        LogUtil.d(
+            TAG,
+            "inflateDynamicWatermark mode=$currentWatermarkMode layoutResId=$layoutResId"
+        )
         val container = binding.flDynamicWatermark
         container.removeAllViews()
         val view = layoutInflater.inflate(layoutResId, container, false)
@@ -554,7 +576,12 @@ class UpdateWatermarkActivity : BaseActivity<ActivityWatermarkBinding>() {
         }
 
         val paddingStartPx = (10f * resources.displayMetrics.density).roundToInt()
-        other.setPaddingRelative(paddingStartPx, other.paddingTop, other.paddingEnd, other.paddingBottom)
+        other.setPaddingRelative(
+            paddingStartPx,
+            other.paddingTop,
+            other.paddingEnd,
+            other.paddingBottom
+        )
 
         dynamicLatLngView?.apply {
             gravity = Gravity.START or Gravity.CENTER_VERTICAL
@@ -581,15 +608,17 @@ class UpdateWatermarkActivity : BaseActivity<ActivityWatermarkBinding>() {
      */
     private fun initOptionSample() {
         val currentTimeMillis = System.currentTimeMillis()
-        val dateTime = java.text.SimpleDateFormat("yyyy-MM-dd HH:mm", java.util.Locale.getDefault())
-            .format(java.util.Date(currentTimeMillis))
+        val dateTime = WatermarkDateTimeUtils.formatDateTimeForMode(
+            currentWatermarkMode,
+            java.util.Date(currentTimeMillis)
+        )
 
         // 拍摄时间/天气/地点默认开启（满足现有默认展示逻辑）
         isShootTimeEnabled = true
-        isWeatherEnabled = true
+        isWeatherEnabled = defaultWeatherEnabledForMode(currentWatermarkMode)
         isLocationEnabled = true
         binding.ivShootTimeIcon.setImageResource(R.drawable.icon_xx_select)
-        binding.ivWeatherIcon.setImageResource(R.drawable.icon_xx_select)
+        binding.ivWeatherIcon.setImageResource(if (isWeatherEnabled) R.drawable.icon_xx_select else R.drawable.icon_xx_unselect)
         binding.ivLocationIcon.setImageResource(R.drawable.icon_xx_select)
 
         // 经纬度、海拔、备注默认关闭
@@ -691,15 +720,22 @@ class UpdateWatermarkActivity : BaseActivity<ActivityWatermarkBinding>() {
         LogUtil.d(TAG, "initData")
         val templateIndex = getTemplateIndex(currentWatermarkMode)
         if (templateIndex in 1..5) {
-            val savedAddress = SpUtil.getObject<LocationHelper.LocationInfo>(SpContent.LOCATION_ADDRESS)
+            val savedAddress =
+                SpUtil.getObject<LocationHelper.LocationInfo>(SpContent.LOCATION_ADDRESS)
             if (savedAddress != null) {
                 lastAppliedLocationSignature =
                     buildLocationSignature(savedAddress)
-                LogUtil.d(TAG, "initData set lastAppliedLocationSignature=$lastAppliedLocationSignature")
+                LogUtil.d(
+                    TAG,
+                    "initData set lastAppliedLocationSignature=$lastAppliedLocationSignature"
+                )
             }
             refreshLatLngAndAltitudeOnEnter()
         } else {
-            LogUtil.d(TAG, "initData skip auto refresh templateIndex=$templateIndex mode=$currentWatermarkMode")
+            LogUtil.d(
+                TAG,
+                "initData skip auto refresh templateIndex=$templateIndex mode=$currentWatermarkMode"
+            )
         }
     }
 
@@ -766,15 +802,13 @@ class UpdateWatermarkActivity : BaseActivity<ActivityWatermarkBinding>() {
         // 点击“刷新”按钮，更新拍摄时间/修改时间和预览时间
         binding.tvModifyRefresh.setOnClickListener {
             val currentTimeMillis = System.currentTimeMillis()
-            val time = java.text.SimpleDateFormat("HH:mm", java.util.Locale.getDefault())
-                .format(java.util.Date(currentTimeMillis))
-            val date = java.text.SimpleDateFormat("yyyy-MM-dd", java.util.Locale.getDefault())
-                .format(java.util.Date(currentTimeMillis))
-            val week = java.text.SimpleDateFormat("E", java.util.Locale.getDefault())
-                .format(java.util.Date(currentTimeMillis))
-            val dateTime =
-                java.text.SimpleDateFormat("yyyy-MM-dd HH:mm", java.util.Locale.getDefault())
-                    .format(java.util.Date(currentTimeMillis))
+            val now = java.util.Date(currentTimeMillis)
+            val time =
+                java.text.SimpleDateFormat("HH:mm", java.util.Locale.getDefault()).format(now)
+            val date = WatermarkDateTimeUtils.formatDateForMode(currentWatermarkMode, now)
+            val week =
+                java.text.SimpleDateFormat("E", java.util.Locale.getDefault()).format(now)
+            val dateTime = WatermarkDateTimeUtils.formatDateTimeForMode(currentWatermarkMode, now)
 
             previewTimeText = time
             previewDateText = date
@@ -817,7 +851,10 @@ class UpdateWatermarkActivity : BaseActivity<ActivityWatermarkBinding>() {
                     showTimeSelectPopup()
                 } else {
                     pendingVipAction = VipAction.MODIFY_TIME
-                    LogUtil.d(TAG, "click itemModifyTime not vip, launch VipShowActivity for result")
+                    LogUtil.d(
+                        TAG,
+                        "click itemModifyTime not vip, launch VipShowActivity for result"
+                    )
                     val intent = Intent(this, VipShowActivity::class.java).apply {
                         putExtra("vip_from", 0)
                     }
@@ -851,8 +888,9 @@ class UpdateWatermarkActivity : BaseActivity<ActivityWatermarkBinding>() {
         // 点击“经纬度”行，跳转到经纬度设置页
         binding.itemLatLng.setOnClickListener {
             LogUtil.d(TAG, "click itemLatLng to LatActivity")
-            val curLocation = SpUtil.getObject<LocationHelper.LocationInfo>(SpContent.LOCATION_ADDRESS)
-            if (curLocation!=null){
+            val curLocation =
+                SpUtil.getObject<LocationHelper.LocationInfo>(SpContent.LOCATION_ADDRESS)
+            if (curLocation != null) {
                 val intent = Intent(this, LatActivity::class.java).apply {
                     putExtra(
                         LatActivity.EXTRA_INITIAL_VALUE,
@@ -860,7 +898,7 @@ class UpdateWatermarkActivity : BaseActivity<ActivityWatermarkBinding>() {
                     )
                 }
                 latEditLauncher.launch(intent)
-            }else{
+            } else {
                 "请先开启定位".toast()
             }
         }
@@ -909,7 +947,8 @@ class UpdateWatermarkActivity : BaseActivity<ActivityWatermarkBinding>() {
             markDirty("toggle_remark")
         }
 
-        binding.seekWatermarkScale.setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
+        binding.seekWatermarkScale.setOnSeekBarChangeListener(object :
+            SeekBar.OnSeekBarChangeListener {
             override fun onProgressChanged(seekBar: SeekBar?, progress: Int, fromUser: Boolean) {
                 currentScaleProgress = progress
                 applyScaleToPreview(progress)
@@ -1024,7 +1063,11 @@ class UpdateWatermarkActivity : BaseActivity<ActivityWatermarkBinding>() {
     private fun restoreVisibilityConfig() {
         val prefix = getWatermarkConfigPrefix()
         isShootTimeEnabled = MMKVUtils.getBoolean("${prefix}show_shoot_time", true)
-        isWeatherEnabled = MMKVUtils.getBoolean("${prefix}show_weather", true)
+        isWeatherEnabled =
+            MMKVUtils.getBoolean(
+                "${prefix}show_weather",
+                defaultWeatherEnabledForMode(currentWatermarkMode)
+            )
         isLocationEnabled = MMKVUtils.getBoolean("${prefix}show_location", true)
 
         binding.ivShootTimeIcon.setImageResource(if (isShootTimeEnabled) R.drawable.icon_xx_select else R.drawable.icon_xx_unselect)
@@ -1041,22 +1084,27 @@ class UpdateWatermarkActivity : BaseActivity<ActivityWatermarkBinding>() {
         val dateTimeText = binding.tvModifyTimeValue.text?.toString().orEmpty()
         if (dateTimeText.isNotBlank()) {
             try {
-                val parser = java.text.SimpleDateFormat("yyyy-MM-dd HH:mm", Locale.getDefault())
-                val parsed = parser.parse(dateTimeText)
+                val parsed = WatermarkDateTimeUtils.parseDateTimeText(dateTimeText, Locale.getDefault())
                 if (parsed != null) {
-                    val date = java.text.SimpleDateFormat("yyyy-MM-dd", Locale.getDefault()).format(parsed)
+                    val date = WatermarkDateTimeUtils.formatDateForMode(currentWatermarkMode, parsed)
                     val time = java.text.SimpleDateFormat("HH:mm", Locale.getDefault()).format(parsed)
                     val week = java.text.SimpleDateFormat("E", Locale.getDefault()).format(parsed)
                     return Triple(date, time, week)
                 }
             } catch (e: Exception) {
-                LogUtil.e(TAG, "parseSaveDateTimeParts parse exception=${e.message} text=$dateTimeText")
+                LogUtil.e(
+                    TAG,
+                    "parseSaveDateTimeParts parse exception=${e.message} text=$dateTimeText"
+                )
             }
         }
 
         val currentTimeMillis = System.currentTimeMillis()
-        val date = java.text.SimpleDateFormat("yyyy-MM-dd", Locale.getDefault())
-            .format(java.util.Date(currentTimeMillis))
+        val date = WatermarkDateTimeUtils.formatDateForMode(
+            currentWatermarkMode,
+            java.util.Date(currentTimeMillis),
+            Locale.getDefault()
+        )
         val time = java.text.SimpleDateFormat("HH:mm", Locale.getDefault())
             .format(java.util.Date(currentTimeMillis))
         val week = java.text.SimpleDateFormat("E", Locale.getDefault())
@@ -1067,7 +1115,10 @@ class UpdateWatermarkActivity : BaseActivity<ActivityWatermarkBinding>() {
     private fun restoreSimpleMarkEntry() {
         val json = MMKVUtils.getString(getSimpleMarkKey())
         if (json.isNullOrBlank()) {
-            LogUtil.d(TAG, "restoreSimpleMarkEntry no data for mode=$currentWatermarkMode, use defaults")
+            LogUtil.d(
+                TAG,
+                "restoreSimpleMarkEntry no data for mode=$currentWatermarkMode, use defaults"
+            )
             // 无单独保存的水印配置时，优先使用定位天气信息，其次使用默认占位文案
             applyWeatherAndLocationDefaultsWhenNoEntry()
             restoreVisibilityConfig()
@@ -1082,15 +1133,21 @@ class UpdateWatermarkActivity : BaseActivity<ActivityWatermarkBinding>() {
             }
 
             previewTimeText = entry.time
-            previewDateText = entry.data
+            previewDateText = WatermarkDateTimeUtils.normalizeDateTextForMode(
+                currentWatermarkMode,
+                entry.data
+            )
             previewWeekText = entry.week
 
-            val dateTime = "${entry.data} ${entry.time}"
+            val dateTime = "${previewDateText} ${entry.time}"
             binding.tvShootTimeValue.text = dateTime
             binding.tvModifyTimeValue.text = dateTime
             val restoredWeather = if (entry.weather.isBlank()) {
                 val cachedWeather = getCachedWeatherText()
-                LogUtil.d(TAG, "restoreSimpleMarkEntry empty weather, fallback cachedWeather=$cachedWeather")
+                LogUtil.d(
+                    TAG,
+                    "restoreSimpleMarkEntry empty weather, fallback cachedWeather=$cachedWeather"
+                )
                 cachedWeather
             } else {
                 entry.weather
@@ -1100,7 +1157,8 @@ class UpdateWatermarkActivity : BaseActivity<ActivityWatermarkBinding>() {
             val shouldFixLegacyCoordAddress =
                 rawAddress.contains("纬度") && rawAddress.contains("经度") && entry.lat.isNotBlank()
             val restoredAddress = if (shouldFixLegacyCoordAddress) {
-                val cachedInfo = SpUtil.getObject<LocationHelper.LocationInfo>(SpContent.LOCATION_ADDRESS)
+                val cachedInfo =
+                    SpUtil.getObject<LocationHelper.LocationInfo>(SpContent.LOCATION_ADDRESS)
                 val cachedAddress = LocationHelper.formatLocationAddress(cachedInfo).trim()
                 val finalAddress = if (cachedAddress.isBlank()) "请开启定位" else cachedAddress
                 LogUtil.d(
@@ -1112,7 +1170,9 @@ class UpdateWatermarkActivity : BaseActivity<ActivityWatermarkBinding>() {
                 entry.address
             }
             val displayAddress =
-                if (shouldStripLocationPrefixForMode(currentWatermarkMode)) stripLocationPrefix(restoredAddress) else restoredAddress
+                if (shouldStripLocationPrefixForMode(currentWatermarkMode)) stripLocationPrefix(
+                    restoredAddress
+                ) else restoredAddress
             binding.tvLocationValue.text = displayAddress
             binding.tvLatLngValue.text = entry.lat
             binding.tvAltitudeValue.text = entry.elevation
@@ -1194,7 +1254,10 @@ class UpdateWatermarkActivity : BaseActivity<ActivityWatermarkBinding>() {
         } else {
             // 无天气缓存时展示“暂无”
             binding.tvWeatherValue.text = "暂无"
-            LogUtil.d(TAG, "applyWeatherAndLocationDefaultsWhenNoEntry no WEATHER_INFO, use default weather=暂无")
+            LogUtil.d(
+                TAG,
+                "applyWeatherAndLocationDefaultsWhenNoEntry no WEATHER_INFO, use default weather=暂无"
+            )
         }
 
         // 定位相关字段：优先使用首页缓存的定位地址、经纬度与海拔，没有则使用占位文案
@@ -1212,7 +1275,9 @@ class UpdateWatermarkActivity : BaseActivity<ActivityWatermarkBinding>() {
                 locationText
             }
             val displayLocationText =
-                if (shouldStripLocationPrefixForMode(currentWatermarkMode)) stripLocationPrefix(finalLocationText) else finalLocationText
+                if (shouldStripLocationPrefixForMode(currentWatermarkMode)) stripLocationPrefix(
+                    finalLocationText
+                ) else finalLocationText
             binding.tvLocationValue.text = displayLocationText
             binding.tvAltitudeValue.text = "${savedAddress.altitude}米"
             binding.tvLatLngValue.text = "${savedAddress.latitude}、${savedAddress.longitude}"
@@ -1262,7 +1327,9 @@ class UpdateWatermarkActivity : BaseActivity<ActivityWatermarkBinding>() {
 
         // 同步选项文案到当前水印布局
         val displayLocationText =
-            if (shouldStripLocationPrefixForMode(currentWatermarkMode)) stripLocationPrefix(locationText) else locationText
+            if (shouldStripLocationPrefixForMode(currentWatermarkMode)) stripLocationPrefix(
+                locationText
+            ) else locationText
         dynamicLocationView?.text = displayLocationText
         dynamicLatLngView?.text = latLngText
         dynamicAltitudeView?.text = altitudeText
@@ -1379,7 +1446,10 @@ class UpdateWatermarkActivity : BaseActivity<ActivityWatermarkBinding>() {
                 lookupElevationFromLocalJson(locationInfo)
             }
             if (elevation == null) {
-                LogUtil.d(TAG, "refreshLatLngAndAltitudeOnEnter elevation not found, keep=${binding.tvAltitudeValue.text}")
+                LogUtil.d(
+                    TAG,
+                    "refreshLatLngAndAltitudeOnEnter elevation not found, keep=${binding.tvAltitudeValue.text}"
+                )
                 return@launch
             }
             if (altitudeManuallyEdited) {
@@ -1419,7 +1489,10 @@ class UpdateWatermarkActivity : BaseActivity<ActivityWatermarkBinding>() {
             val key = normalizeCityName(raw)
             val match = items.firstOrNull { normalizeCityName(it.city) == key }
             if (match != null) {
-                LogUtil.d(TAG, "lookupElevationFromLocalJson match by name raw=$raw key=$key elevation=${match.elevation}")
+                LogUtil.d(
+                    TAG,
+                    "lookupElevationFromLocalJson match by name raw=$raw key=$key elevation=${match.elevation}"
+                )
                 return match.elevation
             }
         }
@@ -1445,7 +1518,8 @@ class UpdateWatermarkActivity : BaseActivity<ActivityWatermarkBinding>() {
 
         val nearest = best ?: return null
         val maxDelta = 1.5
-        val accept = abs(lat - nearest.latitude) <= maxDelta && abs(lng - nearest.longitude) <= maxDelta
+        val accept =
+            abs(lat - nearest.latitude) <= maxDelta && abs(lng - nearest.longitude) <= maxDelta
         if (!accept) {
             LogUtil.d(
                 TAG,
@@ -1549,7 +1623,7 @@ class UpdateWatermarkActivity : BaseActivity<ActivityWatermarkBinding>() {
                 java.util.Locale.getDefault()
             ).format(calendar.time)
             val selectedDate = java.text.SimpleDateFormat(
-                "yyyy-MM-dd",
+                WatermarkDateTimeUtils.datePatternForMode(currentWatermarkMode),
                 java.util.Locale.getDefault()
             ).format(calendar.time)
             val selectedWeek = java.text.SimpleDateFormat(
@@ -1557,7 +1631,7 @@ class UpdateWatermarkActivity : BaseActivity<ActivityWatermarkBinding>() {
                 java.util.Locale.getDefault()
             ).format(calendar.time)
             val selectedDateTime = java.text.SimpleDateFormat(
-                "yyyy-MM-dd HH:mm",
+                WatermarkDateTimeUtils.dateTimePatternForMode(currentWatermarkMode),
                 java.util.Locale.getDefault()
             ).format(calendar.time)
 

@@ -388,9 +388,9 @@ fun email(): String {
 }
 
 dependencies {
-    implementation("com.dream:commonlib:2.0.0")
-    implementation("com.adlib:gromore:2.0.0")
-    implementation("com.dream:login-pay:1.0.9")
+    implementation("com.dream:commonlib:2.0.8.2")
+    implementation("com.adlib:gromore:3.0.0")
+    implementation("com.dream:login-pay:1.0.20")
 
     implementation("com.arthenica:mobile-ffmpeg-min:4.4.LTS")
 

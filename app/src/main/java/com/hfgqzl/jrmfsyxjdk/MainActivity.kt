@@ -4229,7 +4229,8 @@ class MainActivity : BaseActivity<ActivtyMainBinding>() {
             val time = entry?.time?.takeIf { it.isNotBlank() }
             val date = entry?.data?.takeIf { it.isNotBlank() }
             if (time != null && date != null) {
-                val normalized = WatermarkDateTimeUtils.normalizeDateAndWeek(
+                val normalized = WatermarkDateTimeUtils.normalizeDateAndWeekForMode(
+                    mode = mode,
                     dateText = date,
                     weekText = entry?.week.orEmpty()
                 )
@@ -4249,7 +4250,7 @@ class MainActivity : BaseActivity<ActivtyMainBinding>() {
         val currentTimeMillis = System.currentTimeMillis()
         val now = java.util.Date(currentTimeMillis)
         val time = java.text.SimpleDateFormat("HH:mm", java.util.Locale.getDefault()).format(now)
-        val date = java.text.SimpleDateFormat("yyyy-MM-dd", java.util.Locale.getDefault()).format(now)
+        val date = WatermarkDateTimeUtils.formatDateForMode(mode, now, java.util.Locale.getDefault())
         val week = java.text.SimpleDateFormat("EEEE", java.util.Locale.getDefault()).format(now)
         currentWatermarkTimeStr = time
         currentWatermarkDateStr = date
@@ -4422,7 +4423,8 @@ class MainActivity : BaseActivity<ActivtyMainBinding>() {
         }
         val prefix = "watermark_${mode}_"
         val showShootTime = MMKVUtils.getBoolean("${prefix}show_shoot_time", true)
-        val showWeather = MMKVUtils.getBoolean("${prefix}show_weather", true)
+        val defaultShowWeather = mode != 12 && mode != 13
+        val showWeather = MMKVUtils.getBoolean("${prefix}show_weather", defaultShowWeather)
         val showLocation = MMKVUtils.getBoolean("${prefix}show_location", true)
 
         val timeView = root.findViewById<TextView?>(R.id.tvPreviewTime)
@@ -4444,7 +4446,7 @@ class MainActivity : BaseActivity<ActivtyMainBinding>() {
             dateView?.visibility = View.GONE
             weekView?.visibility = View.GONE
 
-            if (timeRow != null) {
+            if (timeRow != null && timeRow != root) {
                 val weatherInsideTimeRow =
                     weatherCarrier?.let { isDescendant(it, timeRow) } ?: false
                 if (!weatherInsideTimeRow || !showWeather) {
@@ -4615,46 +4617,53 @@ class MainActivity : BaseActivity<ActivtyMainBinding>() {
         }
 
         root.findViewById<TextView?>(R.id.tvPreviewContent)?.apply {
-            val display = repairPersonValue.ifBlank { "请输入维修人" }
-            text = "维修人：$display"
+            if (repairPersonValue.isNotBlank()) {
+                text = "维修人：${repairPersonValue.trim()}"
+            }
             visibility = if (enableRepairPerson) View.VISIBLE else View.GONE
         }
 
         (root.findViewById<TextView?>(R.id.tvPreviewXm)
             ?: root.findViewById(R.id.tvPreviewExtra)
             ?: root.findViewById(R.id.tvPreviewProblem))?.apply {
-            val display = repairProjectValue.ifBlank { "请输入维修内容" }
-            text = "维修内容：$display"
+            if (repairProjectValue.isNotBlank()) {
+                text = "维修内容：${repairProjectValue.trim()}"
+            }
             visibility = if (enableRepairProject) View.VISIBLE else View.GONE
         }
 
         root.findViewById<TextView?>(R.id.tvFootTitle)?.apply {
-            val display = propertyUnitValue.ifBlank { "请输入物业单位" }
-            text = "物业单位：$display"
+            if (propertyUnitValue.isNotBlank()) {
+                text = "物业单位：${propertyUnitValue.trim()}"
+            }
             visibility = if (enablePropertyUnit) View.VISIBLE else View.GONE
         }
 
         root.findViewById<TextView?>(R.id.tvPreviewRepairContent)?.apply {
-            val display = repairContentValue.ifBlank { "请输入报修人" }
-            text = "报修人：$display"
+            if (repairContentValue.isNotBlank()) {
+                text = "报修人：${repairContentValue.trim()}"
+            }
             visibility = if (enableRepairContent) View.VISIBLE else View.GONE
         }
 
         root.findViewById<TextView?>(R.id.tvPreviewRepairLocation)?.apply {
-            val display = repairLocationValue.ifBlank { "请输入维修位置" }
-            text = "维修位置：$display"
+            if (repairLocationValue.isNotBlank()) {
+                text = "维修位置：${repairLocationValue.trim()}"
+            }
             visibility = if (enableRepairLocation) View.VISIBLE else View.GONE
         }
 
         root.findViewById<TextView?>(R.id.tvPreviewCommunityName)?.apply {
-            val display = communityNameValue.ifBlank { "请输入小区名称" }
-            text = "小区名称：$display"
+            if (communityNameValue.isNotBlank()) {
+                text = "小区名称：${communityNameValue.trim()}"
+            }
             visibility = if (enableCommunityName) View.VISIBLE else View.GONE
         }
 
         root.findViewById<TextView?>(R.id.tvPreviewBuildingInfo)?.apply {
-            val display = buildingInfoValue.ifBlank { "请输入楼宇门牌" }
-            text = "楼宇门牌：$display"
+            if (buildingInfoValue.isNotBlank()) {
+                text = "楼宇门窗：${buildingInfoValue.trim()}"
+            }
             visibility = if (enableBuildingInfo) View.VISIBLE else View.GONE
         }
 
@@ -4693,17 +4702,17 @@ class MainActivity : BaseActivity<ActivtyMainBinding>() {
             .removePrefix("经纬度：")
             .removePrefix("经纬度:")
             .trim()
-            .ifBlank { "暂无" }
+            .takeIf { it.isNotBlank() }
         val altitudeDisplayValue = altitudeValue
             .removePrefix("海拔：")
             .removePrefix("海拔:")
             .trim()
-            .ifBlank { "暂无" }
+            .takeIf { it.isNotBlank() }
         val remarkDisplayValue = remarkValue
             .removePrefix("备注：")
             .removePrefix("备注:")
             .trim()
-            .ifBlank { "点击添加" }
+            .takeIf { it.isNotBlank() && it != "点击添加" && it != "请输入备注" && it != "请输入内容" }
 
         // 兼容两套布局：
         // - 新版：ll_other/ll_jwd/ll_hb/ll_bz + tv_jw/tv_hb/tv_bz（值区）
@@ -4720,9 +4729,15 @@ class MainActivity : BaseActivity<ActivtyMainBinding>() {
         val remarkLineView = root.findViewById<TextView?>(R.id.tvPreviewRemark)
 
         if (hasContainerLayout) {
-            root.findViewById<TextView?>(R.id.tv_jw)?.text = latValue
-            root.findViewById<TextView?>(R.id.tv_hb)?.text = altitudeDisplayValue
-            root.findViewById<TextView?>(R.id.tv_bz)?.text = remarkDisplayValue
+            if (latValue != null) {
+                root.findViewById<TextView?>(R.id.tv_jw)?.text = latValue
+            }
+            if (altitudeDisplayValue != null) {
+                root.findViewById<TextView?>(R.id.tv_hb)?.text = altitudeDisplayValue
+            }
+            if (remarkDisplayValue != null) {
+                root.findViewById<TextView?>(R.id.tv_bz)?.text = remarkDisplayValue
+            }
 
             latLngContainer?.visibility = if (showLatLng) View.VISIBLE else View.GONE
             altitudeContainer?.visibility = if (showAltitude) View.VISIBLE else View.GONE
@@ -4737,15 +4752,21 @@ class MainActivity : BaseActivity<ActivtyMainBinding>() {
             remarkLineView?.visibility = View.GONE
         } else {
             latLineView?.apply {
-                text = "经纬度：$latValue"
+                if (latValue != null) {
+                    text = "经纬度：$latValue"
+                }
                 visibility = if (showLatLng) View.VISIBLE else View.GONE
             }
             altitudeLineView?.apply {
-                text = "海拔：$altitudeDisplayValue"
+                if (altitudeDisplayValue != null) {
+                    text = "海拔：$altitudeDisplayValue"
+                }
                 visibility = if (showAltitude) View.VISIBLE else View.GONE
             }
             remarkLineView?.apply {
-                text = "备注：$remarkDisplayValue"
+                if (remarkDisplayValue != null) {
+                    text = "备注：$remarkDisplayValue"
+                }
                 visibility = if (showRemark) View.VISIBLE else View.GONE
             }
         }
@@ -4769,7 +4790,8 @@ class MainActivity : BaseActivity<ActivtyMainBinding>() {
         val prefix = "watermark_${mode}_"
         val showTitle = MMKVUtils.getBoolean("${prefix}show_title", true)
         val showShootTime = MMKVUtils.getBoolean("${prefix}show_shoot_time", true)
-        val showWeather = MMKVUtils.getBoolean("${prefix}show_weather", mode == 21)
+        // mode=21：初始条目不默认展示天气（仅在用户打开开关后展示）
+        val showWeather = MMKVUtils.getBoolean("${prefix}show_weather", false)
         val showLocation = MMKVUtils.getBoolean("${prefix}show_location", mode == 22)
         val showRemark = MMKVUtils.getBoolean("${prefix}show_remark", mode == 22)
 
@@ -4806,14 +4828,17 @@ class MainActivity : BaseActivity<ActivtyMainBinding>() {
             val remarkPrefixCn = "备注："
             val remarkPrefixEn = "备注:"
             val hasSeparateLabel = (remarkContainer as? ViewGroup)?.childCount?.let { it > 1 } == true
-            val raw = remarkView.text?.toString().orEmpty().ifBlank { "请输入备注" }.trimStart()
-            remarkView.text = if (hasSeparateLabel) {
-                raw.removePrefix(remarkPrefixCn).removePrefix(remarkPrefixEn).trimStart()
-            } else {
-                when {
-                    raw.startsWith(remarkPrefixCn) -> raw
-                    raw.startsWith(remarkPrefixEn) -> raw.replaceFirst(remarkPrefixEn, remarkPrefixCn)
-                    else -> remarkPrefixCn + raw
+            val raw = remarkView.text?.toString().orEmpty().trimStart()
+            val shouldNormalize = raw.isNotBlank() && raw != "请输入备注" && raw != "点击添加"
+            if (shouldNormalize) {
+                remarkView.text = if (hasSeparateLabel) {
+                    raw.removePrefix(remarkPrefixCn).removePrefix(remarkPrefixEn).trimStart()
+                } else {
+                    when {
+                        raw.startsWith(remarkPrefixCn) -> raw
+                        raw.startsWith(remarkPrefixEn) -> raw.replaceFirst(remarkPrefixEn, remarkPrefixCn)
+                        else -> remarkPrefixCn + raw
+                    }
                 }
             }
         }
@@ -4853,21 +4878,25 @@ class MainActivity : BaseActivity<ActivtyMainBinding>() {
         val projectAreaView = root.findViewById<TextView?>(R.id.tvPreviewArea)
         val leaderView = root.findViewById<TextView?>(R.id.tvPreviewContent)
 
-        val placeholder = "请输入内容"
         if (mode == 24) {
-            val headerText = projectContentText.ifBlank { placeholder }
-            headerTitleView?.text = headerText
+            if (projectContentText.isNotBlank()) {
+                headerTitleView?.text = projectContentText.trim()
+            }
         } else {
-            val headerText = titleText.ifBlank { "消防检查" }
-            headerTitleView?.text = headerText
+            if (titleText.isNotBlank()) {
+                headerTitleView?.text = titleText.trim()
+            }
         }
 
-        projectContentView?.text =
-            "检查项目： ${projectContentText.ifBlank { placeholder }}"
-        projectAreaView?.text =
-            "检查区域： ${projectAreaText.ifBlank { placeholder }}"
-        leaderView?.text =
-            "检查人： ${leaderText.ifBlank { placeholder }}"
+        if (projectContentText.isNotBlank()) {
+            projectContentView?.text = "检查项目： ${projectContentText.trim()}"
+        }
+        if (projectAreaText.isNotBlank()) {
+            projectAreaView?.text = "检查区域： ${projectAreaText.trim()}"
+        }
+        if (leaderText.isNotBlank()) {
+            leaderView?.text = "检查人： ${leaderText.trim()}"
+        }
 
         LogUtil.d(
             TAG,
@@ -4896,7 +4925,6 @@ class MainActivity : BaseActivity<ActivtyMainBinding>() {
         val showProjectArea = MMKVUtils.getBoolean("${prefix}enable_project_area", mode == 25)
         val showLeader = MMKVUtils.getBoolean("${prefix}enable_leader", true)
 
-        val placeholder = "请输入内容"
         val latLngValue = MMKVUtils.getString("${prefix}latlng_value").orEmpty()
         val altitudeValue = MMKVUtils.getString("${prefix}altitude_value").orEmpty()
         val remarkValue = MMKVUtils.getString("${prefix}remark_value").orEmpty()
@@ -4945,9 +4973,15 @@ class MainActivity : BaseActivity<ActivtyMainBinding>() {
         val altitudeLineView = root.findViewById<TextView?>(R.id.tvPreviewAltitude)
         val remarkLineView = root.findViewById<TextView?>(R.id.tvPreviewRemark)
 
-        val latDisplay = latLngValue.ifBlank { placeholder }
-        val altitudeDisplay = altitudeValue.ifBlank { placeholder }
-        val remarkDisplay = remarkValue.ifBlank { placeholder }
+        val latDisplay = latLngValue.trim()
+            .takeIf { it.isNotBlank() && it != "请输入内容" && it != "点击添加" }
+            .orEmpty()
+        val altitudeDisplay = altitudeValue.trim()
+            .takeIf { it.isNotBlank() && it != "请输入内容" && it != "点击添加" }
+            .orEmpty()
+        val remarkDisplay = remarkValue.trim()
+            .takeIf { it.isNotBlank() && it != "请输入内容" && it != "点击添加" && it != "请输入备注" }
+            .orEmpty()
 
         val latPrefixCn = "\u7ecf\u7eac\u5ea6\uff1a"
         val latPrefixEn = "\u7ecf\u7eac\u5ea6:"
@@ -4968,56 +5002,61 @@ class MainActivity : BaseActivity<ActivtyMainBinding>() {
         val altitudeHasSeparateLabel = (altitudeContainer as? ViewGroup)?.childCount?.let { it > 1 } == true
         val remarkHasSeparateLabel = (remarkContainer as? ViewGroup)?.childCount?.let { it > 1 } == true
 
-        val latValueText = if (latHasSeparateLabel) {
-            latTrimmed.removePrefix(latPrefixCn).removePrefix(latPrefixEn).trimStart()
-        } else {
-            if (latTrimmed.startsWith(latPrefixCn) || latTrimmed.startsWith(latPrefixEn)) latTrimmed else latPrefixCn + latTrimmed
+        if (latDisplay.isNotBlank()) {
+            val latValueText = if (latHasSeparateLabel) {
+                latTrimmed.removePrefix(latPrefixCn).removePrefix(latPrefixEn).trimStart()
+            } else {
+                if (latTrimmed.startsWith(latPrefixCn) || latTrimmed.startsWith(latPrefixEn)) latTrimmed else latPrefixCn + latTrimmed
+            }
+            latValueView?.text = latValueText
+            latLineView?.text = "经纬度：$latDisplay"
         }
-        val altitudeValueText = if (altitudeHasSeparateLabel) {
-            altitudeTrimmed
-                .removePrefix(altitudePrefixCn)
-                .removePrefix(altitudePrefixEn)
-                .removePrefix(altitudePrefixSpacedCn)
-                .removePrefix(altitudePrefixSpacedEn)
-                .trimStart()
-        } else {
-            if (
-                altitudeTrimmed.startsWith(altitudePrefixCn) ||
-                altitudeTrimmed.startsWith(altitudePrefixEn) ||
-                altitudeTrimmed.startsWith(altitudePrefixSpacedCn) ||
-                altitudeTrimmed.startsWith(altitudePrefixSpacedEn)
-            ) {
+        if (altitudeDisplay.isNotBlank()) {
+            val altitudeValueText = if (altitudeHasSeparateLabel) {
                 altitudeTrimmed
+                    .removePrefix(altitudePrefixCn)
+                    .removePrefix(altitudePrefixEn)
+                    .removePrefix(altitudePrefixSpacedCn)
+                    .removePrefix(altitudePrefixSpacedEn)
+                    .trimStart()
             } else {
-                altitudePrefixCn + altitudeTrimmed
+                if (
+                    altitudeTrimmed.startsWith(altitudePrefixCn) ||
+                    altitudeTrimmed.startsWith(altitudePrefixEn) ||
+                    altitudeTrimmed.startsWith(altitudePrefixSpacedCn) ||
+                    altitudeTrimmed.startsWith(altitudePrefixSpacedEn)
+                ) {
+                    altitudeTrimmed
+                } else {
+                    altitudePrefixCn + altitudeTrimmed
+                }
             }
+            altitudeValueView?.text = altitudeValueText
+            altitudeLineView?.text = "海拔：$altitudeDisplay"
         }
-        val remarkValueText = if (remarkHasSeparateLabel) {
-            remarkTrimmed
-                .removePrefix(remarkPrefixCn)
-                .removePrefix(remarkPrefixEn)
-                .removePrefix(remarkPrefixSpacedCn)
-                .removePrefix(remarkPrefixSpacedEn)
-                .trimStart()
-        } else {
-            if (
-                remarkTrimmed.startsWith(remarkPrefixCn) ||
-                remarkTrimmed.startsWith(remarkPrefixEn) ||
-                remarkTrimmed.startsWith(remarkPrefixSpacedCn) ||
-                remarkTrimmed.startsWith(remarkPrefixSpacedEn)
-            ) {
+        if (remarkDisplay.isNotBlank()) {
+            val remarkValueText = if (remarkHasSeparateLabel) {
                 remarkTrimmed
+                    .removePrefix(remarkPrefixCn)
+                    .removePrefix(remarkPrefixEn)
+                    .removePrefix(remarkPrefixSpacedCn)
+                    .removePrefix(remarkPrefixSpacedEn)
+                    .trimStart()
             } else {
-                remarkPrefixCn + remarkTrimmed
+                if (
+                    remarkTrimmed.startsWith(remarkPrefixCn) ||
+                    remarkTrimmed.startsWith(remarkPrefixEn) ||
+                    remarkTrimmed.startsWith(remarkPrefixSpacedCn) ||
+                    remarkTrimmed.startsWith(remarkPrefixSpacedEn)
+                ) {
+                    remarkTrimmed
+                } else {
+                    remarkPrefixCn + remarkTrimmed
+                }
             }
+            remarkValueView?.text = remarkValueText
+            remarkLineView?.text = "备注：$remarkDisplay"
         }
-
-        latValueView?.text = latValueText
-        altitudeValueView?.text = altitudeValueText
-        remarkValueView?.text = remarkValueText
-        latLineView?.text = "经纬度：$latDisplay"
-        altitudeLineView?.text = "海拔：$altitudeDisplay"
-        remarkLineView?.text = "备注：$remarkDisplay"
 
         latLngContainer?.visibility = if (showLatLng) View.VISIBLE else View.GONE
         altitudeContainer?.visibility = if (showAltitude) View.VISIBLE else View.GONE
@@ -5039,7 +5078,6 @@ class MainActivity : BaseActivity<ActivtyMainBinding>() {
             return
         }
         val prefix = "watermark_${mode}_"
-        val placeholder = "请输入内容"
 
         val showShootTime = MMKVUtils.getBoolean("${prefix}show_shoot_time", true)
         // mode=26：默认只展示“检查项目/日期/检查人/地点”，天气默认不展示（与编辑页一致）
@@ -5086,7 +5124,9 @@ class MainActivity : BaseActivity<ActivtyMainBinding>() {
         headerTitleView?.visibility = if (showProjectContent) View.VISIBLE else View.GONE
 
         val areaView = root.findViewById<TextView?>(R.id.tvPreviewExtra) ?: root.findViewById(R.id.tvPreviewArea)
-        areaView?.text = "养护区域： ${projectAreaText.ifBlank { placeholder }}"
+        if (projectAreaText.isNotBlank()) {
+            areaView?.text = "养护区域： ${projectAreaText.trim()}"
+        }
         areaView?.visibility = if (showProjectArea) View.VISIBLE else View.GONE
 
         val leaderView =
@@ -5120,9 +5160,13 @@ class MainActivity : BaseActivity<ActivtyMainBinding>() {
             .takeIf { it.isNotBlank() && it != "点击添加" && it != "请输入备注" }
             .orEmpty()
 
-        val latDisplay = latLngValue.ifBlank { placeholder }
-        val altitudeDisplay = altitudeValue.ifBlank { placeholder }
-        val remarkDisplay = normalizedRemark.ifBlank { placeholder }
+        val latDisplay = latLngValue.trim()
+            .takeIf { it.isNotBlank() && it != "请输入内容" && it != "点击添加" }
+            .orEmpty()
+        val altitudeDisplay = altitudeValue.trim()
+            .takeIf { it.isNotBlank() && it != "请输入内容" && it != "点击添加" }
+            .orEmpty()
+        val remarkDisplay = normalizedRemark.trim()
 
         val latPrefixCn = "经纬度："
         val latPrefixEn = "经纬度:"
@@ -5139,57 +5183,63 @@ class MainActivity : BaseActivity<ActivtyMainBinding>() {
         val altitudeHasSeparateLabel = (altitudeContainer as? ViewGroup)?.childCount?.let { it > 1 } == true
         val remarkHasSeparateLabel = (remarkContainer as? ViewGroup)?.childCount?.let { it > 1 } == true
 
-        latValueView?.let {
-            val raw = latDisplay.trimStart()
-            it.text = if (latHasSeparateLabel) {
-                raw.removePrefix(latPrefixCn).removePrefix(latPrefixEn).trimStart()
-            } else {
-                if (raw.startsWith(latPrefixCn) || raw.startsWith(latPrefixEn)) raw else "$latPrefixCn $raw"
-            }
-        }
-        altitudeValueView?.let {
-            val raw = altitudeDisplay.trimStart()
-            val stripped = raw
-                .removePrefix(altitudePrefixCn)
-                .removePrefix(altitudePrefixEn)
-                .removePrefix(altitudePrefixSpacedCn)
-                .removePrefix(altitudePrefixSpacedEn)
-                .trimStart()
-            it.text = if (altitudeHasSeparateLabel) {
-                stripped
-            } else {
-                if (
-                    raw.startsWith(altitudePrefixCn) ||
-                    raw.startsWith(altitudePrefixEn) ||
-                    raw.startsWith(altitudePrefixSpacedCn) ||
-                    raw.startsWith(altitudePrefixSpacedEn)
-                ) {
-                    raw
+        if (latDisplay.isNotBlank()) {
+            latValueView?.let {
+                val raw = latDisplay.trimStart()
+                it.text = if (latHasSeparateLabel) {
+                    raw.removePrefix(latPrefixCn).removePrefix(latPrefixEn).trimStart()
                 } else {
-                    "$altitudePrefixCn $raw"
+                    if (raw.startsWith(latPrefixCn) || raw.startsWith(latPrefixEn)) raw else "$latPrefixCn $raw"
                 }
             }
         }
-        remarkValueView?.let {
-            val raw = remarkDisplay.trimStart()
-            val stripped = raw
-                .removePrefix(remarkPrefixCn)
-                .removePrefix(remarkPrefixEn)
-                .removePrefix(remarkPrefixSpacedCn)
-                .removePrefix(remarkPrefixSpacedEn)
-                .trimStart()
-            it.text = if (remarkHasSeparateLabel) {
-                stripped
-            } else {
-                if (
-                    raw.startsWith(remarkPrefixCn) ||
-                    raw.startsWith(remarkPrefixEn) ||
-                    raw.startsWith(remarkPrefixSpacedCn) ||
-                    raw.startsWith(remarkPrefixSpacedEn)
-                ) {
-                    raw
+        if (altitudeDisplay.isNotBlank()) {
+            altitudeValueView?.let {
+                val raw = altitudeDisplay.trimStart()
+                val stripped = raw
+                    .removePrefix(altitudePrefixCn)
+                    .removePrefix(altitudePrefixEn)
+                    .removePrefix(altitudePrefixSpacedCn)
+                    .removePrefix(altitudePrefixSpacedEn)
+                    .trimStart()
+                it.text = if (altitudeHasSeparateLabel) {
+                    stripped
                 } else {
-                    "$remarkPrefixCn $raw"
+                    if (
+                        raw.startsWith(altitudePrefixCn) ||
+                        raw.startsWith(altitudePrefixEn) ||
+                        raw.startsWith(altitudePrefixSpacedCn) ||
+                        raw.startsWith(altitudePrefixSpacedEn)
+                    ) {
+                        raw
+                    } else {
+                        "$altitudePrefixCn $raw"
+                    }
+                }
+            }
+        }
+        if (remarkDisplay.isNotBlank()) {
+            remarkValueView?.let {
+                val raw = remarkDisplay.trimStart()
+                val stripped = raw
+                    .removePrefix(remarkPrefixCn)
+                    .removePrefix(remarkPrefixEn)
+                    .removePrefix(remarkPrefixSpacedCn)
+                    .removePrefix(remarkPrefixSpacedEn)
+                    .trimStart()
+                it.text = if (remarkHasSeparateLabel) {
+                    stripped
+                } else {
+                    if (
+                        raw.startsWith(remarkPrefixCn) ||
+                        raw.startsWith(remarkPrefixEn) ||
+                        raw.startsWith(remarkPrefixSpacedCn) ||
+                        raw.startsWith(remarkPrefixSpacedEn)
+                    ) {
+                        raw
+                    } else {
+                        "$remarkPrefixCn $raw"
+                    }
                 }
             }
         }

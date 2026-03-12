@@ -347,8 +347,10 @@ class UpdateWatermark5Activity : BaseActivity<ActivityWatermark5Binding>() {
         val currentTimeMillis = System.currentTimeMillis()
         val time = java.text.SimpleDateFormat("HH:mm", java.util.Locale.getDefault())
             .format(java.util.Date(currentTimeMillis))
-        val date = java.text.SimpleDateFormat("yyyy-MM-dd EEEE", java.util.Locale.getDefault())
-            .format(java.util.Date(currentTimeMillis))
+        val date = WatermarkDateTimeUtils.formatDateWithWeekForMode(
+            currentWatermarkMode,
+            java.util.Date(currentTimeMillis)
+        )
         previewTimeText = time
         previewDateText = date
         previewProjectContentText = ""
@@ -377,8 +379,10 @@ class UpdateWatermark5Activity : BaseActivity<ActivityWatermark5Binding>() {
 
     private fun initOptionSample() {
         val currentTimeMillis = System.currentTimeMillis()
-        val dateTime = java.text.SimpleDateFormat("yyyy-MM-dd HH:mm", java.util.Locale.getDefault())
-            .format(java.util.Date(currentTimeMillis))
+        val dateTime = WatermarkDateTimeUtils.formatDateTimeForMode(
+            currentWatermarkMode,
+            java.util.Date(currentTimeMillis)
+        )
 
         // 经纬度、海拔、备注默认关闭；天气默认开启（mode=26 默认关闭，满足“检查项目/日期/检查人/地点”初始展示）
         binding.ivWeatherIcon.isChecked = currentWatermarkMode != 26
@@ -557,9 +561,10 @@ class UpdateWatermark5Activity : BaseActivity<ActivityWatermark5Binding>() {
 
         binding.tvModifyRefresh.setOnClickListener {
             val currentTimeMillis = System.currentTimeMillis()
-            val dateTime =
-                java.text.SimpleDateFormat("yyyy-MM-dd HH:mm", java.util.Locale.getDefault())
-                    .format(java.util.Date(currentTimeMillis))
+            val dateTime = WatermarkDateTimeUtils.formatDateTimeForMode(
+                currentWatermarkMode,
+                java.util.Date(currentTimeMillis)
+            )
             binding.tvModifyTimeValue.text = dateTime
             LogUtil.d(TAG, "click tvModifyRefresh newTime=$dateTime")
         }
@@ -1070,8 +1075,11 @@ class UpdateWatermark5Activity : BaseActivity<ActivityWatermark5Binding>() {
         if (dynamicProjectAreaView == null) {
             return
         }
-        val placeholder = "请输入内容"
-        val value = previewProjectAreaText.ifBlank { placeholder }
+        val value = previewProjectAreaText.trim()
+        if (value.isBlank()) {
+            // 未编辑时保持模板默认文案
+            return
+        }
         dynamicProjectAreaView?.text = "养护区域： $value"
     }
 
@@ -1311,11 +1319,11 @@ class UpdateWatermark5Activity : BaseActivity<ActivityWatermark5Binding>() {
                 java.util.Locale.getDefault()
             ).format(calendar.time)
             val selectedDate = java.text.SimpleDateFormat(
-                "yyyy-MM-dd EEEE",
+                WatermarkDateTimeUtils.dateWithWeekPatternForMode(currentWatermarkMode),
                 java.util.Locale.getDefault()
             ).format(calendar.time)
             val selectedDateTime = java.text.SimpleDateFormat(
-                "yyyy-MM-dd HH:mm",
+                WatermarkDateTimeUtils.dateTimePatternForMode(currentWatermarkMode),
                 java.util.Locale.getDefault()
             ).format(calendar.time)
 

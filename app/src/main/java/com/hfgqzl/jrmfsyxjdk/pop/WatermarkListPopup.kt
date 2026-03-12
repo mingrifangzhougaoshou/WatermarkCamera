@@ -513,7 +513,8 @@ class WatermarkListPopup(
         tvPreviewWeather = view.findViewById(R.id.tvPreviewWeather)
 
         previewWeekPrefix = WatermarkDateTimeUtils.detectWeekPrefix(tvPreviewWeek?.text)
-        applyDateTimeToPreviewRoot(view, timeText = previewTime, dateText = previewDate, weekText = "")
+        val dateForMode = WatermarkDateTimeUtils.normalizeDateTextForMode(mode, previewDate)
+        applyDateTimeToPreviewRoot(view, timeText = previewTime, dateText = dateForMode, weekText = "")
         val itemCategory = getCategoryForItem(mode)
         val locationText = if (itemCategory == CATEGORY_COMMON || itemCategory == CATEGORY_CHECKIN || itemCategory == CATEGORY_PROJECT) {
             val stripped = stripLocationPrefix(previewLocation)
@@ -643,8 +644,6 @@ class WatermarkListPopup(
         val root = llPreviewWatermark ?: return
         val prefix = "watermark_${mode}_"
 
-        val placeholder = "请输入内容"
-
         val showShootTime = MMKVUtils.getBoolean("${prefix}show_shoot_time", true)
         // mode=26：默认只展示“检查项目/日期/检查人/地点”，天气默认不展示（与编辑页一致）
         val showWeather = MMKVUtils.getBoolean("${prefix}show_weather", false)
@@ -684,7 +683,9 @@ class WatermarkListPopup(
         headerTitleView?.visibility = if (showProjectContent) View.VISIBLE else View.GONE
 
         val areaView = root.findViewById<TextView?>(R.id.tvPreviewExtra) ?: root.findViewById(R.id.tvPreviewArea)
-        areaView?.text = "养护区域： ${projectAreaText.ifBlank { placeholder }}"
+        if (projectAreaText.isNotBlank()) {
+            areaView?.text = "养护区域： ${projectAreaText.trim()}"
+        }
         areaView?.visibility = if (showProjectArea) View.VISIBLE else View.GONE
 
         val leaderView =
@@ -702,62 +703,14 @@ class WatermarkListPopup(
         val altitudeValue = MMKVUtils.getString("${prefix}altitude_value").orEmpty()
         val remarkValue = MMKVUtils.getString("${prefix}remark_value").orEmpty()
 
-        val normalizedRemark = remarkValue
-            .trim()
-            .takeIf { it.isNotBlank() && it != "点击添加" && it != "请输入备注" }
-            .orEmpty()
-
-        val latDisplay = latLngValue.ifBlank { placeholder }
-        val altitudeDisplay = altitudeValue.ifBlank { placeholder }
-        val remarkDisplay = normalizedRemark.ifBlank { placeholder }
-
-        val latPrefixCn = "经纬度："
-        val latPrefixEn = "经纬度:"
-        val altitudePrefixCn = "海拔："
-        val altitudePrefixEn = "海拔:"
-        val remarkPrefixCn = "备注："
-        val remarkPrefixEn = "备注:"
-
-        val latValueView = root.findViewById<TextView?>(R.id.tv_jw)
-        val altitudeValueView = root.findViewById<TextView?>(R.id.tv_hb)
-        val remarkValueView = root.findViewById<TextView?>(R.id.tv_bz)
-
-        val latValueText = latDisplay
-            .trim()
-            .removePrefix(latPrefixCn)
-            .removePrefix(latPrefixEn)
-            .trimStart()
-            .ifBlank { placeholder }
-        val altitudeValueText = altitudeDisplay
-            .trim()
-            .removePrefix(altitudePrefixCn)
-            .removePrefix(altitudePrefixEn)
-            .removePrefix("海   拔：")
-            .removePrefix("海   拔:")
-            .removePrefix("海 拔：")
-            .removePrefix("海 拔:")
-            .trimStart()
-            .ifBlank { placeholder }
-        val remarkValueText = remarkDisplay
-            .trim()
-            .removePrefix(remarkPrefixCn)
-            .removePrefix(remarkPrefixEn)
-            .removePrefix("备   注：")
-            .removePrefix("备   注:")
-            .removePrefix("备 注：")
-            .removePrefix("备 注:")
-            .trimStart()
-            .ifBlank { placeholder }
-
-        latValueView?.text = wrapTextByCharCount(latValueText, maxCharsPerLine = 14, tag = "popup_latlng_26_value")
-        altitudeValueView?.text =
-            wrapTextByCharCount(altitudeValueText, maxCharsPerLine = 14, tag = "popup_altitude_26_value")
-        remarkValueView?.text = wrapTextByCharCount(remarkValueText, maxCharsPerLine = 14, tag = "popup_remark_26_value")
-
         val otherContainer = root.findViewById<View?>(R.id.ll_other)
         val latLngContainer = root.findViewById<View?>(R.id.ll_jwd)
         val altitudeContainer = root.findViewById<View?>(R.id.ll_hb)
         val remarkContainer = root.findViewById<View?>(R.id.ll_bz)
+
+        val latValueView = root.findViewById<TextView?>(R.id.tv_jw)
+        val altitudeValueView = root.findViewById<TextView?>(R.id.tv_hb)
+        val remarkValueView = root.findViewById<TextView?>(R.id.tv_bz)
 
         val latLineView = root.findViewById<TextView?>(R.id.tvPreviewLatLng)
         val altitudeLineView = root.findViewById<TextView?>(R.id.tvPreviewAltitude)
@@ -768,30 +721,139 @@ class WatermarkListPopup(
         val hasValueViews = latValueView != null || altitudeValueView != null || remarkValueView != null
         val shouldUseValueLayout = hasValueLayout && hasValueViews
 
+        val latDisplay = latLngValue.trim()
+            .takeIf { it.isNotBlank() && it != "请输入内容" && it != "点击添加" }
+            .orEmpty()
+        val altitudeDisplay = altitudeValue.trim()
+            .takeIf { it.isNotBlank() && it != "请输入内容" && it != "点击添加" }
+            .orEmpty()
+        val remarkDisplay = remarkValue.trim()
+            .takeIf { it.isNotBlank() && it != "点击添加" && it != "请输入备注" && it != "请输入内容" }
+            .orEmpty()
+
+        val latPrefixCn = "经纬度："
+        val latPrefixEn = "经纬度:"
+        val altitudePrefixCn = "海拔："
+        val altitudePrefixEn = "海拔:"
+        val altitudePrefixSpacedCn = "海   拔："
+        val altitudePrefixSpacedEn = "海   拔:"
+        val remarkPrefixCn = "备注："
+        val remarkPrefixEn = "备注:"
+        val remarkPrefixSpacedCn = "备   注："
+        val remarkPrefixSpacedEn = "备   注:"
+
+        val latHasSeparateLabel = (latLngContainer as? ViewGroup)?.childCount?.let { it > 1 } == true
+        val altitudeHasSeparateLabel = (altitudeContainer as? ViewGroup)?.childCount?.let { it > 1 } == true
+        val remarkHasSeparateLabel = (remarkContainer as? ViewGroup)?.childCount?.let { it > 1 } == true
+
         if (shouldUseValueLayout) {
+            if (latDisplay.isNotBlank()) {
+                latValueView?.let {
+                    val raw = latDisplay.trimStart()
+                    val displayText = if (latHasSeparateLabel) {
+                        raw.removePrefix(latPrefixCn).removePrefix(latPrefixEn).trimStart()
+                    } else {
+                        if (raw.startsWith(latPrefixCn) || raw.startsWith(latPrefixEn)) raw else "$latPrefixCn $raw"
+                    }
+                    it.text = wrapTextByCharCount(displayText, maxCharsPerLine = 14, tag = "popup_latlng_26_value")
+                }
+            }
+            if (altitudeDisplay.isNotBlank()) {
+                altitudeValueView?.let {
+                    val raw = altitudeDisplay.trimStart()
+                    val stripped = raw
+                        .removePrefix(altitudePrefixCn)
+                        .removePrefix(altitudePrefixEn)
+                        .removePrefix(altitudePrefixSpacedCn)
+                        .removePrefix(altitudePrefixSpacedEn)
+                        .trimStart()
+                    val displayText = if (altitudeHasSeparateLabel) {
+                        stripped
+                    } else {
+                        if (
+                            raw.startsWith(altitudePrefixCn) ||
+                            raw.startsWith(altitudePrefixEn) ||
+                            raw.startsWith(altitudePrefixSpacedCn) ||
+                            raw.startsWith(altitudePrefixSpacedEn)
+                        ) {
+                            raw
+                        } else {
+                            "$altitudePrefixCn $raw"
+                        }
+                    }
+                    it.text = wrapTextByCharCount(displayText, maxCharsPerLine = 14, tag = "popup_altitude_26_value")
+                }
+            }
+            if (remarkDisplay.isNotBlank()) {
+                remarkValueView?.let {
+                    val raw = remarkDisplay.trimStart()
+                    val stripped = raw
+                        .removePrefix(remarkPrefixCn)
+                        .removePrefix(remarkPrefixEn)
+                        .removePrefix(remarkPrefixSpacedCn)
+                        .removePrefix(remarkPrefixSpacedEn)
+                        .trimStart()
+                    val displayText = if (remarkHasSeparateLabel) {
+                        stripped
+                    } else {
+                        if (
+                            raw.startsWith(remarkPrefixCn) ||
+                            raw.startsWith(remarkPrefixEn) ||
+                            raw.startsWith(remarkPrefixSpacedCn) ||
+                            raw.startsWith(remarkPrefixSpacedEn)
+                        ) {
+                            raw
+                        } else {
+                            "$remarkPrefixCn $raw"
+                        }
+                    }
+                    it.text = wrapTextByCharCount(displayText, maxCharsPerLine = 14, tag = "popup_remark_26_value")
+                }
+            }
+
             latLineView?.visibility = View.GONE
             altitudeLineView?.visibility = View.GONE
             remarkLineView?.visibility = View.GONE
         } else {
             latLineView?.apply {
-                val raw = latDisplay.trimStart()
-                val valueText =
-                    raw.removePrefix(latPrefixCn).removePrefix(latPrefixEn).trimStart().ifBlank { placeholder }
-                text = wrapTextByCharCount("$latPrefixCn $valueText", maxCharsPerLine = 14, tag = "popup_latlng_26_line")
+                if (latDisplay.isNotBlank()) {
+                    val raw = latDisplay.trimStart()
+                    val valueText =
+                        raw.removePrefix(latPrefixCn).removePrefix(latPrefixEn).trimStart()
+                    if (valueText.isNotBlank()) {
+                        text = wrapTextByCharCount("$latPrefixCn $valueText", maxCharsPerLine = 14, tag = "popup_latlng_26_line")
+                    }
+                }
                 visibility = if (showLatLng) View.VISIBLE else View.GONE
             }
             altitudeLineView?.apply {
-                val raw = altitudeDisplay.trimStart()
-                val valueText = raw.removePrefix(altitudePrefixCn).removePrefix(altitudePrefixEn).trimStart()
-                    .ifBlank { placeholder }
-                text = wrapTextByCharCount("$altitudePrefixCn $valueText", maxCharsPerLine = 14, tag = "popup_altitude_26_line")
+                if (altitudeDisplay.isNotBlank()) {
+                    val raw = altitudeDisplay.trimStart()
+                    val valueText = raw
+                        .removePrefix(altitudePrefixCn)
+                        .removePrefix(altitudePrefixEn)
+                        .removePrefix(altitudePrefixSpacedCn)
+                        .removePrefix(altitudePrefixSpacedEn)
+                        .trimStart()
+                    if (valueText.isNotBlank()) {
+                        text = wrapTextByCharCount("$altitudePrefixCn $valueText", maxCharsPerLine = 14, tag = "popup_altitude_26_line")
+                    }
+                }
                 visibility = if (showAltitude) View.VISIBLE else View.GONE
             }
             remarkLineView?.apply {
-                val raw = remarkDisplay.trimStart()
-                val valueText =
-                    raw.removePrefix(remarkPrefixCn).removePrefix(remarkPrefixEn).trimStart().ifBlank { placeholder }
-                text = wrapTextByCharCount("$remarkPrefixCn $valueText", maxCharsPerLine = 14, tag = "popup_remark_26_line")
+                if (remarkDisplay.isNotBlank()) {
+                    val raw = remarkDisplay.trimStart()
+                    val valueText = raw
+                        .removePrefix(remarkPrefixCn)
+                        .removePrefix(remarkPrefixEn)
+                        .removePrefix(remarkPrefixSpacedCn)
+                        .removePrefix(remarkPrefixSpacedEn)
+                        .trimStart()
+                    if (valueText.isNotBlank()) {
+                        text = wrapTextByCharCount("$remarkPrefixCn $valueText", maxCharsPerLine = 14, tag = "popup_remark_26_line")
+                    }
+                }
                 visibility = if (showRemark) View.VISIBLE else View.GONE
             }
         }
@@ -816,8 +878,6 @@ class WatermarkListPopup(
         }
         val root = llPreviewWatermark ?: return
         val prefix = "watermark_${mode}_"
-
-        val placeholder = "请输入内容"
 
         val defaultShowTitle = true
         val defaultShowShootTime = true
@@ -845,9 +905,15 @@ class WatermarkListPopup(
         headerContainer?.visibility = if (showTitle) View.VISIBLE else View.GONE
 
         if (mode == 24) {
-            headerTitleView?.text = projectContentText.ifBlank { placeholder }
+            if (projectContentText.isNotBlank()) {
+                headerTitleView?.text = projectContentText.trim()
+            }
         } else {
-            headerTitleView?.text = titleText.ifBlank { "消防检查" }
+            if (titleText.isNotBlank()) {
+                headerTitleView?.text = titleText.trim()
+            } else if (headerTitleView != null && headerTitleView.text.isNullOrBlank()) {
+                headerTitleView.text = "消防检查"
+            }
         }
 
         val timeView = root.findViewById<TextView?>(R.id.tvPreviewTime)
@@ -868,25 +934,27 @@ class WatermarkListPopup(
             if (showLocation) View.VISIBLE else View.GONE
 
         val projectContentView = root.findViewById<TextView?>(R.id.tvPreviewNo)
-        projectContentView?.text = "检查项目： ${projectContentText.ifBlank { placeholder }}"
+        if (projectContentText.isNotBlank()) {
+            projectContentView?.text = "检查项目： ${projectContentText.trim()}"
+        }
         projectContentView?.visibility =
             if (mode == 24) View.GONE else if (showProjectContent) View.VISIBLE else View.GONE
 
         val projectAreaView = root.findViewById<TextView?>(R.id.tvPreviewArea)
-        projectAreaView?.text = "检查区域： ${projectAreaText.ifBlank { placeholder }}"
+        if (projectAreaText.isNotBlank()) {
+            projectAreaView?.text = "检查区域： ${projectAreaText.trim()}"
+        }
         projectAreaView?.visibility = if (showProjectArea) View.VISIBLE else View.GONE
 
         val leaderView = root.findViewById<TextView?>(R.id.tvPreviewContent)
-        leaderView?.text = "检查人： ${leaderText.ifBlank { placeholder }}"
+        if (leaderText.isNotBlank()) {
+            leaderView?.text = "检查人： ${leaderText.trim()}"
+        }
         leaderView?.visibility = if (showLeader) View.VISIBLE else View.GONE
 
         val latLngValue = MMKVUtils.getString("${prefix}latlng_value").orEmpty()
         val altitudeValue = MMKVUtils.getString("${prefix}altitude_value").orEmpty()
         val remarkValue = MMKVUtils.getString("${prefix}remark_value").orEmpty()
-
-        val latDisplay = latLngValue.ifBlank { placeholder }
-        val altitudeDisplay = altitudeValue.ifBlank { placeholder }
-        val remarkDisplay = remarkValue.ifBlank { placeholder }
 
         val otherContainer = root.findViewById<View?>(R.id.ll_other)
         val latLngContainer = root.findViewById<View?>(R.id.ll_jwd)
@@ -904,26 +972,86 @@ class WatermarkListPopup(
         val latPrefixEn = "\u7ecf\u7eac\u5ea6:"
         val altitudePrefixCn = "\u6d77\u62d4\uff1a"
         val altitudePrefixEn = "\u6d77\u62d4:"
+        val altitudePrefixSpacedCn = "\u6d77   \u62d4\uff1a"
+        val altitudePrefixSpacedEn = "\u6d77   \u62d4:"
         val remarkPrefixCn = "\u5907\u6ce8\uff1a"
         val remarkPrefixEn = "\u5907\u6ce8:"
+        val remarkPrefixSpacedCn = "\u5907   \u6ce8\uff1a"
+        val remarkPrefixSpacedEn = "\u5907   \u6ce8:"
+
+        val latDisplay = latLngValue.trim()
+            .takeIf { it.isNotBlank() && it != "请输入内容" && it != "点击添加" }
+            .orEmpty()
+        val altitudeDisplay = altitudeValue.trim()
+            .takeIf { it.isNotBlank() && it != "请输入内容" && it != "点击添加" }
+            .orEmpty()
+        val remarkDisplay = remarkValue.trim()
+            .takeIf { it.isNotBlank() && it != "请输入内容" && it != "点击添加" && it != "请输入备注" }
+            .orEmpty()
 
         val latTrimmed = latDisplay.trimStart()
         val altitudeTrimmed = altitudeDisplay.trimStart()
         val remarkTrimmed = remarkDisplay.trimStart()
 
-        val latValueText =
-            latTrimmed.removePrefix(latPrefixCn).removePrefix(latPrefixEn).trimStart()
-        val altitudeValueText =
-            altitudeTrimmed.removePrefix(altitudePrefixCn).removePrefix(altitudePrefixEn).trimStart()
-        val remarkValueText =
-            remarkTrimmed.removePrefix(remarkPrefixCn).removePrefix(remarkPrefixEn).trimStart()
+        val latHasSeparateLabel = (latLngContainer as? ViewGroup)?.childCount?.let { it > 1 } == true
+        val altitudeHasSeparateLabel = (altitudeContainer as? ViewGroup)?.childCount?.let { it > 1 } == true
+        val remarkHasSeparateLabel = (remarkContainer as? ViewGroup)?.childCount?.let { it > 1 } == true
 
-        latValueView?.text = latValueText
-        altitudeValueView?.text = altitudeValueText
-        remarkValueView?.text = remarkValueText
-        latLineView?.text = "经纬度：$latDisplay"
-        altitudeLineView?.text = "海拔：$altitudeDisplay"
-        remarkLineView?.text = "备注：$remarkDisplay"
+        if (latDisplay.isNotBlank()) {
+            val latValueText = if (latHasSeparateLabel) {
+                latTrimmed.removePrefix(latPrefixCn).removePrefix(latPrefixEn).trimStart()
+            } else {
+                if (latTrimmed.startsWith(latPrefixCn) || latTrimmed.startsWith(latPrefixEn)) latTrimmed else latPrefixCn + latTrimmed
+            }
+            latValueView?.text = latValueText
+            latLineView?.text = "经纬度：$latDisplay"
+        }
+        if (altitudeDisplay.isNotBlank()) {
+            val altitudeValueText = if (altitudeHasSeparateLabel) {
+                altitudeTrimmed
+                    .removePrefix(altitudePrefixCn)
+                    .removePrefix(altitudePrefixEn)
+                    .removePrefix(altitudePrefixSpacedCn)
+                    .removePrefix(altitudePrefixSpacedEn)
+                    .trimStart()
+            } else {
+                if (
+                    altitudeTrimmed.startsWith(altitudePrefixCn) ||
+                    altitudeTrimmed.startsWith(altitudePrefixEn) ||
+                    altitudeTrimmed.startsWith(altitudePrefixSpacedCn) ||
+                    altitudeTrimmed.startsWith(altitudePrefixSpacedEn)
+                ) {
+                    altitudeTrimmed
+                } else {
+                    altitudePrefixCn + altitudeTrimmed
+                }
+            }
+            altitudeValueView?.text = altitudeValueText
+            altitudeLineView?.text = "海拔：$altitudeDisplay"
+        }
+        if (remarkDisplay.isNotBlank()) {
+            val remarkValueText = if (remarkHasSeparateLabel) {
+                remarkTrimmed
+                    .removePrefix(remarkPrefixCn)
+                    .removePrefix(remarkPrefixEn)
+                    .removePrefix(remarkPrefixSpacedCn)
+                    .removePrefix(remarkPrefixSpacedEn)
+                    .trimStart()
+            } else {
+                if (
+                    remarkTrimmed.startsWith(remarkPrefixCn) ||
+                    remarkTrimmed.startsWith(remarkPrefixEn) ||
+                    remarkTrimmed.startsWith(remarkPrefixSpacedCn) ||
+                    remarkTrimmed.startsWith(remarkPrefixSpacedEn)
+                ) {
+                    remarkTrimmed
+                } else {
+                    remarkPrefixCn + remarkTrimmed
+                }
+            }
+            remarkValueView?.text = remarkValueText
+            remarkLineView?.text = "备注：$remarkDisplay"
+        }
 
         latLngContainer?.visibility = if (showLatLng) View.VISIBLE else View.GONE
         altitudeContainer?.visibility = if (showAltitude) View.VISIBLE else View.GONE
@@ -1042,7 +1170,8 @@ class WatermarkListPopup(
                 val prefix = "watermark_${mode}_"
                 val showTitle = MMKVUtils.getBoolean("${prefix}show_title", true)
                 val showShootTime = MMKVUtils.getBoolean("${prefix}show_shoot_time", true)
-                val showWeather = MMKVUtils.getBoolean("${prefix}show_weather", mode == 21)
+                // mode=21：初始条目不默认展示天气（仅在用户打开开关后展示）
+                val showWeather = MMKVUtils.getBoolean("${prefix}show_weather", false)
                 val showLocation = MMKVUtils.getBoolean("${prefix}show_location", mode == 22)
                 val showRemarkToggle = MMKVUtils.getBoolean("${prefix}show_remark", mode == 22)
 
@@ -1269,10 +1398,16 @@ class WatermarkListPopup(
         if (mode == 21) {
             val tvExtra = root.findViewById<TextView?>(R.id.tvPreviewProblem)
             if (tvExtra != null) {
-                val remark = if (entry.remark.isNotBlank()) entry.remark else "输入问题备注"
-                tvExtra.text =
-                    formatLabeledValueForPreview(label = "问题描述：", value = remark, maxCharsPerLine = 14, tag = "popup_problem")
-                LogUtil.d(TAG, "applySimpleMarkEntryToPreview mode=21 override tvPreviewExtra with remark=$remark")
+                val remark = entry.remark.trim()
+                if (remark.isNotBlank()) {
+                    tvExtra.text = formatLabeledValueForPreview(
+                        label = "问题描述：",
+                        value = remark,
+                        maxCharsPerLine = 14,
+                        tag = "popup_problem"
+                    )
+                    LogUtil.d(TAG, "applySimpleMarkEntryToPreview mode=21 override tvPreviewExtra with remark=$remark")
+                }
             }
         }
 
@@ -1281,7 +1416,8 @@ class WatermarkListPopup(
             val prefix = "watermark_${mode}_"
             val showTitle = MMKVUtils.getBoolean("${prefix}show_title", true)
             val showShootTime = MMKVUtils.getBoolean("${prefix}show_shoot_time", true)
-            val showWeather = MMKVUtils.getBoolean("${prefix}show_weather", mode == 21)
+            // mode=21：初始条目不默认展示天气（仅在用户打开开关后展示）
+            val showWeather = MMKVUtils.getBoolean("${prefix}show_weather", false)
             val showLocation = MMKVUtils.getBoolean("${prefix}show_location", mode == 22)
             val showRemarkToggle = MMKVUtils.getBoolean("${prefix}show_remark", mode == 22)
 
@@ -1316,33 +1452,39 @@ class WatermarkListPopup(
             locationView?.visibility = if (showLocation) View.VISIBLE else View.GONE
 
             root.findViewById<TextView?>(R.id.tvPreviewContent)?.apply {
-                text = formatLabeledValueForPreview(
-                    label = "巡检类型：",
-                    value = savedContent.ifBlank { "请输入内容" },
-                    maxCharsPerLine = 14,
-                    tag = "popup_inspect_content"
-                )
+                if (savedContent.isNotBlank()) {
+                    text = formatLabeledValueForPreview(
+                        label = "巡检类型：",
+                        value = savedContent,
+                        maxCharsPerLine = 14,
+                        tag = "popup_inspect_content"
+                    )
+                }
                 visibility = if (enableContent) View.VISIBLE else View.GONE
             }
             root.findViewById<TextView?>(R.id.tvPreviewProblem)?.apply {
-                text = formatLabeledValueForPreview(
-                    label = "问题描述：",
-                    value = savedArea.ifBlank { "输入问题备注" },
-                    maxCharsPerLine = 14,
-                    tag = "popup_inspect_problem"
-                )
+                if (savedArea.isNotBlank()) {
+                    text = formatLabeledValueForPreview(
+                        label = "问题描述：",
+                        value = savedArea,
+                        maxCharsPerLine = 14,
+                        tag = "popup_inspect_problem"
+                    )
+                }
                 visibility = if (enableArea) View.VISIBLE else View.GONE
             }
             (root.findViewById<TextView>(R.id.tvPreviewLeader) ?: root.findViewById<TextView>(R.id.tv_name))?.apply {
-                text = if (mode == 22) {
-                    wrapTextByCharCount(savedLeader.ifBlank { "输入巡检人" }, maxCharsPerLine = 14, tag = "popup_leader_22")
-                } else {
-                    formatLabeledValueForPreview(
-                        label = "巡检人：",
-                        value = savedLeader.ifBlank { "请输入巡检人" },
-                        maxCharsPerLine = 14,
-                        tag = "popup_leader"
-                    )
+                if (savedLeader.isNotBlank()) {
+                    text = if (mode == 22) {
+                        wrapTextByCharCount(savedLeader.trim(), maxCharsPerLine = 14, tag = "popup_leader_22")
+                    } else {
+                        formatLabeledValueForPreview(
+                            label = "巡检人：",
+                            value = savedLeader,
+                            maxCharsPerLine = 14,
+                            tag = "popup_leader"
+                        )
+                    }
                 }
                 visibility = if (enableLeader) View.VISIBLE else View.GONE
             }
@@ -1399,7 +1541,8 @@ class WatermarkListPopup(
         }
         val prefix = "watermark_${mode}_"
         val showShootTime = MMKVUtils.getBoolean("${prefix}show_shoot_time", true)
-        val showWeather = MMKVUtils.getBoolean("${prefix}show_weather", true)
+        val defaultShowWeather = mode != 12 && mode != 13
+        val showWeather = MMKVUtils.getBoolean("${prefix}show_weather", defaultShowWeather)
         val showLocation = MMKVUtils.getBoolean("${prefix}show_location", true)
 
         val timeView = root.findViewById<TextView?>(R.id.tvPreviewTime)
@@ -1442,7 +1585,7 @@ class WatermarkListPopup(
                 }
             }
 
-            if (timeRow != null) {
+            if (timeRow != null && timeRow != root) {
                 val weatherInsideTimeRow =
                     weatherCarrier != null && timeRowGroup != null && isDescendant(weatherCarrier, timeRowGroup)
                 if (!weatherInsideTimeRow || !showWeather) {
@@ -1575,46 +1718,83 @@ class WatermarkListPopup(
         }
 
         root.findViewById<TextView?>(R.id.tvPreviewContent)?.apply {
-            val display = repairPersonValue.ifBlank { "请输入维修人" }
-            text = "维修人：$display"
+            if (repairPersonValue.isNotBlank()) {
+                text = "维修人：${repairPersonValue.trim()}"
+            }
             visibility = if (enableRepairPerson) View.VISIBLE else View.GONE
         }
 
         (root.findViewById<TextView?>(R.id.tvPreviewXm)
             ?: root.findViewById(R.id.tvPreviewExtra)
             ?: root.findViewById(R.id.tvPreviewProblem))?.apply {
-            val display = repairProjectValue.ifBlank { "请输入维修内容" }
-            text = formatLabeledValueForPreview(label = "维修内容：", value = display, maxCharsPerLine = 14, tag = "popup_repair_project_23")
+            if (repairProjectValue.isNotBlank()) {
+                text = formatLabeledValueForPreview(
+                    label = "维修内容：",
+                    value = repairProjectValue,
+                    maxCharsPerLine = 14,
+                    tag = "popup_repair_project_23"
+                )
+            }
             visibility = if (enableRepairProject) View.VISIBLE else View.GONE
         }
 
         root.findViewById<TextView?>(R.id.tvFootTitle)?.apply {
-            val display = propertyUnitValue.ifBlank { "请输入物业单位" }
-            text = formatLabeledValueForPreview(label = "物业单位：", value = display, maxCharsPerLine = 14, tag = "popup_property_unit_23")
+            if (propertyUnitValue.isNotBlank()) {
+                text = formatLabeledValueForPreview(
+                    label = "物业单位：",
+                    value = propertyUnitValue,
+                    maxCharsPerLine = 14,
+                    tag = "popup_property_unit_23"
+                )
+            }
             visibility = if (enablePropertyUnit) View.VISIBLE else View.GONE
         }
 
         root.findViewById<TextView?>(R.id.tvPreviewRepairContent)?.apply {
-            val display = repairContentValue.ifBlank { "请输入报修人" }
-            text = formatLabeledValueForPreview(label = "报修人：", value = display, maxCharsPerLine = 14, tag = "popup_repair_content_23")
+            if (repairContentValue.isNotBlank()) {
+                text = formatLabeledValueForPreview(
+                    label = "报修人：",
+                    value = repairContentValue,
+                    maxCharsPerLine = 14,
+                    tag = "popup_repair_content_23"
+                )
+            }
             visibility = if (enableRepairContent) View.VISIBLE else View.GONE
         }
 
         root.findViewById<TextView?>(R.id.tvPreviewRepairLocation)?.apply {
-            val display = repairLocationValue.ifBlank { "请输入维修位置" }
-            text = formatLabeledValueForPreview(label = "维修位置：", value = display, maxCharsPerLine = 14, tag = "popup_repair_location_23")
+            if (repairLocationValue.isNotBlank()) {
+                text = formatLabeledValueForPreview(
+                    label = "维修位置：",
+                    value = repairLocationValue,
+                    maxCharsPerLine = 14,
+                    tag = "popup_repair_location_23"
+                )
+            }
             visibility = if (enableRepairLocation) View.VISIBLE else View.GONE
         }
 
         root.findViewById<TextView?>(R.id.tvPreviewCommunityName)?.apply {
-            val display = communityNameValue.ifBlank { "请输入小区名称" }
-            text = formatLabeledValueForPreview(label = "小区名称：", value = display, maxCharsPerLine = 14, tag = "popup_community_23")
+            if (communityNameValue.isNotBlank()) {
+                text = formatLabeledValueForPreview(
+                    label = "小区名称：",
+                    value = communityNameValue,
+                    maxCharsPerLine = 14,
+                    tag = "popup_community_23"
+                )
+            }
             visibility = if (enableCommunityName) View.VISIBLE else View.GONE
         }
 
         root.findViewById<TextView?>(R.id.tvPreviewBuildingInfo)?.apply {
-            val display = buildingInfoValue.ifBlank { "请输入楼宇门牌" }
-            text = formatLabeledValueForPreview(label = "楼宇门牌：", value = display, maxCharsPerLine = 14, tag = "popup_building_23")
+            if (buildingInfoValue.isNotBlank()) {
+                text = formatLabeledValueForPreview(
+                    label = "楼宇门牌：",
+                    value = buildingInfoValue,
+                    maxCharsPerLine = 14,
+                    tag = "popup_building_23"
+                )
+            }
             visibility = if (enableBuildingInfo) View.VISIBLE else View.GONE
         }
 
@@ -1652,17 +1832,17 @@ class WatermarkListPopup(
             .removePrefix("经纬度：")
             .removePrefix("经纬度:")
             .trim()
-            .ifBlank { "暂无" }
+            .takeIf { it.isNotBlank() }
         val altitudeDisplayValue = altitudeValue
             .removePrefix("海拔：")
             .removePrefix("海拔:")
             .trim()
-            .ifBlank { "暂无" }
+            .takeIf { it.isNotBlank() }
         val remarkDisplayValue = remarkValue
             .removePrefix("备注：")
             .removePrefix("备注:")
             .trim()
-            .ifBlank { "点击添加" }
+            .takeIf { it.isNotBlank() && it != "点击添加" && it != "请输入备注" && it != "请输入内容" }
 
         val otherContainer = root.findViewById<View?>(R.id.ll_other)
         val latLngContainer = root.findViewById<View?>(R.id.ll_jwd)
@@ -1676,12 +1856,18 @@ class WatermarkListPopup(
         val remarkLineView = root.findViewById<TextView?>(R.id.tvPreviewRemark)
 
         if (hasContainerLayout) {
-            root.findViewById<TextView?>(R.id.tv_jw)?.text =
-                wrapTextByCharCount(latValue, maxCharsPerLine = 14, tag = "popup_latlng_23_value")
-            root.findViewById<TextView?>(R.id.tv_hb)?.text =
-                wrapTextByCharCount(altitudeDisplayValue, maxCharsPerLine = 14, tag = "popup_altitude_23_value")
-            root.findViewById<TextView?>(R.id.tv_bz)?.text =
-                wrapTextByCharCount(remarkDisplayValue, maxCharsPerLine = 14, tag = "popup_remark_23_value")
+            if (latValue != null) {
+                root.findViewById<TextView?>(R.id.tv_jw)?.text =
+                    wrapTextByCharCount(latValue, maxCharsPerLine = 14, tag = "popup_latlng_23_value")
+            }
+            if (altitudeDisplayValue != null) {
+                root.findViewById<TextView?>(R.id.tv_hb)?.text =
+                    wrapTextByCharCount(altitudeDisplayValue, maxCharsPerLine = 14, tag = "popup_altitude_23_value")
+            }
+            if (remarkDisplayValue != null) {
+                root.findViewById<TextView?>(R.id.tv_bz)?.text =
+                    wrapTextByCharCount(remarkDisplayValue, maxCharsPerLine = 14, tag = "popup_remark_23_value")
+            }
 
             latLngContainer?.visibility = if (showLatLng) View.VISIBLE else View.GONE
             altitudeContainer?.visibility = if (showAltitude) View.VISIBLE else View.GONE
@@ -1695,15 +1881,21 @@ class WatermarkListPopup(
             remarkLineView?.visibility = View.GONE
         } else {
             latLineView?.apply {
-                text = wrapTextByCharCount("经纬度：$latValue", maxCharsPerLine = 14, tag = "popup_latlng_23")
+                if (latValue != null) {
+                    text = wrapTextByCharCount("经纬度：$latValue", maxCharsPerLine = 14, tag = "popup_latlng_23")
+                }
                 visibility = if (showLatLng) View.VISIBLE else View.GONE
             }
             altitudeLineView?.apply {
-                text = wrapTextByCharCount("海拔：$altitudeDisplayValue", maxCharsPerLine = 14, tag = "popup_altitude_23")
+                if (altitudeDisplayValue != null) {
+                    text = wrapTextByCharCount("海拔：$altitudeDisplayValue", maxCharsPerLine = 14, tag = "popup_altitude_23")
+                }
                 visibility = if (showAltitude) View.VISIBLE else View.GONE
             }
             remarkLineView?.apply {
-                text = wrapTextByCharCount("备注：$remarkDisplayValue", maxCharsPerLine = 14, tag = "popup_remark_23")
+                if (remarkDisplayValue != null) {
+                    text = wrapTextByCharCount("备注：$remarkDisplayValue", maxCharsPerLine = 14, tag = "popup_remark_23")
+                }
                 visibility = if (showRemark) View.VISIBLE else View.GONE
             }
         }
@@ -1897,78 +2089,89 @@ class WatermarkListPopup(
             null
         }
 
-        val placeholderContent = "请输入内容"
-        val placeholderClickAdd = "点击添加"
-
         val contentValue =
             entry?.sgConten?.takeIf { it.isNotBlank() } ?: MMKVUtils.getString("${prefix}project_content")
                 .orEmpty()
-        contentView?.text = formatLabeledValueForPreview(
-            label = "施工内容：",
-            value = contentValue.ifBlank { placeholderContent },
-            maxCharsPerLine = 14,
-            tag = "popup_gc_content"
-        )
+        if (contentValue.isNotBlank()) {
+            contentView?.text = formatLabeledValueForPreview(
+                label = "施工内容：",
+                value = contentValue,
+                maxCharsPerLine = 14,
+                tag = "popup_gc_content"
+            )
+        }
         contentView?.visibility = if (enableContent) View.VISIBLE else View.GONE
 
         val areaValue =
             entry?.sgArea?.takeIf { it.isNotBlank() } ?: MMKVUtils.getString("${prefix}project_area").orEmpty()
-        areaView?.text = formatLabeledValueForPreview(
-            label = "施工区域：",
-            value = areaValue.ifBlank { placeholderClickAdd },
-            maxCharsPerLine = 14,
-            tag = "popup_gc_area"
-        )
+        if (areaValue.isNotBlank()) {
+            areaView?.text = formatLabeledValueForPreview(
+                label = "施工区域：",
+                value = areaValue,
+                maxCharsPerLine = 14,
+                tag = "popup_gc_area"
+            )
+        }
         areaView?.visibility = if (enableArea) View.VISIBLE else View.GONE
 
         val leaderValue =
             entry?.leader?.takeIf { it.isNotBlank() } ?: MMKVUtils.getString("${prefix}leader").orEmpty()
-        leaderView?.text = formatLabeledValueForPreview(
-            label = "施工负责人：",
-            value = leaderValue.ifBlank { placeholderClickAdd },
-            maxCharsPerLine = 14,
-            tag = "popup_gc_leader"
-        )
+        if (leaderValue.isNotBlank()) {
+            leaderView?.text = formatLabeledValueForPreview(
+                label = "施工负责人：",
+                value = leaderValue,
+                maxCharsPerLine = 14,
+                tag = "popup_gc_leader"
+            )
+        }
         leaderView?.visibility = if (enableLeader) View.VISIBLE else View.GONE
 
         val supervisorValue =
             entry?.supervisor?.takeIf { it.isNotBlank() } ?: MMKVUtils.getString("${prefix}supervisor").orEmpty()
-        supervisorView?.text = formatLabeledValueForPreview(
-            label = "监理负责人：",
-            value = supervisorValue.ifBlank { placeholderClickAdd },
-            maxCharsPerLine = 14,
-            tag = "popup_gc_supervisor"
-        )
+        if (supervisorValue.isNotBlank()) {
+            supervisorView?.text = formatLabeledValueForPreview(
+                label = "监理负责人：",
+                value = supervisorValue,
+                maxCharsPerLine = 14,
+                tag = "popup_gc_supervisor"
+            )
+        }
         supervisorView?.visibility = if (enableSupervisor) View.VISIBLE else View.GONE
 
         val buildUnitValue =
             entry?.buildUnit?.takeIf { it.isNotBlank() } ?: MMKVUtils.getString("${prefix}build_unit").orEmpty()
-        buildUnitView?.text = formatLabeledValueForPreview(
-            label = "建设单位：",
-            value = buildUnitValue.ifBlank { placeholderClickAdd },
-            maxCharsPerLine = 14,
-            tag = "popup_gc_build_unit"
-        )
+        if (buildUnitValue.isNotBlank()) {
+            buildUnitView?.text = formatLabeledValueForPreview(
+                label = "建设单位：",
+                value = buildUnitValue,
+                maxCharsPerLine = 14,
+                tag = "popup_gc_build_unit"
+            )
+        }
         buildUnitView?.visibility = if (enableBuildUnit) View.VISIBLE else View.GONE
 
         val monitorUnitValue =
             entry?.monitorUnit?.takeIf { it.isNotBlank() } ?: MMKVUtils.getString("${prefix}monitor_unit").orEmpty()
-        monitorUnitView?.text = formatLabeledValueForPreview(
-            label = "监理单位：",
-            value = monitorUnitValue.ifBlank { placeholderClickAdd },
-            maxCharsPerLine = 14,
-            tag = "popup_gc_monitor_unit"
-        )
+        if (monitorUnitValue.isNotBlank()) {
+            monitorUnitView?.text = formatLabeledValueForPreview(
+                label = "监理单位：",
+                value = monitorUnitValue,
+                maxCharsPerLine = 14,
+                tag = "popup_gc_monitor_unit"
+            )
+        }
         monitorUnitView?.visibility = if (enableMonitorUnit) View.VISIBLE else View.GONE
 
         val designUnitValue =
             entry?.designUnit?.takeIf { it.isNotBlank() } ?: MMKVUtils.getString("${prefix}design_unit").orEmpty()
-        designUnitView?.text = formatLabeledValueForPreview(
-            label = "设计单位：",
-            value = designUnitValue.ifBlank { placeholderClickAdd },
-            maxCharsPerLine = 14,
-            tag = "popup_gc_design_unit"
-        )
+        if (designUnitValue.isNotBlank()) {
+            designUnitView?.text = formatLabeledValueForPreview(
+                label = "设计单位：",
+                value = designUnitValue,
+                maxCharsPerLine = 14,
+                tag = "popup_gc_design_unit"
+            )
+        }
         designUnitView?.visibility = if (enableDesignUnit) View.VISIBLE else View.GONE
 
         LogUtil.d(TAG, "applyGCMarkEntryToPreview mode=$mode enableContent=$enableContent enableArea=$enableArea enableLeader=$enableLeader")

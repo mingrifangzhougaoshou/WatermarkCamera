@@ -219,7 +219,8 @@ class ImageIngActivity : BaseActivity<ActivityImageIngBinding>() {
         val currentTimeMillis = System.currentTimeMillis()
         // 1. 同步时间，使用与首页一致的格式
         previewTime = SimpleDateFormat("HH:mm", Locale.getDefault()).format(Date(currentTimeMillis))
-        previewDate = SimpleDateFormat("yyyy-MM-dd", Locale.getDefault()).format(Date(currentTimeMillis))
+        previewDate =
+            WatermarkDateTimeUtils.formatDateForMode(currentMarkMode, Date(currentTimeMillis), Locale.getDefault())
         previewWeek = SimpleDateFormat("EEEE", Locale.getDefault()).format(Date(currentTimeMillis))
 
         // 2. 从持久化存储中获取最新的定位数据（由首页定位模块保存）
@@ -520,6 +521,7 @@ class ImageIngActivity : BaseActivity<ActivityImageIngBinding>() {
         LogUtil.d(TAG, "updateWatermarkPreviewForCurrentIndex index=$index mode=$mode")
         if (mode != -1) {
             currentMarkMode = mode
+            applyNowPreviewDateTimeForMode(mode)
             applyCustomTimeIfNeeded(mode)
             applyWatermarkToPreview(mode)
             binding.flPreviewWatermark.post {
@@ -547,7 +549,8 @@ class ImageIngActivity : BaseActivity<ActivityImageIngBinding>() {
         val time = entry?.time?.takeIf { it.isNotBlank() }
         val date = entry?.data?.takeIf { it.isNotBlank() }
         if (time != null && date != null) {
-            val normalized = WatermarkDateTimeUtils.normalizeDateAndWeek(
+            val normalized = WatermarkDateTimeUtils.normalizeDateAndWeekForMode(
+                mode = mode,
                 dateText = date,
                 weekText = entry?.week.orEmpty()
             )
@@ -561,6 +564,16 @@ class ImageIngActivity : BaseActivity<ActivityImageIngBinding>() {
         } else {
             LogUtil.d(TAG, "applyCustomTimeIfNeeded skip because entry empty mode=$mode entry=$entry")
         }
+    }
+
+    private fun applyNowPreviewDateTimeForMode(mode: Int) {
+        if (mode <= 0) {
+            return
+        }
+        val now = Date(System.currentTimeMillis())
+        previewTime = SimpleDateFormat("HH:mm", Locale.getDefault()).format(now)
+        previewDate = WatermarkDateTimeUtils.formatDateForMode(mode, now, Locale.getDefault())
+        previewWeek = SimpleDateFormat("EEEE", Locale.getDefault()).format(now)
     }
 
     private fun applyWatermarkToPreview(mode: Int) {

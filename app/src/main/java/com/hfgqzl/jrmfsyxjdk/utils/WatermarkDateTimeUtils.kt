@@ -6,6 +6,91 @@ import java.util.Locale
 
 object WatermarkDateTimeUtils {
 
+    /**
+     * 这些水印模板的日期分隔符使用 “/” 而不是 “-”。
+     *
+     * 需求：
+     * - id=2/5/6/9/12/13/17/18/19/20/21/22/24/25/26 -> yyyy/MM/dd
+     * - 其他 -> yyyy-MM-dd
+     */
+    fun shouldUseSlashDateForMode(mode: Int): Boolean {
+        return when (mode) {
+            2, 5, 6, 9, 12, 13, 17, 18, 19, 20, 21, 22, 24, 25, 26 -> true
+            else -> false
+        }
+    }
+
+    fun datePatternForMode(mode: Int): String {
+        return if (shouldUseSlashDateForMode(mode)) "yyyy/MM/dd" else "yyyy-MM-dd"
+    }
+
+    fun dateTimePatternForMode(mode: Int): String {
+        return if (shouldUseSlashDateForMode(mode)) "yyyy/MM/dd HH:mm" else "yyyy-MM-dd HH:mm"
+    }
+
+    fun dateWithWeekPatternForMode(mode: Int): String {
+        return if (shouldUseSlashDateForMode(mode)) "yyyy/MM/dd EEEE" else "yyyy-MM-dd EEEE"
+    }
+
+    fun formatDateForMode(mode: Int, date: Date, locale: Locale = Locale.getDefault()): String {
+        return SimpleDateFormat(datePatternForMode(mode), locale).format(date)
+    }
+
+    fun formatDateTimeForMode(mode: Int, date: Date, locale: Locale = Locale.getDefault()): String {
+        return SimpleDateFormat(dateTimePatternForMode(mode), locale).format(date)
+    }
+
+    fun formatDateWithWeekForMode(mode: Int, date: Date, locale: Locale = Locale.getDefault()): String {
+        return SimpleDateFormat(dateWithWeekPatternForMode(mode), locale).format(date)
+    }
+
+    fun parseDateTimeText(dateTimeText: String, locale: Locale = Locale.getDefault()): Date? {
+        val text = dateTimeText.trim()
+        if (text.isBlank()) {
+            return null
+        }
+
+        val patterns = listOf(
+            "yyyy-MM-dd HH:mm",
+            "yyyy/MM/dd HH:mm"
+        )
+        for (pattern in patterns) {
+            try {
+                val parser = SimpleDateFormat(pattern, locale).apply { isLenient = false }
+                val parsed = parser.parse(text)
+                if (parsed != null) {
+                    return parsed
+                }
+            } catch (_: Exception) {
+            }
+        }
+        return null
+    }
+
+    fun normalizeDateTextForMode(
+        mode: Int,
+        dateText: String,
+        locale: Locale = Locale.getDefault()
+    ): String {
+        val raw = dateText.trim()
+        if (raw.isBlank()) {
+            return ""
+        }
+        val parsed = parseDatePart(raw, locale) ?: return raw
+        return formatDateForMode(mode, parsed, locale)
+    }
+
+    fun normalizeDateAndWeekForMode(
+        mode: Int,
+        dateText: String,
+        weekText: String,
+        locale: Locale = Locale.getDefault()
+    ): DateWeek {
+        val normalized = normalizeDateAndWeek(dateText, weekText, locale)
+        val date = normalizeDateTextForMode(mode, normalized.date, locale)
+        return DateWeek(date, normalized.week)
+    }
+
     data class DateWeek(
         val date: String,
         val week: String
@@ -117,10 +202,10 @@ object WatermarkDateTimeUtils {
         return SimpleDateFormat("EEEE", locale).format(Date(System.currentTimeMillis()))
     }
 
-    private fun computeWeekFromDatePart(datePart: String, locale: Locale): String {
+    private fun parseDatePart(datePart: String, locale: Locale): Date? {
         val date = datePart.trim()
         if (date.isBlank()) {
-            return ""
+            return null
         }
 
         val patterns = listOf(
@@ -132,11 +217,23 @@ object WatermarkDateTimeUtils {
         for (pattern in patterns) {
             try {
                 val parser = SimpleDateFormat(pattern, locale).apply { isLenient = false }
-                val parsed = parser.parse(date) ?: continue
-                return SimpleDateFormat("EEEE", locale).format(parsed)
+                val parsed = parser.parse(date)
+                if (parsed != null) {
+                    return parsed
+                }
             } catch (_: Exception) {
             }
         }
-        return ""
+        return null
+    }
+
+    private fun computeWeekFromDatePart(datePart: String, locale: Locale): String {
+        val date = datePart.trim()
+        if (date.isBlank()) {
+            return ""
+        }
+
+        val parsed = parseDatePart(date, locale) ?: return ""
+        return SimpleDateFormat("EEEE", locale).format(parsed)
     }
 }

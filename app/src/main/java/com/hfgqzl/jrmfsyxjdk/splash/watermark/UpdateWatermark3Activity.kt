@@ -34,6 +34,7 @@ import com.hfgqzl.jrmfsyxjdk.utils.LocationHelper
 import com.hfgqzl.jrmfsyxjdk.utils.SpContent
 import com.hfgqzl.jrmfsyxjdk.utils.ToolUtils
 import com.hfgqzl.jrmfsyxjdk.utils.VipHelper
+import com.hfgqzl.jrmfsyxjdk.utils.WatermarkDateTimeUtils
 import com.lxj.xpopup.XPopup
 import com.dream.baselib.utils.SpUtil
 import kotlinx.coroutines.Dispatchers
@@ -390,10 +391,10 @@ class UpdateWatermark3Activity : BaseActivity<ActivityWatermark3Binding>() {
      */
     private fun initPreviewSample() {
         val currentTimeMillis = System.currentTimeMillis()
-        val time = java.text.SimpleDateFormat("HH:mm", java.util.Locale.getDefault())
-            .format(java.util.Date(currentTimeMillis))
-        val date = java.text.SimpleDateFormat("yyyy-MM-dd EEEE", java.util.Locale.getDefault())
-            .format(java.util.Date(currentTimeMillis))
+        val now = java.util.Date(currentTimeMillis)
+        val time =
+            java.text.SimpleDateFormat("HH:mm", java.util.Locale.getDefault()).format(now)
+        val date = WatermarkDateTimeUtils.formatDateWithWeekForMode(currentWatermarkMode, now)
         previewTimeText = time
         previewDateText = date
         previewRepairPersonText = ""
@@ -407,8 +408,10 @@ class UpdateWatermark3Activity : BaseActivity<ActivityWatermark3Binding>() {
      */
     private fun initOptionSample() {
         val currentTimeMillis = System.currentTimeMillis()
-        val dateTime = java.text.SimpleDateFormat("yyyy-MM-dd HH:mm", java.util.Locale.getDefault())
-            .format(java.util.Date(currentTimeMillis))
+        val dateTime = WatermarkDateTimeUtils.formatDateTimeForMode(
+            currentWatermarkMode,
+            java.util.Date(currentTimeMillis)
+        )
 
 //        binding.itemWeather.isEnabled = false
 //        binding.itemLocation.isEnabled = false
@@ -616,14 +619,12 @@ class UpdateWatermark3Activity : BaseActivity<ActivityWatermark3Binding>() {
 
         binding.tvModifyRefresh.setOnClickListener {
             val currentTimeMillis = System.currentTimeMillis()
-            val dateTime =
-                java.text.SimpleDateFormat("yyyy-MM-dd HH:mm", java.util.Locale.getDefault())
-                    .format(java.util.Date(currentTimeMillis))
+            val now = java.util.Date(currentTimeMillis)
+            val dateTime = WatermarkDateTimeUtils.formatDateTimeForMode(currentWatermarkMode, now)
             binding.tvModifyTimeValue.text = dateTime
             val time = java.text.SimpleDateFormat("HH:mm", java.util.Locale.getDefault())
-                .format(java.util.Date(currentTimeMillis))
-            val date = java.text.SimpleDateFormat("yyyy-MM-dd EEEE", java.util.Locale.getDefault())
-                .format(java.util.Date(currentTimeMillis))
+                .format(now)
+            val date = WatermarkDateTimeUtils.formatDateWithWeekForMode(currentWatermarkMode, now)
             previewTimeText = time
             previewDateText = date
             dynamicTimeView?.text = previewTimeText
@@ -1487,11 +1488,14 @@ class UpdateWatermark3Activity : BaseActivity<ActivityWatermark3Binding>() {
                 binding.tvModifyTimeValue.text = it
                 // 从保存的修改时间中恢复预览时间
                 try {
-                    val sdf = java.text.SimpleDateFormat("yyyy-MM-dd HH:mm", java.util.Locale.getDefault())
-                    val date = sdf.parse(it)
+                    val date =
+                        WatermarkDateTimeUtils.parseDateTimeText(it, java.util.Locale.getDefault())
                     if (date != null) {
-                        previewTimeText = java.text.SimpleDateFormat("HH:mm", java.util.Locale.getDefault()).format(date)
-                        previewDateText = java.text.SimpleDateFormat("yyyy-MM-dd EEEE", java.util.Locale.getDefault()).format(date)
+                        previewTimeText =
+                            java.text.SimpleDateFormat("HH:mm", java.util.Locale.getDefault())
+                                .format(date)
+                        previewDateText =
+                            WatermarkDateTimeUtils.formatDateWithWeekForMode(currentWatermarkMode, date)
                         dynamicTimeView?.text = previewTimeText
                         dynamicDateView?.text = previewDateText
                         MMKVUtils.put("watermark_${currentWatermarkMode}_use_custom_time", true)
@@ -1708,11 +1712,11 @@ class UpdateWatermark3Activity : BaseActivity<ActivityWatermark3Binding>() {
                 java.util.Locale.getDefault()
             ).format(calendar.time)
             val selectedDate = java.text.SimpleDateFormat(
-                "yyyy-MM-dd EEEE",
+                WatermarkDateTimeUtils.dateWithWeekPatternForMode(currentWatermarkMode),
                 java.util.Locale.getDefault()
             ).format(calendar.time)
             val selectedDateTime = java.text.SimpleDateFormat(
-                "yyyy-MM-dd HH:mm",
+                WatermarkDateTimeUtils.dateTimePatternForMode(currentWatermarkMode),
                 java.util.Locale.getDefault()
             ).format(calendar.time)
 

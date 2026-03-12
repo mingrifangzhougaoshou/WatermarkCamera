@@ -36,6 +36,7 @@ import com.hfgqzl.jrmfsyxjdk.utils.LocationHelper
 import com.hfgqzl.jrmfsyxjdk.utils.SpContent
 import com.hfgqzl.jrmfsyxjdk.utils.ToolUtils
 import com.hfgqzl.jrmfsyxjdk.utils.VipHelper
+import com.hfgqzl.jrmfsyxjdk.utils.WatermarkDateTimeUtils
 import com.lxj.xpopup.XPopup
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -396,10 +397,10 @@ class UpdateWatermark2Activity : BaseActivity<ActivityWatermark2Binding>() {
     // 初始化示例时间和工程字段默认值
     private fun initPreviewSample() {
         val currentTimeMillis = System.currentTimeMillis()
-        val time = java.text.SimpleDateFormat("HH:mm", java.util.Locale.getDefault())
-            .format(java.util.Date(currentTimeMillis))
-        val date = java.text.SimpleDateFormat("yyyy-MM-dd EEEE", java.util.Locale.getDefault())
-            .format(java.util.Date(currentTimeMillis))
+        val now = java.util.Date(currentTimeMillis)
+        val time =
+            java.text.SimpleDateFormat("HH:mm", java.util.Locale.getDefault()).format(now)
+        val date = WatermarkDateTimeUtils.formatDateWithWeekForMode(currentWatermarkMode, now)
         previewTimeText = time
         previewDateText = date
         previewTitleText = when (currentWatermarkMode) {
@@ -416,15 +417,18 @@ class UpdateWatermark2Activity : BaseActivity<ActivityWatermark2Binding>() {
     // 初始化选项区域示例数据
     private fun initOptionSample() {
         val currentTimeMillis = System.currentTimeMillis()
-        val dateTime = java.text.SimpleDateFormat("yyyy-MM-dd HH:mm", java.util.Locale.getDefault())
-            .format(java.util.Date(currentTimeMillis))
+        val dateTime = WatermarkDateTimeUtils.formatDateTimeForMode(
+            currentWatermarkMode,
+            java.util.Date(currentTimeMillis)
+        )
 
         isShootTimeEnabled = true
         binding.ivShootTimeIcon.setImageResource(R.drawable.icon_xx_select)
 
         // 默认开关（会被 restoreWatermarkConfig 覆盖）
-        // 22 号水印：默认不显示天气
-        isWeatherEnabled = currentWatermarkMode == 21
+        // mode=21：初始条目只展示「标题/日期时间/巡检类型/问题描述/巡检人」，天气默认不展示
+        // mode=22：天气默认不展示
+        isWeatherEnabled = false
         isLocationEnabled = currentWatermarkMode == 22
         binding.itemWeather.isEnabled = true
         binding.itemLocation.isEnabled = true
@@ -572,9 +576,10 @@ class UpdateWatermark2Activity : BaseActivity<ActivityWatermark2Binding>() {
 
         binding.tvModifyRefresh.setOnClickListener {
             val currentTimeMillis = System.currentTimeMillis()
-            val dateTime =
-                java.text.SimpleDateFormat("yyyy-MM-dd HH:mm", java.util.Locale.getDefault())
-                    .format(java.util.Date(currentTimeMillis))
+            val dateTime = WatermarkDateTimeUtils.formatDateTimeForMode(
+                currentWatermarkMode,
+                java.util.Date(currentTimeMillis)
+            )
             binding.tvModifyTimeValue.text = dateTime
             isShootTimeEnabled = true
             binding.ivShootTimeIcon.setImageResource(R.drawable.icon_xx_select)
@@ -1174,31 +1179,42 @@ class UpdateWatermark2Activity : BaseActivity<ActivityWatermark2Binding>() {
         if (dynamicProjectContentView == null) {
             return
         }
-        val value = previewProjectContentText
-        val display = if (value.isNotBlank()) value else "请输入内容"
-        dynamicProjectContentView?.text = "巡检类型： $display"
+        val value = previewProjectContentText.trim()
+        if (value.isBlank()) {
+            // 未填写时保持模板默认文案
+            return
+        }
+        dynamicProjectContentView?.text = "巡检类型： $value"
     }
 
     private fun applyProjectAreaToPreview() {
         if (dynamicProjectAreaView == null) {
             return
         }
-        val value = previewProjectAreaText
-        val display = if (value.isNotBlank()) value else "输入问题备注"
-        dynamicProjectAreaView?.text = "问题描述： $display"
+        val value = previewProjectAreaText.trim()
+        if (value.isBlank()) {
+            // 未填写时保持模板默认文案
+            return
+        }
+        dynamicProjectAreaView?.text = "问题描述： $value"
     }
 
     private fun applyLeaderToPreview() {
         if (dynamicLeaderView == null) {
             return
         }
-        val value = previewLeaderText
+        val value = previewLeaderText.trim()
         if (currentWatermarkMode == 22) {
-            dynamicLeaderView?.text = if (value.isNotBlank()) value else "输入巡检人"
+            if (value.isNotBlank()) {
+                dynamicLeaderView?.text = value
+            }
             return
         }
-        val display = if (value.isNotBlank()) value else "请输入巡检人"
-        dynamicLeaderView?.text = "巡检人： $display"
+        if (value.isBlank()) {
+            // 未填写时保持模板默认文案
+            return
+        }
+        dynamicLeaderView?.text = "巡检人： $value"
     }
 
     // 弹出底部时间选择弹窗，仅修改“修改时间”和预览时间
@@ -1223,11 +1239,11 @@ class UpdateWatermark2Activity : BaseActivity<ActivityWatermark2Binding>() {
                 java.util.Locale.getDefault()
             ).format(calendar.time)
             val selectedDate = java.text.SimpleDateFormat(
-                "yyyy-MM-dd EEEE",
+                WatermarkDateTimeUtils.dateWithWeekPatternForMode(currentWatermarkMode),
                 java.util.Locale.getDefault()
             ).format(calendar.time)
             val selectedDateTime = java.text.SimpleDateFormat(
-                "yyyy-MM-dd HH:mm",
+                WatermarkDateTimeUtils.dateTimePatternForMode(currentWatermarkMode),
                 java.util.Locale.getDefault()
             ).format(calendar.time)
 

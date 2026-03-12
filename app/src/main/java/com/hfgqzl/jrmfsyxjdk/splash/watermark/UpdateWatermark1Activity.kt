@@ -418,8 +418,10 @@ class UpdateWatermark1Activity : BaseActivity<ActivityWatermark1Binding>() {
         val currentTimeMillis = System.currentTimeMillis()
         val time = java.text.SimpleDateFormat("HH:mm", java.util.Locale.getDefault())
             .format(java.util.Date(currentTimeMillis))
-        val date = java.text.SimpleDateFormat("yyyy-MM-dd EEEE", java.util.Locale.getDefault())
-            .format(java.util.Date(currentTimeMillis))
+        val date = WatermarkDateTimeUtils.formatDateWithWeekForMode(
+            currentWatermarkMode,
+            java.util.Date(currentTimeMillis)
+        )
         previewTimeText = time
         previewDateText = date
         
@@ -598,8 +600,10 @@ class UpdateWatermark1Activity : BaseActivity<ActivityWatermark1Binding>() {
 
     private fun initOptionSample() {
         val currentTimeMillis = System.currentTimeMillis()
-        val dateTime = java.text.SimpleDateFormat("yyyy-MM-dd HH:mm", java.util.Locale.getDefault())
-            .format(java.util.Date(currentTimeMillis))
+        val dateTime = WatermarkDateTimeUtils.formatDateTimeForMode(
+            currentWatermarkMode,
+            java.util.Date(currentTimeMillis)
+        )
 
         // 天气、地点允许点击进入编辑
         binding.itemWeather.isEnabled = true
@@ -829,10 +833,9 @@ class UpdateWatermark1Activity : BaseActivity<ActivityWatermark1Binding>() {
             val currentTimeMillis = System.currentTimeMillis()
             val time = java.text.SimpleDateFormat("HH:mm", java.util.Locale.getDefault())
                 .format(java.util.Date(currentTimeMillis))
-            val date = java.text.SimpleDateFormat("yyyy-MM-dd EEEE", java.util.Locale.getDefault())
-                .format(java.util.Date(currentTimeMillis))
-            val dateTime = java.text.SimpleDateFormat("yyyy-MM-dd HH:mm", java.util.Locale.getDefault())
-                .format(java.util.Date(currentTimeMillis))
+            val now = java.util.Date(currentTimeMillis)
+            val date = WatermarkDateTimeUtils.formatDateWithWeekForMode(currentWatermarkMode, now)
+            val dateTime = WatermarkDateTimeUtils.formatDateTimeForMode(currentWatermarkMode, now)
 
             previewTimeText = time
             previewDateText = date
@@ -1513,7 +1516,8 @@ class UpdateWatermark1Activity : BaseActivity<ActivityWatermark1Binding>() {
         }
 
         previewTimeText = entry.time
-        val normalized = WatermarkDateTimeUtils.normalizeDateAndWeek(
+        val normalized = WatermarkDateTimeUtils.normalizeDateAndWeekForMode(
+            mode = currentWatermarkMode,
             dateText = entry.data,
             weekText = entry.week
         )
@@ -1699,8 +1703,13 @@ class UpdateWatermark1Activity : BaseActivity<ActivityWatermark1Binding>() {
             enabled = isProjectContentEnabled,
             valueText = binding.tvProjectContentValue.text?.toString().orEmpty()
         )
+        val trimmed = value.trim()
+        if (trimmed.isBlank() || trimmed == "点击添加" || trimmed == "请输入内容") {
+            // 未填写时保持模板默认文案
+            return
+        }
         dynamicProjectContentView?.text =
-            formatLabeledValueForPreview(label = "施工内容：", value = value, maxCharsPerLine = 14, tag = "project_content")
+            formatLabeledValueForPreview(label = "施工内容：", value = trimmed, maxCharsPerLine = 14, tag = "project_content")
     }
 
     private fun applyProjectAreaToPreview() {
@@ -1712,8 +1721,13 @@ class UpdateWatermark1Activity : BaseActivity<ActivityWatermark1Binding>() {
             enabled = isProjectAreaEnabled,
             valueText = binding.tvProjectAreaValue.text?.toString().orEmpty()
         )
+        val trimmed = value.trim()
+        if (trimmed.isBlank() || trimmed == "点击添加" || trimmed == "请输入内容") {
+            // 未填写时保持模板默认文案
+            return
+        }
         dynamicProjectAreaView?.text =
-            formatLabeledValueForPreview(label = "施工区域：", value = value, maxCharsPerLine = 14, tag = "project_area")
+            formatLabeledValueForPreview(label = "施工区域：", value = trimmed, maxCharsPerLine = 14, tag = "project_area")
     }
 
     private fun applyLeaderToPreview() {
@@ -1725,8 +1739,13 @@ class UpdateWatermark1Activity : BaseActivity<ActivityWatermark1Binding>() {
             enabled = isLeaderEnabled,
             valueText = binding.tvLeaderValue.text?.toString().orEmpty()
         )
+        val trimmed = value.trim()
+        if (trimmed.isBlank() || trimmed == "点击添加" || trimmed == "请输入内容") {
+            // 未填写时保持模板默认文案
+            return
+        }
         dynamicLeaderView?.text =
-            formatLabeledValueForPreview(label = "施工负责人：", value = value, maxCharsPerLine = 14, tag = "leader")
+            formatLabeledValueForPreview(label = "施工负责人：", value = trimmed, maxCharsPerLine = 14, tag = "leader")
     }
 
     private fun applySupervisorToPreview() {
@@ -1738,8 +1757,13 @@ class UpdateWatermark1Activity : BaseActivity<ActivityWatermark1Binding>() {
             enabled = isSupervisorEnabled,
             valueText = binding.tvSupervisorValue.text?.toString().orEmpty()
         )
+        val trimmed = value.trim()
+        if (trimmed.isBlank() || trimmed == "点击添加" || trimmed == "请输入内容") {
+            // 未填写时保持模板默认文案
+            return
+        }
         dynamicSupervisorView?.text =
-            formatLabeledValueForPreview(label = "监理负责人：", value = value, maxCharsPerLine = 14, tag = "supervisor")
+            formatLabeledValueForPreview(label = "监理负责人：", value = trimmed, maxCharsPerLine = 14, tag = "supervisor")
     }
 
     private fun applyBuildUnitToPreview() {
@@ -1751,8 +1775,13 @@ class UpdateWatermark1Activity : BaseActivity<ActivityWatermark1Binding>() {
             enabled = isBuildUnitEnabled,
             valueText = binding.tvBuildUnitValue.text?.toString().orEmpty()
         )
+        val trimmed = value.trim()
+        if (trimmed.isBlank() || trimmed == "点击添加" || trimmed == "请输入内容") {
+            // 未填写时保持模板默认文案
+            return
+        }
         dynamicBuildUnitView?.text =
-            formatLabeledValueForPreview(label = "建设单位：", value = value, maxCharsPerLine = 14, tag = "build_unit")
+            formatLabeledValueForPreview(label = "建设单位：", value = trimmed, maxCharsPerLine = 14, tag = "build_unit")
     }
 
     private fun applyMonitorUnitToPreview() {
@@ -1764,8 +1793,13 @@ class UpdateWatermark1Activity : BaseActivity<ActivityWatermark1Binding>() {
             enabled = isMonitorUnitEnabled,
             valueText = binding.tvMonitorUnitValue.text?.toString().orEmpty()
         )
+        val trimmed = value.trim()
+        if (trimmed.isBlank() || trimmed == "点击添加" || trimmed == "请输入内容") {
+            // 未填写时保持模板默认文案
+            return
+        }
         dynamicMonitorUnitView?.text =
-            formatLabeledValueForPreview(label = "监理单位：", value = value, maxCharsPerLine = 14, tag = "monitor_unit")
+            formatLabeledValueForPreview(label = "监理单位：", value = trimmed, maxCharsPerLine = 14, tag = "monitor_unit")
     }
 
     private fun applyDesignUnitToPreview() {
@@ -1777,8 +1811,13 @@ class UpdateWatermark1Activity : BaseActivity<ActivityWatermark1Binding>() {
             enabled = isDesignUnitEnabled,
             valueText = binding.tvDesignUnitValue.text?.toString().orEmpty()
         )
+        val trimmed = value.trim()
+        if (trimmed.isBlank() || trimmed == "点击添加" || trimmed == "请输入内容") {
+            // 未填写时保持模板默认文案
+            return
+        }
         dynamicDesignUnitView?.text =
-            formatLabeledValueForPreview(label = "设计单位：", value = value, maxCharsPerLine = 14, tag = "design_unit")
+            formatLabeledValueForPreview(label = "设计单位：", value = trimmed, maxCharsPerLine = 14, tag = "design_unit")
     }
 
     private fun resolveProjectFieldValue(
@@ -2136,11 +2175,11 @@ class UpdateWatermark1Activity : BaseActivity<ActivityWatermark1Binding>() {
                 java.util.Locale.getDefault()
             ).format(calendar.time)
             val selectedDate = java.text.SimpleDateFormat(
-                "yyyy-MM-dd EEEE",
+                WatermarkDateTimeUtils.dateWithWeekPatternForMode(currentWatermarkMode),
                 java.util.Locale.getDefault()
             ).format(calendar.time)
             val selectedDateTime = java.text.SimpleDateFormat(
-                "yyyy-MM-dd HH:mm",
+                WatermarkDateTimeUtils.dateTimePatternForMode(currentWatermarkMode),
                 java.util.Locale.getDefault()
             ).format(calendar.time)
 

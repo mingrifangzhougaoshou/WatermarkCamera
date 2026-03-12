@@ -371,7 +371,8 @@ class CreameResultActivity : BaseActivity<ActivityCreameResultBinding>() {
 
         val weekView = root.findViewById<TextView?>(R.id.tvPreviewWeek)
         val weekPrefix = WatermarkDateTimeUtils.detectWeekPrefix(weekView?.text)
-        val normalized = WatermarkDateTimeUtils.normalizeDateAndWeek(
+        val normalized = WatermarkDateTimeUtils.normalizeDateAndWeekForMode(
+            mode = mode,
             dateText = previewDate,
             weekText = previewWeek
         )
@@ -461,7 +462,8 @@ class CreameResultActivity : BaseActivity<ActivityCreameResultBinding>() {
         val time = entry?.time?.takeIf { it.isNotBlank() }
         val date = entry?.data?.takeIf { it.isNotBlank() }
         if (time != null && date != null) {
-            val normalized = WatermarkDateTimeUtils.normalizeDateAndWeek(
+            val normalized = WatermarkDateTimeUtils.normalizeDateAndWeekForMode(
+                mode = mode,
                 dateText = date,
                 weekText = entry?.week.orEmpty()
             )
@@ -484,7 +486,8 @@ class CreameResultActivity : BaseActivity<ActivityCreameResultBinding>() {
         val prefix = "watermark_${mode}_"
         val showTitle = MMKVUtils.getBoolean("${prefix}show_title", true)
         val showShootTime = MMKVUtils.getBoolean("${prefix}show_shoot_time", true)
-        val showWeather = MMKVUtils.getBoolean("${prefix}show_weather", true)
+        val defaultShowWeather = mode != 12 && mode != 13
+        val showWeather = MMKVUtils.getBoolean("${prefix}show_weather", defaultShowWeather)
         val showLocation = MMKVUtils.getBoolean("${prefix}show_location", true)
         val showRemark = MMKVUtils.getBoolean("${prefix}show_remark", mode == 22)
 
@@ -501,32 +504,53 @@ class CreameResultActivity : BaseActivity<ActivityCreameResultBinding>() {
         }
 
         val timeView = root.findViewById<TextView?>(R.id.tvPreviewTime)
+        val dateView = root.findViewById<TextView?>(R.id.tvPreviewDate)
+        val weekView = root.findViewById<TextView?>(R.id.tvPreviewWeek)
         val timeRow = timeView?.parent as? View
-        if (timeRow != null) {
-            timeRow.visibility = if (showShootTime) View.VISIBLE else View.GONE
+
+        // 天气可能由 tvPreviewWeather 或 tvPreviewExtra 承载（通用/考勤多为 extra）
+        val weatherView = root.findViewById<TextView?>(R.id.tvPreviewWeather)
+        val extraView = root.findViewById<TextView?>(R.id.tvPreviewExtra)
+        val weatherCarrier = weatherView ?: extraView
+
+        if (showShootTime) {
+            timeRow?.visibility = View.VISIBLE
+            timeView?.visibility = View.VISIBLE
+            dateView?.visibility = View.VISIBLE
+            weekView?.visibility = View.VISIBLE
         } else {
-            timeView?.visibility = if (showShootTime) View.VISIBLE else View.GONE
-            root.findViewById<TextView?>(R.id.tvPreviewDate)?.visibility =
-                if (showShootTime) View.VISIBLE else View.GONE
-            root.findViewById<TextView?>(R.id.tvPreviewWeek)?.visibility =
-                if (showShootTime) View.VISIBLE else View.GONE
+            timeView?.visibility = View.GONE
+            dateView?.visibility = View.GONE
+            weekView?.visibility = View.GONE
+
+            // 避免 timeRow 直接是根布局时误隐藏整块水印
+            if (timeRow != null && timeRow != root) {
+                val weatherInsideTimeRow = weatherCarrier?.let { isDescendant(it, timeRow) } ?: false
+                timeRow.visibility =
+                    if (!weatherInsideTimeRow || !showWeather) View.GONE else View.VISIBLE
+            }
         }
 
-        val weatherView =
-            root.findViewById<TextView>(R.id.tvPreviewWeather) ?: root.findViewById<TextView>(R.id.tvPreviewExtra)
-        val weatherRow = weatherView?.parent as? View
-        if (weatherRow != null) {
-            weatherRow.visibility = if (showWeather) View.VISIBLE else View.GONE
+        if (showWeather) {
+            weatherCarrier?.visibility = View.VISIBLE
         } else {
-            weatherView?.visibility = if (showWeather) View.VISIBLE else View.GONE
+            weatherView?.visibility = View.GONE
+            extraView?.visibility = View.GONE
         }
 
         val locationView = root.findViewById<TextView?>(R.id.tvPreviewLocation)
-        val locationRow = locationView?.parent as? View
-        if (locationRow != null) {
-            locationRow.visibility = if (showLocation) View.VISIBLE else View.GONE
+        val locationIconView = root.findViewById<View?>(R.id.ivPreviewLocationIcon)
+        val locationRow = locationView?.parent as? View ?: locationIconView?.parent as? View
+        if (showLocation) {
+            locationRow?.visibility = View.VISIBLE
+            locationIconView?.visibility = View.VISIBLE
+            locationView?.visibility = View.VISIBLE
         } else {
-            locationView?.visibility = if (showLocation) View.VISIBLE else View.GONE
+            locationView?.visibility = View.GONE
+            locationIconView?.visibility = View.GONE
+            if (locationRow != null && locationRow != root) {
+                locationRow.visibility = View.GONE
+            }
         }
 
         val remarkContainer = root.findViewById<View?>(R.id.ll_bz)
@@ -546,6 +570,17 @@ class CreameResultActivity : BaseActivity<ActivityCreameResultBinding>() {
             TAG,
             "applyVisibilityConfigToPreview mode=$mode title=$showTitle time=$showShootTime weather=$showWeather location=$showLocation remark=$showRemark"
         )
+    }
+
+    private fun isDescendant(child: View, ancestor: View): Boolean {
+        var parent = child.parent
+        while (parent is View) {
+            if (parent == ancestor) {
+                return true
+            }
+            parent = parent.parent
+        }
+        return false
     }
 
     private fun applyModeConfigToPreview(mode: Int, root: View) {

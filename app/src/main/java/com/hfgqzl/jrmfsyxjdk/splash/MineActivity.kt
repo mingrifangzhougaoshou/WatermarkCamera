@@ -389,7 +389,7 @@ class MineActivity : BaseActivity<ActivityMineBinding>() {
         val price = "%.2f".format(goodInfo.realPrice / 100)
         binding.tvGrantVip.text = "¥${price}/年起丨立即开通"
         binding.shimm.startShimmerAnimation()
-        binding.tvVipTime.visibility = View.INVISIBLE
+        binding.tvVipTime.visibility = View.GONE
         binding.tvGrantVip.visibility = View.VISIBLE
         binding.clVipBanner.setOnClickListener { startActivityExt<VipShowActivity>() }
     }

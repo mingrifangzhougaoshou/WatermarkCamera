@@ -373,10 +373,10 @@ class UpdateWatermark42Activity : BaseActivity<ActivityWatermark42Binding>() {
 
     private fun initPreviewSample() {
         val currentTimeMillis = System.currentTimeMillis()
-        val time = java.text.SimpleDateFormat("HH:mm", java.util.Locale.getDefault())
-            .format(java.util.Date(currentTimeMillis))
-        val date = java.text.SimpleDateFormat("yyyy-MM-dd EEEE", java.util.Locale.getDefault())
-            .format(java.util.Date(currentTimeMillis))
+        val now = java.util.Date(currentTimeMillis)
+        val time =
+            java.text.SimpleDateFormat("HH:mm", java.util.Locale.getDefault()).format(now)
+        val date = WatermarkDateTimeUtils.formatDateWithWeekForMode(currentWatermarkMode, now)
         previewTimeText = time
         previewDateText = date
         previewProjectContentText = ""
@@ -389,8 +389,10 @@ class UpdateWatermark42Activity : BaseActivity<ActivityWatermark42Binding>() {
     private fun initOptionSample() {
         // 获取当前时间用于默认展示
         val currentTimeMillis = System.currentTimeMillis()
-        val dateTime = java.text.SimpleDateFormat("yyyy-MM-dd HH:mm", java.util.Locale.getDefault())
-            .format(java.util.Date(currentTimeMillis))
+        val dateTime = WatermarkDateTimeUtils.formatDateTimeForMode(
+            currentWatermarkMode,
+            java.util.Date(currentTimeMillis)
+        )
 
         binding.ivShootTimeIcon.isChecked = true
         binding.ivWeatherIcon.isChecked = true
@@ -585,14 +587,12 @@ class UpdateWatermark42Activity : BaseActivity<ActivityWatermark42Binding>() {
 
         binding.tvModifyRefresh.setOnClickListener {
             val currentTimeMillis = System.currentTimeMillis()
-            val dateTime =
-                java.text.SimpleDateFormat("yyyy-MM-dd HH:mm", java.util.Locale.getDefault())
-                    .format(java.util.Date(currentTimeMillis))
+            val now = java.util.Date(currentTimeMillis)
+            val dateTime = WatermarkDateTimeUtils.formatDateTimeForMode(currentWatermarkMode, now)
             binding.tvModifyTimeValue.text = dateTime
             val time = java.text.SimpleDateFormat("HH:mm", java.util.Locale.getDefault())
-                .format(java.util.Date(currentTimeMillis))
-            val date = java.text.SimpleDateFormat("yyyy-MM-dd EEEE", java.util.Locale.getDefault())
-                .format(java.util.Date(currentTimeMillis))
+                .format(now)
+            val date = WatermarkDateTimeUtils.formatDateWithWeekForMode(currentWatermarkMode, now)
             previewTimeText = time
             previewDateText = date
             MMKVUtils.put("watermark_${currentWatermarkMode}_use_custom_time", true)
@@ -875,7 +875,7 @@ class UpdateWatermark42Activity : BaseActivity<ActivityWatermark42Binding>() {
             .removePrefix("地点:")
             .trimStart()
         dynamicLocationView?.text = if (hasLocationLabel) {
-            normalizedLocation
+            "地点："+normalizedLocation
         } else {
             if (normalizedLocation.startsWith("地点：") || normalizedLocation.startsWith("地点:")) {
                 normalizedLocation
@@ -1389,11 +1389,14 @@ class UpdateWatermark42Activity : BaseActivity<ActivityWatermark42Binding>() {
             if (it.isNotBlank()) {
                 binding.tvModifyTimeValue.text = it
                 try {
-                    val sdf = java.text.SimpleDateFormat("yyyy-MM-dd HH:mm", java.util.Locale.getDefault())
-                    val date = sdf.parse(it)
+                    val date =
+                        WatermarkDateTimeUtils.parseDateTimeText(it, java.util.Locale.getDefault())
                     if (date != null) {
-                        previewTimeText = java.text.SimpleDateFormat("HH:mm", java.util.Locale.getDefault()).format(date)
-                        previewDateText = java.text.SimpleDateFormat("yyyy-MM-dd EEEE", java.util.Locale.getDefault()).format(date)
+                        previewTimeText =
+                            java.text.SimpleDateFormat("HH:mm", java.util.Locale.getDefault())
+                                .format(date)
+                        previewDateText =
+                            WatermarkDateTimeUtils.formatDateWithWeekForMode(currentWatermarkMode, date)
                         dynamicTimeView?.text = previewTimeText
                         dynamicDateView?.text = previewDateText
                         MMKVUtils.put("watermark_${currentWatermarkMode}_use_custom_time", true)
@@ -1482,10 +1485,14 @@ class UpdateWatermark42Activity : BaseActivity<ActivityWatermark42Binding>() {
         }
         if (currentWatermarkMode == 24) {
             val value = previewProjectContentText
-            dynamicTitleView?.text = if (value.isBlank()) "请输入检查项目" else value
+            if (value.isNotBlank()) {
+                dynamicTitleView?.text = value
+            }
         } else {
             val value = previewTitleText
-            dynamicTitleView?.text = if (value.isBlank()) "消防检查" else value
+            if (value.isNotBlank()) {
+                dynamicTitleView?.text = value
+            }
         }
     }
 
@@ -1494,9 +1501,11 @@ class UpdateWatermark42Activity : BaseActivity<ActivityWatermark42Binding>() {
             return
         }
         val value = previewProjectContentText
-        dynamicProjectContentView?.text = "检查项目： ${if (value.isBlank()) "请输入检查项目" else value}"
-        if (currentWatermarkMode == 24) {
-            applyTitleToPreview()
+        if (value.isNotBlank()) {
+            dynamicProjectContentView?.text = "检查项目： $value"
+            if (currentWatermarkMode == 24) {
+                applyTitleToPreview()
+            }
         }
     }
 
@@ -1505,7 +1514,9 @@ class UpdateWatermark42Activity : BaseActivity<ActivityWatermark42Binding>() {
             return
         }
         val value = previewProjectAreaText
-        dynamicProjectAreaView?.text = "检查区域： ${if (value.isBlank()) "请输入检查区域" else value}"
+        if (value.isNotBlank()) {
+            dynamicProjectAreaView?.text = "检查区域： $value"
+        }
     }
 
     private fun applyLeaderToPreview() {
@@ -1513,7 +1524,9 @@ class UpdateWatermark42Activity : BaseActivity<ActivityWatermark42Binding>() {
             return
         }
         val value = previewLeaderText
-        dynamicLeaderView?.text = "检查人： ${if (value.isBlank()) "请输入检查人" else value}"
+        if (value.isNotBlank()) {
+            dynamicLeaderView?.text = "检查人： $value"
+        }
     }
 
     /**
@@ -1540,11 +1553,11 @@ class UpdateWatermark42Activity : BaseActivity<ActivityWatermark42Binding>() {
                 java.util.Locale.getDefault()
             ).format(calendar.time)
             val selectedDate = java.text.SimpleDateFormat(
-                "yyyy-MM-dd EEEE",
+                WatermarkDateTimeUtils.dateWithWeekPatternForMode(currentWatermarkMode),
                 java.util.Locale.getDefault()
             ).format(calendar.time)
             val selectedDateTime = java.text.SimpleDateFormat(
-                "yyyy-MM-dd HH:mm",
+                WatermarkDateTimeUtils.dateTimePatternForMode(currentWatermarkMode),
                 java.util.Locale.getDefault()
             ).format(calendar.time)
 
