@@ -481,9 +481,11 @@ class WatermarkListPopup(
     private fun inflatePreviewLayout(layoutResId: Int, mode: Int) {
         // 动态加载预览水印布局，并绑定预览文案
         flPreviewWatermark.removeAllViews()
-        // 修复：id=23/24/25/26 预览容器使用 HorizontalScrollView，WRAP_CONTENT 会被长内容撑宽导致宽度抖动。
-        // 仅对 id=23/24/25/26 使用 parent inflate 复用 XML 固定宽度，确保弹窗预览宽度稳定。
-        val needFixedWidth = mode == 23 || mode == 24 || mode == 25 || mode == 26
+        // 修复：部分模板预览布局本身在 XML 里定义了固定宽度（如物业管理模板 id=22、23/24/25/26），
+        // 如果使用 null parent inflate，会丢失根布局的 layout_width，最终按内容 WRAP_CONTENT 计算，
+        // 在部分机型/字体（如 vivo）上会出现预览块过窄或宽度抖动。
+        // 对这些模板使用 parent inflate 复用 XML 的固定宽度，确保弹窗预览宽度稳定一致。
+        val needFixedWidth = mode == 22 || mode == 23 || mode == 24 || mode == 25 || mode == 26
         val view = if (needFixedWidth) {
             LayoutInflater.from(context).inflate(layoutResId, flPreviewWatermark, false)
         } else {
