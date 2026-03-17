@@ -1,0 +1,42 @@
+{
+    "baidu": {
+        "appName": "\u4eca\u65e5\u514d\u8d39\u6c34\u5370\u76f8\u673a\u6253\u5361",
+        "versionName": "1.0.0",
+        "versionCode": 1
+    },
+    "honor": {
+        "appName": "\u4eca\u65e5\u514d\u8d39\u6c34\u5370\u76f8\u673a\u6253\u5361",
+        "versionName": "1.0.0",
+        "versionCode": 1
+    },
+    "huawei": {
+        "appName": "\u4eca\u65e5\u514d\u8d39\u6c34\u5370\u76f8\u673a\u6253\u5361",
+        "versionName": "1.0.0",
+        "versionCode": 1
+    },
+    "oppo": {
+        "appName": "\u4eca\u65e5\u514d\u8d39\u6c34\u5370\u76f8\u673a\u6253\u5361",
+        "versionName": "1.0.0",
+        "versionCode": 1
+    },
+    "qq": {
+        "appName": "\u4eca\u65e5\u514d\u8d39\u6c34\u5370\u76f8\u673a\u6253\u5361",
+        "versionName": "1.0.0",
+        "versionCode": 1
+    },
+    "toutiao": {
+        "appName": "\u4eca\u65e5\u514d\u8d39\u6c34\u5370\u76f8\u673a\u6253\u5361",
+        "versionName": "1.0.0",
+        "versionCode": 1
+    },
+    "vivo": {
+        "appName": "\u4eca\u65e5\u514d\u8d39\u6c34\u5370\u76f8\u673a\u6253\u5361",
+        "versionName": "1.0.0",
+        "versionCode": 1
+    },
+    "xiaomi": {
+        "appName": "\u4eca\u65e5\u514d\u8d39\u6c34\u5370\u76f8\u673a\u6253\u5361",
+        "versionName": "1.0.0",
+        "versionCode": 1
+    }
+}
