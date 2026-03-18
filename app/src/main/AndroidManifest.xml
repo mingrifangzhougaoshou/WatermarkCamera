@@ -167,9 +167,19 @@
                 <data android:scheme="tencenta382f77a872128094edf3ee308fd3318" />
             </intent-filter>
         </activity>
+
         <service
             android:name=".service.CountdownService"
             android:exported="false" />
+        <service
+            android:name="com.amap.api.location.APSService"
+            android:enabled="true"
+            android:exported="false"
+            android:process=":location" >
+            <intent-filter>
+                <action android:name="com.amap.api.location.APSService" />
+            </intent-filter>
+        </service>
 
         <!-- 友盟 -->
         <meta-data

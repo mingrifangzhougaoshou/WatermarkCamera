@@ -57,6 +57,7 @@ import androidx.core.content.ContextCompat
 import androidx.core.view.ViewCompat
 import androidx.lifecycle.lifecycleScope
 import com.amap.api.location.AMapLocationClient
+import com.amap.api.maps.MapsInitializer
 import com.arthenica.mobileffmpeg.Config
 import com.hfgqzl.jrmfsyxjdk.splash.CreameResultActivity
 import com.arthenica.mobileffmpeg.FFmpeg
@@ -432,6 +433,20 @@ class MainActivity : BaseActivity<ActivtyMainBinding>() {
      * 初始化页面视图
      */
     override fun initView() {
+        // 设置API Key
+        val extInfo = AdManager.queryExtInfo("amap_key")
+        MMKVUtils.put("amap_key", extInfo)
+        LogUtil.e("高德key   $extInfo")
+        if (extInfo.isNotEmpty()) {
+            MMKVUtils.put("amap_key", extInfo)
+            AMapLocationClient.setApiKey(extInfo)
+            MapsInitializer.setApiKey(extInfo)
+        } else {
+            val str = MMKVUtils.getString("amap_key")
+            AMapLocationClient.setApiKey(str)
+            MapsInitializer.setApiKey(extInfo)
+        }
+
         // 预览水印拖动阈值，避免轻触误触发拖动
         watermarkTouchSlop = ViewConfiguration.get(this).scaledTouchSlop
         LogUtil.d(TAG, "initView watermarkTouchSlop=$watermarkTouchSlop")
@@ -464,18 +479,6 @@ class MainActivity : BaseActivity<ActivtyMainBinding>() {
         }
 
         updatePreviewWatermarkPosition(deviceOrientationDegrees)
-
-        // 设置API Key
-        val extInfo = AdManager.queryExtInfo("amap_key")
-        LogUtil.e("高德key   $extInfo")
-        if (extInfo.isNotEmpty()) {
-            MMKVUtils.put("amap_key", extInfo)
-            AMapLocationClient.setApiKey(extInfo)
-        } else {
-            val str = MMKVUtils.getString("amap_key")
-            AMapLocationClient.setApiKey(str)
-        }
-
 
         LogUtil.d(TAG, "initView")
         initModeTabs()

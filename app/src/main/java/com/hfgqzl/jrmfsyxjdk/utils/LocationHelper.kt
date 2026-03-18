@@ -235,9 +235,6 @@ class LocationHelper(private val context: Context) {
             // 尝试启用GPS优先
             isGpsFirst = true
 
-            // 设置定位间隔（毫秒）
-            interval = 2000
-
             // 启用传感器（海拔需要）
             isSensorEnable = true
         }
