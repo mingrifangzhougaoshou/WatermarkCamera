@@ -22,3 +22,14 @@
 -obfuscationdictionary output_dict.txt
 -classobfuscationdictionary output_dict.txt
 -packageobfuscationdictionary output_dict.txt
+
+# keep AMap 核心包，避免被混淆/裁剪
+-keep class com.amap.** { *; }
+-keep class com.autonavi.** { *; }
+-keep class com.loc.** { *; }
+
+# AMap 常用子模块（地图/定位/导航/搜索）
+-keep class com.amap.api.maps.** { *; }
+-keep class com.amap.api.location.** { *; }
+-keep class com.amap.api.navi.** { *; }
+-keep class com.amap.api.services.** { *; }
