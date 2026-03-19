@@ -342,20 +342,6 @@ class MainActivity : BaseActivity<ActivtyMainBinding>() {
     private var timerTargetMode: EnumUtils.ShootMode = EnumUtils.ShootMode.PHOTO
 
     /**
-     * 相机权限申请 launcher
-     */
-    private val cameraPermissionLauncher =
-        registerForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { result ->
-            val granted = result[Manifest.permission.CAMERA] == true
-            LogUtil.d(TAG, "cameraPermissionLauncher result granted=$granted")
-            hasCameraPermission = granted
-            updateCameraPermissionUi()
-            if (hasCameraPermission) {
-                initCameraView()
-            }
-        }
-
-    /**
      * 相册选图 launcher
      */
     private val pickAlbumImageLauncher =
@@ -2823,7 +2809,13 @@ class MainActivity : BaseActivity<ActivtyMainBinding>() {
      */
     private fun requestCameraPermission() {
         LogUtil.d(TAG, "requestCameraPermission")
-        cameraPermissionLauncher.launch(arrayOf(Manifest.permission.CAMERA))
+        PermissionUtils.requestCameraPermission(this,{
+            hasCameraPermission = true
+            updateCameraPermissionUi()
+            if (hasCameraPermission) {
+                initCameraView()
+            }
+        })
     }
 
     /**
