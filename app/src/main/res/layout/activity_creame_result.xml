@@ -23,6 +23,16 @@
             android:layout_centerVertical="true"
             android:src="@drawable/icon_black_return" />
 
+        <TextView
+            android:id="@+id/tvTitle"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_centerInParent="true"
+            android:text="拍摄预览"
+            android:textColor="@color/color_333333"
+            android:textSize="@dimen/sp_16"
+            android:textStyle="bold" />
+
     </RelativeLayout>
 
     <FrameLayout

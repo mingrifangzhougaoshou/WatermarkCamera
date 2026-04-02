@@ -1,6 +1,10 @@
 <?xml version="1.0" encoding="utf-8"?>
 <selector xmlns:android="http://schemas.android.com/apk/res/android">
-
-    <item android:drawable="@drawable/icon_xx_select" android:state_checked="true"/>
-    <item android:drawable="@drawable/icon_xx_unselect"/>
+    <item
+        android:state_enabled="false"
+        android:drawable="@drawable/tab2_icon_cantselect" />
+    <item
+        android:state_checked="true"
+        android:drawable="@drawable/tab2_icon_select" />
+    <item android:drawable="@drawable/tab2_icon_unselect" />
 </selector>

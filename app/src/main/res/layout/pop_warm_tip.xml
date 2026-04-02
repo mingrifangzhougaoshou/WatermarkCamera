@@ -52,7 +52,7 @@
             android:layout_weight="1"
             android:gravity="center"
             android:text="不保存"
-            android:textColor="@color/color_333333"
+            android:textColor="#FFC13B"
             android:textSize="@dimen/sp_16" />
 
         <View

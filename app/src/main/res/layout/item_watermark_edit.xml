@@ -30,7 +30,7 @@
         android:id="@+id/iv_edit"
         android:layout_width="80dp"
         android:layout_height="28dp"
-        android:src="@drawable/icon_pic_edit"
+        android:src="@drawable/tab2_icon_edit"
         android:visibility="gone"
         app:layout_constraintTop_toTopOf="@id/iv_cover"
         app:layout_constraintBottom_toBottomOf="@id/iv_cover"

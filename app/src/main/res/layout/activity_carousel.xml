@@ -11,7 +11,7 @@
         android:id="@+id/img_carousel"
         android:layout_width="match_parent"
         android:layout_height="match_parent"
-        android:src="@drawable/icon_splash_1"
+        android:src="@drawable/tab_icon_guide1"
         android:scaleType="fitXY"/>
     
     <TextView

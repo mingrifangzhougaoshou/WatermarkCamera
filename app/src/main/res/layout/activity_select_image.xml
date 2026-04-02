@@ -7,13 +7,11 @@
     android:background="@color/white"
     tools:context=".splash.SelectImageActivity">
 
-    <LinearLayout
+    <androidx.constraintlayout.widget.ConstraintLayout
         android:id="@+id/headerBar"
         android:layout_width="0dp"
         android:layout_height="48dp"
         android:background="@android:color/white"
-        android:gravity="center_vertical"
-        android:orientation="horizontal"
         android:layout_marginTop="@dimen/dp_30"
         android:paddingStart="12dp"
         android:paddingEnd="12dp"
@@ -25,28 +23,36 @@
             android:id="@+id/ivBack"
             android:layout_width="24dp"
             android:layout_height="24dp"
-            android:src="@drawable/ttdownloader_icon_back_arrow" />
+            android:src="@drawable/ttdownloader_icon_back_arrow"
+            app:layout_constraintBottom_toBottomOf="parent"
+            app:layout_constraintStart_toStartOf="parent"
+            app:layout_constraintTop_toTopOf="parent" />
 
         <TextView
             android:id="@+id/tvTitle"
-            android:layout_width="0dp"
+            android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:layout_marginStart="8dp"
-            android:layout_weight="1"
             android:gravity="center"
             android:text="相册"
             android:textColor="@color/color_333333"
-            android:textSize="16sp" />
+            android:textSize="16sp"
+            app:layout_constraintBottom_toBottomOf="parent"
+            app:layout_constraintEnd_toEndOf="parent"
+            app:layout_constraintStart_toStartOf="parent"
+            app:layout_constraintTop_toTopOf="parent" />
 
         <TextView
             android:id="@+id/tvRightAction"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:text="批量加水印"
-            android:textColor="@color/color_288DFF"
-            android:textSize="14sp" />
+            android:textColor="#FFC13B"
+            android:textSize="14sp"
+            app:layout_constraintBottom_toBottomOf="parent"
+            app:layout_constraintEnd_toEndOf="parent"
+            app:layout_constraintTop_toTopOf="parent" />
 
-    </LinearLayout>
+    </androidx.constraintlayout.widget.ConstraintLayout>
 
     <androidx.recyclerview.widget.RecyclerView
         android:id="@+id/recyclerView"
@@ -80,7 +86,7 @@
             android:id="@+id/btnBatchWatermark"
             android:layout_width="match_parent"
             android:layout_height="44dp"
-            android:background="@drawable/shape_blue_10"
+            android:background="@drawable/bg_setting_confirm_btn"
             android:gravity="center"
             android:text="批量加水印(0张)"
             android:textColor="@android:color/white"

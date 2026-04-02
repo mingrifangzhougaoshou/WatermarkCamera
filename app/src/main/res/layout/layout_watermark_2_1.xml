@@ -19,7 +19,7 @@
             android:gravity="center"
             android:paddingStart="@dimen/dp_12"
             android:paddingEnd="@dimen/dp_12"
-            android:background="#CD288DFF"
+            android:background="#CDFFC13B"
             android:text="工程记录"
             android:textColor="@android:color/white"
             android:textSize="16sp"
@@ -186,7 +186,7 @@
             android:gravity="center"
             android:paddingStart="@dimen/dp_12"
             android:paddingEnd="@dimen/dp_12"
-            android:background="#CC288DFF"
+            android:background="#CCFFC13B"
             android:textColor="@android:color/white"
             android:textSize="16sp"
             android:textStyle="bold" />

@@ -4,8 +4,8 @@
     android:layout_width="match_parent"
     android:layout_height="wrap_content"
     android:orientation="vertical"
-    android:paddingTop="@dimen/dp_10"
-    android:paddingBottom="@dimen/dp_10"
+    android:paddingTop="14dp"
+    android:paddingBottom="14dp"
     android:paddingStart="0dp"
     android:paddingEnd="0dp">
 
@@ -28,7 +28,7 @@
                 android:ellipsize="end"
                 android:maxLines="1"
                 android:textColor="@color/color_333333"
-                android:textSize="14sp" />
+                android:textSize="16sp" />
 
             <TextView
                 android:id="@+id/tv_sub_title"
@@ -38,29 +38,29 @@
                 android:ellipsize="end"
                 android:maxLines="1"
                 android:textColor="@color/color_999999"
-                android:textSize="12sp" />
+                android:textSize="13sp" />
         </LinearLayout>
 
         <ImageView
             android:id="@+id/iv_selected"
-            android:layout_width="20dp"
-            android:layout_height="20dp"
+            android:layout_width="18dp"
+            android:layout_height="18dp"
             android:layout_marginStart="8dp"
-            android:src="@drawable/ic_check_circle_blue"
+            android:src="@drawable/tab2_icon_yellowyes"
             android:visibility="invisible" />
 
         <ImageView
             android:id="@+id/iv_favorite"
-            android:layout_width="20dp"
-            android:layout_height="20dp"
-            android:layout_marginStart="8dp"
-            android:src="@drawable/icon_location_sc" />
+            android:layout_width="18dp"
+            android:layout_height="18dp"
+            android:layout_marginStart="10dp"
+            android:src="@drawable/tab2_icon_star" />
     </LinearLayout>
 
     <View
         android:layout_width="match_parent"
         android:layout_height="0.5dp"
-        android:layout_marginTop="@dimen/dp_10"
+        android:layout_marginTop="14dp"
         android:background="#EEEEEE" />
 
 </LinearLayout>

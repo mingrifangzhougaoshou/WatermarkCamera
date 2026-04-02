@@ -68,6 +68,10 @@
             android:exported="false"
             android:screenOrientation="portrait" />
         <activity
+            android:name=".splash.AddWatermarkActivity"
+            android:exported="false"
+            android:screenOrientation="portrait" />
+        <activity
             android:name=".splash.CreameResultActivity"
             android:exported="false"
             android:screenOrientation="portrait" />
@@ -76,7 +80,43 @@
             android:exported="false"
             android:screenOrientation="portrait" />
         <activity
+            android:name=".splash.ResolutionSettingActivity"
+            android:exported="false"
+            android:screenOrientation="portrait" />
+        <activity
             android:name=".splash.SelectImageActivity"
+            android:exported="false"
+            android:screenOrientation="portrait" />
+        <activity
+            android:name=".splash.MediaPreviewActivity"
+            android:exported="false"
+            android:screenOrientation="portrait" />
+        <activity
+            android:name=".splash.VideoPlayerActivity"
+            android:exported="false"
+            android:screenOrientation="portrait" />
+        <activity
+            android:name=".splash.HorizontalImageStitchingActivity"
+            android:exported="false"
+            android:screenOrientation="portrait" />
+        <activity
+            android:name=".splash.VerticalImageStitchingActivity"
+            android:exported="false"
+            android:screenOrientation="portrait" />
+        <activity
+            android:name=".splash.FreeStitchingActivity"
+            android:exported="false"
+            android:screenOrientation="portrait" />
+        <activity
+            android:name=".splash.NineGridPictureActivity"
+            android:exported="false"
+            android:screenOrientation="portrait" />
+        <activity
+            android:name=".splash.FormatConversionActivity"
+            android:exported="false"
+            android:screenOrientation="portrait" />
+        <activity
+            android:name=".splash.PhotoCompressionActivity"
             android:exported="false"
             android:screenOrientation="portrait" />
         <activity
@@ -85,6 +125,10 @@
             android:screenOrientation="portrait" />
         <activity
             android:name=".splash.MineNoneActivity"
+            android:exported="false"
+            android:screenOrientation="portrait" />
+        <activity
+            android:name=".home.HomeActivity"
             android:exported="false"
             android:screenOrientation="portrait" />
         <activity

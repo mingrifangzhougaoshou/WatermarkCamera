@@ -17,7 +17,7 @@
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_gravity="center_vertical"
-            android:background="#CC288DFF"
+            android:background="#CCFFC13B"
             android:paddingVertical="@dimen/dp_5">
 
             <ImageView
@@ -210,7 +210,7 @@
         android:id="@+id/tvHeaderTitleb"
         android:layout_width="match_parent"
         android:layout_height="32dp"
-        android:background="#CC288DFF"
+        android:background="#CCFFC13B"
         android:gravity="center"
         android:paddingStart="@dimen/dp_12"
         android:layout_marginTop="@dimen/dp_5"

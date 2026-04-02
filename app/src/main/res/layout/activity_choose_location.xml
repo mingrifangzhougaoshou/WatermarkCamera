@@ -5,7 +5,7 @@
     android:id="@+id/main"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
-    android:background="#FFFFFF"
+    android:background="@color/color_F5F5F5"
     tools:context=".splash.location.ChooseLocationActivity">
 
     <LinearLayout
@@ -18,16 +18,16 @@
         android:paddingStart="12dp"
         android:paddingTop="@dimen/dp_40"
         android:paddingEnd="12dp"
+        android:paddingBottom="12dp"
         app:layout_constraintEnd_toEndOf="parent"
         app:layout_constraintStart_toStartOf="parent"
         app:layout_constraintTop_toTopOf="parent">
 
         <ImageView
             android:id="@+id/ivBack"
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:padding="@dimen/dp_5"
-            android:src="@drawable/ttdownloader_icon_back_arrow" />
+            android:layout_width="24dp"
+            android:layout_height="24dp"
+            android:src="@drawable/tab2_icon_back" />
 
         <TextView
             android:id="@+id/tvTitle"
@@ -38,7 +38,7 @@
             android:gravity="center"
             android:text="选择地点"
             android:textColor="@color/color_333333"
-            android:textSize="16sp" />
+            android:textSize="17sp" />
 
         <LinearLayout
             android:id="@+id/ll_refuse"
@@ -50,15 +50,15 @@
                 android:id="@+id/iv_refu"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:src="@drawable/icon_location_shuax" />
+                android:src="@drawable/tab2_icon_reflash" />
 
             <TextView
                 android:id="@+id/tvRefresh"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:text="刷新位置"
-                android:textColor="@color/color_288DFF"
-                android:textSize="14sp" />
+                android:textColor="@color/color_FFC13B"
+                android:textSize="13sp" />
 
         </LinearLayout>
     </LinearLayout>
@@ -84,20 +84,21 @@
                 android:layout_height="wrap_content"
                 android:gravity="center_vertical"
                 android:paddingStart="16dp"
+                android:background="@android:color/white"
                 android:paddingTop="@dimen/dp_12"
                 android:paddingEnd="16dp"
                 android:paddingBottom="@dimen/dp_12">
 
                 <ImageView
                     android:id="@+id/ivCurrentLocationIcon"
-                    android:layout_width="20dp"
-                    android:layout_height="20dp"
-                    android:src="@drawable/icon_sy_location" />
+                    android:layout_width="16dp"
+                    android:layout_height="16dp"
+                    android:src="@drawable/tab2_icon_black_location" />
 
                 <EditText
                     android:id="@+id/tvCurrentLocation"
                     android:layout_width="0dp"
-                    android:layout_height="wrap_content"
+                    android:layout_height="36dp"
                     android:layout_marginStart="8dp"
                     android:layout_weight="1"
                     android:background="@android:color/transparent"
@@ -105,19 +106,22 @@
                     android:focusable="false"
                     android:focusableInTouchMode="false"
                     android:inputType="text"
+                    android:paddingStart="8dp"
+                    android:paddingEnd="8dp"
+                    android:textCursorDrawable="@drawable/bg_cursor_ffc13b"
                     android:maxLines="1"
                     android:singleLine="true"
                     android:text="合肥市软件产业园二期"
                     android:textColor="@color/color_333333"
-                    android:textSize="14sp" />
+                    android:textSize="15sp" />
 
                 <TextView
                     android:id="@+id/tvEditLocation"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
                     android:text="编辑"
-                    android:textColor="@color/color_288DFF"
-                    android:textSize="14sp" />
+                    android:textColor="@color/color_FFC13B"
+                    android:textSize="13sp" />
 
             </LinearLayout>
 
@@ -125,16 +129,19 @@
                 android:id="@+id/llLocationActions"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
+                android:background="@android:color/white"
                 android:gravity="center_vertical"
                 android:orientation="horizontal"
                 android:paddingStart="16dp"
-                android:paddingEnd="16dp">
+                android:paddingEnd="16dp"
+                android:paddingBottom="10dp">
 
                 <LinearLayout
                     android:id="@+id/llLock"
                     android:layout_width="@dimen/dp_0"
-                    android:layout_height="@dimen/dp_36"
+                    android:layout_height="34dp"
                     android:layout_weight="1"
+                    android:layout_marginTop="5dp"
                     android:background="@drawable/shape_grey_10"
                     android:gravity="center">
 
@@ -142,7 +149,7 @@
                         android:layout_width="wrap_content"
                         android:layout_height="match_parent"
                         android:layout_gravity="center_vertical"
-                        android:src="@drawable/icon_location_suo" />
+                        android:src="@drawable/tab2_icon_lock" />
 
                     <TextView
                         android:id="@+id/tvLock"
@@ -152,7 +159,7 @@
                         android:gravity="center"
                         android:text="锁定"
                         android:textColor="@color/color_333333"
-                        android:textSize="14sp" />
+                        android:textSize="13sp" />
 
                 </LinearLayout>
 
@@ -163,8 +170,9 @@
                 <LinearLayout
                     android:id="@+id/llCollect"
                     android:layout_width="@dimen/dp_0"
-                    android:layout_height="@dimen/dp_36"
+                    android:layout_height="34dp"
                     android:layout_weight="1"
+                    android:layout_marginTop="5dp"
                     android:background="@drawable/shape_grey_10"
                     android:gravity="center">
 
@@ -173,7 +181,7 @@
                         android:layout_width="wrap_content"
                         android:layout_height="match_parent"
                         android:layout_gravity="center_vertical"
-                        android:src="@drawable/icon_location_sc" />
+                        android:src="@drawable/tab2_icon_star" />
 
                     <TextView
                         android:id="@+id/tvCollect"
@@ -183,7 +191,7 @@
                         android:text="收藏"
                         android:layout_marginStart="@dimen/dp_5"
                         android:textColor="@color/color_333333"
-                        android:textSize="14sp" />
+                        android:textSize="13sp" />
                 </LinearLayout>
 
             </LinearLayout>
@@ -192,6 +200,7 @@
                 android:id="@+id/ll_edit"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
+                android:background="@android:color/white"
                 android:orientation="vertical">
 
                 <TextView
@@ -202,15 +211,15 @@
                     android:layout_marginTop="@dimen/dp_10"
                     android:layout_marginEnd="16dp"
                     android:text="合肥市 > 可设置省/市/区/镇"
-                    android:textColor="@color/color_666666"
+                    android:textColor="@color/color_333333"
                     android:textSize="12sp" />
 
 
                 <View
                     android:layout_width="match_parent"
-                    android:layout_height="@dimen/dp_5"
+                    android:layout_height="8dp"
                     android:layout_marginTop="@dimen/dp_10"
-                    android:background="#F5F5F5" />
+                    android:background="@color/color_F5F5F5" />
 
 
                 <LinearLayout
@@ -218,15 +227,15 @@
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:layout_marginHorizontal="16dp"
-                    android:layout_marginTop="@dimen/dp_12"
+                    android:layout_marginTop="@dimen/dp_10"
                     android:background="@drawable/shape_grey_10"
                     android:gravity="center_vertical"
-                    android:paddingHorizontal="@dimen/dp_5">
+                    android:paddingHorizontal="@dimen/dp_8">
 
                     <ImageView
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
-                        android:src="@drawable/icon_location_search" />
+                        android:src="@drawable/tab2_icon_black_search" />
 
                     <EditText
                         android:id="@+id/etSearch"
@@ -238,7 +247,7 @@
                         android:singleLine="true"
                         android:textColor="@color/color_333333"
                         android:textColorHint="@color/color_999999"
-                        android:textSize="14sp" />
+                        android:textSize="13sp" />
 
                     <TextView
                         android:id="@+id/tv_search"
@@ -276,8 +285,8 @@
                             android:layout_weight="1"
                             android:gravity="center"
                             android:text="附近地址"
-                            android:textColor="@color/color_288DFF"
-                            android:textSize="14sp" />
+                            android:textColor="@color/color_333333"
+                            android:textSize="13sp" />
 
                         <TextView
                             android:id="@+id/tvTabFavorite"
@@ -287,7 +296,7 @@
                             android:gravity="center"
                             android:text="收藏地址"
                             android:textColor="@color/color_999999"
-                            android:textSize="14sp" />
+                            android:textSize="13sp" />
 
                         <TextView
                             android:id="@+id/tvTabRecent"
@@ -297,7 +306,7 @@
                             android:gravity="center"
                             android:text="最近使用"
                             android:textColor="@color/color_999999"
-                            android:textSize="14sp" />
+                            android:textSize="13sp" />
 
                     </LinearLayout>
 
@@ -339,7 +348,7 @@
                             <TextView
                                 android:layout_width="wrap_content"
                                 android:layout_height="wrap_content"
-                                android:text="暂无地址"/>
+                                android:text="暂无收藏地址"/>
 
                         </LinearLayout>
 
@@ -394,17 +403,18 @@
 
     <TextView
         android:id="@+id/tvFinish"
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:layout_marginStart="@dimen/dp_12"
-        android:layout_marginEnd="@dimen/dp_12"
-        android:layout_marginBottom="@dimen/dp_20"
-        android:background="@drawable/shape_blue_100"
+        android:layout_width="0dp"
+        android:layout_height="40dp"
+        android:layout_marginStart="20dp"
+        android:layout_marginEnd="20dp"
+        android:layout_marginBottom="22dp"
+        android:background="@drawable/bg_choose_location_confirm_btn"
         android:gravity="center"
-        android:paddingTop="@dimen/dp_12"
-        android:paddingBottom="@dimen/dp_12"
-        android:text="完成"
+        android:text="确定"
         android:textColor="@color/white"
-        app:layout_constraintBottom_toBottomOf="parent" />
+        android:textSize="16sp"
+        app:layout_constraintBottom_toBottomOf="parent"
+        app:layout_constraintEnd_toEndOf="parent"
+        app:layout_constraintStart_toStartOf="parent" />
 
 </androidx.constraintlayout.widget.ConstraintLayout>

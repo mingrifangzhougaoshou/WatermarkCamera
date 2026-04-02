@@ -11,10 +11,25 @@
 
     <ImageView
         android:id="@+id/ivCheck"
-        android:layout_width="24dp"
-        android:layout_height="24dp"
+        android:layout_width="18dp"
+        android:layout_height="18dp"
         android:layout_gravity="top|end"
-        android:layout_margin="6dp"
-        android:src="@drawable/icon_image_unselect" />
+        android:layout_margin="7dp"
+        android:src="@drawable/tab2_icon_unselect" />
+
+    <TextView
+        android:id="@+id/tvVideoDuration"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_gravity="bottom|start"
+        android:layout_marginStart="6dp"
+        android:layout_marginBottom="6dp"
+        android:background="#66000000"
+        android:paddingHorizontal="6dp"
+        android:paddingVertical="2dp"
+        android:text="00:00"
+        android:textColor="@android:color/white"
+        android:textSize="11sp"
+        android:visibility="gone" />
 
 </FrameLayout>

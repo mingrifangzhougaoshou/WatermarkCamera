@@ -91,11 +91,11 @@
 
                     <ImageView
                         android:id="@+id/ivCheck1"
-                        android:layout_width="wrap_content"
-                        android:layout_height="wrap_content"
+                        android:layout_width="16dp"
+                        android:layout_height="16dp"
                         android:layout_alignParentEnd="true"
                         android:layout_centerVertical="true"
-                        android:src="@drawable/icon_image_select" />
+                        android:src="@drawable/tab2_icon_yellowyes" />
 
                 </RelativeLayout>
 
@@ -123,11 +123,11 @@
 
                     <ImageView
                         android:id="@+id/ivCheck2"
-                        android:layout_width="wrap_content"
-                        android:layout_height="wrap_content"
+                        android:layout_width="16dp"
+                        android:layout_height="16dp"
                         android:layout_alignParentEnd="true"
                         android:layout_centerVertical="true"
-                        android:src="@drawable/icon_image_select"
+                        android:src="@drawable/tab2_icon_yellowyes"
                         android:visibility="gone" />
 
                 </RelativeLayout>
@@ -156,11 +156,11 @@
 
                     <ImageView
                         android:id="@+id/ivCheck3"
-                        android:layout_width="wrap_content"
-                        android:layout_height="wrap_content"
+                        android:layout_width="16dp"
+                        android:layout_height="16dp"
                         android:layout_alignParentEnd="true"
                         android:layout_centerVertical="true"
-                        android:src="@drawable/icon_image_select"
+                        android:src="@drawable/tab2_icon_yellowyes"
                         android:visibility="gone" />
 
                 </RelativeLayout>
@@ -189,11 +189,11 @@
 
                     <ImageView
                         android:id="@+id/ivCheck4"
-                        android:layout_width="wrap_content"
-                        android:layout_height="wrap_content"
+                        android:layout_width="16dp"
+                        android:layout_height="16dp"
                         android:layout_alignParentEnd="true"
                         android:layout_centerVertical="true"
-                        android:src="@drawable/icon_image_select"
+                        android:src="@drawable/tab2_icon_yellowyes"
                         android:visibility="gone" />
 
                 </RelativeLayout>
@@ -222,11 +222,11 @@
 
                     <ImageView
                         android:id="@+id/ivCheck5"
-                        android:layout_width="wrap_content"
-                        android:layout_height="wrap_content"
+                        android:layout_width="16dp"
+                        android:layout_height="16dp"
                         android:layout_alignParentEnd="true"
                         android:layout_centerVertical="true"
-                        android:src="@drawable/icon_image_select"
+                        android:src="@drawable/tab2_icon_yellowyes"
                         android:visibility="gone" />
 
                 </RelativeLayout>

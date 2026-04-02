@@ -1,241 +1,276 @@
 <?xml version="1.0" encoding="utf-8"?>
 <androidx.constraintlayout.widget.ConstraintLayout xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:app="http://schemas.android.com/apk/res-auto"
-    xmlns:tools="http://schemas.android.com/tools"
     android:id="@+id/main"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
-    android:background="#FFFFFF">
+    android:background="@color/white">
 
     <LinearLayout
         android:id="@+id/headerBar"
         android:layout_width="0dp"
         android:layout_height="wrap_content"
+        android:background="@android:color/white"
         android:gravity="center_vertical"
         android:orientation="horizontal"
         android:paddingStart="12dp"
+        android:paddingTop="40dp"
         android:paddingEnd="12dp"
-        android:paddingTop="@dimen/dp_40"
-        android:background="@android:color/white"
-        app:layout_constraintTop_toTopOf="parent"
+        android:paddingBottom="12dp"
+        app:layout_constraintEnd_toEndOf="parent"
         app:layout_constraintStart_toStartOf="parent"
-        app:layout_constraintEnd_toEndOf="parent">
+        app:layout_constraintTop_toTopOf="parent">
 
         <ImageView
             android:id="@+id/ivBack"
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:padding="@dimen/dp_5"
-            android:src="@drawable/ttdownloader_icon_back_arrow" />
+            android:layout_width="24dp"
+            android:layout_height="24dp"
+            android:src="@drawable/tab2_icon_back" />
 
         <TextView
             android:id="@+id/tvTitle"
             android:layout_width="0dp"
             android:layout_height="wrap_content"
-            android:layout_marginStart="8dp"
+            android:layout_marginEnd="24dp"
             android:layout_weight="1"
-            android:text="备注修改"
             android:gravity="center"
-            android:textColor="@color/color_333333"
-            android:textSize="16sp" />
+            android:text="天气修改"
+            android:textColor="#333333"
+            android:textSize="18sp" />
 
     </LinearLayout>
 
     <LinearLayout
-        android:id="@+id/ll_result"
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
+        android:id="@+id/contentContainer"
+        android:layout_width="0dp"
+        android:layout_height="0dp"
+        android:background="@android:color/white"
         android:orientation="vertical"
-        app:layout_constraintTop_toBottomOf="@id/headerBar"
-        android:layout_marginTop="@dimen/dp_10"
-        android:paddingHorizontal="15dp">
+        android:paddingStart="12dp"
+        android:paddingTop="10dp"
+        android:paddingEnd="12dp"
+        android:paddingBottom="12dp"
+        app:layout_constraintBottom_toTopOf="@id/tv_finish"
+        app:layout_constraintEnd_toEndOf="parent"
+        app:layout_constraintStart_toStartOf="parent"
+        app:layout_constraintTop_toBottomOf="@id/headerBar">
 
         <TextView
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:text="天气情况*"
-            android:textColor="@color/color_333333"
-            android:textSize="@dimen/sp_14"/>
+            android:textColor="#333333"
+            android:textSize="16sp" />
 
         <EditText
             android:id="@+id/et_input"
             android:layout_width="match_parent"
-            android:layout_height="wrap_content"
+            android:layout_height="38dp"
+            android:layout_marginTop="8dp"
             android:background="@drawable/shape_grey_10"
-            android:layout_marginTop="@dimen/dp_10"
+            android:gravity="center_vertical"
             android:hint="请输入内容"
-            android:textSize="@dimen/sp_16"
-            android:padding="@dimen/dp_10"/>
+            android:paddingStart="10dp"
+            android:paddingEnd="10dp"
+            android:textColor="#333333"
+            android:textColorHint="#999999"
+            android:textSize="30px" />
 
         <TextView
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
+            android:layout_marginTop="8dp"
             android:text="自动/手动定位时刷新"
-            android:layout_marginTop="@dimen/dp_8"
-            android:textSize="@dimen/sp_12"/>
-
-    </LinearLayout>
-
-    <LinearLayout
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        app:layout_constraintTop_toBottomOf="@id/ll_result"
-        android:layout_marginTop="@dimen/dp_20"
-        android:layout_marginHorizontal="@dimen/dp_12"
-        android:orientation="vertical">
+            android:textColor="#999999"
+            android:textSize="12sp" />
 
         <TextView
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
+            android:layout_marginTop="14dp"
             android:text="天气格式"
-            android:textColor="@color/color_333333"/>
+            android:textColor="#333333"
+            android:textSize="16sp" />
 
         <RelativeLayout
             android:id="@+id/rl_weather1"
             android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:paddingVertical="@dimen/dp_12"
-            android:layout_marginTop="@dimen/dp_8">
+            android:layout_height="46dp"
+            android:gravity="center_vertical">
 
             <TextView
                 android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
+                android:layout_height="match_parent"
+                android:gravity="center_vertical"
                 android:text="晴 10°"
-                android:textColor="@color/color_333333"/>
+                android:textColor="#333333"
+                android:textSize="15sp" />
 
             <ImageView
                 android:id="@+id/iv_weather1"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:src="@drawable/icon_image_select"
-                android:layout_alignParentEnd="true"/>
-
+                android:layout_width="20dp"
+                android:layout_height="20dp"
+                android:layout_centerVertical="true"
+                android:layout_alignParentEnd="true"
+                android:src="@drawable/icon_image_select" />
         </RelativeLayout>
+
+        <View
+            android:layout_width="match_parent"
+            android:layout_height="0.5dp"
+            android:background="#EEEEEE" />
 
         <RelativeLayout
             android:id="@+id/rl_weather2"
             android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:paddingVertical="@dimen/dp_12"
-            android:layout_marginTop="@dimen/dp_8">
+            android:layout_height="46dp"
+            android:gravity="center_vertical">
 
             <TextView
                 android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:text="晴 10°"
-                android:textColor="@color/color_333333"/>
+                android:layout_height="match_parent"
+                android:gravity="center_vertical"
+                android:textColor="#333333"
+                android:textSize="15sp" />
 
             <ImageView
                 android:id="@+id/iv_weather2"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:src="@drawable/icon_image_select"
+                android:layout_width="20dp"
+                android:layout_height="20dp"
+                android:layout_centerVertical="true"
                 android:layout_alignParentEnd="true"
-                android:visibility="gone"/>
-
+                android:src="@drawable/icon_image_select"
+                android:visibility="gone" />
         </RelativeLayout>
+
+        <View
+            android:layout_width="match_parent"
+            android:layout_height="0.5dp"
+            android:background="#EEEEEE" />
+
         <RelativeLayout
             android:id="@+id/rl_weather3"
             android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:paddingVertical="@dimen/dp_12"
-            android:layout_marginTop="@dimen/dp_8">
+            android:layout_height="46dp"
+            android:gravity="center_vertical">
 
             <TextView
                 android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:text="晴 10°"
-                android:textColor="@color/color_333333"/>
+                android:layout_height="match_parent"
+                android:gravity="center_vertical"
+                android:textColor="#333333"
+                android:textSize="15sp" />
 
             <ImageView
                 android:id="@+id/iv_weather3"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:src="@drawable/icon_image_select"
+                android:layout_width="20dp"
+                android:layout_height="20dp"
+                android:layout_centerVertical="true"
                 android:layout_alignParentEnd="true"
-                android:visibility="gone"/>
-
+                android:src="@drawable/icon_image_select"
+                android:visibility="gone" />
         </RelativeLayout>
+
+        <View
+            android:layout_width="match_parent"
+            android:layout_height="0.5dp"
+            android:background="#EEEEEE" />
+
         <RelativeLayout
             android:id="@+id/rl_weather4"
             android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:paddingVertical="@dimen/dp_12"
-            android:layout_marginTop="@dimen/dp_8">
+            android:layout_height="46dp"
+            android:gravity="center_vertical">
 
             <TextView
                 android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:text="晴 10°"
-                android:textColor="@color/color_333333"/>
+                android:layout_height="match_parent"
+                android:gravity="center_vertical"
+                android:textColor="#333333"
+                android:textSize="15sp" />
 
             <ImageView
                 android:id="@+id/iv_weather4"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:src="@drawable/icon_image_select"
+                android:layout_width="20dp"
+                android:layout_height="20dp"
+                android:layout_centerVertical="true"
                 android:layout_alignParentEnd="true"
-                android:visibility="gone"/>
-
+                android:src="@drawable/icon_image_select"
+                android:visibility="gone" />
         </RelativeLayout>
+
+        <View
+            android:layout_width="match_parent"
+            android:layout_height="0.5dp"
+            android:background="#EEEEEE" />
+
         <RelativeLayout
             android:id="@+id/rl_weather5"
             android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:paddingVertical="@dimen/dp_12"
-            android:layout_marginTop="@dimen/dp_8">
+            android:layout_height="46dp"
+            android:gravity="center_vertical">
 
             <TextView
                 android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:text="晴 10°"
-                android:textColor="@color/color_333333"/>
+                android:layout_height="match_parent"
+                android:gravity="center_vertical"
+                android:textColor="#333333"
+                android:textSize="15sp" />
 
             <ImageView
                 android:id="@+id/iv_weather5"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:src="@drawable/icon_image_select"
+                android:layout_width="20dp"
+                android:layout_height="20dp"
+                android:layout_centerVertical="true"
                 android:layout_alignParentEnd="true"
-                android:visibility="gone"/>
-
+                android:src="@drawable/icon_image_select"
+                android:visibility="gone" />
         </RelativeLayout>
+
+        <View
+            android:layout_width="match_parent"
+            android:layout_height="0.5dp"
+            android:background="#EEEEEE" />
+
         <RelativeLayout
             android:id="@+id/rl_weather6"
             android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:paddingVertical="@dimen/dp_12"
-            android:layout_marginTop="@dimen/dp_8">
+            android:layout_height="46dp"
+            android:gravity="center_vertical">
 
             <TextView
                 android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:text="晴 10°"
-                android:textColor="@color/color_333333"/>
+                android:layout_height="match_parent"
+                android:gravity="center_vertical"
+                android:textColor="#333333"
+                android:textSize="15sp" />
 
             <ImageView
                 android:id="@+id/iv_weather6"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:src="@drawable/icon_image_select"
+                android:layout_width="20dp"
+                android:layout_height="20dp"
+                android:layout_centerVertical="true"
                 android:layout_alignParentEnd="true"
-                android:visibility="gone"/>
-
+                android:src="@drawable/icon_image_select"
+                android:visibility="gone" />
         </RelativeLayout>
 
     </LinearLayout>
 
     <TextView
         android:id="@+id/tv_finish"
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:text="完成"
-        android:background="@drawable/shape_blue_100"
+        android:layout_width="0dp"
+        android:layout_height="40dp"
+        android:layout_marginStart="28dp"
+        android:layout_marginEnd="28dp"
+        android:layout_marginBottom="18dp"
+        android:background="@drawable/bg_picker_confirm_btn"
         android:gravity="center"
-        android:textColor="@color/white"
-        android:paddingVertical="@dimen/dp_12"
-        android:layout_marginHorizontal="@dimen/dp_12"
+        android:text="确定"
+        android:textColor="@android:color/white"
+        android:textSize="16sp"
         app:layout_constraintBottom_toBottomOf="parent"
-        android:layout_marginBottom="@dimen/dp_20"/>
+        app:layout_constraintEnd_toEndOf="parent"
+        app:layout_constraintStart_toStartOf="parent" />
 
 </androidx.constraintlayout.widget.ConstraintLayout>

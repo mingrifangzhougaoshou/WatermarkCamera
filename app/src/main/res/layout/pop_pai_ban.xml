@@ -178,34 +178,33 @@
                 android:layout_height="0dp"
                 android:layout_weight="1"/>
 
-            <TextView
+            <ImageView
                 android:id="@+id/tvStitchAutoMinus"
-                android:layout_width="24dp"
-                android:layout_height="24dp"
+                android:layout_width="28dp"
+                android:layout_height="28dp"
                 android:layout_marginStart="12dp"
-                android:gravity="center"
-                android:text="-"
-                android:textColor="@color/color_333333"
-                android:textSize="14sp" />
+                android:background="@drawable/bg_stitch_auto_step_btn"
+                android:padding="6dp"
+                android:src="@drawable/tab2_icon_dec" />
 
             <TextView
                 android:id="@+id/tvStitchAutoCount"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:layout_marginStart="4dp"
-                android:layout_marginEnd="4dp"
+                android:layout_marginStart="10dp"
+                android:layout_marginEnd="10dp"
                 android:text="3"
-                android:textColor="@color/color_333333"
-                android:textSize="12sp" />
+                android:textColor="#2F80FF"
+                android:textSize="22sp"
+                android:textStyle="bold" />
 
-            <TextView
+            <ImageView
                 android:id="@+id/tvStitchAutoPlus"
-                android:layout_width="24dp"
-                android:layout_height="24dp"
-                android:gravity="center"
-                android:text="+"
-                android:textColor="@color/color_333333"
-                android:textSize="14sp" />
+                android:layout_width="28dp"
+                android:layout_height="28dp"
+                android:background="@drawable/bg_stitch_auto_step_btn"
+                android:padding="6dp"
+                android:src="@drawable/tab2_icon_add" />
 
         </LinearLayout>
 

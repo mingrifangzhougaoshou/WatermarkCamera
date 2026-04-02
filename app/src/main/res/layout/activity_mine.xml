@@ -5,7 +5,7 @@
     android:id="@+id/main"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
-    android:background="@drawable/icon_mine_bg"
+    android:background="@drawable/tab1_icon_bg"
     tools:context=".splash.MineActivity">
 
     <androidx.core.widget.NestedScrollView
@@ -33,14 +33,12 @@
                 app:layout_constraintTop_toTopOf="parent"
                 android:paddingBottom="16dp">
 
-                <TextView
+                <ImageView
                     android:id="@+id/ivClose"
                     android:layout_width="32dp"
                     android:layout_height="32dp"
-                    android:gravity="center"
-                    android:text="✕"
-                    android:textColor="@color/color_333333"
-                    android:textSize="16sp" />
+                    android:padding="6dp"
+                    android:src="@drawable/icon_black_return" />
 
                 <LinearLayout
                     android:id="@+id/ll_login"
@@ -55,7 +53,7 @@
                         android:layout_width="60dp"
                         android:layout_height="60dp"
                         app:riv_corner_radius="180dp"
-                        android:src="@mipmap/icon_logo"/>
+                        android:src="@drawable/tab3_icon_avatar"/>
 
                     <LinearLayout
                         android:layout_width="wrap_content"
@@ -67,14 +65,29 @@
                         android:layout_toEndOf="@id/ivAvatar"
                         android:layout_marginStart="12dp">
 
-                        <TextView
-                            android:id="@+id/tvLogin"
+                        <LinearLayout
                             android:layout_width="wrap_content"
                             android:layout_height="wrap_content"
-                            android:text="点击登录"
-                            android:textColor="@color/color_333333"
-                            android:textSize="18sp"
-                            android:textStyle="bold" />
+                            android:gravity="center_vertical"
+                            android:orientation="horizontal">
+
+                            <TextView
+                                android:id="@+id/tvLogin"
+                                android:layout_width="wrap_content"
+                                android:layout_height="wrap_content"
+                                android:text="点击登录"
+                                android:textColor="@color/color_333333"
+                                android:textSize="18sp"
+                                android:textStyle="bold" />
+
+                            <ImageView
+                                android:id="@+id/ivVipTag"
+                                android:layout_width="28dp"
+                                android:layout_height="18dp"
+                                android:layout_marginStart="6dp"
+                                android:src="@drawable/vip_icon"
+                                android:visibility="gone" />
+                        </LinearLayout>
 
                         <TextView
                             android:id="@+id/tvLoginDesc"
@@ -114,13 +127,13 @@
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:padding="12dp"
-                    android:background="@drawable/icon_vip_banner">
+                    android:background="@drawable/tab3_icon_vip_bg">
 
                     <ImageView
                         android:id="@+id/iv_icon_vip"
                         android:layout_width="24dp"
                         android:layout_height="24dp"
-                        android:src="@drawable/ic_mine_vip"
+                        android:src="@drawable/tab3_icon_vip_3"
                         app:layout_constraintTop_toTopOf="parent"
                         app:layout_constraintStart_toStartOf="parent" />
 
@@ -129,7 +142,7 @@
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
                         android:textSize="16sp"
-                        android:textColor="#F7DEB4"
+                        android:textColor="#522E18"
                         android:text="解锁会员权益！"
                         app:layout_constraintTop_toTopOf="@id/iv_icon_vip"
                         app:layout_constraintBottom_toBottomOf="@id/iv_icon_vip"
@@ -151,13 +164,16 @@
                         android:id="@+id/tv_grant_vip"
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
-                        android:text="¥0.00元起丨立即开通"
+                        android:gravity="center"
+                        android:includeFontPadding="false"
+                        android:minHeight="22dp"
+                        android:paddingHorizontal="12dp"
+                        android:paddingVertical="3dp"
+                        android:text="9.9元起 | 立即开通"
                         android:textSize="12sp"
-                        android:visibility="gone"
-                        android:textColor="@color/color_333333"
-                        android:background="@drawable/shape_f7de_100"
-                        android:paddingVertical="2dp"
-                        android:paddingHorizontal="10dp"
+                        android:visibility="visible"
+                        android:textColor="#F7DEB4"
+                        android:background="@drawable/bg_vip_grant_pill"
                         app:layout_constraintTop_toTopOf="@id/iv_icon_vip"
                         app:layout_constraintBottom_toBottomOf="@id/iv_icon_vip"
                         app:layout_constraintEnd_toEndOf="parent" />
@@ -166,7 +182,7 @@
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
                         android:layout_marginTop="16dp"
-                        android:src="@drawable/icon_mine_3"
+                        android:src="@drawable/tab3_icon_vip_2"
                         app:layout_constraintTop_toBottomOf="@id/iv_icon_vip" />
 
 
@@ -174,27 +190,35 @@
 
             </io.supercharge.shimmerlayout.ShimmerLayout>
 
-            <RelativeLayout
+            <LinearLayout
                 android:id="@+id/rl_sale"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:background="@drawable/icon_mine_red_bg"
                 app:layout_constraintBottom_toTopOf="@id/shimm"
                 app:layout_constraintEnd_toEndOf="@id/shimm"
                 android:visibility="invisible"
-                android:layout_marginBottom="-10dp">
+                android:layout_marginBottom="-6dp"
+                android:orientation="vertical"
+                android:gravity="end">
 
                 <TextView
                     android:id="@+id/tv_limit"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
-                    android:layout_centerHorizontal="true"
-                    android:layout_marginTop="@dimen/dp_5"
+                    android:background="@drawable/bg_vip_countdown_bubble"
+                    android:paddingHorizontal="8dp"
+                    android:paddingVertical="2dp"
                     android:text="限时特惠：23时29分29"
                     android:textColor="@color/white"
                     android:textSize="12sp" />
 
-            </RelativeLayout>
+                <ImageView
+                    android:layout_width="10dp"
+                    android:layout_height="6dp"
+                    android:layout_marginEnd="18dp"
+                    android:src="@drawable/bg_vip_countdown_triangle" />
+
+            </LinearLayout>
 
             <LinearLayout
                 android:id="@+id/ll_camera_set"
@@ -261,7 +285,10 @@
                             android:id="@+id/switchBurstMode"
                             android:layout_width="wrap_content"
                             android:layout_height="wrap_content"
-                            android:button="@drawable/check_boc_select"/>
+                            android:button="@drawable/selector_watermark_toggle_tab2"
+                            android:background="@null"
+                            android:clickable="false"
+                            android:focusable="false" />
 
                     </LinearLayout>
 
@@ -307,7 +334,10 @@
                             android:id="@+id/switchSaveOriginal"
                             android:layout_width="wrap_content"
                             android:layout_height="wrap_content"
-                            android:button="@drawable/check_boc_select"/>
+                            android:button="@drawable/selector_watermark_toggle_tab2"
+                            android:background="@null"
+                            android:clickable="false"
+                            android:focusable="false" />
 
                     </LinearLayout>
 
@@ -338,7 +368,10 @@
                             android:id="@+id/switchLogoWatermark"
                             android:layout_width="wrap_content"
                             android:layout_height="wrap_content"
-                            android:button="@drawable/check_boc_select"/>
+                            android:button="@drawable/selector_watermark_toggle_tab2"
+                            android:background="@null"
+                            android:clickable="false"
+                            android:focusable="false" />
 
                     </LinearLayout>
 
@@ -369,7 +402,10 @@
                             android:id="@+id/switchShutterSound"
                             android:layout_width="wrap_content"
                             android:layout_height="wrap_content"
-                            android:button="@drawable/check_boc_select"/>
+                            android:button="@drawable/selector_watermark_toggle_tab2"
+                            android:background="@null"
+                            android:clickable="false"
+                            android:focusable="false" />
 
                     </LinearLayout>
 
@@ -400,7 +436,10 @@
                             android:id="@+id/switchGridLine"
                             android:layout_width="wrap_content"
                             android:layout_height="wrap_content"
-                            android:button="@drawable/check_boc_select"/>
+                            android:button="@drawable/selector_watermark_toggle_tab2"
+                            android:background="@null"
+                            android:clickable="false"
+                            android:focusable="false" />
 
 
                     </LinearLayout>
@@ -500,7 +539,7 @@
                         android:layout_marginHorizontal="10dp"
                         android:textSize="16sp"
                         android:textColor="@color/color_333333"
-                        android:text="关于我们" />
+                        android:text="联系我们" />
 
                     <ImageView
                         android:layout_width="wrap_content"
@@ -528,7 +567,7 @@
                         android:layout_marginHorizontal="10dp"
                         android:textSize="16sp"
                         android:textColor="@color/color_333333"
-                        android:text="投诉反馈" />
+                        android:text="意见反馈" />
 
                     <ImageView
                         android:layout_width="wrap_content"
@@ -616,7 +655,7 @@
                         android:layout_width="0dp"
                         android:layout_weight="1"
                         android:layout_height="wrap_content"
-                        android:text="版本更新"
+                        android:text="版本信息"
                         android:layout_marginHorizontal="10dp"
                         android:textSize="16sp"
                         android:textColor="@color/color_333333" />
@@ -637,3 +676,4 @@
     </androidx.core.widget.NestedScrollView>
 
 </androidx.constraintlayout.widget.ConstraintLayout>
+

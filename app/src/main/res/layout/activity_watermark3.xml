@@ -39,6 +39,7 @@
 
         <TextView
             android:id="@+id/tvsave"
+            android:visibility="gone"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:layout_marginStart="8dp"
@@ -69,7 +70,7 @@
             android:layout_weight="1"
             android:gravity="center"
             android:text="编辑内容"
-            android:textColor="@color/color_288DFF"
+            android:textColor="@color/color_FFC13B"
             android:textSize="14sp" />
 
         <TextView
@@ -290,7 +291,7 @@
                     android:id="@+id/ivProjectContentIcon"
                     android:layout_width="42dp"
                     android:layout_height="24dp"
-                    android:button="@drawable/check_boc_select" />
+                    android:button="@drawable/selector_watermark_toggle_tab2" />
 
                 <TextView
                     android:layout_width="0dp"
@@ -331,7 +332,7 @@
                     android:id="@+id/ivProjectAreaIcon"
                     android:layout_width="42dp"
                     android:layout_height="24dp"
-                    android:button="@drawable/check_boc_select" />
+                    android:button="@drawable/selector_watermark_toggle_tab2" />
 
                 <TextView
                     android:layout_width="0dp"
@@ -372,7 +373,7 @@
                     android:id="@+id/ivLeaderIcon"
                     android:layout_width="42dp"
                     android:layout_height="24dp"
-                    android:button="@drawable/check_boc_select" />
+                    android:button="@drawable/selector_watermark_toggle_tab2" />
 
                 <TextView
                     android:layout_width="0dp"
@@ -413,7 +414,7 @@
                     android:id="@+id/ivSupervisorIcon"
                     android:layout_width="42dp"
                     android:layout_height="24dp"
-                    android:button="@drawable/check_boc_select" />
+                    android:button="@drawable/selector_watermark_toggle_tab2" />
 
                 <TextView
                     android:layout_width="0dp"
@@ -454,7 +455,7 @@
                     android:id="@+id/ivBuildUnitIcon"
                     android:layout_width="42dp"
                     android:layout_height="24dp"
-                    android:button="@drawable/check_boc_select" />
+                    android:button="@drawable/selector_watermark_toggle_tab2" />
 
                 <TextView
                     android:layout_width="0dp"
@@ -495,7 +496,7 @@
                     android:id="@+id/ivMonitorUnitIcon"
                     android:layout_width="42dp"
                     android:layout_height="24dp"
-                    android:button="@drawable/check_boc_select" />
+                    android:button="@drawable/selector_watermark_toggle_tab2" />
 
                 <TextView
                     android:layout_width="0dp"
@@ -536,7 +537,7 @@
                     android:id="@+id/ivDesignUnitIcon"
                     android:layout_width="42dp"
                     android:layout_height="24dp"
-                    android:button="@drawable/check_boc_select" />
+                    android:button="@drawable/selector_watermark_toggle_tab2" />
 
                 <TextView
                     android:layout_width="0dp"
@@ -577,7 +578,7 @@
                     android:id="@+id/ivWeatherIcon"
                     android:layout_width="42dp"
                     android:layout_height="24dp"
-                    android:button="@drawable/check_boc_select" />
+                    android:button="@drawable/selector_watermark_toggle_tab2" />
 
                 <TextView
                     android:layout_width="0dp"
@@ -618,7 +619,7 @@
                     android:id="@+id/ivLocationIcon"
                     android:layout_width="42dp"
                     android:layout_height="24dp"
-                    android:button="@drawable/check_boc_select" />
+                    android:button="@drawable/selector_watermark_toggle_tab2" />
 
                 <TextView
                     android:layout_width="0dp"
@@ -659,7 +660,7 @@
                     android:id="@+id/ivLatLngIcon"
                     android:layout_width="42dp"
                     android:layout_height="24dp"
-                    android:button="@drawable/check_boc_select" />
+                    android:button="@drawable/selector_watermark_toggle_tab2" />
 
                 <TextView
                     android:layout_width="0dp"
@@ -700,7 +701,7 @@
                     android:id="@+id/ivAltitudeIcon"
                     android:layout_width="42dp"
                     android:layout_height="24dp"
-                    android:button="@drawable/check_boc_select"/>
+                    android:button="@drawable/selector_watermark_toggle_tab2"/>
 
                 <TextView
                     android:layout_width="0dp"
@@ -741,7 +742,7 @@
                     android:id="@+id/ivRemarkIcon"
                     android:layout_width="42dp"
                     android:layout_height="24dp"
-                    android:button="@drawable/check_boc_select" />
+                    android:button="@drawable/selector_watermark_toggle_tab2" />
 
                 <TextView
                     android:layout_width="0dp"
@@ -795,14 +796,21 @@
                 android:textColor="@color/color_333333"
                 android:textSize="14sp" />
 
-            <SeekBar
+                        <SeekBar
                 android:id="@+id/seekWatermarkScale"
                 android:layout_width="0dp"
                 android:layout_height="wrap_content"
                 android:layout_marginStart="16dp"
+                android:layout_marginEnd="16dp"
                 android:layout_weight="1"
                 android:max="100"
-                android:progress="50" />
+                android:minHeight="4dp"
+                android:maxHeight="4dp"
+                android:progress="50"
+                android:progressDrawable="@drawable/bg_watermark_size_seekbar_progress"
+                android:splitTrack="false"
+                android:thumb="@drawable/bg_watermark_size_seekbar_thumb"
+                android:thumbOffset="0dp" />
 
         </LinearLayout>
 
@@ -907,3 +915,6 @@
     </LinearLayout>
 
 </androidx.constraintlayout.widget.ConstraintLayout>
+
+
+

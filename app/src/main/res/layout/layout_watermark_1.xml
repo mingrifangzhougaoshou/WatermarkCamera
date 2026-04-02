@@ -20,16 +20,10 @@
             android:textSize="@dimen/sp_40"
             android:textStyle="bold"/>
         
-        <View
-            android:layout_width="@dimen/dp_3"
-            android:layout_height="@dimen/dp_32"
-            android:background="@color/color_999999"
-            android:layout_gravity="center_vertical"
-            android:layout_marginHorizontal="@dimen/dp_8"/>
-
         <LinearLayout
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
+            android:layout_marginStart="@dimen/dp_8"
             android:orientation="vertical">
 
             <TextView
@@ -89,7 +83,7 @@
             android:maxLines="2"
             android:text="未开启定位权限"
             android:textColor="@android:color/white"
-            android:textSize="14sp" />
+            android:textSize="13sp" />
 
     </LinearLayout>
 
