@@ -25,23 +25,27 @@
             android:src="@drawable/icon_black_return" />
 
         <TextView
-            android:id="@+id/tvTitle"
-            android:layout_width="0dp"
-            android:layout_height="wrap_content"
-            android:layout_marginStart="8dp"
-            android:layout_weight="1"
-            android:gravity="center"
-            android:text="照片详情"
-            android:textColor="@color/color_333333"
-            android:textSize="16sp" />
-
-        <TextView
             android:id="@+id/tvIndex"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:text="1/1"
             android:textColor="@color/color_333333"
             android:textSize="15sp" />
+
+        <View
+            android:layout_width="0dp"
+            android:layout_height="1dp"
+            android:layout_weight="1" />
+
+        <TextView
+            android:id="@+id/tvSave"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:paddingHorizontal="8dp"
+            android:text="保存"
+            android:textColor="@color/color_333333"
+            android:textSize="15sp"
+            android:visibility="gone" />
 
     </LinearLayout>
 
@@ -70,11 +74,12 @@
 
         <LinearLayout
             android:id="@+id/btnAddWatermark"
-            android:layout_width="0dp"
-            android:layout_height="match_parent"
-            android:layout_weight="1"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
             android:gravity="center"
-            android:orientation="vertical">
+            android:orientation="vertical"
+            android:paddingHorizontal="12dp"
+            android:paddingVertical="4dp">
 
             <ImageView
                 android:layout_width="wrap_content"
@@ -89,13 +94,18 @@
                 android:textSize="12sp" />
         </LinearLayout>
 
+        <View
+            android:layout_width="72dp"
+            android:layout_height="1dp" />
+
         <LinearLayout
             android:id="@+id/btnDelete"
-            android:layout_width="0dp"
-            android:layout_height="match_parent"
-            android:layout_weight="1"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
             android:gravity="center"
-            android:orientation="vertical">
+            android:orientation="vertical"
+            android:paddingHorizontal="12dp"
+            android:paddingVertical="4dp">
 
             <ImageView
                 android:layout_width="wrap_content"

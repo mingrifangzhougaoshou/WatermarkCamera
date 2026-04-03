@@ -42,6 +42,7 @@
                 android:textStyle="bold" />
 
             <TextView
+                android:id="@+id/tvTabRecent"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:layout_marginStart="18dp"
@@ -162,6 +163,7 @@
                         android:padding="8dp">
 
                         <ImageView
+                            android:id="@+id/ivStylePreview1"
                             android:layout_width="match_parent"
                             android:layout_height="match_parent"
                             android:adjustViewBounds="true"
@@ -180,6 +182,7 @@
                         android:padding="8dp">
 
                         <ImageView
+                            android:id="@+id/ivStylePreview2"
                             android:layout_width="match_parent"
                             android:layout_height="match_parent"
                             android:adjustViewBounds="true"
@@ -234,6 +237,7 @@
                         android:padding="8dp">
 
                         <ImageView
+                            android:id="@+id/ivStylePreview3"
                             android:layout_width="match_parent"
                             android:layout_height="match_parent"
                             android:adjustViewBounds="true"
@@ -252,6 +256,7 @@
                         android:padding="8dp">
 
                         <ImageView
+                            android:id="@+id/ivStylePreview4"
                             android:layout_width="match_parent"
                             android:layout_height="match_parent"
                             android:adjustViewBounds="true"
@@ -410,21 +415,20 @@
                         android:layout_weight="1"
                         android:background="@drawable/bg_mini_input_box"
                         android:gravity="center_vertical"
-                        android:hint="1234567890"
-                        android:inputType="number"
+                        android:digits="0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ"
+                        android:hint="A1B2C3D4E5"
+                        android:inputType="textCapCharacters|textVisiblePassword"
                         android:paddingHorizontal="10dp"
                         android:singleLine="true"
                         android:textColor="#333333"
                         android:textSize="17sp" />
 
-                    <androidx.appcompat.widget.SwitchCompat
+                    <androidx.appcompat.widget.AppCompatImageView
                         android:id="@+id/switchAntiFakeEnable"
-                        android:layout_width="wrap_content"
-                        android:layout_height="wrap_content"
+                        android:layout_width="24dp"
+                        android:layout_height="24dp"
                         android:layout_marginStart="10dp"
-                        android:showText="false"
-                        android:thumb="@drawable/switch_mini_thumb"
-                        android:track="@drawable/switch_mini_track" />
+                        android:src="@drawable/tab2_icon_select" />
                 </LinearLayout>
 
                 <TextView
@@ -439,15 +443,13 @@
                     android:layout_width="match_parent"
                     android:layout_height="44dp"
                     android:layout_marginTop="8dp"
-                    android:gravity="center_vertical"
+                    android:gravity="center"
                     android:orientation="horizontal">
 
                     <ImageView
                         android:id="@+id/btnAntiMoveLeft"
                         android:layout_width="44dp"
                         android:layout_height="44dp"
-                        android:background="@drawable/bg_mini_action_btn"
-                        android:padding="12dp"
                         android:src="@drawable/tab2_icon_mini_left" />
 
                     <ImageView
@@ -455,8 +457,6 @@
                         android:layout_width="44dp"
                         android:layout_height="44dp"
                         android:layout_marginStart="12dp"
-                        android:background="@drawable/bg_mini_action_btn"
-                        android:padding="12dp"
                         android:rotation="180"
                         android:src="@drawable/tab2_icon_mini_down" />
 
@@ -465,8 +465,6 @@
                         android:layout_width="44dp"
                         android:layout_height="44dp"
                         android:layout_marginStart="12dp"
-                        android:background="@drawable/bg_mini_action_btn"
-                        android:padding="12dp"
                         android:src="@drawable/tab2_icon_mini_right" />
 
                     <ImageView
@@ -474,8 +472,6 @@
                         android:layout_width="44dp"
                         android:layout_height="44dp"
                         android:layout_marginStart="12dp"
-                        android:background="@drawable/bg_mini_action_btn"
-                        android:padding="12dp"
                         android:src="@drawable/tab2_icon_mini_down" />
                 </LinearLayout>
             </LinearLayout>
@@ -583,8 +579,6 @@
                         android:id="@+id/btnPosUpDownDown"
                         android:layout_width="44dp"
                         android:layout_height="44dp"
-                        android:background="@drawable/bg_mini_action_btn"
-                        android:padding="12dp"
                         android:src="@drawable/tab2_icon_mini_down" />
 
                     <TextView
@@ -603,8 +597,6 @@
                         android:id="@+id/btnPosUpDownUp"
                         android:layout_width="44dp"
                         android:layout_height="44dp"
-                        android:background="@drawable/bg_mini_action_btn"
-                        android:padding="12dp"
                         android:rotation="180"
                         android:src="@drawable/tab2_icon_mini_down" />
                 </LinearLayout>
@@ -628,8 +620,6 @@
                         android:id="@+id/btnPosLeftRightLeft"
                         android:layout_width="44dp"
                         android:layout_height="44dp"
-                        android:background="@drawable/bg_mini_action_btn"
-                        android:padding="12dp"
                         android:src="@drawable/tab2_icon_mini_left" />
 
                     <TextView
@@ -648,8 +638,6 @@
                         android:id="@+id/btnPosLeftRightRight"
                         android:layout_width="44dp"
                         android:layout_height="44dp"
-                        android:background="@drawable/bg_mini_action_btn"
-                        android:padding="12dp"
                         android:src="@drawable/tab2_icon_mini_right" />
                 </LinearLayout>
             </LinearLayout>
@@ -657,4 +645,3 @@
     </LinearLayout>
 
 </androidx.constraintlayout.widget.ConstraintLayout>
-

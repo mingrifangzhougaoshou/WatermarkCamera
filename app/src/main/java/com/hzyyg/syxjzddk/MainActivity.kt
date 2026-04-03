@@ -100,12 +100,14 @@ import com.hzyyg.syxjzddk.utils.DataUtils
 import com.hzyyg.syxjzddk.utils.EnumUtils
 import com.hzyyg.syxjzddk.utils.GlVideoWatermarkRecorder
 import com.hzyyg.syxjzddk.utils.LocationHelper
+import com.hzyyg.syxjzddk.utils.MiniAntiFakeCodeHelper
 import com.hzyyg.syxjzddk.utils.SpContent
 import com.hzyyg.syxjzddk.utils.ToolUtils
 import com.hzyyg.syxjzddk.utils.ToolUtils.apiTypeToTennkiStr
 import com.hzyyg.syxjzddk.utils.ToolUtils.dpToPx
 import com.hzyyg.syxjzddk.utils.ToolUtils.getWindDirectionText
 import com.hzyyg.syxjzddk.utils.ToolUtils.speedToWindLevel
+import com.hzyyg.syxjzddk.utils.VipGoodsDebugLogger
 import com.hzyyg.syxjzddk.utils.VipHelper
 import com.hzyyg.syxjzddk.utils.WatermarkDateTimeUtils
 import com.hzyyg.syxjzddk.vm.MainViewModel
@@ -137,6 +139,9 @@ class MainActivity : BaseActivity<ActivtyMainBinding>() {
         private const val SHUTTER_CLICK_DEBOUNCE_MS = 200L
         // TEST FLAG: 功能联调期间临时关闭拍摄会员拦截（保留原有会员逻辑，改回 false 即恢复）
         private const val BYPASS_SHUTTER_VIP_FOR_TEST = true
+        private const val ENABLE_REALTIME_VIDEO_WATERMARK = false
+        private const val MINI_BASE_LIFT_DP = 32
+        private const val MINI_EXTRA_DOWN_DP = 40
     }
 
     /**
@@ -154,6 +159,8 @@ class MainActivity : BaseActivity<ActivtyMainBinding>() {
 
     // Snapshot preview ratio at video record start so offline watermarking matches the preview ratio.
     private var lastVideoRecordPreviewRatio: EnumUtils.PreviewRatio = EnumUtils.PreviewRatio.RATIO_3_4
+    // Snapshot watermark mode at video record start so post watermarking uses the pre-selected template.
+    private var lastVideoRecordWatermarkMode: Int = 1
 
     /**
      * 是否已经获取相机权限
@@ -250,6 +257,7 @@ class MainActivity : BaseActivity<ActivtyMainBinding>() {
 
     // 使用高德 LocationHelper 保存最近一次定位结果（含城市与海拔）
     private var currentLocationInfo: LocationHelper.LocationInfo? = null
+    private var pendingForceWeatherApplyMode: Int? = null
 
     /**
      * 视频录制状态
@@ -261,6 +269,12 @@ class MainActivity : BaseActivity<ActivtyMainBinding>() {
     private var videoRecordingUseRealtimeWatermark: Boolean = false
     private var videoFilePath: String? = null
     private var videoElapsedSeconds: Int = 0
+    private var recorderVideoWidth: Int = 0
+    private var recorderVideoHeight: Int = 0
+    private var hasRetriedVideoConfigOnce: Boolean = false
+    private var forceVideoSafeMode: Boolean = false
+    private var forceVideoLowSpecMode: Boolean = false
+    private var forceVideoRecordOnlyMode: Boolean = false
     @Volatile
     private var isVideoTransitioning: Boolean = false
 
@@ -283,6 +297,7 @@ class MainActivity : BaseActivity<ActivtyMainBinding>() {
      * 视频录制计时
      */
     private val videoTimerHandler = Handler(Looper.getMainLooper())
+    private val videoRetryHandler = Handler(Looper.getMainLooper())
     private val videoTimerRunnable = object : Runnable {
         override fun run() {
             if (!isVideoRecording || isVideoPaused) {
@@ -360,6 +375,10 @@ class MainActivity : BaseActivity<ActivtyMainBinding>() {
     private var timerRemainSeconds: Int = 0
     private var timerTargetMode: EnumUtils.ShootMode = EnumUtils.ShootMode.PHOTO
     private var lastShutterClickAtMs: Long = 0L
+    private val timerSwitchLegacySizeDp: Int = 26
+    private var defaultPhotoTimerIconWidth: Int? = null
+    private var defaultPhotoTimerIconHeight: Int? = null
+    private val miniExtraDownShiftDp: Int = 15
 
     /**
      * 相册选图 launcher
@@ -426,6 +445,7 @@ class MainActivity : BaseActivity<ActivtyMainBinding>() {
 
         lifecycleScope.launch {
             DataUtils.Flag.goodInfo = AccountManager.vipGoodsInfo()
+            VipGoodsDebugLogger.logGoods(TAG, DataUtils.Flag.goodInfo)
         }
 
         cameraManager = getSystemService(CAMERA_SERVICE) as CameraManager
@@ -604,10 +624,15 @@ class MainActivity : BaseActivity<ActivtyMainBinding>() {
             // 主界面水印天气展示优先使用编辑页保存的 weather；没有保存时才跟随定位接口更新
             val savedWeatherOverride =
                 loadSimpleMarkEntryForMode(currentWatermarkMode)?.weather?.takeIf { it.isNotBlank() }
-            if (savedWeatherOverride.isNullOrBlank()) {
+            val forceApply = pendingForceWeatherApplyMode == currentWatermarkMode
+            if (savedWeatherOverride.isNullOrBlank() || forceApply) {
                 currentWatermarkExtraStr = extraText
                 applyWeatherTextToCurrentWatermarkLayout(currentWatermarkMode, extraText)
-                LogUtil.d(TAG, "observeData apply api weather to watermark mode=$currentWatermarkMode text=$extraText")
+                pendingForceWeatherApplyMode = null
+                LogUtil.d(
+                    TAG,
+                    "observeData apply api weather to watermark mode=$currentWatermarkMode text=$extraText forceApply=$forceApply"
+                )
             } else {
                 LogUtil.d(
                     TAG,
@@ -820,7 +845,12 @@ class MainActivity : BaseActivity<ActivtyMainBinding>() {
                 "click tvPhotoTimer currentMode=$currentMode currentTimerSeconds=$currentTimerSeconds"
             )
             if (currentMode == EnumUtils.ShootMode.STITCH) {
-                completeStitchManually()
+                if (stitchShotCount <= 0) {
+                    LogUtil.d(TAG, "click tvPhotoTimer in STITCH mode with no shot, switch timer")
+                    switchTimerSeconds()
+                } else {
+                    completeStitchManually()
+                }
             } else {
                 switchTimerSeconds()
             }
@@ -1891,6 +1921,7 @@ class MainActivity : BaseActivity<ActivtyMainBinding>() {
         popup.setOnItemClickListener { mode ->
             LogUtil.d(TAG, "showWatermarkListPopup onItemClick mode=$mode")
             applyWatermarkLayoutForMode(mode)
+            refreshWeatherImmediatelyIfNeeded(mode)
         }
         popup.setOnWatermarkStatusChangeListener { isShow ->
             LogUtil.d(TAG, "showWatermarkListPopup onWatermarkStatusChange isShow=$isShow")
@@ -1955,12 +1986,24 @@ class MainActivity : BaseActivity<ActivtyMainBinding>() {
      * 边拍边拼模式下快门点击处理
      */
     private fun handleStitchShutterClick() {
+        if (timerCounting) {
+            LogUtil.d(TAG, "handleStitchShutterClick timerCounting, ignore click")
+            return
+        }
         if (!hasCameraPermission || !cameraReady || cameraDevice == null) {
             LogUtil.d(
                 TAG,
                 "handleStitchShutterClick skip, permission=$hasCameraPermission ready=$cameraReady device=$cameraDevice"
             )
             Toast.makeText(this, "相机未准备好", Toast.LENGTH_SHORT).show()
+            return
+        }
+        if (currentTimerSeconds > 0) {
+            LogUtil.d(
+                TAG,
+                "handleStitchShutterClick startTimerCountDown second=$currentTimerSeconds"
+            )
+            startTimerCountDown(targetMode = EnumUtils.ShootMode.STITCH)
             return
         }
         lastCaptureMode = EnumUtils.ShootMode.STITCH
@@ -1990,6 +2033,7 @@ class MainActivity : BaseActivity<ActivtyMainBinding>() {
         }
         isVideoTransitioning = true
         lastVideoRecordPreviewRatio = currentPreviewRatio
+        lastVideoRecordWatermarkMode = currentWatermarkMode
         try {
             // 实时水印路径：尽量不依赖 MediaRecorder 的旋转 metadata，避免“竖屏录出来变横屏”的问题
             LogUtil.d(TAG, "startVideoRecording prepare MediaRecorder (try realtime watermark, no orientation hint)")
@@ -2001,19 +2045,96 @@ class MainActivity : BaseActivity<ActivtyMainBinding>() {
                 isVideoTransitioning = false
                 return
             }
-            val targetAspect = getTargetVideoAspectRatio()
-            val outputSize = calculateVideoOutputSize(
-                inputWidth = currentPreviewSize.width,
-                inputHeight = currentPreviewSize.height,
-                targetAspect = targetAspect
-            )
-            prepareMediaRecorder(
-                orientationHint = 0,
-                videoWidth = outputSize.first,
-                videoHeight = outputSize.second
-            )
+            val outputSize = when {
+                forceVideoLowSpecMode -> {
+                    val low = getSessionLowSpecRecordSize(
+                        previewWidth = currentPreviewSize.width,
+                        previewHeight = currentPreviewSize.height
+                    )
+                    LogUtil.d(TAG, "startVideoRecording use low-spec session size=${low.first}x${low.second}")
+                    low
+                }
+
+                forceVideoSafeMode -> {
+                    val safe = getSessionSafeRecordSize(
+                        previewWidth = currentPreviewSize.width,
+                        previewHeight = currentPreviewSize.height
+                    )
+                    LogUtil.d(TAG, "startVideoRecording use safe session size=${safe.first}x${safe.second}")
+                    safe
+                }
+
+                else -> {
+                    val targetAspect = getTargetVideoAspectRatio()
+                    calculateVideoOutputSize(
+                        inputWidth = currentPreviewSize.width,
+                        inputHeight = currentPreviewSize.height,
+                        targetAspect = targetAspect
+                    )
+                }
+            }
+            var useLegacyRecorderParams = false
+            val recorderOrientationHint = if (ENABLE_REALTIME_VIDEO_WATERMARK) 0 else 90
+            try {
+                prepareMediaRecorderCompat(
+                    orientationHint = recorderOrientationHint,
+                    videoWidth = outputSize.first,
+                    videoHeight = outputSize.second
+                )
+            } catch (e: Exception) {
+                // 部分机型不支持当前比例下的录制尺寸（例如 1:1 / 竖向尺寸），
+                // 首次初始化失败时自动回退到兼容性更高的预览尺寸参数，避免直接无法录制。
+                LogUtil.e(
+                    TAG,
+                    "startVideoRecording primary prepareMediaRecorder failed, fallback to preview size. err=${e.message}"
+                )
+                e.printStackTrace()
+                try {
+                    val fallbackSize = when {
+                        forceVideoLowSpecMode -> {
+                            getSessionLowSpecRecordSize(
+                                previewWidth = currentPreviewSize.width,
+                                previewHeight = currentPreviewSize.height
+                            )
+                        }
+
+                        forceVideoSafeMode -> {
+                            getSessionSafeRecordSize(
+                                previewWidth = currentPreviewSize.width,
+                                previewHeight = currentPreviewSize.height
+                            )
+                        }
+
+                        else -> {
+                            currentPreviewSize.width to currentPreviewSize.height
+                        }
+                    }
+                    prepareMediaRecorderCompat(
+                        orientationHint = 90,
+                        videoWidth = fallbackSize.first,
+                        videoHeight = fallbackSize.second
+                    )
+                    useLegacyRecorderParams = true
+                } catch (fallbackError: Exception) {
+                    LogUtil.e(
+                        TAG,
+                        "startVideoRecording fallback prepareMediaRecorder also failed err=${fallbackError.message}"
+                    )
+                    fallbackError.printStackTrace()
+                    Toast.makeText(this, "视频录制初始化失败", Toast.LENGTH_SHORT).show()
+                    isVideoTransitioning = false
+                    return
+                }
+            }
             texture.setDefaultBufferSize(currentPreviewSize.width, currentPreviewSize.height)
-            val previewSurface = Surface(texture)
+            val safePreviewSize = buildSafeRecordPreviewSize(
+                previewWidth = currentPreviewSize.width,
+                previewHeight = currentPreviewSize.height,
+                videoWidth = recorderVideoWidth.takeIf { it > 0 } ?: outputSize.first,
+                videoHeight = recorderVideoHeight.takeIf { it > 0 } ?: outputSize.second
+            )
+            texture.setDefaultBufferSize(safePreviewSize.first, safePreviewSize.second)
+            val previewSurface = if (forceVideoRecordOnlyMode) null else Surface(texture)
             val encoderSurface = mediaRecorder?.surface
             if (encoderSurface == null) {
                 LogUtil.e(TAG, "startVideoRecording encoderSurface is null")
@@ -2026,7 +2147,8 @@ class MainActivity : BaseActivity<ActivtyMainBinding>() {
             releaseGlVideoWatermarkRecorder(reason = "startVideoRecording re-init")
             var recordInputSurface: Surface = encoderSurface
             videoRecordingUseRealtimeWatermark = false
-            try {
+            if (!useLegacyRecorderParams && ENABLE_REALTIME_VIDEO_WATERMARK) {
+                try {
                 lastCaptureRotation = deviceOrientationDegrees
                 refreshWatermarkTexts()
                 val watermarkBitmap = generateWatermarkBitmapForVideo()
@@ -2103,37 +2225,41 @@ class MainActivity : BaseActivity<ActivtyMainBinding>() {
                     TAG,
                     "startVideoRecording realtime watermark enabled inputSurface=$recordInputSurface"
                 )
-            } catch (t: Throwable) {
-                LogUtil.e(
-                    TAG,
-                    "startVideoRecording realtime watermark init failed err=${t.message}"
-                )
-                t.printStackTrace()
-                releaseGlVideoWatermarkRecorder(reason = "init failed")
-                videoRecordingUseRealtimeWatermark = false
-                // 实时水印失败：回退到旧录制逻辑（依赖 metadata 旋转），并在停止录制后走离线 ffmpeg 加水印
-                LogUtil.d(TAG, "startVideoRecording fallback to legacy recorder orientationHint=90")
-                try {
-                    prepareMediaRecorder(
-                        orientationHint = 90,
-                        videoWidth = currentPreviewSize.width,
-                        videoHeight = currentPreviewSize.height
+                } catch (t: Throwable) {
+                    LogUtil.e(
+                        TAG,
+                        "startVideoRecording realtime watermark init failed err=${t.message}"
                     )
-                } catch (e: Exception) {
-                    LogUtil.e(TAG, "startVideoRecording fallback prepareMediaRecorder failed err=${e.message}")
-                    e.printStackTrace()
-                    Toast.makeText(this, "视频录制初始化失败", Toast.LENGTH_SHORT).show()
-                    isVideoTransitioning = false
-                    return
+                    releaseGlVideoWatermarkRecorder(reason = "init failed")
+                    videoRecordingUseRealtimeWatermark = false
+                    // 实时水印失败：回退到旧录制逻辑（依赖 metadata 旋转），并在停止录制后走离线 ffmpeg 加水印
+                    LogUtil.d(TAG, "startVideoRecording fallback to legacy recorder orientationHint=90")
+                    try {
+                        prepareMediaRecorderCompat(
+                            orientationHint = 90,
+                            videoWidth = currentPreviewSize.width,
+                            videoHeight = currentPreviewSize.height
+                        )
+                    } catch (e: Exception) {
+                        LogUtil.e(TAG, "startVideoRecording fallback prepareMediaRecorder failed err=${e.message}")
+                        Toast.makeText(this, "视频录制初始化失败", Toast.LENGTH_SHORT).show()
+                        isVideoTransitioning = false
+                        return
+                    }
+                    val fallbackSurface = mediaRecorder?.surface
+                    if (fallbackSurface == null) {
+                        LogUtil.e(TAG, "startVideoRecording fallback encoderSurface is null")
+                        Toast.makeText(this, "视频录制初始化失败", Toast.LENGTH_SHORT).show()
+                        isVideoTransitioning = false
+                        return
+                    }
+                    recordInputSurface = fallbackSurface
                 }
-                val fallbackSurface = mediaRecorder?.surface
-                if (fallbackSurface == null) {
-                    LogUtil.e(TAG, "startVideoRecording fallback encoderSurface is null")
-                    Toast.makeText(this, "视频录制初始化失败", Toast.LENGTH_SHORT).show()
-                    isVideoTransitioning = false
-                    return
-                }
-                recordInputSurface = fallbackSurface
+            } else {
+                LogUtil.d(
+                    TAG,
+                    "startVideoRecording skip realtime watermark useLegacy=$useLegacyRecorderParams enableRt=$ENABLE_REALTIME_VIDEO_WATERMARK"
+                )
             }
 
             val recordRequestBuilder = cameraDevice?.createCaptureRequest(
@@ -2142,7 +2268,9 @@ class MainActivity : BaseActivity<ActivtyMainBinding>() {
                 isVideoTransitioning = false
                 return
             }
-            recordRequestBuilder.addTarget(previewSurface)
+            if (previewSurface != null) {
+                recordRequestBuilder.addTarget(previewSurface)
+            }
             recordRequestBuilder.addTarget(recordInputSurface)
             recordRequestBuilder.set(
                 android.hardware.camera2.CaptureRequest.CONTROL_AF_MODE,
@@ -2153,9 +2281,27 @@ class MainActivity : BaseActivity<ActivtyMainBinding>() {
                 currentFlashMode,
                 forStillCapture = false
             )
+            val sessionOutputs = mutableListOf<Surface>()
+            if (previewSurface != null) {
+                sessionOutputs += previewSurface
+            }
+            sessionOutputs += recordInputSurface
+            try {
+                cameraCaptureSession?.stopRepeating()
+            } catch (_: Exception) {
+            }
+            try {
+                cameraCaptureSession?.abortCaptures()
+            } catch (_: Exception) {
+            }
+            try {
+                cameraCaptureSession?.close()
+            } catch (_: Exception) {
+            }
+            cameraCaptureSession = null
 
             cameraDevice?.createCaptureSession(
-                listOf(previewSurface, recordInputSurface),
+                sessionOutputs,
                 object : android.hardware.camera2.CameraCaptureSession.StateCallback() {
                     override fun onConfigured(session: android.hardware.camera2.CameraCaptureSession) {
                         cameraCaptureSession = session
@@ -2180,6 +2326,10 @@ class MainActivity : BaseActivity<ActivtyMainBinding>() {
                             updateVideoDurationText()
                             videoTimerHandler.removeCallbacks(videoTimerRunnable)
                             videoTimerHandler.postDelayed(videoTimerRunnable, 1000L)
+                            hasRetriedVideoConfigOnce = false
+                            forceVideoSafeMode = false
+                            forceVideoLowSpecMode = false
+                            forceVideoRecordOnlyMode = false
                             isVideoTransitioning = false
                         } catch (e: Exception) {
                             LogUtil.e(
@@ -2196,9 +2346,47 @@ class MainActivity : BaseActivity<ActivtyMainBinding>() {
 
                     override fun onConfigureFailed(session: android.hardware.camera2.CameraCaptureSession) {
                         LogUtil.e(TAG, "startVideoRecording onConfigureFailed")
-                        Toast.makeText(this@MainActivity, "视频配置失败", Toast.LENGTH_SHORT).show()
                         releaseMediaRecorder()
-                        isVideoTransitioning = false
+                        if (!hasRetriedVideoConfigOnce) {
+                            hasRetriedVideoConfigOnce = true
+                            LogUtil.d(TAG, "startVideoRecording onConfigureFailed retry once with flash OFF")
+                            runOnUiThread {
+                                currentFlashMode = EnumUtils.FlashMode.OFF
+                                binding.flashModeMenuContainer.visibility = View.GONE
+                                retryStartVideoRecording(150L)
+                            }
+                        } else if (!forceVideoSafeMode) {
+                            LogUtil.d(TAG, "startVideoRecording onConfigureFailed retry safe mode 720p")
+                            runOnUiThread {
+                                forceVideoSafeMode = true
+                                currentFlashMode = EnumUtils.FlashMode.OFF
+                                binding.flashModeMenuContainer.visibility = View.GONE
+                                retryStartVideoRecording(160L)
+                            }
+                        } else if (!forceVideoLowSpecMode) {
+                            LogUtil.d(TAG, "startVideoRecording onConfigureFailed retry low-spec mode 480p")
+                            runOnUiThread {
+                                forceVideoLowSpecMode = true
+                                currentFlashMode = EnumUtils.FlashMode.OFF
+                                binding.flashModeMenuContainer.visibility = View.GONE
+                                retryStartVideoRecording(180L)
+                            }
+                        } else if (!forceVideoRecordOnlyMode) {
+                            LogUtil.d(TAG, "startVideoRecording onConfigureFailed retry record-only session")
+                            runOnUiThread {
+                                forceVideoRecordOnlyMode = true
+                                currentFlashMode = EnumUtils.FlashMode.OFF
+                                binding.flashModeMenuContainer.visibility = View.GONE
+                                retryStartVideoRecording(220L)
+                            }
+                        } else {
+                            Toast.makeText(this@MainActivity, "视频配置失败", Toast.LENGTH_SHORT).show()
+                            hasRetriedVideoConfigOnce = false
+                            forceVideoSafeMode = false
+                            forceVideoLowSpecMode = false
+                            forceVideoRecordOnlyMode = false
+                            isVideoTransitioning = false
+                        }
                     }
                 },
                 null
@@ -2208,6 +2396,9 @@ class MainActivity : BaseActivity<ActivtyMainBinding>() {
             e.printStackTrace()
             Toast.makeText(this, "开始录制失败", Toast.LENGTH_SHORT).show()
             releaseMediaRecorder()
+            forceVideoSafeMode = false
+            forceVideoLowSpecMode = false
+            forceVideoRecordOnlyMode = false
             isVideoTransitioning = false
         }
     }
@@ -2382,6 +2573,14 @@ class MainActivity : BaseActivity<ActivtyMainBinding>() {
         }
     }
 
+    private fun retryStartVideoRecording(delayMs: Long) {
+        isVideoTransitioning = false
+        videoRetryHandler.removeCallbacksAndMessages(null)
+        videoRetryHandler.postDelayed({
+            startVideoRecording()
+        }, delayMs)
+    }
+
     /**
      * 准备 MediaRecorder
      */
@@ -2414,10 +2613,228 @@ class MainActivity : BaseActivity<ActivtyMainBinding>() {
         recorder.setOrientationHint(orientationHint)
 
         recorder.prepare()
+        recorderVideoWidth = videoWidth
+        recorderVideoHeight = videoHeight
         LogUtil.d(
             TAG,
             "prepareMediaRecorder success output=$videoFilePath size=${videoWidth}x${videoHeight} hint=$orientationHint"
         )
+    }
+
+    private fun buildSafeRecordPreviewSize(
+        previewWidth: Int,
+        previewHeight: Int,
+        videoWidth: Int,
+        videoHeight: Int
+    ): Pair<Int, Int> {
+        val maxW = 1920
+        val maxH = 1080
+        val pw = previewWidth.coerceAtLeast(2)
+        val ph = previewHeight.coerceAtLeast(2)
+        val vw = videoWidth.coerceAtLeast(2)
+        val vh = videoHeight.coerceAtLeast(2)
+
+        val previewLandscape = pw >= ph
+        val targetW: Int
+        val targetH: Int
+        if (previewLandscape) {
+            targetW = minOf(pw, maxW, maxOf(vw, vh))
+            targetH = minOf(ph, maxH, minOf(vw, vh))
+        } else {
+            targetW = minOf(pw, maxH, minOf(vw, vh))
+            targetH = minOf(ph, maxW, maxOf(vw, vh))
+        }
+        val evenW = (targetW / 2) * 2
+        val evenH = (targetH / 2) * 2
+        return evenW.coerceAtLeast(2) to evenH.coerceAtLeast(2)
+    }
+
+    private fun getSessionSafeRecordSize(previewWidth: Int, previewHeight: Int): Pair<Int, Int> {
+        val portrait = previewHeight >= previewWidth
+        return if (portrait) {
+            720 to 1280
+        } else {
+            1280 to 720
+        }
+    }
+
+    private fun getSessionLowSpecRecordSize(previewWidth: Int, previewHeight: Int): Pair<Int, Int> {
+        val portrait = previewHeight >= previewWidth
+        return if (portrait) {
+            480 to 640
+        } else {
+            640 to 480
+        }
+    }
+
+    /**
+     * 录制初始化兼容层：
+     * 当目标尺寸不被某些机型编码器支持时，自动降级到更通用分辨率，避免“无法开始录制”。
+     */
+    private fun prepareMediaRecorderCompat(
+        orientationHint: Int,
+        videoWidth: Int,
+        videoHeight: Int,
+    ) {
+        val portrait = videoHeight >= videoWidth
+        val requestedAspectRaw = videoWidth.toFloat() / videoHeight.toFloat()
+        val requestedNormAspect =
+            maxOf(videoWidth, videoHeight).toFloat() / minOf(videoWidth, videoHeight).toFloat()
+        val isSquareTarget = abs(requestedNormAspect - 1f) < 0.08f
+        fun normalizeEven(v: Int): Int = (v.coerceAtLeast(2) / 2) * 2
+        fun pair(w: Int, h: Int): Pair<Int, Int> {
+            val ew = normalizeEven(w)
+            val eh = normalizeEven(h)
+            return if (portrait) minOf(ew, eh) to maxOf(ew, eh) else maxOf(ew, eh) to minOf(ew, eh)
+        }
+
+        fun addByLongEdge(longEdge: Int, out: LinkedHashSet<Pair<Int, Int>>) {
+            if (longEdge <= 0) return
+            if (isSquareTarget) {
+                out += pair(longEdge, longEdge)
+                return
+            }
+            val w: Int
+            val h: Int
+            if (portrait) {
+                h = longEdge
+                w = (h * requestedAspectRaw).roundToInt()
+            } else {
+                w = longEdge
+                h = (w / requestedAspectRaw).roundToInt()
+            }
+            out += pair(w, h)
+        }
+
+        val candidates = linkedSetOf<Pair<Int, Int>>()
+        val recorderSupported = getRecorderSupportedSizes()
+        if (recorderSupported.isNotEmpty()) {
+            val targetLong = maxOf(videoWidth, videoHeight)
+            val sortedSupported = recorderSupported
+                .map { pair(it.first, it.second) }
+                .distinct()
+                .sortedWith(
+                    compareBy<Pair<Int, Int>> {
+                        val norm = maxOf(it.first, it.second).toFloat() / minOf(it.first, it.second).toFloat()
+                        abs(norm - requestedNormAspect)
+                    }.thenBy { abs(maxOf(it.first, it.second) - targetLong) }
+                )
+            candidates += sortedSupported
+            LogUtil.d(
+                TAG,
+                "prepareMediaRecorderCompat use camera supported sizes count=${sortedSupported.size} target=${videoWidth}x${videoHeight}"
+            )
+        }
+
+        if (candidates.isNotEmpty()) {
+            var lastError: Throwable? = null
+            for ((w, h) in candidates) {
+                try {
+                    prepareMediaRecorder(orientationHint = orientationHint, videoWidth = w, videoHeight = h)
+                    if (w != videoWidth || h != videoHeight) {
+                        LogUtil.d(TAG, "prepareMediaRecorderCompat fallback(size-supported)=$w x $h")
+                    }
+                    return
+                } catch (e: Throwable) {
+                    lastError = e
+                    LogUtil.e(TAG, "prepareMediaRecorderCompat failed(size-supported)=$w x $h err=${e.message}")
+                    try {
+                        releaseMediaRecorder()
+                    } catch (_: Throwable) {
+                    }
+                }
+            }
+            throw IllegalStateException(
+                "prepareMediaRecorderCompat failed with all supported sizes, lastErr=${lastError?.message}",
+                lastError
+            )
+        }
+
+        // 兜底：极少数机型拿不到 supported sizes 时，回退为经验候选。
+        candidates.clear()
+        // 首选先限幅，避免 3072x3072 这类大尺寸直接触发 prepare 失败。
+        run {
+            val reqLong = maxOf(videoWidth, videoHeight)
+            val reqMax = if (isSquareTarget) 1080 else 1920
+            val scale = if (reqLong > reqMax) reqMax.toFloat() / reqLong.toFloat() else 1f
+            val safeW = (videoWidth * scale).roundToInt().coerceAtLeast(2)
+            val safeH = (videoHeight * scale).roundToInt().coerceAtLeast(2)
+            candidates += pair(safeW, safeH)
+        }
+
+        if (isSquareTarget) {
+            addByLongEdge(1080, candidates)
+            addByLongEdge(720, candidates)
+            addByLongEdge(480, candidates)
+        } else {
+            addByLongEdge(1920, candidates)
+            addByLongEdge(1440, candidates)
+            addByLongEdge(1280, candidates)
+            addByLongEdge(1080, candidates)
+            addByLongEdge(960, candidates)
+            addByLongEdge(720, candidates)
+            addByLongEdge(640, candidates)
+            addByLongEdge(540, candidates)
+            addByLongEdge(480, candidates)
+        }
+
+        // 兜底标准尺寸族
+        candidates += pair(1080, 1920)
+        candidates += pair(720, 1280)
+        candidates += pair(540, 960)
+        candidates += pair(480, 640)
+        candidates += pair(1080, 1080)
+        candidates += pair(720, 720)
+        candidates += pair(480, 480)
+
+        var lastError: Throwable? = null
+        for ((w, h) in candidates) {
+            try {
+                prepareMediaRecorder(orientationHint = orientationHint, videoWidth = w, videoHeight = h)
+                if (w != videoWidth || h != videoHeight) {
+                    LogUtil.d(TAG, "prepareMediaRecorderCompat fallback size=$w x $h")
+                }
+                return
+            } catch (e: Throwable) {
+                lastError = e
+                LogUtil.e(TAG, "prepareMediaRecorderCompat failed size=$w x $h err=${e.message}")
+                try {
+                    releaseMediaRecorder()
+                } catch (_: Throwable) {
+                }
+            }
+        }
+        throw IllegalStateException(
+            "prepareMediaRecorderCompat failed with all candidates, lastErr=${lastError?.message}",
+            lastError
+        )
+    }
+
+    private fun getRecorderSupportedSizes(): List<Pair<Int, Int>> {
+        return try {
+            val characteristics = cameraManager.getCameraCharacteristics(cameraId)
+            val map = characteristics.get(CameraCharacteristics.SCALER_STREAM_CONFIGURATION_MAP)
+            val sizes = map?.getOutputSizes(MediaRecorder::class.java) ?: return emptyList()
+            sizes.map { it.width to it.height }
+        } catch (t: Throwable) {
+            LogUtil.e(TAG, "getRecorderSupportedSizes exception=${t.message}")
+            emptyList()
+        }
+    }
+
+    private fun chooseStablePreviewSize(candidates: Array<Size>, preferVideo: Boolean): Size {
+        if (candidates.isEmpty()) return Size(1280, 720)
+        val targetAspect = if (preferVideo) (16f / 9f) else (4f / 3f)
+        val filtered = candidates.filter {
+            val longEdge = maxOf(it.width, it.height)
+            longEdge <= 1920
+        }.ifEmpty { candidates.toList() }
+        return filtered.minWithOrNull(
+            compareBy<Size> {
+                val aspect = maxOf(it.width, it.height).toFloat() / minOf(it.width, it.height).toFloat()
+                abs(aspect - targetAspect)
+            }.thenByDescending { it.width * it.height }
+        ) ?: candidates[0]
     }
 
 
@@ -2505,8 +2922,18 @@ class MainActivity : BaseActivity<ActivtyMainBinding>() {
             rawW = inW
             rawH = (inW.toFloat() / targetAspect).toInt()
         }
-        val outW = (rawW.coerceIn(2, inW) / 2) * 2
-        val outH = (rawH.coerceIn(2, inH) / 2) * 2
+        var outW = (rawW.coerceIn(2, inW) / 2) * 2
+        var outH = (rawH.coerceIn(2, inH) / 2) * 2
+
+        // 再做一层硬限幅，避免编码器收到超大尺寸（例如 3072x3072）导致 prepare 失败。
+        val isSquareTarget = abs(targetAspect - 1f) < 0.08f
+        val maxLongEdge = if (isSquareTarget) 1080 else 1920
+        val longEdge = maxOf(outW, outH)
+        if (longEdge > maxLongEdge) {
+            val scale = maxLongEdge.toFloat() / longEdge.toFloat()
+            outW = (((outW * scale).toInt().coerceAtLeast(2)) / 2) * 2
+            outH = (((outH * scale).toInt().coerceAtLeast(2)) / 2) * 2
+        }
 
         LogUtil.d(
             TAG,
@@ -2561,6 +2988,21 @@ class MainActivity : BaseActivity<ActivtyMainBinding>() {
      */
     private fun startVideoWatermarkTask(inputPath: String) {
         LogUtil.d(TAG, "startVideoWatermarkTask inputPath=$inputPath")
+        fun persistRawVideoForFallback(reason: String): Boolean {
+            LogUtil.d(TAG, "persistRawVideoForFallback reason=$reason input=$inputPath")
+            val saved = saveVideoToGallery(inputPath)
+            if (!saved.isNullOrEmpty()) {
+                LogUtil.d(TAG, "persistRawVideoForFallback success pathOrUri=$saved")
+                return true
+            }
+            MediaScannerConnection.scanFile(
+                this,
+                arrayOf(inputPath),
+                arrayOf("video/mp4"),
+                null
+            )
+            return false
+        }
         val preview = previewSize
         if (preview == null) {
             LogUtil.d(TAG, "startVideoWatermarkTask previewSize is null")
@@ -2573,78 +3015,102 @@ class MainActivity : BaseActivity<ActivtyMainBinding>() {
             return
         }
 
+        val recordModeSnapshot = lastVideoRecordWatermarkMode
+        val restoreMode = currentWatermarkMode
+        val needRestoreMode = restoreMode != recordModeSnapshot
+        if (needRestoreMode) {
+            LogUtil.d(
+                TAG,
+                "startVideoWatermarkTask switch watermark mode for snapshot recordMode=$recordModeSnapshot currentMode=$restoreMode"
+            )
+            applyWatermarkLayoutForMode(recordModeSnapshot)
+        }
         // 更新一次水印文本，使用录制完成时的时间日期
         refreshWatermarkTexts()
         val watermarkFile = generateWatermarkImageFile()
+        if (needRestoreMode) {
+            applyWatermarkLayoutForMode(restoreMode)
+            refreshWatermarkTexts()
+        }
         if (watermarkFile == null || !watermarkFile.exists()) {
             LogUtil.d(TAG, "startVideoWatermarkTask watermark file create failed")
+            persistRawVideoForFallback("watermark_file_null")
             Toast.makeText(this, "生成水印失败，已保留原始视频", Toast.LENGTH_SHORT).show()
-            MediaScannerConnection.scanFile(
-                this,
-                arrayOf(inputPath),
-                arrayOf("video/mp4"),
-                null
-            )
             return
         }
 
         val outputFile = createWatermarkedVideoOutputFile()
         if (outputFile == null) {
             LogUtil.d(TAG, "startVideoWatermarkTask outputFile is null")
-            Toast.makeText(this, "创建水印视频失败，已保留原始视频", Toast.LENGTH_SHORT).show()
             watermarkFile.delete()
-            MediaScannerConnection.scanFile(
-                this,
-                arrayOf(inputPath),
-                arrayOf("video/mp4"),
-                null
-            )
+            persistRawVideoForFallback("watermarked_output_null")
+            Toast.makeText(this, "创建水印视频失败，已保留原始视频", Toast.LENGTH_SHORT).show()
             return
         }
 
         val input = inputPath
         val watermark = watermarkFile.absolutePath
         val output = outputFile.absolutePath
-        val wmScale = currentWatermarkScaleForCapture.coerceAtLeast(0.1f)
-        val ratioAtRecord = lastVideoRecordPreviewRatio
-        val targetAspect = getTargetAspectRatio(ratioAtRecord)
+        val wmScale = currentWatermarkScaleForCapture.coerceIn(0.5f, 2.0f)
+        val overlayMarginPx = 24
 
         Thread {
             LogUtil.d(
                 TAG,
                 "startVideoWatermarkTask thread run, input=$input watermark=$watermark output=$output"
             )
-            val safeTargetAspect = targetAspect.takeIf { it.isFinite() && it > 0f } ?: (3f / 4f)
-            val cropFilter =
-                "crop=" +
-                        "w='if(gt(iw/ih,$safeTargetAspect),trunc(ih*$safeTargetAspect/2)*2,trunc(iw/2)*2)'" +
-                        ":h='if(gt(iw/ih,$safeTargetAspect),trunc(ih/2)*2,trunc(iw/$safeTargetAspect/2)*2)'" +
-                        ":x='(iw-ow)/2':y='(ih-oh)/2'"
             val filter =
-                "[0:v]setsar=1,$cropFilter,setsar=1,setdar=iw/ih[base];" +
-                        "[1:v]scale=iw*$wmScale:ih*$wmScale[wm];" +
-                        "[base][wm]overlay=main_w*0.05:main_h*0.95-overlay_h,setsar=1,setdar=iw/ih[v]"
-            val cmd = arrayOf(
+                "[0:v]scale='trunc(iw/2)*2':'trunc(ih/2)*2',setsar=1[base];" +
+                        "[1:v]scale='trunc(iw*$wmScale/2)*2':'trunc(ih*$wmScale/2)*2'[wm];" +
+                        "[base][wm]overlay=$overlayMarginPx:main_h-overlay_h-$overlayMarginPx:format=auto[v]"
+            val cmdPreferred = arrayOf(
                 "-y",
                 "-i", input,
                 "-i", watermark,
                 "-filter_complex", filter,
                 "-map", "[v]",
                 "-map", "0:a?",
+                "-c:v", "libx264",
+                "-preset", "medium",
+                "-crf", "18",
                 "-c:a", "copy",
                 "-pix_fmt", "yuv420p",
+                "-movflags", "+faststart",
                 output
             )
-            LogUtil.d(TAG, "startVideoWatermarkTask ffmpeg command=${cmd.joinToString(" ")}")
-            val rc = FFmpeg.execute(cmd)
-            LogUtil.d(TAG, "startVideoWatermarkTask ffmpeg returnCode=$rc")
+            val cmdFallback = arrayOf(
+                "-y",
+                "-i", input,
+                "-i", watermark,
+                "-filter_complex", filter,
+                "-map", "[v]",
+                "-map", "0:a?",
+                "-c:v", "mpeg4",
+                "-q:v", "2",
+                "-c:a", "copy",
+                "-pix_fmt", "yuv420p",
+                "-movflags", "+faststart",
+                output
+            )
+            LogUtil.d(TAG, "startVideoWatermarkTask ffmpeg preferred=${cmdPreferred.joinToString(" ")}")
+            var rc = FFmpeg.execute(cmdPreferred)
+            LogUtil.d(TAG, "startVideoWatermarkTask ffmpeg preferred returnCode=$rc")
+            if (rc != Config.RETURN_CODE_SUCCESS) {
+                try {
+                    val failedOutput = java.io.File(output)
+                    if (failedOutput.exists()) failedOutput.delete()
+                } catch (_: Exception) {
+                }
+                LogUtil.d(TAG, "startVideoWatermarkTask ffmpeg fallback=${cmdFallback.joinToString(" ")}")
+                rc = FFmpeg.execute(cmdFallback)
+                LogUtil.d(TAG, "startVideoWatermarkTask ffmpeg fallback returnCode=$rc")
+            }
             watermarkFile.delete()
             if (rc == Config.RETURN_CODE_SUCCESS) {
                 LogUtil.d(
                     TAG,
                     "startVideoWatermarkTask success, output=$output start save to gallery"
                 )
-                java.io.File(input).delete()
                 val savedPathOrUri = saveVideoToGallery(output)
                 if (!savedPathOrUri.isNullOrEmpty()) {
                     LogUtil.d(
@@ -2653,6 +3119,8 @@ class MainActivity : BaseActivity<ActivtyMainBinding>() {
                     )
                     // 记录最近使用的水印
                     recordRecentWatermark()
+                    val inputDeleted = java.io.File(input).delete()
+                    LogUtil.d(TAG, "startVideoWatermarkTask delete temp input after success=$inputDeleted")
                     if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
                         val outputFile = java.io.File(output)
                         if (outputFile.exists()) {
@@ -2663,27 +3131,22 @@ class MainActivity : BaseActivity<ActivtyMainBinding>() {
                 } else {
                     LogUtil.d(
                         TAG,
-                        "startVideoWatermarkTask saveVideoToGallery failed, fallback scanFile"
+                        "startVideoWatermarkTask saveVideoToGallery failed, fallback to persist raw input"
                     )
-                    MediaScannerConnection.scanFile(
-                        this,
-                        arrayOf(output),
-                        arrayOf("video/mp4")
-                    ) { path, _ ->
-                        LogUtil.d(TAG, "startVideoWatermarkTask fallback scan output path=$path")
+                    persistRawVideoForFallback("save_watermarked_failed")
+                    runOnUiThread {
+                        Toast.makeText(this, "生成带水印视频失败，已保留原始视频", Toast.LENGTH_SHORT)
+                            .show()
                     }
                 }
-                runOnUiThread {
-                    Toast.makeText(this, "已生成带水印视频", Toast.LENGTH_SHORT).show()
+                if (!savedPathOrUri.isNullOrEmpty()) {
+                    runOnUiThread {
+                        Toast.makeText(this, "已生成带水印视频", Toast.LENGTH_SHORT).show()
+                    }
                 }
             } else {
                 LogUtil.d(TAG, "startVideoWatermarkTask ffmpeg failed, keep input video")
-                MediaScannerConnection.scanFile(
-                    this,
-                    arrayOf(input),
-                    arrayOf("video/mp4"),
-                    null
-                )
+                persistRawVideoForFallback("ffmpeg_failed")
                 runOnUiThread {
                     Toast.makeText(this, "生成带水印视频失败，已保留原始视频", Toast.LENGTH_SHORT)
                         .show()
@@ -2868,6 +3331,12 @@ class MainActivity : BaseActivity<ActivtyMainBinding>() {
                         startVideoRecording()
                     }
 
+                    EnumUtils.ShootMode.STITCH -> {
+                        LogUtil.d(TAG, "timerCountDownRunnable finished, takePicture for stitch")
+                        lastCaptureMode = EnumUtils.ShootMode.STITCH
+                        takePicture()
+                    }
+
                     else -> {
                         lastCaptureMode = EnumUtils.ShootMode.PHOTO
                         takePicture()
@@ -2910,7 +3379,7 @@ class MainActivity : BaseActivity<ActivtyMainBinding>() {
      * 更新底部延时菜单（无延时显示图标，有延时显示徽标）
      */
     private fun updateTimerMenuUi() {
-        if (currentMode == EnumUtils.ShootMode.STITCH) {
+        if (currentMode == EnumUtils.ShootMode.STITCH && stitchShotCount > 0) {
             binding.ivPhotoTimer.visibility = View.VISIBLE
             binding.tvPhotoTimerBadge.visibility = View.GONE
             return
@@ -2919,20 +3388,15 @@ class MainActivity : BaseActivity<ActivtyMainBinding>() {
         val showBadge = currentTimerSeconds > 0
         if (showBadge) {
             val badgeText = "${currentTimerSeconds}s"
-            binding.ivPhotoTimer.visibility = View.GONE
             binding.tvPhotoTimerBadge.text = badgeText
+            applyTimerBadgeSameAsIconSize()
+            binding.ivPhotoTimer.visibility = View.GONE
             binding.tvPhotoTimerBadge.visibility = View.VISIBLE
-//            val lp = binding.tvPhotoTimerBadge.layoutParams as FrameLayout.LayoutParams
-//            if (lp.gravity != Gravity.CENTER) {
-//                lp.gravity = Gravity.CENTER
-//                binding.tvPhotoTimerBadge.layoutParams = lp
-//            }
-//            binding.tvPhotoTimerBadge.translationX = 0f
-//            binding.tvPhotoTimerBadge.translationY = 0f
-//            LogUtil.d(TAG, "updateTimerMenuUi showBadge=true badgeText=$badgeText")
+            LogUtil.d(TAG, "updateTimerMenuUi showBadge=true badgeText=$badgeText")
         } else {
             binding.ivPhotoTimer.visibility = View.VISIBLE
             binding.tvPhotoTimerBadge.visibility = View.GONE
+            restorePhotoTimerIconDefaultSize()
             LogUtil.d(TAG, "updateTimerMenuUi showBadge=false")
         }
     }
@@ -3024,6 +3488,7 @@ class MainActivity : BaseActivity<ActivtyMainBinding>() {
             binding.ivPhotoAlbum.setImageResource(R.drawable.icon_pz_xc)
             binding.tvPhotoAlbumLabel.text = "相册"
             binding.ivPhotoTimer.setImageResource(R.drawable.icon_pz_ys)
+            restorePhotoTimerIconDefaultSize()
             binding.tvPhotoTimer.isEnabled = true
             binding.tvPhotoTimer.alpha = 1f
             updateTimerMenuUi()
@@ -3303,9 +3768,16 @@ class MainActivity : BaseActivity<ActivtyMainBinding>() {
                 return
             }
 
-            val outputSizes = streamConfigurationMap.getOutputSizes(ImageFormat.JPEG)
-            if (outputSizes == null || outputSizes.isEmpty()) {
-                LogUtil.e(TAG, "openCamera outputSizes is null or empty")
+            val jpegSizes = streamConfigurationMap.getOutputSizes(ImageFormat.JPEG)
+            if (jpegSizes == null || jpegSizes.isEmpty()) {
+                LogUtil.e(TAG, "openCamera jpegSizes is null or empty")
+                isOpeningCamera = false
+                return
+            }
+            val textureSizes =
+                streamConfigurationMap.getOutputSizes(android.graphics.SurfaceTexture::class.java)
+            if (textureSizes == null || textureSizes.isEmpty()) {
+                LogUtil.e(TAG, "openCamera textureSizes is null or empty")
                 isOpeningCamera = false
                 return
             }
@@ -3327,14 +3799,20 @@ class MainActivity : BaseActivity<ActivtyMainBinding>() {
             }
 
             // 寻找最匹配的分辨率
-            val selectedPreviewSize = outputSizes.minByOrNull {
+            val selectedPhotoSize = jpegSizes.minByOrNull {
                 Math.abs(it.width - targetW) + Math.abs(it.height - targetH)
-            } ?: outputSizes[0]
+            } ?: jpegSizes[0]
+
+            val selectedPreviewSize = chooseStablePreviewSize(
+                candidates = textureSizes,
+                preferVideo = currentMode == EnumUtils.ShootMode.VIDEO
+            )
 
             previewSize = selectedPreviewSize
             LogUtil.d(
                 TAG,
-                "openCamera target=$targetW*$targetH selected=${selectedPreviewSize.width}*${selectedPreviewSize.height}"
+                "openCamera photoTarget=$targetW*$targetH photoSelected=${selectedPhotoSize.width}*${selectedPhotoSize.height} " +
+                        "previewSelected=${selectedPreviewSize.width}*${selectedPreviewSize.height} mode=$currentMode"
             )
 
             binding.textureView.surfaceTexture?.setDefaultBufferSize(
@@ -3349,8 +3827,8 @@ class MainActivity : BaseActivity<ActivtyMainBinding>() {
             updateTransform(currentViewWidth, currentViewHeight)
 
             imageReader = ImageReader.newInstance(
-                selectedPreviewSize.width,
-                selectedPreviewSize.height,
+                selectedPhotoSize.width,
+                selectedPhotoSize.height,
                 ImageFormat.JPEG,
                 2
             )
@@ -3491,6 +3969,10 @@ class MainActivity : BaseActivity<ActivtyMainBinding>() {
         if (!hasCameraPermission) {
             return
         }
+        if (isVideoTransitioning) {
+            LogUtil.d(TAG, "toggleFlash ignored, video session transitioning")
+            return
+        }
         binding.flashModeMenuContainer.visibility =
             if (binding.flashModeMenuContainer.visibility == View.VISIBLE) View.GONE else View.VISIBLE
         updateFlashMenuUi()
@@ -3500,6 +3982,13 @@ class MainActivity : BaseActivity<ActivtyMainBinding>() {
      * 应用闪光灯模式
      */
     private fun applyFlashMode(mode: EnumUtils.FlashMode, fromUser: Boolean = false) {
+        if (isVideoTransitioning) {
+            LogUtil.d(TAG, "applyFlashMode ignored, video session transitioning mode=$mode")
+            if (fromUser) {
+                Toast.makeText(this, "相机切换中，请稍后", Toast.LENGTH_SHORT).show()
+            }
+            return
+        }
         if (!hasFlashUnit) {
             Toast.makeText(this, "当前设备不支持闪光灯", Toast.LENGTH_SHORT).show()
             return
@@ -3527,6 +4016,17 @@ class MainActivity : BaseActivity<ActivtyMainBinding>() {
             LogUtil.e(TAG, "toggleFlash CameraAccessException=${e.message}")
             e.printStackTrace()
             Toast.makeText(this, "切换闪光灯失败", Toast.LENGTH_SHORT).show()
+        } catch (e: IllegalStateException) {
+            // 录像会话切换期间，旧 session 可能已关闭，避免崩溃。
+            LogUtil.e(TAG, "toggleFlash IllegalStateException(session closed)=${e.message}")
+            if (fromUser) {
+                Toast.makeText(this, "相机切换中，请稍后", Toast.LENGTH_SHORT).show()
+            }
+        } catch (t: Throwable) {
+            LogUtil.e(TAG, "toggleFlash unexpected err=${t.message}")
+            if (fromUser) {
+                Toast.makeText(this, "切换闪光灯失败", Toast.LENGTH_SHORT).show()
+            }
         }
     }
 
@@ -4013,18 +4513,26 @@ class MainActivity : BaseActivity<ActivtyMainBinding>() {
         if (currentMode != EnumUtils.ShootMode.STITCH) {
             return
         }
-        val enabled = stitchShotCount >= 2
         val overlayBottom = currentPreviewRatio == EnumUtils.PreviewRatio.RATIO_9_16
         val labelTextColor = if (overlayBottom) {
             ContextCompat.getColor(this, android.R.color.white)
         } else {
             ContextCompat.getColor(this, R.color.color_333333)
         }
-        val label = if (enabled) {
-            "完成(${stitchShotCount}张)"
-        } else {
-            "完成"
+        if (stitchShotCount <= 0) {
+            val timerRes = if (overlayBottom) R.drawable.icon_pz_white_ys else R.drawable.icon_pz_ys
+            binding.ivPhotoTimer.setImageResource(timerRes)
+            binding.tvPhotoTimerLabel.text = "延时"
+            binding.tvPhotoTimerLabel.setTextColor(labelTextColor)
+            binding.tvPhotoTimer.isEnabled = true
+            binding.tvPhotoTimer.alpha = 1f
+            updateTimerMenuUi()
+            LogUtil.d(TAG, "updateStitchCompleteState use delay button before first shot")
+            return
         }
+
+        val enabled = stitchShotCount >= 2
+        val label = if (enabled) "完成(${stitchShotCount}张)" else "完成"
         binding.ivPhotoTimer.setImageResource(getStitchCompleteIconRes())
         binding.tvPhotoTimerLabel.text = label
         binding.tvPhotoTimerLabel.setTextColor(labelTextColor)
@@ -4185,6 +4693,8 @@ class MainActivity : BaseActivity<ActivtyMainBinding>() {
                     message = "撤销后将无法恢复，确定要撤销？",
                     cancelText = "撤销",
                     confirmText = "取消",
+                    cancelTextColor = ContextCompat.getColor(this, R.color.color_333333),
+                    confirmTextColor = ContextCompat.getColor(this, R.color.color_FFC13B),
                     onCancel = {
                         val last = stitchCapturedBitmaps.removeAt(stitchCapturedBitmaps.size - 1)
                         try {
@@ -4242,6 +4752,8 @@ class MainActivity : BaseActivity<ActivtyMainBinding>() {
                     message = "退出连拍会丢弃刚才拍摄的照片",
                     cancelText = "确认退出",
                     confirmText = "取消",
+                    cancelTextColor = ContextCompat.getColor(this, R.color.color_333333),
+                    confirmTextColor = ContextCompat.getColor(this, R.color.color_FFC13B),
                     onCancel = {
                         LogUtil.d(TAG, "showStitchExitConfirm confirm clear")
                         clearStitchBitmaps()
@@ -4369,7 +4881,8 @@ class MainActivity : BaseActivity<ActivtyMainBinding>() {
             val sizeProgress = MMKVUtils.getInt(DataUtils.MINI_SIZE_PROGRESS, 50)
             val density = resources.displayMetrics.density
             val offsetXdp = MMKVUtils.getInt(DataUtils.MINI_OFFSET_X, 0)
-            val offsetYdp = MMKVUtils.getInt(DataUtils.MINI_OFFSET_Y, 0)
+            val offsetYdp =
+                MMKVUtils.getInt(DataUtils.MINI_OFFSET_Y, 0) + MINI_BASE_LIFT_DP - MINI_EXTRA_DOWN_DP - miniExtraDownShiftDp
             val offsetXpx = offsetXdp * density
             val offsetYpx = offsetYdp * density
             val fraction = sizeProgress / 100f
@@ -4389,6 +4902,7 @@ class MainActivity : BaseActivity<ActivtyMainBinding>() {
                 containerWidth = miniContainerWidth,
                 scaleFactor = miniScaleFactor,
                 alignRight = true,
+                alignCenterVertical = true,
                 offsetX = offsetXpx,
                 offsetY = offsetYpx
             )
@@ -5259,6 +5773,7 @@ class MainActivity : BaseActivity<ActivtyMainBinding>() {
             .removePrefix("海拔：")
             .removePrefix("海拔:")
             .trim()
+            .let { ensureAltitudeWithMeter(it) }
             .takeIf { it.isNotBlank() }
         val remarkDisplayValue = remarkValue
             .removePrefix("备注：")
@@ -5531,6 +6046,7 @@ class MainActivity : BaseActivity<ActivtyMainBinding>() {
         val altitudeDisplay = altitudeValue.trim()
             .takeIf { it.isNotBlank() && it != "请输入内容" && it != "点击添加" }
             .orEmpty()
+            .let { ensureAltitudeWithMeter(it) }
         val remarkDisplay = remarkValue.trim()
             .takeIf { it.isNotBlank() && it != "请输入内容" && it != "点击添加" && it != "请输入备注" }
             .orEmpty()
@@ -5718,6 +6234,7 @@ class MainActivity : BaseActivity<ActivtyMainBinding>() {
         val altitudeDisplay = altitudeValue.trim()
             .takeIf { it.isNotBlank() && it != "请输入内容" && it != "点击添加" }
             .orEmpty()
+            .let { ensureAltitudeWithMeter(it) }
         val remarkDisplay = normalizedRemark.trim()
 
         val latPrefixCn = "经纬度："
@@ -6064,7 +6581,7 @@ class MainActivity : BaseActivity<ActivtyMainBinding>() {
         val cachedLatLngValue = cachedLocationInfo?.let {
             LocationHelper.formatLatLngText(it.latitude, it.longitude)
         }.orEmpty()
-        val cachedAltitudeValue = cachedLocationInfo?.let { "${it.altitude.roundToInt()}" }.orEmpty()
+        val cachedAltitudeValue = cachedLocationInfo?.let { ensureAltitudeWithMeter("${it.altitude.roundToInt()}") }.orEmpty()
 
         val latDisplayValue =
             entry?.lat?.takeIf { it.isNotBlank() } ?: cachedLatLngValue.takeIf { showLat && it.isNotBlank() }
@@ -6080,8 +6597,9 @@ class MainActivity : BaseActivity<ActivtyMainBinding>() {
         }
 
         if (!altitudeDisplayValue.isNullOrBlank()) {
-            altitudeValueView?.text = altitudeDisplayValue
-            altitudeLineView?.text = "海拔：$altitudeDisplayValue"
+            val normalizedAltitude = ensureAltitudeWithMeter(altitudeDisplayValue)
+            altitudeValueView?.text = normalizedAltitude
+            altitudeLineView?.text = "海拔：$normalizedAltitude"
         } else if (altitudeLineView != null && altitudeLineView.text.isNullOrBlank()) {
             altitudeLineView.text = "海拔："
         }
@@ -6187,13 +6705,53 @@ class MainActivity : BaseActivity<ActivtyMainBinding>() {
     private fun applyWeatherTextToCurrentWatermarkLayout(mode: Int, weatherText: String) {
         val root = binding.llWatermarkContent.getChildAt(0) ?: return
         val entry = loadSimpleMarkEntryForMode(mode)
-        applyWeatherToWatermarkLayout(mode, root, entry?.copy(weather = entry.weather))
+        val overrideEntry = entry?.copy(weather = weatherText)
+        applyWeatherToWatermarkLayout(mode, root, overrideEntry)
         applyPropertyVisibilityConfigToWatermarkLayout(mode, root)
         applyCheckVisibilityConfigToWatermarkLayout(mode, root)
         applyMaintainVisibilityConfigToWatermarkLayout(mode, root)
         if (watermarkWeatherView == null && watermarkExtraView == null) {
             LogUtil.d(TAG, "applyWeatherTextToCurrentWatermarkLayout no weather/extra view in current template mode=$mode")
         }
+    }
+
+    private fun refreshWeatherImmediatelyIfNeeded(mode: Int) {
+        if (!isWeatherEnabledForMode(mode)) {
+            return
+        }
+
+        val cached = getCachedWeatherText()
+        if (cached.isNotBlank()) {
+            currentWatermarkExtraStr = cached
+            applyWeatherTextToCurrentWatermarkLayout(mode, cached)
+        }
+
+        val location = currentLocationInfo ?: SpUtil.getObject<LocationHelper.LocationInfo>(SpContent.LOCATION_ADDRESS)
+        if (location != null) {
+            pendingForceWeatherApplyMode = mode
+            mainViewModel.getWeatherDayList(
+                location.longitude.toString(),
+                location.latitude.toString(),
+                "15"
+            )
+            LogUtil.d(TAG, "refreshWeatherImmediatelyIfNeeded request weather mode=$mode")
+        } else {
+            LogUtil.d(TAG, "refreshWeatherImmediatelyIfNeeded skip request because location is null")
+        }
+    }
+
+    private fun isWeatherEnabledForMode(mode: Int): Boolean {
+        val prefix = "watermark_${mode}_"
+        val defaultShowWeather = when {
+            mode in 1..14 -> mode != 12 && mode != 13
+            mode in 15..20 -> true
+            mode == 21 || mode == 22 -> false
+            mode == 23 -> false
+            mode == 24 || mode == 25 -> false
+            mode == 26 -> true
+            else -> false
+        }
+        return MMKVUtils.getBoolean("${prefix}show_weather", defaultShowWeather)
     }
 
     private fun getCachedWeatherText(): String {
@@ -6386,7 +6944,9 @@ class MainActivity : BaseActivity<ActivtyMainBinding>() {
             }
 
             val logoView = ImageView(this).apply {
-                layoutParams = LinearLayout.LayoutParams(dpToPx(50), dpToPx(40))
+                layoutParams = LinearLayout.LayoutParams(dpToPx(50), dpToPx(40)).apply {
+                    gravity = Gravity.END
+                }
                 // 保持 logo 原始比例：不拉伸控件尺寸，只让图片在固定区域内自适应
                 scaleType = ImageView.ScaleType.FIT_CENTER
                 setImageResource(iconRes)
@@ -6450,12 +7010,7 @@ class MainActivity : BaseActivity<ActivtyMainBinding>() {
     }
 
     private fun generateRandomMiniAntiFakeCode(): String {
-        val builder = StringBuilder()
-        for (i in 0 until 10) {
-            val digit = (Math.random() * 10).toInt()
-            builder.append(digit)
-        }
-        val result = builder.toString()
+        val result = MiniAntiFakeCodeHelper.generate()
         LogUtil.d(TAG, "generateRandomMiniAntiFakeCode result=$result")
         return result
     }
@@ -6473,7 +7028,11 @@ class MainActivity : BaseActivity<ActivtyMainBinding>() {
             MMKVUtils.put(DataUtils.MINI_ANTIFAKE_CODE, newCode)
             newCode
         } else {
-            rawCode
+            MiniAntiFakeCodeHelper.normalize(rawCode).ifBlank {
+                generateRandomMiniAntiFakeCode()
+            }.also {
+                MMKVUtils.put(DataUtils.MINI_ANTIFAKE_CODE, it)
+            }
         }
         val llFw = view.findViewById<LinearLayout?>(R.id.ll_fw)
         val tvTitle = view.findViewById<TextView?>(R.id.tv_fw_title)
@@ -6519,7 +7078,7 @@ class MainActivity : BaseActivity<ActivtyMainBinding>() {
      * 应用mini水印的位置偏移
      */
     private fun applyMiniPositionOffset() {
-        val offsetY = MMKVUtils.getInt(DataUtils.MINI_OFFSET_Y, 0)
+        val offsetY = MMKVUtils.getInt(DataUtils.MINI_OFFSET_Y, 0) + MINI_BASE_LIFT_DP - MINI_EXTRA_DOWN_DP - miniExtraDownShiftDp
         val offsetX = MMKVUtils.getInt(DataUtils.MINI_OFFSET_X, 0)
         val density = resources.displayMetrics.density
         val translationX = offsetX * density
@@ -6566,7 +7125,7 @@ class MainActivity : BaseActivity<ActivtyMainBinding>() {
 
     private fun isWatermarkFixedDirection(): Boolean {
         val orientation = MMKVUtils.getString(DataUtils.WATERMARK_DIRECTION).orEmpty()
-        return orientation.contains("固定")
+        return orientation.contains("固定") || orientation.contains("锁定")
     }
 
     private fun normalizeWatermarkDegrees(degrees: Int): Int {
@@ -6838,12 +7397,23 @@ class MainActivity : BaseActivity<ActivtyMainBinding>() {
         }
         val (ratioStr, verticalBias, bottomColor) = when (currentPreviewRatio) {
             EnumUtils.PreviewRatio.RATIO_1_1 -> Triple("H,1:1", 0.5f, android.graphics.Color.WHITE)
-            EnumUtils.PreviewRatio.RATIO_3_4 -> Triple("H,3:4", 1f, android.graphics.Color.WHITE)
+            EnumUtils.PreviewRatio.RATIO_3_4 -> Triple("H,3:4", 0f, android.graphics.Color.WHITE)
             EnumUtils.PreviewRatio.RATIO_9_16 -> Triple(
                 "H,9:16",
                 0f,
-                android.graphics.Color.parseColor("#80000000")
+                android.graphics.Color.TRANSPARENT
             )
+        }
+        val ratioVerticalBias = if (currentPreviewRatio == EnumUtils.PreviewRatio.RATIO_1_1) {
+            val upwardShiftPx = dpToPx(50).toFloat()
+            val movableRangePx = (containerHeight - containerWidth).toFloat()
+            if (movableRangePx > 0f) {
+                (verticalBias - (upwardShiftPx / movableRangePx)).coerceIn(0f, 1f)
+            } else {
+                verticalBias
+            }
+        } else {
+            verticalBias
         }
         val bottomMargin = when (currentPreviewRatio) {
             EnumUtils.PreviewRatio.RATIO_3_4 -> bottomPanelHeight
@@ -6858,7 +7428,7 @@ class MainActivity : BaseActivity<ActivtyMainBinding>() {
         params.topToTop = androidx.constraintlayout.widget.ConstraintLayout.LayoutParams.PARENT_ID
         params.bottomToBottom = androidx.constraintlayout.widget.ConstraintLayout.LayoutParams.PARENT_ID
         params.dimensionRatio = ratioStr
-        params.verticalBias = verticalBias
+        params.verticalBias = ratioVerticalBias
         params.bottomMargin = bottomMargin
         binding.cameraPreviewContainer.layoutParams = params
         binding.cameraPreviewContainer.requestLayout()
@@ -6870,7 +7440,7 @@ class MainActivity : BaseActivity<ActivtyMainBinding>() {
         LogUtil.d(
             TAG,
                 "applyPreviewRatio ratio=$currentPreviewRatio container=($containerWidth,$containerHeight) " +
-                        "dimensionRatio=$ratioStr verticalBias=$verticalBias bottomMargin=$bottomMargin " +
+                        "dimensionRatio=$ratioStr verticalBias=$verticalBias appliedVerticalBias=$ratioVerticalBias bottomMargin=$bottomMargin " +
                         "bottomPanelHeight=$bottomPanelHeight modeTabsHeight=$modeTabsHeight bottomColor=$bottomColor"
         )
         binding.textureView.post {
@@ -6918,16 +7488,8 @@ class MainActivity : BaseActivity<ActivtyMainBinding>() {
 
         if (currentMode == EnumUtils.ShootMode.STITCH) {
             val hasShot = stitchShotCount > 0
-            if (hasShot) {
-                val undoRes = getStitchUndoIconRes()
-                binding.ivPhotoAlbum.setImageResource(undoRes)
-            } else {
-                updateAlbumPreviewThumbnail()
-            }
-            binding.tvPhotoAlbumLabel.text = if (hasShot) "撤销" else "相册"
-            binding.ivPhotoTimer.setImageResource(getStitchCompleteIconRes())
-            binding.tvPhotoTimerLabel.setTextColor(textColor)
-            updateTimerMenuUi()
+            updateStitchAlbumEntryUi()
+            updateStitchCompleteState()
 
             LogUtil.d(
                 TAG,
@@ -6940,6 +7502,7 @@ class MainActivity : BaseActivity<ActivtyMainBinding>() {
 
         val timerRes = if (overlayBottom) R.drawable.icon_pz_white_ys else R.drawable.icon_pz_ys
         binding.ivPhotoTimer.setImageResource(timerRes)
+        restorePhotoTimerIconDefaultSize()
         binding.tvPhotoTimerLabel.setTextColor(textColor)
         updateTimerMenuUi()
 
@@ -6957,19 +7520,115 @@ class MainActivity : BaseActivity<ActivtyMainBinding>() {
     }
 
     private fun getStitchCompleteIconRes(): Int {
-        val isFull = stitchMaxCount > 0 && stitchShotCount >= stitchMaxCount
-        return if (isFull) R.drawable.tab2_icon_ok else R.drawable.icon_bpbp_wc
+        return if (stitchShotCount >= 2) R.drawable.tab2_icon_ok else R.drawable.icon_bpbp_wc
+    }
+
+    private fun ensureAltitudeWithMeter(value: String): String {
+        val raw = value.trim()
+        if (raw.isBlank()) return raw
+        if (raw.endsWith("米")) return raw
+        if (raw == "暂无") return raw
+        val noMeter = raw.removeSuffix("m").removeSuffix("M").trim()
+        return if (noMeter.matches(Regex("^-?\\d+(\\.\\d+)?$"))) {
+            "${noMeter}米"
+        } else {
+            raw
+        }
+    }
+
+    private fun ensurePhotoTimerIconSize26dp() {
+        ensurePhotoTimerIconDefaultSizeCaptured()
+        val target = dpToPx(28)
+        val lp = binding.ivPhotoTimer.layoutParams
+        if (lp.width != target || lp.height != target) {
+            lp.width = target
+            lp.height = target
+            binding.ivPhotoTimer.layoutParams = lp
+        }
+        binding.ivPhotoTimer.scaleType = ImageView.ScaleType.FIT_XY
+        binding.ivPhotoTimer.adjustViewBounds = false
+        binding.ivPhotoTimer.scaleX = 1f
+        binding.ivPhotoTimer.scaleY = 1f
+        binding.ivPhotoTimer.setPadding(0, 0, 0, 0)
+    }
+
+    private fun restorePhotoTimerIconDefaultSize() {
+        ensurePhotoTimerIconDefaultSizeCaptured()
+        val targetWidth = defaultPhotoTimerIconWidth ?: ViewGroup.LayoutParams.WRAP_CONTENT
+        val targetHeight = defaultPhotoTimerIconHeight ?: ViewGroup.LayoutParams.WRAP_CONTENT
+        val lp = binding.ivPhotoTimer.layoutParams
+        if (lp.width != targetWidth || lp.height != targetHeight) {
+            lp.width = targetWidth
+            lp.height = targetHeight
+            binding.ivPhotoTimer.layoutParams = lp
+        }
+        binding.ivPhotoTimer.scaleType = ImageView.ScaleType.FIT_CENTER
+        binding.ivPhotoTimer.adjustViewBounds = false
+        binding.ivPhotoTimer.scaleX = 1f
+        binding.ivPhotoTimer.scaleY = 1f
+        binding.ivPhotoTimer.setPadding(0, 0, 0, 0)
+    }
+
+    private fun ensurePhotoTimerIconDefaultSizeCaptured() {
+        if (defaultPhotoTimerIconWidth != null && defaultPhotoTimerIconHeight != null) return
+        val lp = binding.ivPhotoTimer.layoutParams
+        defaultPhotoTimerIconWidth = lp.width
+        defaultPhotoTimerIconHeight = lp.height
+    }
+
+    private fun getPhotoTimerIconRenderSizePx(): Int {
+        val w = binding.ivPhotoTimer.width
+        if (w > 0) return w
+        val mw = binding.ivPhotoTimer.measuredWidth
+        if (mw > 0) return mw
+        val drawableW = binding.ivPhotoTimer.drawable?.intrinsicWidth ?: 0
+        if (drawableW > 0) return drawableW
+        val dw = defaultPhotoTimerIconWidth ?: 0
+        if (dw > 0) return dw
+        val dh = defaultPhotoTimerIconHeight ?: 0
+        if (dh > 0) return dh
+        return dpToPx(28)
+    }
+
+    private fun applyTimerBadgeSameAsIconSize() {
+        val target = dpToPx(timerSwitchLegacySizeDp)
+        val lp = binding.tvPhotoTimerBadge.layoutParams
+        if (lp.width != target || lp.height != target) {
+            lp.width = target
+            lp.height = target
+            binding.tvPhotoTimerBadge.layoutParams = lp
+        }
+        (binding.tvPhotoTimerBadge.layoutParams as? FrameLayout.LayoutParams)?.let { fl ->
+            if (fl.topMargin != 0 || fl.bottomMargin != 0) {
+                fl.topMargin = 0
+                fl.bottomMargin = 0
+                binding.tvPhotoTimerBadge.layoutParams = fl
+            }
+        }
+        binding.tvPhotoTimerBadge.setPadding(0, 0, 0, 0)
     }
 
     private fun updateStitchAlbumEntryUi() {
         val hasShot = stitchShotCount > 0
         if (hasShot) {
+            updatePhotoAlbumIconSize(isUndoState = true)
+            binding.ivPhotoAlbum.scaleType = ImageView.ScaleType.CENTER_INSIDE
             binding.ivPhotoAlbum.setImageResource(getStitchUndoIconRes())
         } else {
             updateAlbumPreviewThumbnail()
         }
         binding.tvPhotoAlbumLabel.text = if (hasShot) "撤销" else "相册"
         LogUtil.d(TAG, "updateStitchAlbumEntryUi hasShot=$hasShot")
+    }
+
+    private fun updatePhotoAlbumIconSize(isUndoState: Boolean) {
+        val targetSize = dpToPx(if (isUndoState) 28 else 32)
+        val lp = binding.ivPhotoAlbum.layoutParams
+        if (lp.width != targetSize || lp.height != targetSize) {
+            lp.width = targetSize
+            lp.height = targetSize
+            binding.ivPhotoAlbum.layoutParams = lp
+        }
     }
 
     /**
@@ -7149,16 +7808,19 @@ class MainActivity : BaseActivity<ActivtyMainBinding>() {
             PermissionUtils.PermissionType.READ_MEDIA_IMAGES
         )
         if (!hasReadPermission) {
+            updatePhotoAlbumIconSize(isUndoState = false)
             binding.ivPhotoAlbum.scaleType = ImageView.ScaleType.CENTER
             binding.ivPhotoAlbum.setImageResource(R.drawable.icon_pz_xc)
             return
         }
         val latestMediaUri = queryLatestGalleryMediaUri() ?: queryLatestGalleryImageUri()
         if (latestMediaUri == null) {
+            updatePhotoAlbumIconSize(isUndoState = false)
             binding.ivPhotoAlbum.scaleType = ImageView.ScaleType.CENTER
             binding.ivPhotoAlbum.setImageResource(R.drawable.icon_pz_xc)
             return
         }
+        updatePhotoAlbumIconSize(isUndoState = false)
         binding.ivPhotoAlbum.scaleType = ImageView.ScaleType.CENTER_CROP
         try {
             val type = contentResolver.getType(latestMediaUri).orEmpty()

@@ -1,5 +1,6 @@
 package com.hzyyg.syxjzddk.splash.setting
 
+import android.annotation.SuppressLint
 import android.app.Activity
 import android.content.Intent
 import android.view.View
@@ -23,6 +24,7 @@ class ElevationActivity : BaseActivity<ActivityElevationBinding>() {
         return binding.root
     }
 
+
     override fun initView() {
         AdManager.showHalfScreenAd("ad_elevation_fix_half", this)
 
@@ -30,7 +32,7 @@ class ElevationActivity : BaseActivity<ActivityElevationBinding>() {
         // 读取初始海拔文案并展示在输入框中
         val initial = intent.getStringExtra(EXTRA_INITIAL_VALUE).orEmpty()
         if (initial.isNotBlank()) {
-            binding.etInput.setText(initial)
+            binding.etInput.setText(initial + "米")
             binding.etInput.setSelection(initial.length)
         }
     }

@@ -66,24 +66,24 @@ android {
         /*友盟渠道,打渠道包会自动覆盖defaultConfig中的manifestPlaceholders["UMENG_CHANNEL"]值*/
         manifestPlaceholders["UMENG_CHANNEL"] = "official"
         /*友盟key*/
-        manifestPlaceholders["UMENG_KEY"] = "684a78fdbc47b67d8383eac2"
+        manifestPlaceholders["UMENG_KEY"] = "69ce01679a7f376488b0f84b"
 
         /*************************************start 广告定义**************************************************/
         /*todo 优化点:目前需要开发自己去配置,流程重复繁杂,copy容易出错,后期考虑自动化的方式去优化提效*/
         /*广告服务商定义,app在广告服务商定义的id*/
-        manifestPlaceholders["AD_APP_ID"] = "5710554"
+        manifestPlaceholders["AD_APP_ID"] = "5807361"
         /*广告服务商定义,app在广告服务商定义的name*/
         manifestPlaceholders["AD_APP_NAME"] = appName
         /*开屏广告---一般是启动页广告的id*/
-        manifestPlaceholders["AD_FULL_SCREEN"] = "103520860"
+        manifestPlaceholders["AD_FULL_SCREEN"] = "103990930"
         /*激励视屏广告----一般带有奖励用户性质的广告*/
         manifestPlaceholders["AD_MOTIVATIONAL_VIDEO"] = "103519459"
         /*插全屏 插半屏?*/
-        manifestPlaceholders["AD_HALF_SCREEN"] = "103519551"
+        manifestPlaceholders["AD_HALF_SCREEN"] = "103991028"
         /*轮播广告*/
         manifestPlaceholders["AD_BANNER"] = "103520563"
         /*信息流广告*/
-        manifestPlaceholders["AD_INFOR_STREAM"] = "103519736"
+        manifestPlaceholders["AD_INFOR_STREAM"] = "103993723"
         /*adspark 根据业务需要添加,如无特定需求,保留空字符*/
         manifestPlaceholders["AD_SPARK"] = ""
         /**************************************** end **********************************************************/

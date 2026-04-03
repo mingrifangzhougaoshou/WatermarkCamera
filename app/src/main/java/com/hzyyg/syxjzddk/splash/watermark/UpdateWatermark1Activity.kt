@@ -19,14 +19,13 @@ import com.dream.baselib.utils.LogUtil
 import com.dream.baselib.utils.MMKVUtils
 import com.dream.baselib.utils.SpUtil
 import com.dream.common.adn.AdManager
-import com.dream.senalib.advanced_popup.time_select.BottomDateAndTimeSelectPopup
-import com.dream.senalib.advanced_popup.time_select.VisibilityConfig
 import com.dream.senalib.advanced_popup.tools.quickShow
 import com.hzyyg.syxjzddk.R
 import com.hzyyg.syxjzddk.databinding.ActivityWatermark1Binding
 import com.hzyyg.syxjzddk.entry.WeatherInfo
 import com.hzyyg.syxjzddk.entry.waterEntry.GCMarkEntry
 import com.hzyyg.syxjzddk.entry.waterEntry.SimpleMarkRntry
+import com.hzyyg.syxjzddk.pop.WatermarkTimePickerPopup
 import com.hzyyg.syxjzddk.splash.setting.ElevationActivity
 import com.hzyyg.syxjzddk.splash.setting.LatActivity
 import com.hzyyg.syxjzddk.splash.setting.RemarkActivity
@@ -198,7 +197,7 @@ class UpdateWatermark1Activity : BaseActivity<ActivityWatermark1Binding>() {
             if (shouldAutoEnable) {
                 isLocationEnabled = true
             }
-            binding.ivLocationIcon.setImageResource(if (isLocationEnabled) R.drawable.icon_xx_select else R.drawable.icon_xx_unselect)
+            binding.ivLocationIcon.setImageResource(R.drawable.tab2_icon_cantselect)
             updatePreviewVisibility()
             return
         }
@@ -238,7 +237,7 @@ class UpdateWatermark1Activity : BaseActivity<ActivityWatermark1Binding>() {
         if (shouldAutoEnable) {
             isLocationEnabled = true
         }
-        binding.ivLocationIcon.setImageResource(if (isLocationEnabled) R.drawable.icon_xx_select else R.drawable.icon_xx_unselect)
+        binding.ivLocationIcon.setImageResource(R.drawable.tab2_icon_cantselect)
 
         val changed = signature != lastAppliedLocationSignature
         lastAppliedLocationSignature = signature
@@ -282,7 +281,7 @@ class UpdateWatermark1Activity : BaseActivity<ActivityWatermark1Binding>() {
             if (value.isNotBlank()) {
                 binding.tvWeatherValue.text = value
                 isWeatherEnabled = true
-                binding.ivWeatherIcon.setImageResource(R.drawable.icon_xx_select)
+                binding.ivWeatherIcon.setImageResource(R.drawable.tab2_icon_cantselect)
                 applyWeatherToPreview(value)
                 updatePreviewVisibility()
                 markDirty("weather_edit")
@@ -411,6 +410,16 @@ class UpdateWatermark1Activity : BaseActivity<ActivityWatermark1Binding>() {
         initPreviewSample()
         inflateDynamicWatermark()
         initOptionSample()
+        WatermarkEditorUiHelper.decorateCoreRows(
+            this,
+            binding.itemShootTime,
+            binding.tvModifyTimeValue,
+            binding.tvWeatherValue,
+            binding.tvLocationValue,
+            binding.ivShootTimeIcon,
+            binding.ivWeatherIcon,
+            binding.ivLocationIcon
+        )
         restoreSimpleMarkStyle()
         initStylePanel()
     }
@@ -666,9 +675,9 @@ class UpdateWatermark1Activity : BaseActivity<ActivityWatermark1Binding>() {
         // 标题/拍摄时间/天气/地点 的开关
         binding.ivTitleIcon.isEnabled = true
         binding.ivTitleIcon.isChecked = isTitleEnabled
-        binding.ivShootTimeIcon.setImageResource(if (isShootTimeEnabled) R.drawable.icon_xx_select else R.drawable.icon_xx_unselect)
-        binding.ivWeatherIcon.setImageResource(if (isWeatherEnabled) R.drawable.icon_xx_select else R.drawable.icon_xx_unselect)
-        binding.ivLocationIcon.setImageResource(if (isLocationEnabled) R.drawable.icon_xx_select else R.drawable.icon_xx_unselect)
+        binding.ivShootTimeIcon.setImageResource(R.drawable.tab2_icon_cantselect)
+        binding.ivWeatherIcon.setImageResource(R.drawable.tab2_icon_cantselect)
+        binding.ivLocationIcon.setImageResource(R.drawable.tab2_icon_cantselect)
 
         // 经纬度、海拔、备注默认关闭
         binding.ivLatLngIcon.isChecked = false
@@ -844,7 +853,7 @@ class UpdateWatermark1Activity : BaseActivity<ActivityWatermark1Binding>() {
             binding.tvModifyTimeValue.text = dateTime
 
             isShootTimeEnabled = true
-            binding.ivShootTimeIcon.setImageResource(R.drawable.icon_xx_select)
+            binding.ivShootTimeIcon.setImageResource(R.drawable.tab2_icon_select)
             dynamicTimeView?.text = previewTimeText
             dynamicDateView?.text = previewDateText
 
@@ -906,27 +915,21 @@ class UpdateWatermark1Activity : BaseActivity<ActivityWatermark1Binding>() {
         }
 
         binding.ivShootTimeIcon.setOnClickListener {
-            isShootTimeEnabled = !isShootTimeEnabled
-            binding.ivShootTimeIcon.setImageResource(if (isShootTimeEnabled) R.drawable.icon_xx_select else R.drawable.icon_xx_unselect)
-            LogUtil.d(TAG, "click ivShootTimeIcon toggle isShootTimeEnabled=$isShootTimeEnabled")
-            updatePreviewVisibility()
-            markDirty("toggle_shoot_time")
+            isShootTimeEnabled = true
+            binding.ivShootTimeIcon.setImageResource(R.drawable.tab2_icon_cantselect)
+            LogUtil.d(TAG, "click ivShootTimeIcon ignored because shoot time is locked")
         }
 
         binding.ivWeatherIcon.setOnClickListener {
-            isWeatherEnabled = !isWeatherEnabled
-            binding.ivWeatherIcon.setImageResource(if (isWeatherEnabled) R.drawable.icon_xx_select else R.drawable.icon_xx_unselect)
-            LogUtil.d(TAG, "click ivWeatherIcon toggle isWeatherEnabled=$isWeatherEnabled")
-            updatePreviewVisibility()
-            markDirty("toggle_weather")
+            isWeatherEnabled = true
+            binding.ivWeatherIcon.setImageResource(R.drawable.tab2_icon_cantselect)
+            LogUtil.d(TAG, "click ivWeatherIcon ignored because weather is locked")
         }
 
         binding.ivLocationIcon.setOnClickListener {
-            isLocationEnabled = !isLocationEnabled
-            binding.ivLocationIcon.setImageResource(if (isLocationEnabled) R.drawable.icon_xx_select else R.drawable.icon_xx_unselect)
-            LogUtil.d(TAG, "click ivLocationIcon toggle isLocationEnabled=$isLocationEnabled")
-            updatePreviewVisibility()
-            markDirty("toggle_location")
+            isLocationEnabled = true
+            binding.ivLocationIcon.setImageResource(R.drawable.tab2_icon_cantselect)
+            LogUtil.d(TAG, "click ivLocationIcon ignored because location is locked")
         }
 
         // 经纬度、海拔、备注行点击跳转编辑页
@@ -1145,7 +1148,7 @@ class UpdateWatermark1Activity : BaseActivity<ActivityWatermark1Binding>() {
         }
 
         binding.viewColorBlue.setOnClickListener {
-            val color = ContextCompat.getColor(this, R.color.color_288DFF)
+            val color = ContextCompat.getColor(this, R.color.color_FFC13B)
             LogUtil.d(TAG, "click viewColorBlue 仅更新预览颜色不保存")
             applyTextColorToPreview(color)
             markDirty("style_color")
@@ -1175,10 +1178,10 @@ class UpdateWatermark1Activity : BaseActivity<ActivityWatermark1Binding>() {
 
     private fun updatePreviewVisibility() {
         // 读取各个可配置项当前的选中状态
-        val showShootTime = isShootTimeEnabled
+        val showShootTime = true
         val showTitle = isTitleEnabled
-        val showWeather = isWeatherEnabled
-        val showLocation = isLocationEnabled
+        val showWeather = true
+        val showLocation = true
         val showLatLng = binding.ivLatLngIcon.isChecked
         val showAltitude = binding.ivAltitudeIcon.isChecked
         val showRemark = binding.ivRemarkIcon.isChecked
@@ -2019,9 +2022,9 @@ class UpdateWatermark1Activity : BaseActivity<ActivityWatermark1Binding>() {
         }
 
         val savedShowTitle = MMKVUtils.getBoolean("${prefix}show_title", isTitleEnabled)
-        val savedShowShootTime = MMKVUtils.getBoolean("${prefix}show_shoot_time", isShootTimeEnabled)
-        val savedShowWeather = MMKVUtils.getBoolean("${prefix}show_weather", isWeatherEnabled)
-        val savedShowLocation = MMKVUtils.getBoolean("${prefix}show_location", isLocationEnabled)
+        val savedShowShootTime = true
+        val savedShowWeather = true
+        val savedShowLocation = true
 
         isTitleEnabled = savedShowTitle
         isShootTimeEnabled = savedShowShootTime
@@ -2029,9 +2032,9 @@ class UpdateWatermark1Activity : BaseActivity<ActivityWatermark1Binding>() {
         isLocationEnabled = savedShowLocation
 
         binding.ivTitleIcon.isChecked = savedShowTitle
-        binding.ivShootTimeIcon.setImageResource(if (savedShowShootTime) R.drawable.icon_xx_select else R.drawable.icon_xx_unselect)
-        binding.ivWeatherIcon.setImageResource(if (savedShowWeather) R.drawable.icon_xx_select else R.drawable.icon_xx_unselect)
-        binding.ivLocationIcon.setImageResource(if (savedShowLocation) R.drawable.icon_xx_select else R.drawable.icon_xx_unselect)
+        binding.ivShootTimeIcon.setImageResource(R.drawable.tab2_icon_cantselect)
+        binding.ivWeatherIcon.setImageResource(R.drawable.tab2_icon_cantselect)
+        binding.ivLocationIcon.setImageResource(R.drawable.tab2_icon_cantselect)
 
         val savedShowLatLng =
             MMKVUtils.getBoolean("${prefix}show_latlng", binding.ivLatLngIcon.isChecked)
@@ -2156,13 +2159,8 @@ class UpdateWatermark1Activity : BaseActivity<ActivityWatermark1Binding>() {
     }
 
     private fun showTimeSelectPopup() {
-        val config = VisibilityConfig().apply {
-            isShowSecond = false
-        }
-        val pop = BottomDateAndTimeSelectPopup(this, config)
-        pop.setBaseColor("#0C73E0")
-        pop.setTaniVisibility(true)
-        pop.setOnConfirmClickListener { year, month, day, hour, min, second ->
+        val now = java.util.Calendar.getInstance()
+        val pop = WatermarkTimePickerPopup(this, now) { year, month, day, hour, min, second ->
             val calendar = Calendar.getInstance()
             calendar.set(Calendar.YEAR, year)
             calendar.set(Calendar.MONTH, month - 1)
@@ -2170,7 +2168,7 @@ class UpdateWatermark1Activity : BaseActivity<ActivityWatermark1Binding>() {
             calendar.set(Calendar.HOUR_OF_DAY, hour)
             calendar.set(Calendar.MINUTE, min)
             calendar.set(Calendar.SECOND, 0)
-            // 选择时间后，同步更新“修改时间/拍摄时间”以及水印预览时间
+            // 选择时间后，仅更新“修改时间”和预览时间；拍摄时间保持真实当前时间，不允许被修改
             val selectedTime = java.text.SimpleDateFormat(
                 "HH:mm",
                 java.util.Locale.getDefault()
@@ -2187,9 +2185,8 @@ class UpdateWatermark1Activity : BaseActivity<ActivityWatermark1Binding>() {
             previewTimeText = selectedTime
             previewDateText = selectedDate
             binding.tvModifyTimeValue.text = selectedDateTime
-            binding.tvShootTimeValue.text = selectedDateTime
             isShootTimeEnabled = true
-            binding.ivShootTimeIcon.setImageResource(R.drawable.icon_xx_select)
+            binding.ivShootTimeIcon.setImageResource(R.drawable.tab2_icon_cantselect)
             dynamicTimeView?.text = previewTimeText
             dynamicDateView?.text = previewDateText
 
@@ -2201,7 +2198,11 @@ class UpdateWatermark1Activity : BaseActivity<ActivityWatermark1Binding>() {
             useCustomTime = true
             markDirty("time_select")
         }
-        pop.quickShow(this)
+        XPopup.Builder(this)
+            .dismissOnTouchOutside(true)
+            .isDestroyOnDismiss(true)
+            .asCustom(pop)
+            .show()
     }
 
     override fun onBackPressed() {
@@ -2230,4 +2231,5 @@ class UpdateWatermark1Activity : BaseActivity<ActivityWatermark1Binding>() {
         }
     }
 }
+
 

@@ -5,6 +5,8 @@ import android.text.Spannable
 import android.text.SpannableString
 import android.text.style.StrikethroughSpan
 import android.view.View
+import android.view.ViewGroup
+import android.widget.FrameLayout
 import androidx.lifecycle.lifecycleScope
 import com.dream.baselib.base.BaseActivity
 import com.dream.baselib.ext.gone
@@ -22,7 +24,9 @@ import com.hzyyg.syxjzddk.service.CountdownService
 import com.hzyyg.syxjzddk.service.CountdownServiceConnector
 import com.hzyyg.syxjzddk.service.CountdownState
 import com.hzyyg.syxjzddk.utils.DataUtils
+import com.hzyyg.syxjzddk.utils.VipGoodsDebugLogger
 import com.hzyyg.syxjzddk.utils.VipHelper
+import com.hzyyg.syxjzddk.utils.VipSaleCountdownHelper
 import com.manager.AccountManager
 import com.manager.LoginResult
 import kotlinx.coroutines.Dispatchers
@@ -33,6 +37,7 @@ import oooO0OOOoo.data.GoodsItem
 import oooO0OOOoo.interfaces.login.LoginConstants.LOGIN_DEV
 import oooO0OOOoo.interfaces.pay.PayResult
 import oooO0OOOoo.interfaces.pay.PaymentType
+import java.text.DecimalFormat
 import java.util.Locale
 
 class VipShowActivity : BaseActivity<ActivityVipShowBinding>() {
@@ -46,6 +51,7 @@ class VipShowActivity : BaseActivity<ActivityVipShowBinding>() {
     private var payType = PaymentType.WECHAT //支付方式
     private var goodsSelect: Int = 0//商品
     private var fromStart = 0
+    private var activeCountdownDurationMs: Long = 0L
 
     override fun initView() {
 
@@ -69,19 +75,18 @@ class VipShowActivity : BaseActivity<ActivityVipShowBinding>() {
         lifecycleScope.launch {
             serviceConnector.serviceState.collect { service ->
                 service?.let {
+                    VipSaleCountdownHelper.resetGuestCountdownSession(it)
                     val goods = withContext(Dispatchers.IO) {
                         AccountManager.vipGoodsInfo()
                     }
+                    VipGoodsDebugLogger.logGoods("VipShowActivity", goods)
                     if (goods?.size != 3) {
                         initGoodsWithError()
                     } else {
                         initGoodsWithGoods(goods)
                         initPay()
-                        goods.getOrNull(2)?.limitTime?.toLong()?.let { time ->
-                            if (time > 60) {
-                                initListenerAfterConnect(it, time * 1000L)
-                            }
-                        }
+                        initListenerAfterConnect(it)
+                        restartSelectedCountdown()
                     }
                 }
             }
@@ -89,26 +94,21 @@ class VipShowActivity : BaseActivity<ActivityVipShowBinding>() {
 
     }
 
-    private fun initListenerAfterConnect(service: CountdownService, time: Long) {
+    private fun initListenerAfterConnect(service: CountdownService) {
         mId = DataUtils.Flag.countDownId
         service.countdownLiveData.observe(this) {
             val countDownState = it[mId]
             when (countDownState) {
                 is CountdownState.RUNNING -> {
-                    binding.tvLimit.text =
-                        "限时 " + formatToMinSecCenti(countDownState.remainingTime)
-                    // 显示倒计时，隐藏文案
+                    binding.tvLimit.text = formatToMinSecCenti(countDownState.remainingTime)
                     binding.llLimit.visible()
-                    binding.tvForeverTips.gone()
                 }
 
                 is CountdownState.FINISHED -> {
-                    // 倒计时结束，隐藏布局，显示文案
                     binding.llLimit.gone()
-                    binding.tvForeverTips.visible()
-                    mId = service.generateUniqueId()
-                    DataUtils.Flag.countDownId = mId
-                    service.startCountdown(mId, time)
+                    activeCountdownDurationMs = 0L
+                    VipSaleCountdownHelper.markSaleExpired()
+                    updateUI(mGoods)
                 }
 
                 is CountdownState.PAUSED -> {
@@ -125,22 +125,14 @@ class VipShowActivity : BaseActivity<ActivityVipShowBinding>() {
 
             }
         }
-        if (mId.isEmpty()) {
-            mId = service.generateUniqueId()
-            DataUtils.Flag.countDownId = mId
-            service.startCountdown(mId, time)
-        }
     }
 
     private fun formatToMinSecCenti(totalCentiSeconds: Long): String {
-        // 215999 厘秒 = 59分钟 59秒 99厘秒
-        val totalSeconds = totalCentiSeconds / 1000      // 总秒数
-        val minutes = totalSeconds / 60                 // 分钟
-        val seconds = totalSeconds % 60                 // 秒
-        val mill = totalCentiSeconds % 1000
-        val a = mill / 100
-        val centiSeconds = a * 10 + ((mill - a * 100) % 10)      // 厘秒（百分之一秒）
-
+        val totalMillis = totalCentiSeconds.coerceAtLeast(0L)
+        val totalSeconds = totalMillis / 1000L
+        val minutes = totalSeconds / 60L
+        val seconds = totalSeconds % 60L
+        val centiSeconds = (totalMillis % 1000L) / 10L
         return String.format("%02d:%02d:%02d", minutes, seconds, centiSeconds)
     }
 
@@ -155,14 +147,14 @@ class VipShowActivity : BaseActivity<ActivityVipShowBinding>() {
 
     private fun initGoodsWithGoods(goods: GoodsInfo) {
         mGoods = goods
-        var selectTab = 0
+        var selectedGoodsIndex = 0
         goods.forEachIndexed { index, item ->
             if (item.selectedSwitch) {
-                selectTab = index
+                selectedGoodsIndex = index
             }
         }
-        selectPos = selectTab
-        updateSelect(selectPos)
+        selectPos = selectedGoodsIndex
+        updateSelect(mapGoodsIndexToCardIndex(selectedGoodsIndex))
 
         updateUI(goods)
     }
@@ -178,11 +170,20 @@ class VipShowActivity : BaseActivity<ActivityVipShowBinding>() {
 
     private fun paySingle(type: PaymentType, good: GoodsItem) {
         lifecycleScope.launch {
+            val reducedSwitch = good.reducedSwitch ?: true
+            val payTypeValue = resolvePayGoodsType(good)
+            val payNameValue = resolvePayGoodsName(good)
+            LogUtil.d(
+                "VipShowActivity",
+                "start real pay type=$type goodsId=${good.id} price=${good.realPrice} reducedSwitch=$reducedSwitch goodsType=$payTypeValue goodsName=$payNameValue"
+            )
             AccountManager.pay(
                 payType = type,
                 id = good.id,
                 price = good.realPrice,
-                reducedSwitch = true
+                reducedSwitch = reducedSwitch,
+                type = payTypeValue,
+                name = payNameValue
             ) { result ->
                 LogUtil.e("测试: 支付结果: $result")
                 when (result) {
@@ -207,6 +208,22 @@ class VipShowActivity : BaseActivity<ActivityVipShowBinding>() {
                 }
             }
         }
+    }
+
+    private fun resolvePayGoodsType(good: GoodsItem): String {
+        return good.memberType
+            ?.takeIf { it.isNotBlank() }
+            ?: good.renewalType?.takeIf { it.isNotBlank() }
+            ?: good.groupId?.takeIf { it.isNotBlank() }
+            ?: ""
+    }
+
+    private fun resolvePayGoodsName(good: GoodsItem): String {
+        return good.name
+            ?.takeIf { it.isNotBlank() }
+            ?: good.subject?.takeIf { it.isNotBlank() }
+            ?: good.payPageCopy?.takeIf { it.isNotBlank() }
+            ?: ""
     }
 
     private fun payAfterLogin(type: PaymentType, good: GoodsItem) {
@@ -247,7 +264,7 @@ class VipShowActivity : BaseActivity<ActivityVipShowBinding>() {
         }
     }
 
-    private fun updateUI(vipInfos: GoodsInfo?) {
+    private fun updateUI(vipInfos: List<GoodsItem>?) {
         binding.apply {
             if (vipInfos != null) {
                 if (vipInfos.size == 3) {
@@ -256,32 +273,35 @@ class VipShowActivity : BaseActivity<ActivityVipShowBinding>() {
                     val foreverInfo = vipInfos[2]
 
                     tvName1.text = monthInfo.name
-                    tvMonthOriginal.text =
-                        createStrikethroughText("¥${monthInfo.originalPrice}/月")
-                    tvMonthReal.text = monthInfo.realPrice.toString()
+                    val monthUseOriginal = shouldUseOriginalPrice(goodsIndex = 0, info = monthInfo)
+                    tvMonthOriginal.text = createStrikethroughText("¥${monthInfo.originalPrice}/月")
+                    tvMonthOriginal.visibility = if (monthUseOriginal) View.GONE else View.VISIBLE
+                    tvMonthReal.text = formatPriceValue(resolveDisplayPrice(monthInfo, 0))
                     tvMonthTips.text = buildVipTipText(
-                        bottomCopy = monthInfo.bottomCopy,
+                        bottomCopy = if (monthUseOriginal) null else monthInfo.bottomCopy,
                         fallbackPrefix = "每天仅",
-                        fallbackValue = parsePriceDouble(monthInfo.realPrice) / 30.0
+                        fallbackValue = resolveDisplayPrice(monthInfo, 0) / 30.0
                     )
 
                     tvName2.text = yearInfo.name
-                    tvYearOriginal.text =
-                        createStrikethroughText("¥${yearInfo.originalPrice}/年")
-                    tvYearReal.text = yearInfo.realPrice.toString()
+                    val yearUseOriginal = shouldUseOriginalPrice(goodsIndex = 1, info = yearInfo)
+                    tvYearOriginal.text = createStrikethroughText("¥${yearInfo.originalPrice}/年")
+                    tvYearOriginal.visibility = if (yearUseOriginal) View.GONE else View.VISIBLE
+                    tvYearReal.text = formatPriceValue(resolveDisplayPrice(yearInfo, 1))
                     tvYearTips.text = buildVipTipText(
-                        bottomCopy = yearInfo.bottomCopy,
+                        bottomCopy = if (yearUseOriginal) null else yearInfo.bottomCopy,
                         fallbackPrefix = "每月仅",
-                        fallbackValue = parsePriceDouble(yearInfo.realPrice) / 12.0
+                        fallbackValue = resolveDisplayPrice(yearInfo, 1) / 12.0
                     )
 
                     tvName3.text = foreverInfo.name
-                    tvForeverOriginal.text =
-                        createStrikethroughText("¥${foreverInfo.originalPrice}")
-                    val foreverRealPrice = calculateForeverRealPrice(foreverInfo)
-                    tvForeverReal.text = foreverRealPrice.toString()
+                    val foreverUseOriginal = shouldUseOriginalPrice(goodsIndex = 2, info = foreverInfo)
+                    tvForeverOriginal.text = createStrikethroughText("¥${foreverInfo.originalPrice}")
+                    tvForeverOriginal.visibility = if (foreverUseOriginal) View.GONE else View.VISIBLE
+                    val foreverRealPrice = resolveDisplayPrice(foreverInfo, 2)
+                    tvForeverReal.text = formatPriceValue(foreverRealPrice)
                     tvForeverTips.text = buildVipTipText(
-                        bottomCopy = foreverInfo.bottomCopy,
+                        bottomCopy = if (foreverUseOriginal) null else foreverInfo.bottomCopy,
                         fallbackPrefix = "每年仅",
                         fallbackValue = foreverRealPrice / 99.0
                     )
@@ -323,34 +343,55 @@ class VipShowActivity : BaseActivity<ActivityVipShowBinding>() {
         return finalPrice
     }
 
+    private fun shouldUseOriginalPrice(goodsIndex: Int, info: GoodsItem): Boolean {
+        return goodsIndex == 2 && hasCountdown(info) && VipSaleCountdownHelper.isSaleExpired()
+    }
+
+    private fun hasCountdown(info: GoodsItem): Boolean {
+        return VipSaleCountdownHelper.resolveBackendCountdownDurationMs(info.limitTime) > 0L
+    }
+
+    private fun resolveDisplayPrice(info: GoodsItem, goodsIndex: Int): Double {
+        return if (shouldUseOriginalPrice(goodsIndex, info)) {
+            parsePriceDouble(info.originalPrice)
+        } else if (goodsIndex == 2) {
+            calculateForeverRealPrice(info)
+        } else {
+            parsePriceDouble(info.realPrice)
+        }
+    }
+
+    private fun formatPriceValue(value: Double): String {
+        return DecimalFormat("0.##").format(value)
+    }
+
     private fun updateSelect(select: Int) {
+        val selectedGoodsIndex = mapCardIndexToGoodsIndex(select)
         binding.apply {
             when (select) {
                 0 -> {
-                    llMonth.setBackgroundResource(R.drawable.shape_letter_v_line_14)
-                    llYear.setBackgroundResource(R.drawable.shape_letter_v_14)
-                    llForever.setBackgroundResource(R.drawable.shape_letter_v_14)
-                    goodsSelect = 0
-                    selectPos = goodsSelect
+                    llYear.setBackgroundResource(R.drawable.bg_vip_plan_card_selected)
+                    llMonth.setBackgroundResource(R.drawable.bg_vip_plan_card_normal)
+                    llForever.setBackgroundResource(R.drawable.bg_vip_plan_card_normal)
                 }
 
                 1 -> {
-                    llYear.setBackgroundResource(R.drawable.shape_letter_v_line_14)
-                    llMonth.setBackgroundResource(R.drawable.shape_letter_v_14)
-                    llForever.setBackgroundResource(R.drawable.shape_letter_v_14)
-                    goodsSelect = 1
-                    selectPos = goodsSelect
+                    llMonth.setBackgroundResource(R.drawable.bg_vip_plan_card_selected)
+                    llYear.setBackgroundResource(R.drawable.bg_vip_plan_card_normal)
+                    llForever.setBackgroundResource(R.drawable.bg_vip_plan_card_normal)
                 }
 
                 else -> {
-                    llForever.setBackgroundResource(R.drawable.shape_letter_v_line_14)
-                    llYear.setBackgroundResource(R.drawable.shape_letter_v_14)
-                    llMonth.setBackgroundResource(R.drawable.shape_letter_v_14)
-                    goodsSelect = 2
-                    selectPos = goodsSelect
+                    llForever.setBackgroundResource(R.drawable.bg_vip_plan_card_selected)
+                    llYear.setBackgroundResource(R.drawable.bg_vip_plan_card_normal)
+                    llMonth.setBackgroundResource(R.drawable.bg_vip_plan_card_normal)
                 }
             }
+            goodsSelect = selectedGoodsIndex
+            selectPos = selectedGoodsIndex
         }
+        moveCountdownBadgeToSelectedCard(select)
+        restartSelectedCountdown()
     }
 
     private fun updateALYPay(isAl: Boolean) {
@@ -381,10 +422,10 @@ class VipShowActivity : BaseActivity<ActivityVipShowBinding>() {
         }
         binding.apply {
             llMonth.setDebounceClickListener {
-                updateSelect(0)
+                updateSelect(1)
             }
             llYear.setDebounceClickListener {
-                updateSelect(1)
+                updateSelect(0)
             }
             llForever.setDebounceClickListener {
                 updateSelect(2)
@@ -443,6 +484,95 @@ class VipShowActivity : BaseActivity<ActivityVipShowBinding>() {
             finish()
         } else {
             finish()
+        }
+    }
+
+    private fun mapGoodsIndexToCardIndex(goodsIndex: Int): Int {
+        return when (goodsIndex) {
+            1 -> 0
+            0 -> 1
+            else -> 2
+        }
+    }
+
+    private fun mapCardIndexToGoodsIndex(cardIndex: Int): Int {
+        return when (cardIndex) {
+            0 -> 1
+            1 -> 0
+            else -> 2
+        }
+    }
+
+    private fun moveCountdownBadgeToSelectedCard(cardIndex: Int) {
+        val targetCard = binding.llForever
+        val currentParent = binding.llLimit.parent as? ViewGroup
+        if (currentParent != targetCard) {
+            currentParent?.removeView(binding.llLimit)
+            targetCard.addView(binding.llLimit)
+        }
+        (binding.llLimit.layoutParams as? FrameLayout.LayoutParams)?.let { params ->
+            params.gravity = android.view.Gravity.TOP or android.view.Gravity.START
+            binding.llLimit.layoutParams = params
+        }
+    }
+
+    private fun restartSelectedCountdown() {
+        val service = serviceConnector.getService()
+        val foreverInfo = mGoods.getOrNull(2)
+        val countdownDurationMs = VipSaleCountdownHelper.resolveBackendCountdownDurationMs(
+            foreverInfo?.limitTime
+        )
+        LogUtil.d(
+            "VipShowActivity",
+            "restartSelectedCountdown foreverLimitTime=${foreverInfo?.limitTime} countdownDurationMs=$countdownDurationMs"
+        )
+        val hasSaleCountdown = countdownDurationMs > 0L
+        if (!VipSaleCountdownHelper.canUseSaleCountdown() || !hasSaleCountdown || VipSaleCountdownHelper.isSaleExpired()) {
+            binding.llLimit.gone()
+            if (mId.isNotEmpty()) {
+                service?.endCountdown(mId)
+            }
+            updateUI(mGoods)
+            return
+        }
+        if (service != null) {
+            when (val state = VipSaleCountdownHelper.ensureCountdownTaskActive(service, countdownDurationMs)) {
+                is CountdownState.RUNNING -> {
+                    mId = VipSaleCountdownHelper.getCountdownId()
+                    activeCountdownDurationMs = state.remainingTime
+                    binding.llLimit.visible()
+                    binding.tvLimit.text = formatToMinSecCenti(state.remainingTime)
+                }
+
+                is CountdownState.PAUSED -> {
+                    mId = VipSaleCountdownHelper.getCountdownId()
+                    activeCountdownDurationMs = state.remainingTime
+                    binding.llLimit.visible()
+                    binding.tvLimit.text = formatToMinSecCenti(state.remainingTime)
+                }
+
+                else -> {
+                    binding.llLimit.gone()
+                    VipSaleCountdownHelper.markSaleExpired()
+                    updateUI(mGoods)
+                }
+            }
+        } else {
+            activeCountdownDurationMs = VipSaleCountdownHelper.getRemainingTimeMs()
+            if (activeCountdownDurationMs > 0L) {
+                binding.llLimit.visible()
+                binding.tvLimit.text = formatToMinSecCenti(activeCountdownDurationMs)
+            } else {
+                binding.llLimit.gone()
+            }
+        }
+    }
+
+    private fun parseLongValue(value: Any?): Long {
+        return when (value) {
+            null -> 0L
+            is Number -> value.toLong()
+            else -> value.toString().trim().toLongOrNull() ?: 0L
         }
     }
 

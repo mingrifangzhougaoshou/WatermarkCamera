@@ -4,6 +4,6 @@
     <corners
         android:topLeftRadius="0dp"
         android:bottomLeftRadius="0dp"
-        android:topRightRadius="13dp"
-        android:bottomRightRadius="13dp" />
+        android:topRightRadius="15dp"
+        android:bottomRightRadius="15dp" />
 </shape>

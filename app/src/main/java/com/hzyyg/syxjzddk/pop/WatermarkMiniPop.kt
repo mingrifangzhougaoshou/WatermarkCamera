@@ -7,16 +7,19 @@ import android.text.InputFilter
 import android.view.View
 import android.view.WindowManager
 import android.widget.EditText
+import android.widget.ImageView
 import android.widget.SeekBar
 import android.widget.TextView
-import androidx.appcompat.widget.SwitchCompat
 import androidx.core.content.ContextCompat
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
+import com.dream.baselib.utils.GsonTools
 import com.dream.baselib.utils.LogUtil
 import com.dream.baselib.utils.MMKVUtils
 import com.hzyyg.syxjzddk.R
 import com.hzyyg.syxjzddk.utils.DataUtils
+import com.hzyyg.syxjzddk.utils.MiniAntiFakeCodeHelper
+import com.hzyyg.syxjzddk.utils.SpContent
 import com.lxj.xpopup.core.BottomPopupView
 
 class WatermarkMiniPop(
@@ -28,7 +31,31 @@ class WatermarkMiniPop(
         private const val TAG = "WatermarkMiniPop"
         private const val MINI_OFFSET_MIN = 0
         private const val MINI_OFFSET_MAX = 10
+        private const val MAX_RECENT_MINI_COUNT = 10
     }
+
+    private data class MiniStyleItem(
+        val styleIndex: Int,
+        val previewRes: Int,
+        val label: String
+    )
+
+    private val allMiniStyles = listOf(
+        MiniStyleItem(styleIndex = 1, previewRes = R.drawable.icon_mini_1, label = "真实相机"),
+        MiniStyleItem(styleIndex = 2, previewRes = R.drawable.icon_mini_2, label = "100%实拍"),
+        MiniStyleItem(styleIndex = 3, previewRes = R.drawable.icon_mini_4, label = "实时时间"),
+        MiniStyleItem(styleIndex = 4, previewRes = R.drawable.icon_mini_3, label = "水印相机")
+    )
+
+    private var isRecentMode: Boolean = false
+    private var currentMiniStyleIndex: Int = 1
+    private var slotItems: List<MiniStyleItem> = allMiniStyles
+
+    private var tvTabAll: TextView? = null
+    private var tvTabRecent: TextView? = null
+    private var slotCardViews: List<View?> = emptyList()
+    private var slotImageViews: List<ImageView?> = emptyList()
+    private var slotLabelViews: List<TextView?> = emptyList()
 
     override fun getImplLayoutId(): Int {
         return R.layout.layout_right_watermark
@@ -118,40 +145,142 @@ class WatermarkMiniPop(
      * 水印样式选择tab，四个样式对应四个layout_mini
      */
     private fun initWatermarkTab() {
+        tvTabAll = findViewById(R.id.tvTabAll)
+        tvTabRecent = findViewById(R.id.tvTabRecent)
         val itemRealCamera = findViewById<View?>(R.id.itemWatermarkRealCamera)
         val itemRealShoot = findViewById<View?>(R.id.itemWatermarkRealShoot)
         val itemTodayTime = findViewById<View?>(R.id.itemWatermarkTodayTime)
         val itemCamera = findViewById<View?>(R.id.itemWatermarkCamera)
+        val ivStylePreview1 = findViewById<ImageView?>(R.id.ivStylePreview1)
+        val ivStylePreview2 = findViewById<ImageView?>(R.id.ivStylePreview2)
+        val ivStylePreview3 = findViewById<ImageView?>(R.id.ivStylePreview3)
+        val ivStylePreview4 = findViewById<ImageView?>(R.id.ivStylePreview4)
         val tvStyleLabel1 = findViewById<TextView?>(R.id.tvStyleLabel1)
         val tvStyleLabel2 = findViewById<TextView?>(R.id.tvStyleLabel2)
         val tvStyleLabel3 = findViewById<TextView?>(R.id.tvStyleLabel3)
         val tvStyleLabel4 = findViewById<TextView?>(R.id.tvStyleLabel4)
 
-        fun updateStyle(styleIndex: Int) {
-            MMKVUtils.put(DataUtils.MINI_STYLE_INDEX, styleIndex)
-            LogUtil.d(TAG, "updateStyle styleIndex=$styleIndex")
-            val selectedBg = R.drawable.bg_mini_card_selected
-            val normalBg = R.drawable.bg_mini_card_normal
-            itemRealCamera?.setBackgroundResource(if (styleIndex == 1) selectedBg else normalBg)
-            itemRealShoot?.setBackgroundResource(if (styleIndex == 2) selectedBg else normalBg)
-            itemTodayTime?.setBackgroundResource(if (styleIndex == 3) selectedBg else normalBg)
-            itemCamera?.setBackgroundResource(if (styleIndex == 4) selectedBg else normalBg)
-            val selectedColor = ContextCompat.getColor(context, R.color.color_FFC13B)
-            val normalColor = ContextCompat.getColor(context, R.color.color_333333)
-            tvStyleLabel1?.setTextColor(if (styleIndex == 1) selectedColor else normalColor)
-            tvStyleLabel2?.setTextColor(if (styleIndex == 2) selectedColor else normalColor)
-            tvStyleLabel3?.setTextColor(if (styleIndex == 3) selectedColor else normalColor)
-            tvStyleLabel4?.setTextColor(if (styleIndex == 4) selectedColor else normalColor)
-            onConfigChanged?.invoke()
+        slotCardViews = listOf(itemRealCamera, itemRealShoot, itemTodayTime, itemCamera)
+        slotImageViews = listOf(ivStylePreview1, ivStylePreview2, ivStylePreview3, ivStylePreview4)
+        slotLabelViews = listOf(tvStyleLabel1, tvStyleLabel2, tvStyleLabel3, tvStyleLabel4)
+
+        currentMiniStyleIndex = MMKVUtils.getInt(DataUtils.MINI_STYLE_INDEX, 1).coerceIn(1, 4)
+        MMKVUtils.put(DataUtils.MINI_STYLE_INDEX, currentMiniStyleIndex)
+
+        slotCardViews.forEachIndexed { slotIndex, view ->
+            view?.setOnClickListener {
+                val targetStyle = slotItems.getOrNull(slotIndex)?.styleIndex ?: return@setOnClickListener
+                updateSelectedStyle(targetStyle, recordRecent = true)
+            }
         }
 
-        val savedStyle = MMKVUtils.getInt(DataUtils.MINI_STYLE_INDEX, 1)
-        updateStyle(savedStyle)
+        tvTabAll?.setOnClickListener { switchTopTab(showAll = true) }
+        tvTabRecent?.setOnClickListener { switchTopTab(showAll = false) }
 
-        itemRealCamera?.setOnClickListener { updateStyle(1) }
-        itemRealShoot?.setOnClickListener { updateStyle(2) }
-        itemTodayTime?.setOnClickListener { updateStyle(3) }
-        itemCamera?.setOnClickListener { updateStyle(4) }
+        switchTopTab(showAll = true)
+    }
+
+    private fun switchTopTab(showAll: Boolean) {
+        isRecentMode = !showAll
+        val selectedColor = ContextCompat.getColor(context, R.color.color_333333)
+        val normalColor = android.graphics.Color.parseColor("#A5A5A5")
+        tvTabAll?.setTextColor(if (showAll) selectedColor else normalColor)
+        tvTabRecent?.setTextColor(if (!showAll) selectedColor else normalColor)
+
+        slotItems = if (showAll) {
+            allMiniStyles
+        } else {
+            loadRecentMiniStyles()
+        }
+        renderMiniStyleSlots()
+        LogUtil.d(TAG, "switchTopTab showAll=$showAll recentCount=${slotItems.size}")
+    }
+
+    private fun renderMiniStyleSlots() {
+        val selectedBg = R.drawable.bg_mini_card_selected
+        val normalBg = R.drawable.bg_mini_card_normal
+        val selectedColor = ContextCompat.getColor(context, R.color.color_FFC13B)
+        val normalColor = ContextCompat.getColor(context, R.color.color_333333)
+
+        slotCardViews.forEachIndexed { index, cardView ->
+            val item = slotItems.getOrNull(index)
+            val imageView = slotImageViews.getOrNull(index)
+            val labelView = slotLabelViews.getOrNull(index)
+
+            if (item == null) {
+                cardView?.visibility = View.INVISIBLE
+                cardView?.isClickable = false
+                labelView?.text = ""
+                labelView?.visibility = View.INVISIBLE
+                return@forEachIndexed
+            }
+
+            cardView?.visibility = View.VISIBLE
+            cardView?.isClickable = true
+            imageView?.setImageResource(item.previewRes)
+            labelView?.visibility = View.VISIBLE
+            labelView?.text = item.label
+
+            val isSelected = item.styleIndex == currentMiniStyleIndex
+            cardView?.setBackgroundResource(if (isSelected) selectedBg else normalBg)
+            labelView?.setTextColor(if (isSelected) selectedColor else normalColor)
+        }
+    }
+
+    private fun updateSelectedStyle(styleIndex: Int, recordRecent: Boolean) {
+        currentMiniStyleIndex = styleIndex.coerceIn(1, 4)
+        MMKVUtils.put(DataUtils.MINI_STYLE_INDEX, currentMiniStyleIndex)
+        if (recordRecent) {
+            recordRecentMiniStyle(currentMiniStyleIndex)
+            if (isRecentMode) {
+                slotItems = loadRecentMiniStyles()
+            }
+        }
+        renderMiniStyleSlots()
+        LogUtil.d(
+            TAG,
+            "updateSelectedStyle styleIndex=$currentMiniStyleIndex isRecentMode=$isRecentMode recordRecent=$recordRecent"
+        )
+        onConfigChanged?.invoke()
+    }
+
+    private fun recordRecentMiniStyle(styleIndex: Int) {
+        val recentList = loadRecentMiniStyleIndexList().toMutableList()
+        recentList.remove(styleIndex)
+        recentList.add(0, styleIndex)
+        if (recentList.size > MAX_RECENT_MINI_COUNT) {
+            recentList.subList(MAX_RECENT_MINI_COUNT, recentList.size).clear()
+        }
+        val json = GsonTools.toJson(recentList)
+        MMKVUtils.put(SpContent.RECENT_MINI_WATERMARKS, json)
+        LogUtil.d(TAG, "recordRecentMiniStyle styleIndex=$styleIndex recent=$json")
+    }
+
+    private fun loadRecentMiniStyles(): List<MiniStyleItem> {
+        val styleIds = loadRecentMiniStyleIndexList()
+        if (styleIds.isEmpty()) {
+            val currentStyle = allMiniStyles.firstOrNull { it.styleIndex == currentMiniStyleIndex }
+            return if (currentStyle != null) listOf(currentStyle) else emptyList()
+        }
+        return styleIds.mapNotNull { styleId ->
+            allMiniStyles.firstOrNull { it.styleIndex == styleId }
+        }
+    }
+
+    private fun loadRecentMiniStyleIndexList(): List<Int> {
+        val json = MMKVUtils.getString(SpContent.RECENT_MINI_WATERMARKS)
+        if (json.isNullOrBlank()) {
+            return emptyList()
+        }
+        return try {
+            GsonTools.fromJson(json, Array<Int>::class.java)
+                .toList()
+                .filter { it in 1..4 }
+                .distinct()
+        } catch (e: Exception) {
+            LogUtil.e(TAG, "loadRecentMiniStyleIndexList error=${e.message}")
+            emptyList()
+        }
     }
 
     /**
@@ -208,7 +337,7 @@ class WatermarkMiniPop(
     private fun initAntiFakeTab() {
         val etTitle = findViewById<EditText?>(R.id.etAntiFakeTitle)
         val etCode = findViewById<EditText?>(R.id.etAntiFakeCode)
-        val switchEnable = findViewById<SwitchCompat?>(R.id.switchAntiFakeEnable)
+        val switchEnable = findViewById<ImageView?>(R.id.switchAntiFakeEnable)
         val tvReset = findViewById<TextView?>(R.id.tvAntiFakeReset)
         val btnLeft = findViewById<View?>(R.id.btnAntiMoveLeft)
         val btnUp = findViewById<View?>(R.id.btnAntiMoveUp)
@@ -227,13 +356,15 @@ class WatermarkMiniPop(
             MMKVUtils.put(DataUtils.MINI_ANTIFAKE_CODE, autoCode)
             autoCode
         } else {
-            rawCode
+            MiniAntiFakeCodeHelper.normalize(rawCode).ifBlank { generateRandomAntiFakeCode() }
         }
         etCode?.setText(initCode)
         etCode?.setSelection(initCode.length)
+        etCode?.filters = arrayOf(InputFilter.LengthFilter(10))
+        MMKVUtils.put(DataUtils.MINI_ANTIFAKE_CODE, initCode)
 
         val savedEnable = MMKVUtils.getBoolean(DataUtils.MINI_ANTIFAKE_ENABLED, true)
-        switchEnable?.isChecked = savedEnable
+        updateAntiFakeToggleIcon(switchEnable, savedEnable)
         LogUtil.d(TAG, "initAntiFakeTab initTitle=$initTitle initCode=$initCode savedEnable=$savedEnable")
 
         if (rawTitle.isNullOrBlank()) {
@@ -263,15 +394,23 @@ class WatermarkMiniPop(
             }
 
             override fun afterTextChanged(s: Editable?) {
-                val value = s?.toString()?.trim().orEmpty()
+                val value = MiniAntiFakeCodeHelper.normalize(s?.toString().orEmpty())
+                if (value != s?.toString().orEmpty()) {
+                    etCode?.removeTextChangedListener(this)
+                    etCode?.setText(value)
+                    etCode?.setSelection(value.length)
+                    etCode?.addTextChangedListener(this)
+                }
                 MMKVUtils.put(DataUtils.MINI_ANTIFAKE_CODE, value)
                 LogUtil.d(TAG, "afterTextChanged antiFakeCode=$value")
                 onConfigChanged?.invoke()
             }
         })
 
-        switchEnable?.setOnCheckedChangeListener { _, isChecked ->
+        switchEnable?.setOnClickListener {
+            val isChecked = !MMKVUtils.getBoolean(DataUtils.MINI_ANTIFAKE_ENABLED, true)
             MMKVUtils.put(DataUtils.MINI_ANTIFAKE_ENABLED, isChecked)
+            updateAntiFakeToggleIcon(switchEnable, isChecked)
             LogUtil.d(TAG, "switchAntiFakeEnable checked=$isChecked")
             onConfigChanged?.invoke()
         }
@@ -448,17 +587,18 @@ class WatermarkMiniPop(
     }
 
     /**
-     * 生成随机 10 位数字防伪码
+     * 生成随机 10 位大写字母+数字混合防伪码
      */
     private fun generateRandomAntiFakeCode(): String {
-        val builder = StringBuilder()
-        for (i in 0 until 10) {
-            val digit = (Math.random() * 10).toInt()
-            builder.append(digit)
-        }
-        val result = builder.toString()
+        val result = MiniAntiFakeCodeHelper.generate()
         LogUtil.d(TAG, "generateRandomAntiFakeCode result=$result")
         return result
+    }
+
+    private fun updateAntiFakeToggleIcon(view: ImageView?, enabled: Boolean) {
+        view?.setImageResource(
+            if (enabled) R.drawable.tab2_icon_select else R.drawable.tab2_icon_unselect
+        )
     }
 
     override fun doAfterShow() {

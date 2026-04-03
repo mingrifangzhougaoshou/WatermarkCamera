@@ -7,12 +7,11 @@
     android:layout_height="match_parent"
     tools:context=".activity.CarouselActivity">
 
-    <ImageView
-        android:id="@+id/img_carousel"
+    <androidx.viewpager2.widget.ViewPager2
+        android:id="@+id/vp_guide"
         android:layout_width="match_parent"
         android:layout_height="match_parent"
-        android:src="@drawable/tab_icon_guide1"
-        android:scaleType="fitXY"/>
+        android:overScrollMode="never" />
     
     <TextView
         android:id="@+id/tv_next"

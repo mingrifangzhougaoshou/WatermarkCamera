@@ -41,31 +41,36 @@
             app:layout_constraintStart_toStartOf="parent"
             app:layout_constraintEnd_toEndOf="parent" />
 
-        <TextView
+        <ImageView
             android:id="@+id/iv_save"
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:background="@drawable/bg_add_watermark_save"
-            android:gravity="center"
-            android:paddingHorizontal="12dp"
-            android:paddingVertical="4dp"
-            android:text="保存"
-            android:textColor="@android:color/white"
-            android:textSize="12sp"
+            android:layout_width="24dp"
+            android:layout_height="24dp"
+            android:contentDescription="确定"
+            android:src="@drawable/tab2_icon_yellowyes"
             app:layout_constraintEnd_toEndOf="parent"
             app:layout_constraintTop_toTopOf="parent"
             app:layout_constraintBottom_toBottomOf="parent" />
 
     </androidx.constraintlayout.widget.ConstraintLayout>
 
-    <ImageView
-        android:id="@+id/iv_res"
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:adjustViewBounds="true"
-        android:scaleType="fitCenter"
+    <FrameLayout
+        android:id="@+id/fl_preview_container"
+        android:layout_width="0dp"
+        android:layout_height="0dp"
         app:layout_constraintTop_toBottomOf="@id/cl_header"
-        app:layout_constraintBottom_toTopOf="@id/ll_bootom"/>
+        app:layout_constraintBottom_toTopOf="@id/ll_bootom"
+        app:layout_constraintStart_toStartOf="parent"
+        app:layout_constraintEnd_toEndOf="parent">
+
+        <ImageView
+            android:id="@+id/iv_res"
+            android:layout_width="match_parent"
+            android:layout_height="match_parent"
+            android:layout_gravity="center"
+            android:adjustViewBounds="true"
+            android:scaleType="fitCenter" />
+
+    </FrameLayout>
     
     <LinearLayout
         android:layout_width="match_parent"
@@ -73,7 +78,7 @@
         app:layout_constraintBottom_toBottomOf="parent"
         android:id="@+id/ll_bootom"
         android:paddingTop="@dimen/dp_5"
-        android:paddingBottom="@dimen/dp_20"
+        android:paddingBottom="0dp"
         android:background="@color/white"
         android:orientation="horizontal"
         android:paddingHorizontal="@dimen/dp_80">
@@ -98,7 +103,7 @@
                 android:layout_height="wrap_content"
                 android:text="九宫格"
                 android:textSize="12sp"
-                android:textColor="#FF1C6C"
+                android:textColor="#FFC13B"
                 android:layout_marginTop="@dimen/dp_5"/>
 
         </LinearLayout>
@@ -114,7 +119,7 @@
                 android:id="@+id/iv_four"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:background="@drawable/nine_selector"/>
+                android:background="@drawable/four_selector"/>
 
             <TextView
                 android:id="@+id/tv_four"

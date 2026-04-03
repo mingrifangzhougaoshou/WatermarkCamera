@@ -72,9 +72,12 @@ open class ImageIngActivity : BaseActivity<ActivityImageIngBinding>() {
 
     companion object {
         private const val TAG = "ImageIngActivity"
+        private const val EXPORT_REFERENCE_WIDTH = 1080f
         const val EXTRA_IMAGE_URIS = "extra_image_uris"
         const val EXTRA_START_INDEX = "extra_start_index"
         const val EXTRA_NEED_REFRESH_ALBUM = "extra_need_refresh_album"
+        const val EXTRA_SAVED_MEDIA_URI = "extra_saved_media_uri"
+        const val EXTRA_SAVED_MEDIA_IS_VIDEO = "extra_saved_media_is_video"
         const val EXTRA_INITIAL_WATERMARK_MODE = "extra_initial_watermark_mode"
         const val EXTRA_EDIT_MODE = "extra_edit_mode"
         const val EXTRA_FORCE_DETAIL_UI = "extra_force_detail_ui"
@@ -104,6 +107,7 @@ open class ImageIngActivity : BaseActivity<ActivityImageIngBinding>() {
     private var watermarkDragMinTransY: Float = 0f
     private var watermarkDragMaxTransY: Float = 0f
     private var isRenderingMultiImages: Boolean = false
+    private var initialPreviewIndex: Int = 0
 
     private var previewTime: String = ""
     private var previewDate: String = ""
@@ -125,17 +129,30 @@ open class ImageIngActivity : BaseActivity<ActivityImageIngBinding>() {
     private var pendingDeleteIndex: Int = -1
     private var pendingDeleteUri: Uri? = null
     private var hasDeletedAlbumImage: Boolean = false
+    private var latestSavedMediaUri: String? = null
+    private var latestSavedMediaIsVideo: Boolean = false
 
-    private fun markAlbumNeedRefresh() {
+    private fun markAlbumNeedRefresh(savedMediaUri: String? = null, isVideo: Boolean = false) {
         if (hasDeletedAlbumImage) {
             return
         }
+        latestSavedMediaUri = savedMediaUri
+        latestSavedMediaIsVideo = isVideo
         hasDeletedAlbumImage = true
         setResult(
             Activity.RESULT_OK,
-            Intent().apply { putExtra(EXTRA_NEED_REFRESH_ALBUM, true) }
+            Intent().apply {
+                putExtra(EXTRA_NEED_REFRESH_ALBUM, true)
+                if (!savedMediaUri.isNullOrBlank()) {
+                    putExtra(EXTRA_SAVED_MEDIA_URI, savedMediaUri)
+                    putExtra(EXTRA_SAVED_MEDIA_IS_VIDEO, isVideo)
+                }
+            }
         )
-        LogUtil.d(TAG, "markAlbumNeedRefresh setResult ok")
+        LogUtil.d(
+            TAG,
+            "markAlbumNeedRefresh setResult ok savedMediaUri=$savedMediaUri isVideo=$isVideo"
+        )
     }
 
     private val deleteImageLauncher =
@@ -174,7 +191,7 @@ open class ImageIngActivity : BaseActivity<ActivityImageIngBinding>() {
     private val previewSnapHelper by lazy { PagerSnapHelper() }
 
     override fun initView() {
-        AdManager.showHalfScreenAd("as_album_ing_half",this)
+        AdManager.showHalfScreenAd("ad_album_ing_half",this)
         LogUtil.d(TAG, "initView")
         watermarkTouchSlop = ViewConfiguration.get(this).scaledTouchSlop
         setupRecyclerView()
@@ -184,15 +201,16 @@ open class ImageIngActivity : BaseActivity<ActivityImageIngBinding>() {
         isMultiMode = imageUris.size > 1 && !forceDetailUi
         LogUtil.d(TAG, "updateUIMode isMultiMode=$isMultiMode size=${imageUris.size}")
         applyPageStyleByMode()
-        binding.tvTitle.text = if (isEditMode) "添加水印" else "照片详情"
+        binding.tvTitle.text = if (isEditMode) "添加水印" else ""
+        val targetIndex = initialPreviewIndex.coerceIn(0, (imageUris.size - 1).coerceAtLeast(0))
         if (isMultiMode) {
             binding.btnSave.visibility = View.GONE
             binding.bottomBar.visibility = if (isEditMode) View.VISIBLE else View.GONE
             binding.llMultiBottomBar.visibility = if (isEditMode) View.GONE else View.VISIBLE
             updateMultiBottomActionText()
-            // 多图模式显示第二张图
-            if (imageUris.size >= 2) {
-                binding.rvPreviewPager.scrollToPosition(1)
+            binding.rvPreviewPager.scrollToPosition(targetIndex)
+            binding.rvPreviewPager.post {
+                binding.rvPreviewPager.scrollToPosition(targetIndex)
                 updateWatermarkPreviewForCurrentIndex()
             }
         } else {
@@ -201,9 +219,11 @@ open class ImageIngActivity : BaseActivity<ActivityImageIngBinding>() {
             binding.btnSave.text = "保存"
             binding.bottomBar.visibility = View.VISIBLE
             binding.llMultiBottomBar.visibility = View.GONE
-            // 单图模式显示第一张图
-            binding.rvPreviewPager.scrollToPosition(0)
-            updateWatermarkPreviewForCurrentIndex()
+            binding.rvPreviewPager.scrollToPosition(targetIndex)
+            binding.rvPreviewPager.post {
+                binding.rvPreviewPager.scrollToPosition(targetIndex)
+                updateWatermarkPreviewForCurrentIndex()
+            }
             if (isEditMode && !hasAutoOpenedEditorPanel) {
                 hasAutoOpenedEditorPanel = true
                 binding.root.post { showWatermarkPopup() }
@@ -226,7 +246,6 @@ open class ImageIngActivity : BaseActivity<ActivityImageIngBinding>() {
             // 编辑态底部保留黑色留白，不显示详情态操作入口
             binding.bottomBar.setBackgroundColor(Color.BLACK)
             binding.btnAddWatermark.visibility = View.GONE
-            binding.btnShare.visibility = View.GONE
             binding.btnDelete.visibility = View.GONE
 
             val headerLp = binding.headerBar.layoutParams
@@ -249,7 +268,6 @@ open class ImageIngActivity : BaseActivity<ActivityImageIngBinding>() {
 
             binding.bottomBar.setBackgroundColor(Color.WHITE)
             binding.btnAddWatermark.visibility = View.VISIBLE
-            binding.btnShare.visibility = View.VISIBLE
             binding.btnDelete.visibility = View.VISIBLE
 
             val headerLp = binding.headerBar.layoutParams
@@ -383,11 +401,6 @@ open class ImageIngActivity : BaseActivity<ActivityImageIngBinding>() {
             }
             updateWatermarkPreviewForCurrentIndex()
             renderAndSaveMultiImages()
-        }
-
-        binding.btnShare.setOnClickListener {
-            LogUtil.d(TAG, "click btnShare currentIndex=${getCurrentIndex()}")
-            Toast.makeText(this, "分享功能待接入", Toast.LENGTH_SHORT).show()
         }
 
         binding.btnDelete.setOnClickListener {
@@ -1508,6 +1521,7 @@ open class ImageIngActivity : BaseActivity<ActivityImageIngBinding>() {
      * 获取当前正在预览的图片索引
      */
     private fun getCurrentIndex(): Int {
+        if (imageUris.isEmpty()) return 0
         val layoutManager = binding.rvPreviewPager.layoutManager as? LinearLayoutManager
         val snapView = layoutManager?.let { previewSnapHelper.findSnapView(it) }
         val index = if (snapView != null) {
@@ -1515,7 +1529,9 @@ open class ImageIngActivity : BaseActivity<ActivityImageIngBinding>() {
         } else {
             layoutManager?.findFirstVisibleItemPosition() ?: 0
         }
-        return if (index < 0) 0 else index
+        val safeIndex = if (index in imageUris.indices) index else initialPreviewIndex
+        initialPreviewIndex = safeIndex.coerceIn(0, imageUris.lastIndex)
+        return initialPreviewIndex
     }
 
     private fun loadFromIntent() {
@@ -1560,8 +1576,10 @@ open class ImageIngActivity : BaseActivity<ActivityImageIngBinding>() {
 
         previewAdapter.notifyDataSetChanged()
 
-        if (startIndex in imageUris.indices) {
-            binding.rvPreviewPager.scrollToPosition(startIndex)
+        initialPreviewIndex = startIndex.coerceIn(0, (imageUris.size - 1).coerceAtLeast(0))
+        binding.rvPreviewPager.scrollToPosition(initialPreviewIndex)
+        binding.rvPreviewPager.post {
+            binding.rvPreviewPager.scrollToPosition(initialPreviewIndex)
         }
 
         LogUtil.d(TAG, "loadFromIntent finish size=${imageUris.size}")
@@ -1664,7 +1682,7 @@ open class ImageIngActivity : BaseActivity<ActivityImageIngBinding>() {
 
         lifecycleScope.launch {
             showLoading()
-            val success = withContext(Dispatchers.IO) {
+            val savedUriOrPath = withContext(Dispatchers.IO) {
                 try {
                     val uri = imageUris[index]
                     val inputStream = contentResolver.openInputStream(uri)
@@ -1682,21 +1700,24 @@ open class ImageIngActivity : BaseActivity<ActivityImageIngBinding>() {
                         )
                         
                         // 同步到相册
-                        if (tempPath != null) {
+                        val savedGalleryPathOrUri = if (tempPath != null) {
                             ToolUtils.saveImageToGallery(this@ImageIngActivity, tempPath)
+                        } else {
+                            null
                         }
                         
                         originalBitmap.recycle()
                         resultBitmap.recycle()
-                        true
-                    } else false
+                        savedGalleryPathOrUri
+                    } else null
                 } catch (e: Exception) {
                     LogUtil.e(TAG, "saveSingleImage error: ${e.message}")
-                    false
+                    null
                 }
             }
             hideLoading()
-            if (success) {
+            if (!savedUriOrPath.isNullOrBlank()) {
+                markAlbumNeedRefresh(savedMediaUri = savedUriOrPath, isVideo = false)
                 Toast.makeText(this@ImageIngActivity, "已保存到相册", Toast.LENGTH_SHORT).show()
                 finish()
             } else {
@@ -1766,17 +1787,19 @@ open class ImageIngActivity : BaseActivity<ActivityImageIngBinding>() {
 
             // 获取预览时的缩放进度
             val weightProgress = try { entry?.weight?.toInt() ?: 100 } catch (e: Exception) { 100 }
-            val scaleFactor = (0.8f + (1.3f - 0.8f) * (weightProgress / 100f))
+            val baseScaleFactor = (0.8f + (1.3f - 0.8f) * (weightProgress / 100f))
             val (offsetXdp, offsetYdp) = getOffsetForIndexAndMode(index, mode)
             val density = resources.displayMetrics.density
             val offsetXpx = offsetXdp * density
             val offsetYpx = offsetYdp * density
-            val containerWidth = binding.flPreviewWatermark.width
+            val containerWidth = binding.flWatermarkContainer.width
                 .takeIf { it > 0 }
+                ?: binding.flPreviewWatermark.width.takeIf { it > 0 }
                 ?: binding.rvPreviewPager.width.takeIf { it > 0 }
                 ?: resources.displayMetrics.widthPixels
-            val containerHeight = binding.flPreviewWatermark.height
+            val containerHeight = binding.flWatermarkContainer.height
                 .takeIf { it > 0 }
+                ?: binding.flPreviewWatermark.height.takeIf { it > 0 }
                 ?: binding.rvPreviewPager.height.takeIf { it > 0 }
                 ?: resources.displayMetrics.heightPixels
 
@@ -1788,10 +1811,21 @@ open class ImageIngActivity : BaseActivity<ActivityImageIngBinding>() {
             val displayHeight = originalBitmap.height * fitScale
             val exportOffsetXpx = if (displayWidth > 0f) offsetXpx * (containerWidth / displayWidth) else offsetXpx
             val exportOffsetYpx = if (displayHeight > 0f) offsetYpx * (containerHeight / displayHeight) else offsetYpx
+            val previewRoot = llPreviewWatermark
+            val isCurrent = index == getCurrentIndex()
+            val scaleFactor = if (isCurrent && previewRoot != null && previewRoot.width > 0 && previewRoot.height > 0) {
+                previewRoot.scaleX.coerceAtLeast(0.1f)
+            } else {
+                // 非当前页（批量导出）回退到与预览同规则的 benchmark 缩放
+                val screenBenchmarkScale =
+                    (resources.displayMetrics.widthPixels.toFloat() / EXPORT_REFERENCE_WIDTH).coerceAtLeast(0.1f)
+                (baseScaleFactor * screenBenchmarkScale).coerceAtLeast(0.1f)
+            }
 
             LogUtil.d(
                 TAG,
-                "renderWatermarkOnBitmap index=$index mode=$mode scaleFactor=$scaleFactor container=$containerWidth x $containerHeight " +
+                "renderWatermarkOnBitmap index=$index mode=$mode baseScale=$baseScaleFactor previewScale=${previewRoot?.scaleX} " +
+                        "scaleFactor=$scaleFactor container=$containerWidth x $containerHeight " +
                         "offsetDp=($offsetXdp,$offsetYdp) offsetPx=($offsetXpx,$offsetYpx) " +
                         "display=$displayWidth x $displayHeight exportOffsetPx=($exportOffsetXpx,$exportOffsetYpx)"
             )

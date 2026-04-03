@@ -1,6 +1,11 @@
 package com.hzyyg.syxjzddk.splash
 
 import android.view.View
+import android.view.ViewGroup
+import android.widget.ImageView
+import androidx.appcompat.widget.AppCompatImageView
+import androidx.recyclerview.widget.RecyclerView
+import androidx.viewpager2.widget.ViewPager2
 import com.dream.baselib.base.BaseActivity
 import com.dream.baselib.ext.startActivityExt
 import com.hzyyg.syxjzddk.R
@@ -9,6 +14,7 @@ import com.hzyyg.syxjzddk.splash.vip.VipShowActivity
 
 class CarouselActivity : BaseActivity<ActivityCarouselBinding>() {
     private var currentImageIndex = 0
+    private var hasEnteredApp = false
     private val imageResources = intArrayOf(
         R.drawable.tab_icon_guide1,
         R.drawable.tab_icon_guide2,
@@ -24,8 +30,15 @@ class CarouselActivity : BaseActivity<ActivityCarouselBinding>() {
     }
 
     override fun initView() {
-        // 初始化显示第一张图片（icon_splash_1）
-        binding.imgCarousel.setImageResource(imageResources[currentImageIndex])
+        binding.vpGuide.adapter = GuidePagerAdapter(imageResources)
+        binding.vpGuide.registerOnPageChangeCallback(object : ViewPager2.OnPageChangeCallback() {
+            override fun onPageSelected(position: Int) {
+                super.onPageSelected(position)
+                currentImageIndex = position
+                updateNextText()
+            }
+        })
+        updateNextText()
     }
 
     override fun observeData() {
@@ -34,21 +47,53 @@ class CarouselActivity : BaseActivity<ActivityCarouselBinding>() {
 
     override fun setListeners() {
         binding.tvNext.setOnClickListener {
-            currentImageIndex++
-            if (currentImageIndex < imageResources.size) {
-                // 切换到下一张图片
-                binding.imgCarousel.setImageResource(imageResources[currentImageIndex])
+            val next = currentImageIndex + 1
+            if (next <= imageResources.lastIndex) {
+                binding.vpGuide.setCurrentItem(next, true)
             } else {
-                // 所有图片显示完毕，跳转到HomeActivity
-                startActivityExt<VipShowActivity>() {
-                    putInt("vip_from", 1)
-                }
-                finish()
+                enterApp()
             }
         }
     }
 
     override fun showLoading() {
 
+    }
+
+    private fun updateNextText() {
+        binding.tvNext.text = if (currentImageIndex == imageResources.lastIndex) "进入应用" else "下一步"
+    }
+
+    private fun enterApp() {
+        if (hasEnteredApp) return
+        hasEnteredApp = true
+        startActivityExt<VipShowActivity> {
+            putInt("vip_from", 1)
+        }
+        finish()
+    }
+
+    private class GuidePagerAdapter(
+        private val images: IntArray
+    ) : RecyclerView.Adapter<GuidePagerAdapter.GuideHolder>() {
+
+        override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): GuideHolder {
+            val imageView = AppCompatImageView(parent.context).apply {
+                layoutParams = ViewGroup.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT,
+                    ViewGroup.LayoutParams.MATCH_PARENT
+                )
+                scaleType = ImageView.ScaleType.FIT_XY
+            }
+            return GuideHolder(imageView)
+        }
+
+        override fun onBindViewHolder(holder: GuideHolder, position: Int) {
+            holder.imageView.setImageResource(images[position])
+        }
+
+        override fun getItemCount(): Int = images.size
+
+        class GuideHolder(val imageView: AppCompatImageView) : RecyclerView.ViewHolder(imageView)
     }
 }

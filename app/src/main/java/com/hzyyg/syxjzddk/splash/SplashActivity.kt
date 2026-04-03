@@ -110,21 +110,22 @@ class SplashActivity : BaseActivity<ActivitySplashBinding>() {
         if (UninstallRetainManager.shouldNavigateToRetain()) {
             UninstallRetainManager.navigateToRetain(this)
         } else if (stringExtra != "Foreground") {
-            // 所有图片显示完毕，跳转到HomeActivity
+            // 首次启动优先展示引导页，避免被审核/VIP分支短路
+            val shouldShowGuide = MMKVUtils.getBoolean("IS_SHOW_GUIDE_POPUP", true)
+            if (shouldShowGuide) {
+                MMKVUtils.put("IS_SHOW_GUIDE_POPUP", false)
+                startActivityExt<CarouselActivity>()
+                finish()
+                return
+            }
+
+            // 非首次：按既有业务进入首页
             if (AdManager.isReviewMode()) {
                 startActivityExt<HomeActivity>()
+            } else if (VipHelper.isValidVip()) {
+                startActivityExt<HomeActivity>()
             } else {
-                if (VipHelper.isValidVip()) {
-                    startActivityExt<HomeActivity>()
-                } else {
-                    val isShow = MMKVUtils.getBoolean("IS_SHOW_GUIDE_POPUP", true)
-                    if (isShow) {
-                        startActivityExt<CarouselActivity>()
-                        MMKVUtils.put("IS_SHOW_GUIDE_POPUP", false)
-                    } else {
-                        startActivityExt<HomeActivity>()
-                    }
-                }
+                startActivityExt<HomeActivity>()
             }
         }
         finish()

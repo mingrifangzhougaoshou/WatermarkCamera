@@ -36,6 +36,8 @@ object ToolUtils {
         rotation: Float = 0f,
         alignRight: Boolean = false,
         alignBottom: Boolean = true,
+        alignCenterHorizontal: Boolean = false,
+        alignCenterVertical: Boolean = false,
         offsetX: Float = 0f,
         offsetY: Float = 0f,
         containerHeight: Int = 0,
@@ -146,12 +148,16 @@ object ToolUtils {
             val dx = offsetX * offsetScaleX
             val dy = offsetY * offsetScaleY
 
-            val rawPosX = if (alignRight) {
+            val rawPosX = if (alignCenterHorizontal) {
+                (resultBitmap.width - finalWatermarkWidth) / 2f + dx
+            } else if (alignRight) {
                 resultBitmap.width - finalWatermarkWidth - marginX + dx
             } else {
                 marginX + dx
             }
-            val rawPosY = if (alignBottom) {
+            val rawPosY = if (alignCenterVertical) {
+                (resultBitmap.height - finalWatermarkHeight) / 2f - dy
+            } else if (alignBottom) {
                 resultBitmap.height - finalWatermarkHeight - marginY - dy
             } else {
                 marginY + dy
@@ -202,7 +208,8 @@ object ToolUtils {
             LogUtil.d(
                 "ToolUtils",
                 "addWatermarkToBitmap done result=${resultBitmap.width}x${resultBitmap.height} " +
-                        "view=$viewWidth x $viewHeight scale=$scale rotation=$rotation pos=($posX,$posY) alignRight=$alignRight alignBottom=$alignBottom " +
+                        "view=$viewWidth x $viewHeight scale=$scale rotation=$rotation pos=($posX,$posY) " +
+                        "alignRight=$alignRight alignBottom=$alignBottom alignCenterHorizontal=$alignCenterHorizontal alignCenterVertical=$alignCenterVertical " +
                         "offsetX=$offsetX offsetY=$offsetY offsetScaleX=$offsetScaleX offsetScaleY=$offsetScaleY " +
                         "containerWidth=$containerWidth containerHeight=$containerHeight marginFraction=$marginFraction"
             )
@@ -238,10 +245,15 @@ object ToolUtils {
         if (!file.exists()) return null
         
         return if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+            val nowSec = System.currentTimeMillis() / 1000
+            val nowMs = System.currentTimeMillis()
             val values = ContentValues().apply {
                 put(MediaStore.MediaColumns.DISPLAY_NAME, "Watermark_${System.currentTimeMillis()}.jpg")
                 put(MediaStore.MediaColumns.MIME_TYPE, "image/jpeg")
                 put(MediaStore.MediaColumns.RELATIVE_PATH, Environment.DIRECTORY_PICTURES + "/WatermarkCamera")
+                put(MediaStore.MediaColumns.DATE_ADDED, nowSec)
+                put(MediaStore.MediaColumns.DATE_MODIFIED, nowSec)
+                put(MediaStore.Images.Media.DATE_TAKEN, nowMs)
                 put(MediaStore.MediaColumns.IS_PENDING, 1)
             }
 
@@ -255,6 +267,7 @@ object ToolUtils {
                     values.clear()
                     values.put(MediaStore.MediaColumns.IS_PENDING, 0)
                     resolver.update(uri, values, null, null)
+                    resolver.notifyChange(uri, null)
                     uri.toString()
                 }
             } catch (e: Exception) {

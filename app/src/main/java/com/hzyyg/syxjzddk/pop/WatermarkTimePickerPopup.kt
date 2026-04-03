@@ -1,14 +1,11 @@
-package com.hzyyg.syxjzddk.pop
+﻿package com.hzyyg.syxjzddk.pop
 
 import android.content.Context
 import android.graphics.Color
 import android.view.View
-import android.view.WindowManager
 import android.widget.EditText
 import android.widget.NumberPicker
 import android.widget.TextView
-import androidx.core.view.ViewCompat
-import androidx.core.view.WindowInsetsCompat
 import com.hzyyg.syxjzddk.R
 import com.lxj.xpopup.core.BottomPopupView
 import java.lang.reflect.Field
@@ -119,15 +116,15 @@ class WatermarkTimePickerPopup(
     private fun renderTabState() {
         if (isDateTab) {
             tvTabDate.setBackgroundResource(R.drawable.bg_picker_tab_left_selected)
-            tvTabTime.setBackgroundColor(Color.TRANSPARENT)
+            tvTabTime.setBackgroundResource(android.R.color.transparent)
             tvTabDate.setTextColor(Color.parseColor("#666666"))
-            tvTabTime.setTextColor(Color.parseColor("#999999"))
+            tvTabTime.setTextColor(Color.parseColor("#B3B3B3"))
             llDatePickers.visibility = View.VISIBLE
             llTimePickers.visibility = View.GONE
         } else {
-            tvTabDate.setBackgroundColor(Color.TRANSPARENT)
+            tvTabDate.setBackgroundResource(android.R.color.transparent)
             tvTabTime.setBackgroundResource(R.drawable.bg_picker_tab_right_selected)
-            tvTabDate.setTextColor(Color.parseColor("#999999"))
+            tvTabDate.setTextColor(Color.parseColor("#B3B3B3"))
             tvTabTime.setTextColor(Color.parseColor("#666666"))
             llDatePickers.visibility = View.GONE
             llTimePickers.visibility = View.VISIBLE
@@ -142,8 +139,6 @@ class WatermarkTimePickerPopup(
         formatter: (Int) -> String
     ) {
         val values = Array(max - min + 1) { index -> formatter(min + index) }
-        // 关键顺序：必须先置空 displayedValues，再更新 min/max，
-        // 否则在动态切换天数范围（如 30->31）时会触发 NumberPicker 内部数组越界。
         picker.displayedValues = null
         picker.minValue = min
         picker.maxValue = max
@@ -175,8 +170,8 @@ class WatermarkTimePickerPopup(
             val paintField = NumberPicker::class.java.getDeclaredField("mSelectorWheelPaint")
             paintField.isAccessible = true
             val paint = paintField.get(picker) as? android.graphics.Paint
-            paint?.color = Color.parseColor("#333333")
-            paint?.textSize = 44f
+            paint?.color = Color.parseColor("#8F8F8F")
+            paint?.textSize = 42f
         }
         for (i in 0 until picker.childCount) {
             val child = picker.getChildAt(i)
@@ -186,24 +181,5 @@ class WatermarkTimePickerPopup(
             }
         }
         picker.invalidate()
-    }
-
-    override fun doAfterShow() {
-        super.doAfterShow()
-        hostWindow?.setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_STATE_HIDDEN)
-        val decorView = hostWindow?.decorView
-        decorView?.apply {
-            ViewCompat.setOnApplyWindowInsetsListener(this) { _, insets ->
-                val system = insets.getInsets(WindowInsetsCompat.Type.systemBars())
-                this@WatermarkTimePickerPopup.setPadding(
-                    system.left,
-                    0,
-                    system.right,
-                    system.bottom
-                )
-                insets
-            }
-            requestApplyInsets()
-        }
     }
 }

@@ -99,7 +99,7 @@
                 android:paddingEnd="10dp"
                 android:textColor="#333333"
                 android:textColorHint="#999999"
-                android:textSize="30px" />
+                android:textSize="16dp" />
 
             <View
                 android:layout_width="10dp"
@@ -116,7 +116,7 @@
                 android:paddingEnd="10dp"
                 android:textColor="#333333"
                 android:textColorHint="#999999"
-                android:textSize="30px" />
+                android:textSize="16dp" />
         </LinearLayout>
 
         <TextView

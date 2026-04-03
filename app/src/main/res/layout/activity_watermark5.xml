@@ -548,7 +548,6 @@
         android:id="@+id/styleOptionsContainer"
         android:layout_width="0dp"
         android:layout_height="wrap_content"
-        android:layout_marginBottom="16dp"
         android:background="#F5F5F5"
         android:orientation="vertical"
         android:visibility="gone"
@@ -690,6 +689,7 @@
     </LinearLayout>
 
 </androidx.constraintlayout.widget.ConstraintLayout>
+
 
 
 

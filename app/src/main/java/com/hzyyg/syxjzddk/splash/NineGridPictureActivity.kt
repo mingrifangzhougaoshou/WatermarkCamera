@@ -1,6 +1,7 @@
 package com.hzyyg.syxjzddk.splash
 
 import android.content.ContentValues
+import android.content.res.ColorStateList
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.graphics.Canvas
@@ -28,7 +29,7 @@ class NineGridPictureActivity : BaseActivity<ActivityNineGridPictureBinding>() {
     private var previewImageFile: File? = null
 
     override fun outNavigationBars(): View? {
-        return binding.root
+        return null
     }
 
     override fun initView() {
@@ -68,21 +69,25 @@ class NineGridPictureActivity : BaseActivity<ActivityNineGridPictureBinding>() {
             return
         }
         currentGridType = gridType
+        val selectedColor = Color.parseColor("#FFC13B")
+        val normalColor = ContextCompat.getColor(this, R.color.color_333333)
         if (gridType == GridType.NINE) {
             binding.tvTitle.text = "九宫格"
-            binding.tvNine.setTextColor(0xFFFF1C6C.toInt())
-            binding.tvFour.setTextColor(
-                ContextCompat.getColor(this, R.color.color_333333)
-            )
+            binding.tvNine.setTextColor(selectedColor)
+            binding.tvFour.setTextColor(normalColor)
         } else {
             binding.tvTitle.text = "四宫格"
-            binding.tvFour.setTextColor(0xFFFF1C6C.toInt())
-            binding.tvNine.setTextColor(
-                ContextCompat.getColor(this, R.color.color_333333)
-            )
+            binding.tvFour.setTextColor(selectedColor)
+            binding.tvNine.setTextColor(normalColor)
         }
         binding.ivNine.isSelected = gridType == GridType.NINE
         binding.ivFour.isSelected = gridType == GridType.FOUR
+        binding.ivNine.backgroundTintList = ColorStateList.valueOf(
+            if (gridType == GridType.NINE) selectedColor else normalColor
+        )
+        binding.ivFour.backgroundTintList = ColorStateList.valueOf(
+            if (gridType == GridType.FOUR) selectedColor else normalColor
+        )
         generatePiecesAndPreview()
     }
 
@@ -176,15 +181,24 @@ class NineGridPictureActivity : BaseActivity<ActivityNineGridPictureBinding>() {
         val resolver = contentResolver
         val baseName =
             if (currentGridType == GridType.NINE) "beautycamera_nine" else "beautycamera_four"
+        val expectedCount = if (currentGridType == GridType.NINE) 9 else 4
+        val baseTimeMs = System.currentTimeMillis()
+        var savedCount = 0
         pieceFiles.forEachIndexed { index, file ->
             if (!file.exists()) {
                 return@forEachIndexed
             }
+            // 顺序命名：01, 02 ... 09 / 04，确保按序查看更直观
+            val orderNo = index + 1
+            val orderText = orderNo.toString().padStart(2, '0')
             val fileName =
-                "${baseName}_${System.currentTimeMillis()}_${index}.jpg"
+                "${baseName}_${baseTimeMs}_$orderText.jpg"
             val values = ContentValues().apply {
                 put(MediaStore.Images.Media.DISPLAY_NAME, fileName)
                 put(MediaStore.Images.Media.MIME_TYPE, "image/jpeg")
+                // 使用递增时间戳，保证图库按时间排序时也与切图顺序一致
+                put(MediaStore.Images.Media.DATE_ADDED, (baseTimeMs + index) / 1000)
+                put(MediaStore.Images.Media.DATE_MODIFIED, (baseTimeMs + index) / 1000)
                 if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
                     put(
                         MediaStore.Images.Media.RELATIVE_PATH,
@@ -204,8 +218,13 @@ class NineGridPictureActivity : BaseActivity<ActivityNineGridPictureBinding>() {
                     input.copyTo(out)
                 }
             }
+            savedCount++
         }
-        "图片保存成功".toast()
+        if (savedCount > 0) {
+            "已按顺序保存${savedCount}张${if (expectedCount == 9) "九宫格" else "四宫格"}图片".toast()
+        } else {
+            "保存失败".toast()
+        }
     }
 
     enum class GridType {

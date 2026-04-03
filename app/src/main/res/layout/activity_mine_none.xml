@@ -33,18 +33,11 @@
                 app:layout_constraintTop_toTopOf="parent"
                 android:paddingBottom="16dp">
 
-                <ImageView
-                    android:id="@+id/ivClose"
-                    android:layout_width="32dp"
-                    android:layout_height="32dp"
-                    android:padding="6dp"
-                    android:src="@drawable/icon_black_return" />
 
                 <LinearLayout
                     android:id="@+id/ll_login"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:layout_below="@id/ivClose"
                     android:layout_alignParentStart="true"
                     android:layout_marginTop="16dp"
                     android:gravity="center_vertical"
@@ -105,30 +98,32 @@
 
             <LinearLayout
                 android:id="@+id/rl_sale"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:layout_marginBottom="-6dp"
-                app:layout_constraintBottom_toTopOf="@id/shimm"
+                android:layout_width="160dp"
+                android:layout_height="40dp"
+                android:layout_marginTop="-24dp"
+                android:layout_marginEnd="10dp"
+                app:layout_constraintTop_toTopOf="@id/shimm"
                 app:layout_constraintEnd_toEndOf="@id/shimm"
-                android:orientation="vertical"
-                android:gravity="end">
+                android:visibility="invisible">
 
                 <TextView
                     android:id="@+id/tv_limit"
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:background="@drawable/bg_vip_countdown_bubble"
-                    android:paddingHorizontal="8dp"
-                    android:paddingVertical="2dp"
+                    android:layout_width="match_parent"
+                    android:layout_height="match_parent"
+                    android:background="@drawable/icon_mine_red_bg"
+                    android:ellipsize="none"
+                    android:gravity="center"
+                    android:includeFontPadding="false"
+                    android:maxLines="1"
+                    android:paddingStart="10dp"
+                    android:paddingTop="0dp"
+                    android:paddingEnd="8dp"
+                    android:paddingBottom="6dp"
+                    android:singleLine="true"
                     android:text="限时特惠：23时29分29"
                     android:textColor="@color/white"
-                    android:textSize="12sp" />
-
-                <ImageView
-                    android:layout_width="10dp"
-                    android:layout_height="6dp"
-                    android:layout_marginEnd="18dp"
-                    android:src="@drawable/bg_vip_countdown_triangle" />
+                    android:textSize="12sp"
+                    android:textStyle="bold" />
 
             </LinearLayout>
 
@@ -177,7 +172,7 @@
                         android:minHeight="22dp"
                         android:paddingHorizontal="12dp"
                         android:paddingVertical="3dp"
-                        android:text="9.9元起 | 立即开通"
+                        android:text="9.9元起丨立即开通"
                         android:textColor="#F7DEB4"
                         android:textSize="12sp"
                         app:layout_constraintBottom_toBottomOf="@id/iv_icon_vip"
@@ -501,6 +496,34 @@
                 android:layout_marginTop="16dp">
 
                 <LinearLayout
+                    android:id="@+id/ll_account"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:orientation="horizontal"
+                    android:gravity="center_vertical">
+
+                    <TextView
+                        android:layout_width="0dp"
+                        android:layout_weight="1"
+                        android:layout_height="wrap_content"
+                        android:layout_marginHorizontal="10dp"
+                        android:textSize="16sp"
+                        android:textColor="@color/color_333333"
+                        android:text="账号管理" />
+
+                    <ImageView
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:src="@drawable/icon_mine_ic_right_arrow" />
+                </LinearLayout>
+
+                <View
+                    android:layout_width="match_parent"
+                    android:layout_height="0.5dp"
+                    android:background="#F5F5F5"
+                    android:layout_marginVertical="10dp" />
+
+                <LinearLayout
                     android:id="@+id/ll_about"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
@@ -580,34 +603,6 @@
                         android:layout_height="wrap_content"
                         android:src="@drawable/icon_mine_ic_right_arrow" />
 
-                </LinearLayout>
-
-                <View
-                    android:layout_width="match_parent"
-                    android:layout_height="0.5dp"
-                    android:background="#F5F5F5"
-                    android:layout_marginVertical="10dp" />
-
-                <LinearLayout
-                    android:id="@+id/ll_account"
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:orientation="horizontal"
-                    android:gravity="center_vertical">
-
-                    <TextView
-                        android:layout_width="0dp"
-                        android:layout_weight="1"
-                        android:layout_height="wrap_content"
-                        android:layout_marginHorizontal="10dp"
-                        android:textSize="16sp"
-                        android:textColor="@color/color_333333"
-                        android:text="账号管理" />
-
-                    <ImageView
-                        android:layout_width="wrap_content"
-                        android:layout_height="wrap_content"
-                        android:src="@drawable/icon_mine_ic_right_arrow" />
                 </LinearLayout>
 
                 <View

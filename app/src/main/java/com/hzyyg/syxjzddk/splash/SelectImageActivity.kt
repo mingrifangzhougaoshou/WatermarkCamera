@@ -58,15 +58,25 @@ class SelectImageActivity : BaseActivity<ActivitySelectImageBinding>() {
 
     private val previewLauncher =
         registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
+            val savedMediaUri = result.data?.getStringExtra(ImageIngActivity.EXTRA_SAVED_MEDIA_URI)
+            val savedMediaIsVideo =
+                result.data?.getBooleanExtra(ImageIngActivity.EXTRA_SAVED_MEDIA_IS_VIDEO, false) == true
             val needRefresh =
                 result.resultCode == Activity.RESULT_OK &&
                         result.data?.getBooleanExtra(ImageIngActivity.EXTRA_NEED_REFRESH_ALBUM, false) == true
             LogUtil.d(
                 TAG,
-                "previewLauncher resultCode=${result.resultCode} needRefresh=$needRefresh"
+                "previewLauncher resultCode=${result.resultCode} needRefresh=$needRefresh savedMediaUri=$savedMediaUri isVideo=$savedMediaIsVideo"
             )
+            if (!savedMediaUri.isNullOrBlank()) {
+                prependSavedMedia(savedMediaUri, savedMediaIsVideo)
+            }
             if (needRefresh) {
                 refreshAlbumAfterDelete()
+                lifecycleScope.launch {
+                    delay(350)
+                    refreshAlbumAfterDelete()
+                }
             }
         }
 
@@ -238,22 +248,37 @@ class SelectImageActivity : BaseActivity<ActivitySelectImageBinding>() {
             imageAdapter.notifyItemChanged(position)
             updateSelectionUi()
         } else {
-            val uriStrings = ArrayList<String>(imageList.size)
-            val types = ArrayList<Int>(imageList.size)
-            imageList.forEach { media ->
-                uriStrings.add(media.uri.toString())
-                types.add(if (media.isVideo) MediaPreviewActivity.TYPE_VIDEO else MediaPreviewActivity.TYPE_IMAGE)
+            if (item.isVideo) {
+                val uriStrings = arrayListOf(item.uri.toString())
+                val types = arrayListOf(MediaPreviewActivity.TYPE_VIDEO)
+                LogUtil.d(TAG, "onImageItemClicked single start MediaPreviewActivity(video only) position=$position")
+                val intent = Intent(this, MediaPreviewActivity::class.java).apply {
+                    putStringArrayListExtra(MediaPreviewActivity.EXTRA_MEDIA_URIS, uriStrings)
+                    putIntegerArrayListExtra(MediaPreviewActivity.EXTRA_MEDIA_TYPES, types)
+                    putExtra(MediaPreviewActivity.EXTRA_START_INDEX, 0)
+                }
+                previewLauncher.launch(intent)
+            } else {
+                LogUtil.d(TAG, "onImageItemClicked single start ImageIngActivity position=$position")
+                val imageOnlyList = imageList.filter { !it.isVideo }
+                val uriStrings = ArrayList<String>(imageOnlyList.size)
+                imageOnlyList.forEach { media ->
+                    uriStrings.add(media.uri.toString())
+                }
+                // 按点击位置计算图片索引，避免出现重复 Uri 或分页数据抖动时跳到错误项
+                val startImageIndex = imageList
+                    .subList(0, position + 1)
+                    .count { !it.isVideo }
+                    .minus(1)
+                    .coerceAtLeast(0)
+                    .coerceAtMost((uriStrings.size - 1).coerceAtLeast(0))
+                val intent = Intent(this, ImageIngActivity::class.java).apply {
+                    putStringArrayListExtra(ImageIngActivity.EXTRA_IMAGE_URIS, uriStrings)
+                    putExtra(ImageIngActivity.EXTRA_START_INDEX, startImageIndex)
+                    putExtra(ImageIngActivity.EXTRA_FORCE_DETAIL_UI, true)
+                }
+                previewLauncher.launch(intent)
             }
-            LogUtil.d(
-                TAG,
-                "onImageItemClicked single start MediaPreviewActivity position=$position size=${uriStrings.size}"
-            )
-            val intent = Intent(this, MediaPreviewActivity::class.java).apply {
-                putStringArrayListExtra(MediaPreviewActivity.EXTRA_MEDIA_URIS, uriStrings)
-                putIntegerArrayListExtra(MediaPreviewActivity.EXTRA_MEDIA_TYPES, types)
-                putExtra(MediaPreviewActivity.EXTRA_START_INDEX, position)
-            }
-            startActivity(intent)
         }
     }
 
@@ -271,6 +296,23 @@ class SelectImageActivity : BaseActivity<ActivitySelectImageBinding>() {
         imageList.clear()
         imageAdapter.notifyDataSetChanged()
         loadImagesFromAlbum()
+    }
+
+    private fun prependSavedMedia(uriValue: String, isVideo: Boolean) {
+        val uri = try {
+            Uri.parse(uriValue)
+        } catch (e: Exception) {
+            LogUtil.e(TAG, "prependSavedMedia parse uri error value=$uriValue msg=${e.message}")
+            return
+        }
+        if (imageList.any { it.uri == uri }) {
+            return
+        }
+        val newItem = AlbumImage(uri = uri, isSelected = false, isVideo = isVideo, durationMs = 0L)
+        imageList.add(0, newItem)
+        imageAdapter.notifyItemInserted(0)
+        (binding.recyclerView.layoutManager as? GridLayoutManager)?.scrollToPositionWithOffset(0, 0)
+        updateSelectionUi()
     }
 
     private fun loadImagesFromAlbum() {

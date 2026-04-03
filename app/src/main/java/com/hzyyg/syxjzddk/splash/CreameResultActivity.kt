@@ -40,6 +40,7 @@ import com.hzyyg.syxjzddk.splash.watermark.UpdateWatermark5Activity
 import com.hzyyg.syxjzddk.splash.watermark.UpdateWatermarkActivity
 import com.hzyyg.syxjzddk.utils.DataUtils
 import com.hzyyg.syxjzddk.utils.EnumUtils
+import com.hzyyg.syxjzddk.utils.MiniAntiFakeCodeHelper
 import com.hzyyg.syxjzddk.utils.SpContent
 import com.hzyyg.syxjzddk.utils.ToolUtils
 import com.hzyyg.syxjzddk.utils.WatermarkDateTimeUtils
@@ -61,6 +62,9 @@ class CreameResultActivity : BaseActivity<ActivityCreameResultBinding>() {
 
     companion object {
         private const val TAG = "CreameResultActivity"
+        private const val MINI_BASE_LIFT_DP = 32
+        private const val MINI_EXTRA_DOWN_DP = 40
+        private const val MINI_EXTRA_DOWN_SHIFT_DP = 15
 
         const val EXTRA_IMAGE_PATH = "extra_image_path"
         const val EXTRA_WATERMARK_MODE = "extra_watermark_mode"
@@ -2276,7 +2280,8 @@ class CreameResultActivity : BaseActivity<ActivityCreameResultBinding>() {
             val sizeProgress = MMKVUtils.getInt(DataUtils.MINI_SIZE_PROGRESS, 50)
             val alphaProgress = MMKVUtils.getInt(DataUtils.MINI_ALPHA_PROGRESS, 100)
             val offsetXdp = MMKVUtils.getInt(DataUtils.MINI_OFFSET_X, 0)
-            val offsetYdp = MMKVUtils.getInt(DataUtils.MINI_OFFSET_Y, 0)
+            val offsetYdp =
+                MMKVUtils.getInt(DataUtils.MINI_OFFSET_Y, 0) + MINI_BASE_LIFT_DP - MINI_EXTRA_DOWN_DP - MINI_EXTRA_DOWN_SHIFT_DP
             val density = resources.displayMetrics.density
             val offsetXpx = offsetXdp * density
             val offsetYpx = offsetYdp * density
@@ -2299,7 +2304,7 @@ class CreameResultActivity : BaseActivity<ActivityCreameResultBinding>() {
                     containerWidth = miniContainerWidth,
                     scaleFactor = miniScaleFactor,
                     alignRight = true,
-                    alignBottom = true,
+                    alignCenterVertical = true,
                     offsetX = offsetXpx,
                     offsetY = offsetYpx
                 )
@@ -2328,9 +2333,8 @@ class CreameResultActivity : BaseActivity<ActivityCreameResultBinding>() {
                 ViewGroup.LayoutParams.WRAP_CONTENT,
                 ViewGroup.LayoutParams.WRAP_CONTENT
             ).apply {
-                gravity = Gravity.BOTTOM or Gravity.END
-                marginEnd = ToolUtils.dpToPx(16)
-                bottomMargin = ToolUtils.dpToPx(16)
+                gravity = Gravity.END or Gravity.CENTER_VERTICAL
+                marginEnd = ToolUtils.dpToPx(12)
             }
             it.layoutParams = lp
             it.clipChildren = false
@@ -2392,7 +2396,12 @@ class CreameResultActivity : BaseActivity<ActivityCreameResultBinding>() {
         }
 
         val logoView = ImageView(this).apply {
-            layoutParams = LinearLayout.LayoutParams(ToolUtils.dpToPx(50), ToolUtils.dpToPx(40))
+            layoutParams = LinearLayout.LayoutParams(
+                ToolUtils.dpToPx(50),
+                ToolUtils.dpToPx(40)
+            ).apply {
+                gravity = Gravity.END
+            }
             // 保持 logo 原始比例：不拉伸控件尺寸，只让图片在固定区域内自适应
             scaleType = ImageView.ScaleType.FIT_CENTER
             setImageResource(iconRes)
@@ -2453,7 +2462,11 @@ class CreameResultActivity : BaseActivity<ActivityCreameResultBinding>() {
             MMKVUtils.put(DataUtils.MINI_ANTIFAKE_CODE, newCode)
             newCode
         } else {
-            rawCode
+            MiniAntiFakeCodeHelper.normalize(rawCode).ifBlank {
+                generateRandomMiniAntiFakeCode()
+            }.also {
+                MMKVUtils.put(DataUtils.MINI_ANTIFAKE_CODE, it)
+            }
         }
         val llFw = view.findViewById<LinearLayout?>(R.id.ll_fw)
         val tvTitle = view.findViewById<TextView?>(R.id.tv_fw_title)
@@ -2473,12 +2486,7 @@ class CreameResultActivity : BaseActivity<ActivityCreameResultBinding>() {
     }
 
     private fun generateRandomMiniAntiFakeCode(): String {
-        val builder = StringBuilder()
-        for (i in 0 until 10) {
-            val digit = (Math.random() * 10).toInt()
-            builder.append(digit)
-        }
-        val result = builder.toString()
+        val result = MiniAntiFakeCodeHelper.generate()
         LogUtil.d(TAG, "generateRandomMiniAntiFakeCode result=$result")
         return result
     }
@@ -2499,7 +2507,7 @@ class CreameResultActivity : BaseActivity<ActivityCreameResultBinding>() {
     }
 
     private fun applyMiniPositionOffset(container: View) {
-        val offsetY = MMKVUtils.getInt(DataUtils.MINI_OFFSET_Y, 0)
+        val offsetY = MMKVUtils.getInt(DataUtils.MINI_OFFSET_Y, 0) + MINI_BASE_LIFT_DP - MINI_EXTRA_DOWN_DP - MINI_EXTRA_DOWN_SHIFT_DP
         val offsetX = MMKVUtils.getInt(DataUtils.MINI_OFFSET_X, 0)
         val density = resources.displayMetrics.density
         val translationX = offsetX * density

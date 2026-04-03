@@ -15,15 +15,23 @@ import com.dream.common.utils.AndroidIdHelper
 import com.dream.baselib.ext.startActivityExt
 import com.hzyyg.syxjzddk.databinding.ActivityMineNoneBinding
 import com.hzyyg.syxjzddk.pop.IosChoicePopup
+import com.hzyyg.syxjzddk.pop.WatermarkOrientationBottomPopup
 import com.hzyyg.syxjzddk.service.CountdownService
 import com.hzyyg.syxjzddk.service.CountdownServiceConnector
 import com.hzyyg.syxjzddk.service.CountdownState
 import com.hzyyg.syxjzddk.splash.vip.VipShowActivity
 import com.hzyyg.syxjzddk.utils.DataUtils
+import com.hzyyg.syxjzddk.utils.VipGoodsDebugLogger
+import com.hzyyg.syxjzddk.utils.VipHelper
+import com.hzyyg.syxjzddk.utils.VipSaleCountdownHelper
 import com.lxj.xpopup.XPopup
 import com.manager.AccountManager
+import com.manager.LoginResult
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import oooO0OOOoo.data.GoodsItem
+import oooO0OOOoo.data.GoodsInfo
 
 class MineNoneActivity : BaseActivity<ActivityMineNoneBinding>() {
 
@@ -35,12 +43,13 @@ class MineNoneActivity : BaseActivity<ActivityMineNoneBinding>() {
         private const val DEFAULT_WATERMARK_ORIENTATION = "随屏幕旋转"
         // 网格线依然使用本地 key
         private const val KEY_GRID_LINE = "SETTING_GRID_LINE"
-        private const val SALE_COUNTDOWN_MS = 24L * 60L * 60L * 1000L
     }
 
     private lateinit var serviceConnector: CountdownServiceConnector
     private var countdownId: String = ""
     private var countdownInitialized: Boolean = false
+    private var pendingOpenAccountAfterLogin: Boolean = false
+    private var pendingSaleDurationMs: Long = 0L
 
     override fun outNavigationBars(): View? {
         return binding.root
@@ -102,33 +111,48 @@ class MineNoneActivity : BaseActivity<ActivityMineNoneBinding>() {
         lifecycleScope.launch {
             serviceConnector.serviceState.collect { service ->
                 val countdownService = service ?: return@collect
+                if (VipHelper.isMemberUser()) {
+                    pendingSaleDurationMs = 0L
+                    binding.rlSale.visibility = View.GONE
+                    return@collect
+                }
                 if (!countdownInitialized) {
                     initCountdownListener(countdownService)
+                } else {
+                    syncSaleCountdownOnResume()
                 }
             }
         }
-        initVipInfo()
+        requestVipGoodsAndRefresh()
     }
 
     override fun onStart() {
         super.onStart()
-        initVipInfo()
+        requestVipGoodsAndRefresh()
+        if (pendingOpenAccountAfterLogin && isRealAccountLogin()) {
+            pendingOpenAccountAfterLogin = false
+            binding.root.post { AccountManager.intoAccountManager(this) }
+        }
     }
 
     override fun observeData() {
     }
 
     override fun setListeners() {
-        // 关闭按钮
-        binding.ivClose.setOnClickListener {
-            LogUtil.d(TAG, "click ivClose finish MineActivity")
-            finish()
-        }
+
 
         // 顶部登录区域
         binding.headerContainer.setOnClickListener {
-            LogUtil.d(TAG, "click headerContainer to login")
-            // 预留跳转登录页面
+            LogUtil.d(TAG, "click headerContainer open account entry")
+            openAccountEntryByLib()
+        }
+        binding.llLogin.setOnClickListener {
+            LogUtil.d(TAG, "click llLogin open account entry")
+            openAccountEntryByLib()
+        }
+        binding.tvLogin.setOnClickListener {
+            LogUtil.d(TAG, "click tvLogin open account entry")
+            openAccountEntryByLib()
         }
         binding.clVipBanner.setOnClickListener {
             startActivityExt<VipShowActivity>()
@@ -201,8 +225,7 @@ class MineNoneActivity : BaseActivity<ActivityMineNoneBinding>() {
 
         // 账号管理
         binding.llAccount.setOnClickListener {
-            val isBind = false
-            AccountManager.goLogin(isBind, false) {}
+            openAccountEntryByLib()
         }
 
         // 意见反馈
@@ -282,17 +305,16 @@ class MineNoneActivity : BaseActivity<ActivityMineNoneBinding>() {
         val options = arrayOf("随屏幕旋转", "锁定水印方向")
         val current =
             MMKVUtils.getString(DataUtils.WATERMARK_DIRECTION) ?: DEFAULT_WATERMARK_ORIENTATION
-        val checkedItem = if (current.contains("固定")) 1 else 0
+        val checkedItem = if (current.contains("固定") || current.contains("锁定")) 1 else 0
 
         XPopup.Builder(this)
             .isDestroyOnDismiss(true)
             .asCustom(
-                IosChoicePopup(
+                WatermarkOrientationBottomPopup(
                     context = this,
                     title = "水印方向",
                     options = options.toList(),
                     checkedIndex = checkedItem,
-                    cancelText = "取消"
                 ) { _, option ->
                     val selected = option.toString()
                     MMKVUtils.put(DataUtils.WATERMARK_DIRECTION, selected)
@@ -311,27 +333,49 @@ class MineNoneActivity : BaseActivity<ActivityMineNoneBinding>() {
         val current = MMKVUtils.getString(DataUtils.PHOTO_RESOLUTION, DEFAULT_PHOTO_RESOLUTION)
             ?: DEFAULT_PHOTO_RESOLUTION
         binding.tvPhotoResolution.text = "$current >"
+        syncSaleCountdownOnResume()
     }
 
     private fun initVipInfo() {
-        val goods = DataUtils.Flag.goodInfo
-        val good = goods?.getOrNull(2)
-        if (good == null) {
-            binding.shimm.visibility = View.VISIBLE
+        if (VipHelper.isMemberUser()) {
+            pendingSaleDurationMs = 0L
             binding.rlSale.visibility = View.GONE
-            initVipWithDefault()
             return
         }
+        val goods = DataUtils.Flag.goodInfo
+        val good = findSaleCountdownGoods(goods)
+        if (good == null) {
+            pendingSaleDurationMs = 0L
+            binding.shimm.visibility = View.VISIBLE
+            initVipWithDefault()
+            renderSaleCountdownIfNeeded()
+            return
+        }
+        val countdownDurationMs =
+            VipSaleCountdownHelper.resolveBackendCountdownDurationMs(good.limitTime)
+        pendingSaleDurationMs = countdownDurationMs
         binding.shimm.visibility = View.VISIBLE
-        binding.rlSale.visibility = View.VISIBLE
         initVipWithNotValid(good)
-        initSaleCountdown(good)
+        renderSaleCountdownIfNeeded()
+        if (VipSaleCountdownHelper.canUseSaleCountdown() && countdownDurationMs > 0L) {
+            initSaleCountdown(good)
+        }
+    }
+
+    private fun requestVipGoodsAndRefresh() {
+        lifecycleScope.launch {
+            val goods = withContext(Dispatchers.IO) {
+                AccountManager.vipGoodsInfo()
+            }
+            DataUtils.Flag.goodInfo = goods
+            VipGoodsDebugLogger.logGoods(TAG, goods)
+            initVipInfo()
+        }
     }
 
     private fun initVipWithNotValid(goodInfo: GoodsItem) {
         binding.tvVipText.text = "解锁会员权益！"
-        val price = "%.1f".format(goodInfo.realPrice / 100.0)
-        binding.tvGrantVip.text = "${price}元起丨立即开通"
+        binding.tvGrantVip.text = "9.9元起丨立即开通"
     }
 
     private fun initVipWithDefault() {
@@ -340,43 +384,177 @@ class MineNoneActivity : BaseActivity<ActivityMineNoneBinding>() {
     }
 
     private fun initSaleCountdown(goodInfo: GoodsItem) {
+        if (VipHelper.isMemberUser()) {
+            pendingSaleDurationMs = 0L
+            binding.rlSale.visibility = View.GONE
+            return
+        }
         val service = serviceConnector.getService()
-        if (service != null && !countdownInitialized) {
-            initCountdownListener(service)
+        val countdownDurationMs =
+            VipSaleCountdownHelper.resolveBackendCountdownDurationMs(goodInfo.limitTime)
+        pendingSaleDurationMs = countdownDurationMs
+        LogUtil.d(
+            TAG,
+            "initSaleCountdown goodLimitTime=${goodInfo.limitTime} countdownDurationMs=$countdownDurationMs"
+        )
+        if (countdownDurationMs <= 0L) {
+            renderSaleCountdownIfNeeded()
+            return
+        }
+        if (VipSaleCountdownHelper.isSaleExpired()) {
+            VipSaleCountdownHelper.resetSaleCountdownState(service)
+        }
+        renderSaleCountdownIfNeeded()
+        if (service != null) {
+            if (!countdownInitialized) {
+                VipSaleCountdownHelper.resetGuestCountdownSession(service)
+                initCountdownListener(service, countdownDurationMs)
+            } else {
+                syncSaleCountdownState(service, countdownDurationMs)
+            }
+        } else {
+            renderSaleCountdownIfNeeded()
         }
     }
 
     private fun initCountdownListener(service: CountdownService, totalTime: Long? = null) {
         if (countdownInitialized) return
-        val timeMs = SALE_COUNTDOWN_MS
+        if (VipHelper.isMemberUser()) {
+            pendingSaleDurationMs = 0L
+            binding.rlSale.visibility = View.GONE
+            return
+        }
         countdownInitialized = true
-        countdownId = DataUtils.Flag.countDownId
+        countdownId = VipSaleCountdownHelper.getCountdownId()
+        val durationMs = totalTime ?: VipSaleCountdownHelper.DEFAULT_SALE_COUNTDOWN_MS
+        applySaleCountdownState(VipSaleCountdownHelper.ensureCountdownTaskActive(service, durationMs))
+
         service.countdownLiveData.observe(this) { map ->
-            when (val state = map[countdownId]) {
+            if (VipHelper.isMemberUser()) {
+                pendingSaleDurationMs = 0L
+                binding.rlSale.visibility = View.GONE
+                return@observe
+            }
+            val latestCountdownId = VipSaleCountdownHelper.getCountdownId()
+            if (latestCountdownId.isNotBlank() && latestCountdownId != countdownId) {
+                syncSaleCountdownState(service, durationMs)
+                return@observe
+            }
+            val state = map[countdownId]
+            if (state == null) {
+                syncSaleCountdownState(service, durationMs)
+                return@observe
+            }
+            when (state) {
                 is CountdownState.RUNNING -> {
-                    binding.rlSale.visibility = View.VISIBLE
-                    binding.tvLimit.text = "限时特惠：${formatToHourMinSec(state.remainingTime)}"
+                    applySaleCountdownState(state)
+                }
+
+                is CountdownState.PAUSED -> {
+                    applySaleCountdownState(VipSaleCountdownHelper.ensureCountdownTaskActive(service, durationMs))
                 }
 
                 is CountdownState.FINISHED -> {
-                    binding.rlSale.visibility = View.GONE
-                    countdownId = service.generateUniqueId()
-                    DataUtils.Flag.countDownId = countdownId
-                    service.startCountdown(countdownId, timeMs)
+                    val latestIdAfterFinish = VipSaleCountdownHelper.getCountdownId()
+                    if (latestIdAfterFinish.isNotBlank() && latestIdAfterFinish != countdownId) {
+                        syncSaleCountdownState(service, durationMs)
+                    } else {
+                        VipSaleCountdownHelper.markSaleExpired()
+                        pendingSaleDurationMs = 0L
+                        binding.rlSale.visibility = View.GONE
+                    }
                 }
 
                 is CountdownState.NONE -> {
-                    binding.rlSale.visibility = View.GONE
+                    applySaleCountdownState(VipSaleCountdownHelper.ensureCountdownTaskActive(service, durationMs))
                 }
 
                 else -> {}
             }
         }
-        if (countdownId.isEmpty()) {
-            countdownId = service.generateUniqueId()
-            DataUtils.Flag.countDownId = countdownId
-            service.startCountdown(countdownId, timeMs)
+        applySaleCountdownState(VipSaleCountdownHelper.ensureCountdownTaskActive(service, durationMs))
+    }
+
+    private fun applySaleCountdownState(state: CountdownState) {
+        if (VipHelper.isMemberUser()) {
+            pendingSaleDurationMs = 0L
+            binding.rlSale.visibility = View.GONE
+            return
         }
+        when (state) {
+            is CountdownState.RUNNING -> {
+                countdownId = VipSaleCountdownHelper.getCountdownId()
+                pendingSaleDurationMs = state.remainingTime
+                showSaleCountdown(state.remainingTime)
+            }
+
+            is CountdownState.PAUSED -> {
+                countdownId = VipSaleCountdownHelper.getCountdownId()
+                pendingSaleDurationMs = state.remainingTime
+                showSaleCountdown(state.remainingTime)
+            }
+
+            else -> {
+                renderSaleCountdownIfNeeded()
+            }
+        }
+    }
+
+    private fun syncSaleCountdownState(service: CountdownService, durationMs: Long) {
+        if (VipHelper.isMemberUser()) {
+            pendingSaleDurationMs = 0L
+            binding.rlSale.visibility = View.GONE
+            return
+        }
+        val state = VipSaleCountdownHelper.ensureCountdownTaskActive(service, durationMs)
+        countdownId = VipSaleCountdownHelper.getCountdownId()
+        applySaleCountdownState(state)
+    }
+
+    private fun syncSaleCountdownOnResume() {
+        if (VipHelper.isMemberUser()) {
+            pendingSaleDurationMs = 0L
+            binding.rlSale.visibility = View.GONE
+            return
+        }
+        renderSaleCountdownIfNeeded()
+        val good = findSaleCountdownGoods(DataUtils.Flag.goodInfo) ?: return
+        initSaleCountdown(good)
+    }
+
+    private fun findSaleCountdownGoods(goods: GoodsInfo?): GoodsItem? {
+        return goods
+            ?.filterNotNull()
+            ?.sortedByDescending { VipSaleCountdownHelper.resolveBackendCountdownDurationMs(it.limitTime) }
+            ?.firstOrNull { VipSaleCountdownHelper.resolveBackendCountdownDurationMs(it.limitTime) > 0L }
+    }
+
+    private fun renderSaleCountdownIfNeeded(): Boolean {
+        if (VipHelper.isMemberUser()) {
+            binding.rlSale.visibility = View.GONE
+            return false
+        }
+        if (!VipSaleCountdownHelper.canUseSaleCountdown() || VipSaleCountdownHelper.isSaleExpired()) {
+            binding.rlSale.visibility = View.GONE
+            return false
+        }
+        val remainingMs = pendingSaleDurationMs
+        if (remainingMs <= 0L) {
+            binding.rlSale.visibility = View.GONE
+            return false
+        }
+        showSaleCountdown(remainingMs)
+        return true
+    }
+
+    private fun showSaleCountdown(remainingMs: Long) {
+        if (VipHelper.isMemberUser()) {
+            pendingSaleDurationMs = 0L
+            binding.rlSale.visibility = View.GONE
+            return
+        }
+        binding.rlSale.visibility = View.VISIBLE
+        binding.tvLimit.text = "限时特惠：${formatToHourMinSec(remainingMs)}"
     }
 
     private fun formatToHourMinSec(totalMillis: Long): String {
@@ -413,6 +591,43 @@ class MineNoneActivity : BaseActivity<ActivityMineNoneBinding>() {
      * @return
      */
     private fun obtainUserId(): String = AndroidIdHelper.get8DigitAndroidId(this)
+
+    /**
+     * 未登录页也统一使用依赖库账号能力。
+     * 若已登录则直接进账号管理；否则先登录，成功后进入账号管理。
+     */
+    private fun openAccountEntryByLib() {
+        val isLogin = isRealAccountLogin()
+        if (isLogin) {
+            AccountManager.intoAccountManager(this)
+            return
+        }
+        pendingOpenAccountAfterLogin = true
+        AccountManager.goLogin(false, true) { result ->
+            when (result) {
+                is LoginResult.Success -> {
+                    binding.root.post {
+                        AccountManager.intoAccountManager(this)
+                    }
+                    pendingOpenAccountAfterLogin = false
+                }
+
+                is LoginResult.Cancel -> {
+                    pendingOpenAccountAfterLogin = false
+                    "已取消登录".toast()
+                }
+
+                is LoginResult.Failed -> {
+                    pendingOpenAccountAfterLogin = false
+                    "登录失败".toast()
+                }
+            }
+        }
+    }
+
+    private fun isRealAccountLogin(): Boolean {
+        return AccountManager.obtainUserInfo() != null && !VipHelper.isDeviceLogin()
+    }
 
 
     override fun onDestroy() {

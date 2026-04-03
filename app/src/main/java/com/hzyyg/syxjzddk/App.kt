@@ -26,6 +26,8 @@ import com.hzyyg.syxjzddk.splash.SplashActivity
 class App : BaseApplication() {
     companion object {
         private const val LOCAL_AMAP_KEY_FALLBACK = "321afd9dbebcc8f0b4253409a993a5eb"
+        // 关闭“应用回到前台时再次弹开屏广告”，避免进入首页时被二次拉起 Splash。
+        private const val ENABLE_FOREGROUND_SPLASH = false
     }
 
     override fun onCreate() {
@@ -35,6 +37,7 @@ class App : BaseApplication() {
         isDebug=false//todo 开发模式下切换到线上环境,打包上架时需要注释掉这一行
         ConfigInit.preInit(this, isDebug)
         LogUtil.init(true)//todo isDebug=false后,log不打印,这里调用log继续打印,打包上架时需要注释掉这一行
+
         // 全局提前初始化高德 Key，避免未进入 MainActivity 前定位失败
         val extInfo = AdManager.queryExtInfo("amap_key").orEmpty().trim()
         val cachedKey = MMKVUtils.getString("amap_key").orEmpty().trim()
@@ -53,7 +56,11 @@ class App : BaseApplication() {
         }
         AppBackgroundUtils.observeAppState(
             onForeground = {
-                if (PrivacyManager.isPrivacyAgreed() && AdManager.queryKeyState(AdConstant.BG_SPLASH_AD)) {
+                if (
+                    ENABLE_FOREGROUND_SPLASH &&
+                    PrivacyManager.isPrivacyAgreed() &&
+                    AdManager.queryKeyState(AdConstant.BG_SPLASH_AD)
+                ) {
                     //跳转全屏广告
                     startActivityTaskExt<SplashActivity>{
                         putString("type","Foreground")
