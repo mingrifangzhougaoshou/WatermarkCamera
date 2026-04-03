@@ -1,0 +1,97 @@
+#
+# 只保留 inflate/bind 方法，不保留类名
+-keepclassmembers class **.databinding.*Binding {
+    public static * inflate(android.view.LayoutInflater);
+    public static * inflate(android.view.LayoutInflater, android.view.ViewGroup, boolean);
+    public static * bind(android.view.View);
+}
+# 后面有时间尝试这个吧binding的类名混淆掉
+## 允许混淆Binding类的类名，但保留指定的静态方法
+#-keepclassmembers,allowobfuscation class **.databinding.*Binding {
+#    public static * inflate(android.view.LayoutInflater);
+#    public static * inflate(android.view.LayoutInflater, android.view.ViewGroup, boolean);
+#    public static * bind(android.view.View);
+#}
+# 可选：如果有内部类，也允许混淆内部类名
+#-keepclassmembers,allowobfuscation class **.databinding.*Binding$* {
+#    *;
+#}
+
+
+-keepattributes Signature,RuntimeVisibleAnnotations,RuntimeInvisibleAnnotations,AnnotationDefault
+
+#-keep interface com.dream.common.api.ApiService { *; }
+
+#-keepclassmembers class com.dream.common.api.model.** {
+#    <fields>;
+#    <methods>;
+#    }
+#-keep class com.dream.common.api.model.** { *; }
+
+-keep class kotlin.Metadata { *; }
+-keep class com.bytedance.bdtracker.**{*;}
+
+# 不推荐（太宽泛）
+-keep class com.bytedance.** { *; }
+-dontwarn com.google.android.gms.ads.MobileAds
+-keep class com.style.widget.** {*;}
+-keep class com.component.** {*;}
+-dontwarn com.bun.**
+-keep class com.bun.** {*;}
+
+
+#单独使用这个库需要添加的
+##############################start###########################################
+-dontwarn android.os.SystemProperties
+-dontwarn com.google.api.client.http.GenericUrl
+-dontwarn com.google.api.client.http.HttpHeaders
+-dontwarn com.google.api.client.http.HttpRequest
+-dontwarn com.google.api.client.http.HttpRequestFactory
+-dontwarn com.google.api.client.http.HttpResponse
+-dontwarn com.google.api.client.http.HttpTransport
+-dontwarn com.google.api.client.http.javanet.NetHttpTransport$Builder
+-dontwarn com.google.api.client.http.javanet.NetHttpTransport
+-dontwarn com.scwang.smart.refresh.layout.api.RefreshComponent
+-dontwarn com.scwang.smart.refresh.layout.api.RefreshFooter
+-dontwarn com.scwang.smart.refresh.layout.api.RefreshHeader
+-dontwarn com.scwang.smart.refresh.layout.api.RefreshKernel
+-dontwarn com.scwang.smart.refresh.layout.api.RefreshLayout
+-dontwarn com.scwang.smart.refresh.layout.constant.RefreshState
+-dontwarn com.scwang.smart.refresh.layout.constant.SpinnerStyle
+-dontwarn com.scwang.smart.refresh.layout.simple.SimpleComponent
+-dontwarn com.scwang.smart.refresh.layout.util.SmartUtil
+-dontwarn javax.lang.model.element.Modifier
+-dontwarn org.joda.time.Instant
+#############################end############################################
+#数盟
+-dontwarn cn.shuzilm.core.**
+-dontwarn cn.shuzilm.auth.**
+-keep class cn.shuzilm.core.** {*;}
+-keep class cn.shuzilm.auth.** {*;}
+-keep class com.nirvana.tools.** {*;}
+-keep class com.nirvana.tools.jsoner.** {*;}
+-keep class com.nirvana.tools.requestqueue.** {*;}
+-keep class com.nirvana.tools.jsoner.** {*;}
+-keep class com.nirvana.tools.requestqueue.** {*;}
+-keep class com.nirvana.tools.logger.** {*;}
+-keepattributes Exceptions,InnerClasses,Signature,Deprecated,*Annotation*,EnclosingMethod
+-keep class cn.com.chinatelecom.** {*;}
+-keep class com.cmic.sso.sdk.** {*;}
+-keep class com.mobile.auth.** {*;}
+-keep class com.nirvana.** {*;}
+-keepclasseswithmembernames class * {
+ native <methods>;
+}
+-dontwarn com.mobile.auth.**
+-dontwarn com.cmic.sso.sdk.utils.**
+-dontwarn com.nirvana.**
+-keep class * implements com.nirvana.tools.jsoner.Jsoner {*;}
+-keep class com.alicom.tools.serialization.* {*;}
+-keep class com.alicom.tools.networking.* {*;}
+-keep class * implements com.alicom.tools.serialization.JSONer {*;}
+-dontwarn com.unicom.online.account.kernel.**
+-keep class com.unicom.online.account.shield.** {*;}
+-dontwarn com.unicom.online.account.kernel.**
+-keep class com.unicom.online.account.shield.** {*;}
+-dontwarn com.unicom.online.account.kernel.**
+-keep class com.unicom.online.account.shield.** {*;}

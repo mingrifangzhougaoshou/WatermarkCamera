@@ -1,7 +1,10 @@
 package com.hzyyg.syxjzddk.splash
 
 import android.view.View
+import android.widget.ImageView
 import android.widget.Toast
+import androidx.core.view.ViewCompat
+import androidx.core.view.WindowInsetsCompat
 import androidx.lifecycle.lifecycleScope
 import com.dream.baselib.base.BaseActivity
 import com.dream.baselib.ext.toast
@@ -50,6 +53,7 @@ class MineNoneActivity : BaseActivity<ActivityMineNoneBinding>() {
     private var countdownInitialized: Boolean = false
     private var pendingOpenAccountAfterLogin: Boolean = false
     private var pendingSaleDurationMs: Long = 0L
+    private var originalHeaderTopPadding: Int = 0
 
     override fun outNavigationBars(): View? {
         return binding.root
@@ -57,6 +61,8 @@ class MineNoneActivity : BaseActivity<ActivityMineNoneBinding>() {
 
     override fun initView() {
         AdManager.showHalfScreenAd("ad_mine_half",this)
+        originalHeaderTopPadding = binding.headerContainer.paddingTop
+        applyHeaderTopInset()
 
         // 初始化版本文案
         val versionName = AppUtils.getAppVersionName(this)
@@ -64,7 +70,7 @@ class MineNoneActivity : BaseActivity<ActivityMineNoneBinding>() {
         LogUtil.d(TAG, "initView versionName=$versionName")
 
         // 读取本地配置初始化开关状态（相机设置）
-        val burstMode = MMKVUtils.getBoolean(DataUtils.BURST_MODE, true)
+        val burstMode = MMKVUtils.getBoolean(DataUtils.BURST_MODE, false)
         val saveOriginal = MMKVUtils.getBoolean(DataUtils.PRESERVE_BASE_IMAGE, false)
         val logoWatermark = MMKVUtils.getBoolean(DataUtils.RIGHT_LOGO, false)
         val shutterSound = MMKVUtils.getBoolean(DataUtils.PHOTO_SOUND, false)
@@ -97,12 +103,38 @@ class MineNoneActivity : BaseActivity<ActivityMineNoneBinding>() {
         binding.switchGridLine.isChecked = gridLine
         binding.tvPhotoResolution.text = "$photoResolution >"
         binding.tvWatermarkOrientation.text = "$watermarkOrientation >"
+        binding.ivAvatar.scaleType = ImageView.ScaleType.CENTER_INSIDE
+        val avatarInset = (2 * resources.displayMetrics.density).toInt()
+        binding.ivAvatar.setPadding(avatarInset, avatarInset, avatarInset, avatarInset)
         disableOptionPressEffect()
 
         LogUtil.d(
             TAG,
             "initView burstMode=$burstMode saveOriginal=$saveOriginal logoWatermark=$logoWatermark shutterSound=$shutterSound gridLine=$gridLine photoResolution=$photoResolution watermarkOrientation=$watermarkOrientation"
         )
+    }
+
+    private fun applyHeaderTopInset() {
+        val updatedPaddingTop = originalHeaderTopPadding + getStatusBarHeight()
+        binding.headerContainer.setPadding(
+            binding.headerContainer.paddingLeft,
+            updatedPaddingTop,
+            binding.headerContainer.paddingRight,
+            binding.headerContainer.paddingBottom
+        )
+    }
+
+    private fun getStatusBarHeight(): Int {
+        val insets = ViewCompat.getRootWindowInsets(window.decorView)
+        insets?.let {
+            return it.getInsets(WindowInsetsCompat.Type.systemBars()).top
+        }
+        val resourceId = resources.getIdentifier("status_bar_height", "dimen", "android")
+        return if (resourceId > 0) {
+            resources.getDimensionPixelSize(resourceId)
+        } else {
+            (24 * resources.displayMetrics.density).toInt()
+        }
     }
 
     override fun initData() {

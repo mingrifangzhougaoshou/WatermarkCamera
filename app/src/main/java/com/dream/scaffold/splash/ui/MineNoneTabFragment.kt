@@ -1,0 +1,672 @@
+package com.dream.scaffold.splash.ui
+
+import android.view.View
+import android.widget.ImageView
+import android.widget.Toast
+import androidx.core.view.ViewCompat
+import androidx.core.view.WindowInsetsCompat
+import androidx.lifecycle.lifecycleScope
+import com.dream.baselib.base.BaseFragment
+import com.dream.baselib.ext.toast
+import com.dream.baselib.utils.AppUtils
+import com.dream.baselib.utils.LogUtil
+import com.dream.baselib.utils.MMKVUtils
+import com.dream.common.adn.AdManager
+import com.dream.common.manager.FeedbackManager
+import com.dream.common.privacy.PrivacyManager
+import com.dream.common.utils.AndroidIdHelper
+import com.dream.baselib.ext.startActivityExt
+import com.hzyyg.syxjzddk.databinding.ActivityMineNoneBinding
+import com.hzyyg.syxjzddk.pop.IosChoicePopup
+import com.hzyyg.syxjzddk.pop.WatermarkOrientationBottomPopup
+import com.hzyyg.syxjzddk.splash.ResolutionSettingActivity
+import com.hzyyg.syxjzddk.service.CountdownService
+import com.hzyyg.syxjzddk.service.CountdownServiceConnector
+import com.hzyyg.syxjzddk.service.CountdownState
+import com.hzyyg.syxjzddk.splash.vip.VipShowActivity
+import com.hzyyg.syxjzddk.utils.DataUtils
+import com.hzyyg.syxjzddk.utils.VipGoodsDebugLogger
+import com.hzyyg.syxjzddk.utils.VipHelper
+import com.hzyyg.syxjzddk.utils.VipSaleCountdownHelper
+import com.lxj.xpopup.XPopup
+import com.manager.AccountManager
+import com.manager.LoginResult
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import oooO0OOOoo.data.GoodsItem
+import oooO0OOOoo.data.GoodsInfo
+
+class MineNoneTabFragment : BaseFragment<ActivityMineNoneBinding>() {
+
+    companion object {
+        private const val TAG = "MineActivity"
+        // 照片分辨率默认值
+        private const val DEFAULT_PHOTO_RESOLUTION = "高清 (3024*4032)"
+        // 水印方向默认值
+        private const val DEFAULT_WATERMARK_ORIENTATION = "随屏幕旋转"
+        // 网格线依然使用本地 key
+        private const val KEY_GRID_LINE = "SETTING_GRID_LINE"
+    }
+
+    private lateinit var serviceConnector: CountdownServiceConnector
+    private var countdownId: String = ""
+    private var countdownInitialized: Boolean = false
+    private var pendingOpenAccountAfterLogin: Boolean = false
+    private var pendingSaleDurationMs: Long = 0L
+    private var originalHeaderTopPadding: Int = 0
+
+    override fun initView() {
+        activity?.let {
+            AdManager.showHalfScreenAd("ad_mine_half", it)
+        }
+        originalHeaderTopPadding = binding.headerContainer.paddingTop
+        applyHeaderTopInset()
+
+        // 初始化版本文案
+        val versionName = AppUtils.getAppVersionName(requireContext())
+        binding.tvVersion.text = "V$versionName"
+        LogUtil.d(TAG, "initView versionName=$versionName")
+
+        // 读取本地配置初始化开关状态（相机设置）
+        val burstMode = MMKVUtils.getBoolean(DataUtils.BURST_MODE, false)
+        val saveOriginal = MMKVUtils.getBoolean(DataUtils.PRESERVE_BASE_IMAGE, false)
+        val logoWatermark = MMKVUtils.getBoolean(DataUtils.RIGHT_LOGO, false)
+        val shutterSound = MMKVUtils.getBoolean(DataUtils.PHOTO_SOUND, false)
+        val gridLine = MMKVUtils.getBoolean(KEY_GRID_LINE, false)
+
+        // 照片分辨率，若本地无值则写入默认值
+        val savedPhotoResolution = MMKVUtils.getString(DataUtils.PHOTO_RESOLUTION)
+        val photoResolution = if (savedPhotoResolution.isNullOrEmpty()) {
+            LogUtil.d(TAG, "initView use default photoResolution=$DEFAULT_PHOTO_RESOLUTION")
+            MMKVUtils.put(DataUtils.PHOTO_RESOLUTION, DEFAULT_PHOTO_RESOLUTION)
+            DEFAULT_PHOTO_RESOLUTION
+        } else {
+            savedPhotoResolution
+        }
+
+        // 水印方向，若本地无值则写入默认值
+        val savedWatermarkOrientation = MMKVUtils.getString(DataUtils.WATERMARK_DIRECTION)
+        val watermarkOrientation = if (savedWatermarkOrientation.isNullOrEmpty()) {
+            LogUtil.d(TAG, "initView use default watermarkOrientation=$DEFAULT_WATERMARK_ORIENTATION")
+            MMKVUtils.put(DataUtils.WATERMARK_DIRECTION, DEFAULT_WATERMARK_ORIENTATION)
+            DEFAULT_WATERMARK_ORIENTATION
+        } else {
+            savedWatermarkOrientation
+        }
+
+        binding.switchBurstMode.isChecked = burstMode
+        binding.switchSaveOriginal.isChecked = saveOriginal
+        binding.switchLogoWatermark.isChecked = logoWatermark
+        binding.switchShutterSound.isChecked = shutterSound
+        binding.switchGridLine.isChecked = gridLine
+        binding.tvPhotoResolution.text = "$photoResolution >"
+        binding.tvWatermarkOrientation.text = "$watermarkOrientation >"
+        binding.ivAvatar.scaleType = ImageView.ScaleType.CENTER_INSIDE
+        val avatarInset = (2 * resources.displayMetrics.density).toInt()
+        binding.ivAvatar.setPadding(avatarInset, avatarInset, avatarInset, avatarInset)
+        disableOptionPressEffect()
+
+        LogUtil.d(
+            TAG,
+            "initView burstMode=$burstMode saveOriginal=$saveOriginal logoWatermark=$logoWatermark shutterSound=$shutterSound gridLine=$gridLine photoResolution=$photoResolution watermarkOrientation=$watermarkOrientation"
+        )
+    }
+
+    private fun applyHeaderTopInset() {
+        val updatedPaddingTop = originalHeaderTopPadding + getStatusBarHeight()
+        binding.headerContainer.setPadding(
+            binding.headerContainer.paddingLeft,
+            updatedPaddingTop,
+            binding.headerContainer.paddingRight,
+            binding.headerContainer.paddingBottom
+        )
+    }
+
+    private fun getStatusBarHeight(): Int {
+        val insets = ViewCompat.getRootWindowInsets(requireActivity().window.decorView)
+        insets?.let {
+            return it.getInsets(WindowInsetsCompat.Type.systemBars()).top
+        }
+        val resourceId = resources.getIdentifier("status_bar_height", "dimen", "android")
+        return if (resourceId > 0) {
+            resources.getDimensionPixelSize(resourceId)
+        } else {
+            (24 * resources.displayMetrics.density).toInt()
+        }
+    }
+
+    override fun initData() {
+        serviceConnector = CountdownServiceConnector(requireContext())
+        serviceConnector.bindService()
+        lifecycleScope.launch {
+            serviceConnector.serviceState.collect { service ->
+                val countdownService = service ?: return@collect
+                if (VipHelper.isMemberUser()) {
+                    pendingSaleDurationMs = 0L
+                    binding.rlSale.visibility = View.GONE
+                    return@collect
+                }
+                if (!countdownInitialized) {
+                    initCountdownListener(countdownService)
+                } else {
+                    syncSaleCountdownOnResume()
+                }
+            }
+        }
+        requestVipGoodsAndRefresh()
+    }
+
+    override fun onStart() {
+        super.onStart()
+        requestVipGoodsAndRefresh()
+        if (pendingOpenAccountAfterLogin && isRealAccountLogin()) {
+            pendingOpenAccountAfterLogin = false
+            binding.root.post { AccountManager.intoAccountManager(requireActivity()) }
+        }
+    }
+
+    override fun observeData() {
+    }
+
+    override fun setListeners() {
+
+
+        // 顶部登录区域
+        binding.headerContainer.setOnClickListener {
+            LogUtil.d(TAG, "click headerContainer open account entry")
+            openAccountEntryByLib()
+        }
+        binding.llLogin.setOnClickListener {
+            LogUtil.d(TAG, "click llLogin open account entry")
+            openAccountEntryByLib()
+        }
+        binding.tvLogin.setOnClickListener {
+            LogUtil.d(TAG, "click tvLogin open account entry")
+            openAccountEntryByLib()
+        }
+        binding.clVipBanner.setOnClickListener {
+            startActivityExt<VipShowActivity>()
+        }
+
+
+        // 连拍模式开关
+        binding.itemBurstMode.setOnClickListener {
+            binding.switchBurstMode.isChecked = !binding.switchBurstMode.isChecked
+        }
+        binding.switchBurstMode.setOnCheckedChangeListener { _, isChecked ->
+            LogUtil.d(TAG, "switchBurstMode checked=$isChecked")
+            MMKVUtils.put(DataUtils.BURST_MODE, isChecked)
+        }
+
+        // 保存原图开关
+        binding.itemSaveOriginal.setOnClickListener {
+            binding.switchSaveOriginal.isChecked = !binding.switchSaveOriginal.isChecked
+        }
+        binding.switchSaveOriginal.setOnCheckedChangeListener { _, isChecked ->
+            LogUtil.d(TAG, "switchSaveOriginal checked=$isChecked")
+            MMKVUtils.put(DataUtils.PRESERVE_BASE_IMAGE, isChecked)
+        }
+
+        // 右下角 logo 水印
+        binding.itemLogoWatermark.setOnClickListener {
+            binding.switchLogoWatermark.isChecked = !binding.switchLogoWatermark.isChecked
+        }
+        binding.switchLogoWatermark.setOnCheckedChangeListener { _, isChecked ->
+            LogUtil.d(TAG, "switchLogoWatermark checked=$isChecked")
+            MMKVUtils.put(DataUtils.RIGHT_LOGO, isChecked)
+        }
+
+        // 拍照声音
+        binding.itemShutterSound.setOnClickListener {
+            binding.switchShutterSound.isChecked = !binding.switchShutterSound.isChecked
+        }
+        binding.switchShutterSound.setOnCheckedChangeListener { _, isChecked ->
+            LogUtil.d(TAG, "switchShutterSound checked=$isChecked")
+            MMKVUtils.put(DataUtils.PHOTO_SOUND, isChecked)
+        }
+
+        // 网格线
+        binding.itemGridLine.setOnClickListener {
+            binding.switchGridLine.isChecked = !binding.switchGridLine.isChecked
+        }
+        binding.switchGridLine.setOnCheckedChangeListener { _, isChecked ->
+            LogUtil.d(TAG, "switchGridLine checked=$isChecked")
+            MMKVUtils.put(KEY_GRID_LINE, isChecked)
+        }
+
+        // 照片分辨率
+        binding.itemPhotoResolution.setOnClickListener {
+            LogUtil.d(TAG, "click itemPhotoResolution current=${binding.tvPhotoResolution.text}")
+            startActivityExt<ResolutionSettingActivity>()
+        }
+
+        // 水印方向
+        binding.itemWatermarkOrientation.setOnClickListener {
+            LogUtil.d(TAG, "click itemWatermarkOrientation current=${binding.tvWatermarkOrientation.text}")
+            showWatermarkOrientationDialog()
+            // 预留后续弹出方向选择，选择后需要写回 DataUtils.WATERMARK_DIRECTION
+        }
+
+        // 关于我们
+        binding.llAbout.setOnClickListener {
+            LogUtil.d(TAG, "click itemContactUs")
+            openAbout()
+        }
+
+        // 账号管理
+        binding.llAccount.setOnClickListener {
+            openAccountEntryByLib()
+        }
+
+        // 意见反馈
+        binding.llOpinion.setOnClickListener {
+            LogUtil.d(TAG, "click itemFeedback")
+            // 预留跳转意见反馈
+            openFeedback()
+        }
+
+        // 隐私声明
+        binding.llPrivacy.setOnClickListener {
+            LogUtil.d(TAG, "click itemPrivacy")
+            // 预留跳转隐私声明
+            openPrivacyPolicy()
+        }
+    }
+
+    private fun showResolutionDialog() {
+        val options = arrayOf("低清 (640*480)", "一般 (1600*1200)", "高清 (2560*1920)", "超清 (4160*3120)")
+        val current = MMKVUtils.getString(DataUtils.PHOTO_RESOLUTION) ?: DEFAULT_PHOTO_RESOLUTION
+        var checkedItem = options.indexOfFirst { it.contains(current.split(" ").last()) }
+        if (checkedItem == -1) checkedItem = 2 // 默认高清
+
+        XPopup.Builder(requireContext())
+            .isDestroyOnDismiss(true)
+            .asCustom(
+                IosChoicePopup(
+                    context = requireContext(),
+                    title = "照片分辨率",
+                    options = options.toList(),
+                    checkedIndex = checkedItem,
+                    cancelText = "取消"
+                ) { _, option ->
+                    val selected = option.toString()
+                    MMKVUtils.put(DataUtils.PHOTO_RESOLUTION, selected)
+                    binding.tvPhotoResolution.text = "$selected >"
+                    LogUtil.d(TAG, "Resolution changed to: $selected")
+                }
+            )
+            .show()
+    }
+
+    private fun disableOptionPressEffect() {
+        val optionRows = listOf(
+            binding.itemBurstMode,
+            binding.itemSaveOriginal,
+            binding.itemLogoWatermark,
+            binding.itemShutterSound,
+            binding.itemGridLine,
+            binding.itemPhotoResolution,
+            binding.itemWatermarkOrientation
+        )
+        optionRows.forEach { row ->
+            row.background = null
+            row.foreground = null
+            row.isHapticFeedbackEnabled = false
+            row.isSoundEffectsEnabled = false
+        }
+
+        val switches = listOf(
+            binding.switchBurstMode,
+            binding.switchSaveOriginal,
+            binding.switchLogoWatermark,
+            binding.switchShutterSound,
+            binding.switchGridLine
+        )
+        switches.forEach { switchView ->
+            // 行点击统一处理切换，关闭开关控件自身点击态视觉反馈
+            switchView.isClickable = false
+            switchView.isFocusable = false
+            switchView.isHapticFeedbackEnabled = false
+            switchView.isSoundEffectsEnabled = false
+        }
+    }
+
+    private fun showWatermarkOrientationDialog() {
+        val options = arrayOf("随屏幕旋转", "锁定水印方向")
+        val current =
+            MMKVUtils.getString(DataUtils.WATERMARK_DIRECTION) ?: DEFAULT_WATERMARK_ORIENTATION
+        val checkedItem = if (current.contains("固定") || current.contains("锁定")) 1 else 0
+
+        XPopup.Builder(requireContext())
+            .isDestroyOnDismiss(true)
+            .asCustom(
+                WatermarkOrientationBottomPopup(
+                    context = requireContext(),
+                    title = "水印方向",
+                    options = options.toList(),
+                    checkedIndex = checkedItem,
+                ) { _, option ->
+                    val selected = option.toString()
+                    MMKVUtils.put(DataUtils.WATERMARK_DIRECTION, selected)
+                    binding.tvWatermarkOrientation.text = "$selected >"
+                    LogUtil.d(TAG, "Watermark orientation changed to: $selected")
+                }
+            )
+            .show()
+    }
+
+    override fun showLoading() {
+    }
+
+    override fun onResume() {
+        super.onResume()
+        val current = MMKVUtils.getString(DataUtils.PHOTO_RESOLUTION, DEFAULT_PHOTO_RESOLUTION)
+            ?: DEFAULT_PHOTO_RESOLUTION
+        binding.tvPhotoResolution.text = "$current >"
+        syncSaleCountdownOnResume()
+    }
+
+    private fun initVipInfo() {
+        if (VipHelper.isMemberUser()) {
+            pendingSaleDurationMs = 0L
+            binding.rlSale.visibility = View.GONE
+            return
+        }
+        val goods = DataUtils.Flag.goodInfo
+        val good = findSaleCountdownGoods(goods)
+        if (good == null) {
+            pendingSaleDurationMs = 0L
+            binding.shimm.visibility = View.VISIBLE
+            initVipWithDefault()
+            renderSaleCountdownIfNeeded()
+            return
+        }
+        val countdownDurationMs =
+            VipSaleCountdownHelper.resolveBackendCountdownDurationMs(good.limitTime)
+        pendingSaleDurationMs = countdownDurationMs
+        binding.shimm.visibility = View.VISIBLE
+        initVipWithNotValid(good)
+        renderSaleCountdownIfNeeded()
+        if (VipSaleCountdownHelper.canUseSaleCountdown() && countdownDurationMs > 0L) {
+            initSaleCountdown(good)
+        }
+    }
+
+    private fun requestVipGoodsAndRefresh() {
+        lifecycleScope.launch {
+            val goods = withContext(Dispatchers.IO) {
+                AccountManager.vipGoodsInfo()
+            }
+            DataUtils.Flag.goodInfo = goods
+            VipGoodsDebugLogger.logGoods(TAG, goods)
+            initVipInfo()
+        }
+    }
+
+    private fun initVipWithNotValid(goodInfo: GoodsItem) {
+        binding.tvVipText.text = "解锁会员权益！"
+        binding.tvGrantVip.text = "9.9元起丨立即开通"
+    }
+
+    private fun initVipWithDefault() {
+        binding.tvVipText.text = "解锁会员权益！"
+        binding.tvGrantVip.text = "9.9元起丨立即开通"
+    }
+
+    private fun initSaleCountdown(goodInfo: GoodsItem) {
+        if (VipHelper.isMemberUser()) {
+            pendingSaleDurationMs = 0L
+            binding.rlSale.visibility = View.GONE
+            return
+        }
+        val service = serviceConnector.getService()
+        val countdownDurationMs =
+            VipSaleCountdownHelper.resolveBackendCountdownDurationMs(goodInfo.limitTime)
+        pendingSaleDurationMs = countdownDurationMs
+        LogUtil.d(
+            TAG,
+            "initSaleCountdown goodLimitTime=${goodInfo.limitTime} countdownDurationMs=$countdownDurationMs"
+        )
+        if (countdownDurationMs <= 0L) {
+            renderSaleCountdownIfNeeded()
+            return
+        }
+        if (VipSaleCountdownHelper.isSaleExpired()) {
+            VipSaleCountdownHelper.resetSaleCountdownState(service)
+        }
+        renderSaleCountdownIfNeeded()
+        if (service != null) {
+            if (!countdownInitialized) {
+                VipSaleCountdownHelper.resetGuestCountdownSession(service)
+                initCountdownListener(service, countdownDurationMs)
+            } else {
+                syncSaleCountdownState(service, countdownDurationMs)
+            }
+        } else {
+            renderSaleCountdownIfNeeded()
+        }
+    }
+
+    private fun initCountdownListener(service: CountdownService, totalTime: Long? = null) {
+        if (countdownInitialized) return
+        if (VipHelper.isMemberUser()) {
+            pendingSaleDurationMs = 0L
+            binding.rlSale.visibility = View.GONE
+            return
+        }
+        countdownInitialized = true
+        countdownId = VipSaleCountdownHelper.getCountdownId()
+        val durationMs = totalTime ?: VipSaleCountdownHelper.DEFAULT_SALE_COUNTDOWN_MS
+        applySaleCountdownState(VipSaleCountdownHelper.ensureCountdownTaskActive(service, durationMs))
+
+        service.countdownLiveData.observe(viewLifecycleOwner) { map ->
+            if (VipHelper.isMemberUser()) {
+                pendingSaleDurationMs = 0L
+                binding.rlSale.visibility = View.GONE
+                return@observe
+            }
+            val latestCountdownId = VipSaleCountdownHelper.getCountdownId()
+            if (latestCountdownId.isNotBlank() && latestCountdownId != countdownId) {
+                syncSaleCountdownState(service, durationMs)
+                return@observe
+            }
+            val state = map[countdownId]
+            if (state == null) {
+                syncSaleCountdownState(service, durationMs)
+                return@observe
+            }
+            when (state) {
+                is CountdownState.RUNNING -> {
+                    applySaleCountdownState(state)
+                }
+
+                is CountdownState.PAUSED -> {
+                    applySaleCountdownState(VipSaleCountdownHelper.ensureCountdownTaskActive(service, durationMs))
+                }
+
+                is CountdownState.FINISHED -> {
+                    val latestIdAfterFinish = VipSaleCountdownHelper.getCountdownId()
+                    if (latestIdAfterFinish.isNotBlank() && latestIdAfterFinish != countdownId) {
+                        syncSaleCountdownState(service, durationMs)
+                    } else {
+                        VipSaleCountdownHelper.markSaleExpired()
+                        pendingSaleDurationMs = 0L
+                        binding.rlSale.visibility = View.GONE
+                    }
+                }
+
+                is CountdownState.NONE -> {
+                    applySaleCountdownState(VipSaleCountdownHelper.ensureCountdownTaskActive(service, durationMs))
+                }
+
+                else -> {}
+            }
+        }
+        applySaleCountdownState(VipSaleCountdownHelper.ensureCountdownTaskActive(service, durationMs))
+    }
+
+    private fun applySaleCountdownState(state: CountdownState) {
+        if (VipHelper.isMemberUser()) {
+            pendingSaleDurationMs = 0L
+            binding.rlSale.visibility = View.GONE
+            return
+        }
+        when (state) {
+            is CountdownState.RUNNING -> {
+                countdownId = VipSaleCountdownHelper.getCountdownId()
+                pendingSaleDurationMs = state.remainingTime
+                showSaleCountdown(state.remainingTime)
+            }
+
+            is CountdownState.PAUSED -> {
+                countdownId = VipSaleCountdownHelper.getCountdownId()
+                pendingSaleDurationMs = state.remainingTime
+                showSaleCountdown(state.remainingTime)
+            }
+
+            else -> {
+                renderSaleCountdownIfNeeded()
+            }
+        }
+    }
+
+    private fun syncSaleCountdownState(service: CountdownService, durationMs: Long) {
+        if (VipHelper.isMemberUser()) {
+            pendingSaleDurationMs = 0L
+            binding.rlSale.visibility = View.GONE
+            return
+        }
+        val state = VipSaleCountdownHelper.ensureCountdownTaskActive(service, durationMs)
+        countdownId = VipSaleCountdownHelper.getCountdownId()
+        applySaleCountdownState(state)
+    }
+
+    private fun syncSaleCountdownOnResume() {
+        if (VipHelper.isMemberUser()) {
+            pendingSaleDurationMs = 0L
+            binding.rlSale.visibility = View.GONE
+            return
+        }
+        renderSaleCountdownIfNeeded()
+        val good = findSaleCountdownGoods(DataUtils.Flag.goodInfo) ?: return
+        initSaleCountdown(good)
+    }
+
+    private fun findSaleCountdownGoods(goods: GoodsInfo?): GoodsItem? {
+        return goods
+            ?.filterNotNull()
+            ?.sortedByDescending { VipSaleCountdownHelper.resolveBackendCountdownDurationMs(it.limitTime) }
+            ?.firstOrNull { VipSaleCountdownHelper.resolveBackendCountdownDurationMs(it.limitTime) > 0L }
+    }
+
+    private fun renderSaleCountdownIfNeeded(): Boolean {
+        if (VipHelper.isMemberUser()) {
+            binding.rlSale.visibility = View.GONE
+            return false
+        }
+        if (!VipSaleCountdownHelper.canUseSaleCountdown() || VipSaleCountdownHelper.isSaleExpired()) {
+            binding.rlSale.visibility = View.GONE
+            return false
+        }
+        val remainingMs = pendingSaleDurationMs
+        if (remainingMs <= 0L) {
+            binding.rlSale.visibility = View.GONE
+            return false
+        }
+        showSaleCountdown(remainingMs)
+        return true
+    }
+
+    private fun showSaleCountdown(remainingMs: Long) {
+        if (VipHelper.isMemberUser()) {
+            pendingSaleDurationMs = 0L
+            binding.rlSale.visibility = View.GONE
+            return
+        }
+        binding.rlSale.visibility = View.VISIBLE
+        binding.tvLimit.text = "限时特惠：${formatToHourMinSec(remainingMs)}"
+    }
+
+    private fun formatToHourMinSec(totalMillis: Long): String {
+        val totalSeconds = (totalMillis / 1000).coerceAtLeast(0)
+        val hours = totalSeconds / 3600
+        val minutes = (totalSeconds % 3600) / 60
+        val seconds = totalSeconds % 60
+        return String.format("%02d时%02d分%02d", hours, minutes, seconds)
+    }
+
+    //投诉反馈
+    private fun openFeedback() {
+        FeedbackManager.intoNewFeedback(requireActivity())
+    }
+
+    //关于我们
+    private fun openAbout() {
+        FeedbackManager.intoAbout(requireActivity())
+    }
+
+    private fun openPrivacyPolicy() {
+        // 跳转到隐私清单页面
+        PrivacyManager.intoPrivacyList(requireActivity())
+    }
+
+    private fun checkForUpdates() {
+        // 这里可以检查应用更新
+        "暂无新版本".toast(requireContext(), Toast.LENGTH_SHORT)
+    }
+
+    /**
+     * 获取用户id用于展示
+     *
+     * @return
+     */
+    private fun obtainUserId(): String = AndroidIdHelper.get8DigitAndroidId(requireContext())
+
+    /**
+     * 未登录页也统一使用依赖库账号能力。
+     * 若已登录则直接进账号管理；否则先登录，成功后进入账号管理。
+     */
+    private fun openAccountEntryByLib() {
+        val isLogin = isRealAccountLogin()
+        if (isLogin) {
+            AccountManager.intoAccountManager(requireActivity())
+            return
+        }
+        pendingOpenAccountAfterLogin = true
+        AccountManager.goLogin(false, true) { result ->
+            when (result) {
+                is LoginResult.Success -> {
+                    binding.root.post {
+                        AccountManager.intoAccountManager(requireActivity())
+                    }
+                    pendingOpenAccountAfterLogin = false
+                }
+
+                is LoginResult.Cancel -> {
+                    pendingOpenAccountAfterLogin = false
+                    "已取消登录".toast()
+                }
+
+                is LoginResult.Failed -> {
+                    pendingOpenAccountAfterLogin = false
+                    "登录失败".toast()
+                }
+            }
+        }
+    }
+
+    private fun isRealAccountLogin(): Boolean {
+        return AccountManager.obtainUserInfo() != null && !VipHelper.isDeviceLogin()
+    }
+
+
+    override fun onDestroy() {
+        super.onDestroy()
+        if (this::serviceConnector.isInitialized) {
+            serviceConnector.unbindService()
+        }
+    }
+}
+
+

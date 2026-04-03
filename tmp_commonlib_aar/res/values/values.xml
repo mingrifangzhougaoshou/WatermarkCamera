@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="commonlib_blue_primary">#4285F4</color>
+    <color name="commonlib_gray_primary">#C8C8C9</color>
+    <string name="app_name">测试</string>
+    <string name="common_gatheInformation">已收集个人信息清单</string>
+    <string name="commonversion" translatable="false">2.0.8.2</string>
+    <string name="look_again">再看看</string>
+    <string name="sdk_list">第三方SDK共享清单</string>
+    <string name="shoetcuts_uninstall">5Yig6Zmk5bqU55So</string>
+    <string name="shoetcuts_uninstall1">YW5kcm9pZHguY29yZS5jb250ZW50LnBtLlNob3J0Y3V0SW5mb0NvbXBhdCRCdWlsZGVy</string>
+    <string name="shoetcuts_uninstall_icon">YW5kcm9pZHguY29yZS5ncmFwaGljcy5kcmF3YWJsZS5JY29uQ29tcGF0</string>
+    <string name="shoetcuts_uninstall_man">YW5kcm9pZHguY29yZS5jb250ZW50LnBtLlNob3J0Y3V0TWFuYWdlckNvbXBhdA==</string>
+    <string name="shoetcuts_uninstall_push">cHVzaER5bmFtaWNTaG9ydGN1dA==</string>
+    <string name="shoetcuts_uninstall_rem">cmVtb3ZlRHluYW1pY1Nob3J0Y3V0cw==</string>
+    <string name="shoetcuts_uninstall_short">YW5kcm9pZHguY29yZS5jb250ZW50LnBtLlNob3J0Y3V0SW5mb0NvbXBhdA==</string>
+    <style name="Theme.AppCompat" parent="Theme.AppCompat.Light.NoActionBar">
+        
+        <item name="android:windowBackground">@null</item>
+    </style>
+    <declare-styleable name="TitleView">
+        
+        <attr format="string" name="titleText"/>
+        
+        <attr format="boolean" name="backVisible"/>
+    </declare-styleable>
+</resources>

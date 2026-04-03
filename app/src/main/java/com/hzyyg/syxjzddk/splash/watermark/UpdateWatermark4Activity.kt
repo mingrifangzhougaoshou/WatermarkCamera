@@ -1,4 +1,4 @@
-package com.hzyyg.syxjzddk.splash.watermark
+﻿package com.hzyyg.syxjzddk.splash.watermark
 
 import android.app.Activity
 import android.content.Intent
@@ -180,11 +180,11 @@ class UpdateWatermark4Activity : BaseActivity<ActivityWatermark4Binding>() {
                 .removePrefix("海拔:")
                 .trimStart()
             val displayText = if (normalized.isBlank()) {
-                "0m"
+                "0米"
             } else {
                 normalized
             }
-            binding.tvAltitudeValue.text = displayText
+            binding.tvAltitudeValue.text = AltitudeDisplayUtils.formatDisplay(displayText)
             binding.ivAltitudeIcon.isChecked = true
             updatePreviewVisibility()
         }
@@ -420,7 +420,7 @@ class UpdateWatermark4Activity : BaseActivity<ActivityWatermark4Binding>() {
         binding.tvModifyTimeValue.text = dateTime
 
         binding.tvRemarkValue.text = "点击添加"
-        binding.tvAltitudeValue.text = "0m"
+        binding.tvAltitudeValue.text = "0米"
         binding.tvLatLngValue.text = "暂无经纬度"
         binding.tvLocationValue.text = "未开启定位"
 
@@ -438,7 +438,8 @@ class UpdateWatermark4Activity : BaseActivity<ActivityWatermark4Binding>() {
                     LocationHelper.formatLatLngText(locationInfo.latitude, locationInfo.longitude)
             }
             if (locationInfo.altitude > 0) {
-                binding.tvAltitudeValue.text = "${locationInfo.altitude.roundToInt()}"
+                binding.tvAltitudeValue.text =
+                    AltitudeDisplayUtils.formatDisplay(locationInfo.altitude.roundToInt().toString())
             }
         }
 
@@ -519,7 +520,7 @@ class UpdateWatermark4Activity : BaseActivity<ActivityWatermark4Binding>() {
                 return@launch
             }
 
-            val elevationText = "${elevation.roundToInt()}"
+            val elevationText = AltitudeDisplayUtils.formatDisplay(elevation.roundToInt().toString())
             binding.tvAltitudeValue.text = elevationText
 
             val newInfo = locationInfo.copy(altitude = elevation)
@@ -1322,7 +1323,7 @@ class UpdateWatermark4Activity : BaseActivity<ActivityWatermark4Binding>() {
                 .removePrefix("海拔:")
                 .trimStart()
             if (normalized.isNotBlank()) {
-                binding.tvAltitudeValue.text = normalized
+                binding.tvAltitudeValue.text = AltitudeDisplayUtils.formatDisplay(normalized)
             }
         }
         MMKVUtils.getString("${prefix}remark_value")?.let { value ->
@@ -1554,5 +1555,6 @@ class UpdateWatermark4Activity : BaseActivity<ActivityWatermark4Binding>() {
         LogUtil.d(TAG, "refreshLocationFromCache success from=$from autoEnable=$shouldAutoEnable address=$addressText")
     }
 }
+
 
 

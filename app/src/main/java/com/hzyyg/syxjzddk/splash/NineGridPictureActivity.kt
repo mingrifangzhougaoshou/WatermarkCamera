@@ -33,6 +33,7 @@ class NineGridPictureActivity : BaseActivity<ActivityNineGridPictureBinding>() {
     }
 
     override fun initView() {
+        AdManager.showHalfScreenAd("interstitial_ad_on_nine_grid", this)
         binding.tvTitle.text = "九宫格"
         val uriString = intent.getStringExtra(EXTRA_IMAGE_URI) ?: return
         imageUri = Uri.parse(uriString)
@@ -40,7 +41,6 @@ class NineGridPictureActivity : BaseActivity<ActivityNineGridPictureBinding>() {
     }
 
     override fun initData() {
-        AdManager.showHalfScreenAd("ad_nine_photo_half", this)
     }
 
     override fun observeData() {

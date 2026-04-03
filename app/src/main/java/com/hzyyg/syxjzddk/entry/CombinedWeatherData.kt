@@ -12,5 +12,6 @@ data class CombinedWeatherData(
     val humidity: Humidity,
     val precipitation: Precipitation,
     val airPressure: Pressure?,
-    val oxygenContent: Oxygen?
+    val oxygenContent: Oxygen?,
+    val airQuality: String?
 )

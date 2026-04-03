@@ -1,4 +1,4 @@
-package com.hzyyg.syxjzddk.splash.watermark
+﻿package com.hzyyg.syxjzddk.splash.watermark
 
 import android.app.Activity
 import android.content.Intent
@@ -160,11 +160,11 @@ class UpdateWatermark5Activity : BaseActivity<ActivityWatermark5Binding>() {
             val value = data?.getStringExtra(ElevationActivity.EXTRA_RESULT_VALUE).orEmpty()
             LogUtil.d(TAG, "elevationEditLauncher value=$value")
             val displayText = if (value.isBlank()) {
-                "0m"
+                "0米"
             } else {
                 value
             }
-            binding.tvAltitudeValue.text = displayText
+            binding.tvAltitudeValue.text = AltitudeDisplayUtils.formatDisplay(displayText)
             binding.ivAltitudeIcon.isChecked = true
             updatePreviewVisibility()
         }
@@ -469,7 +469,7 @@ class UpdateWatermark5Activity : BaseActivity<ActivityWatermark5Binding>() {
                 return@launch
             }
 
-            val elevationText = "${elevation.roundToInt()}"
+            val elevationText = AltitudeDisplayUtils.formatDisplay(elevation.roundToInt().toString())
             binding.tvAltitudeValue.text = elevationText
 
             val newInfo = locationInfo.copy(altitude = elevation)
@@ -1002,7 +1002,11 @@ class UpdateWatermark5Activity : BaseActivity<ActivityWatermark5Binding>() {
         MMKVUtils.getString("${prefix}latlng_value")?.let { if (it.isNotBlank()) binding.tvLatLngValue.text = it }
         latLngManuallyEdited =
             isLatLngManuallyEditedValue(binding.tvLatLngValue.text?.toString().orEmpty())
-        MMKVUtils.getString("${prefix}altitude_value")?.let { if (it.isNotBlank()) binding.tvAltitudeValue.text = it }
+        MMKVUtils.getString("${prefix}altitude_value")?.let {
+            if (it.isNotBlank()) {
+                binding.tvAltitudeValue.text = AltitudeDisplayUtils.formatDisplay(it)
+            }
+        }
         MMKVUtils.getString("${prefix}remark_value")?.let { if (it.isNotBlank()) binding.tvRemarkValue.text = it }
 
         if (currentWatermarkMode == 26) {
@@ -1345,5 +1349,6 @@ class UpdateWatermark5Activity : BaseActivity<ActivityWatermark5Binding>() {
         super.onPause()
     }
 }
+
 
 

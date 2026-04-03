@@ -1,0 +1,318 @@
+<?xml version="1.0" encoding="utf-8"?>
+<androidx.constraintlayout.widget.ConstraintLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    xmlns:tools="http://schemas.android.com/tools"
+    android:id="@+id/container"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="@drawable/login_bg"
+    tools:context="oooO0OOOoo.ui.LoginActivity">
+
+    <!-- 标题栏：位置不变 -->
+    <oooOOOOOoo.TitleView
+        android:id="@+id/title"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        app:layout_constraintTop_toTopOf="parent"
+        tools:ignore="MissingConstraints" />
+
+    <!-- 屏障：包裹两个互斥登录组，捕获当前显示控件的底部 -->
+    <androidx.constraintlayout.widget.Barrier
+        android:id="@+id/barrier_login_group_bottom"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        app:barrierDirection="bottom"
+        app:constraint_referenced_ids="group_login_phone_code,group_login_fast" />
+
+    <!-- 验证码登录组：默认隐藏，顶部接标题 -->
+    <RelativeLayout
+        android:id="@+id/group_login_phone_code"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="20dp"
+        android:visibility="gone"
+        app:layout_constraintEnd_toEndOf="parent"
+        app:layout_constraintStart_toStartOf="parent"
+        app:layout_constraintTop_toBottomOf="@id/title">
+
+        <TextView
+            android:id="@+id/tvDescLogin"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_alignParentTop="true"
+            android:layout_centerHorizontal="true"
+            android:text="验证码登录/注册"
+            android:textColor="#FF333333"
+            android:textSize="32sp" />
+
+        <TextView
+            android:id="@+id/tvDescc"
+            android:layout_width="195dp"
+            android:layout_height="17dp"
+            android:layout_below="@id/tvDescLogin"
+            android:layout_centerHorizontal="true"
+            android:layout_marginTop="6dp"
+            android:text="未注册的手机号将自动注册并登录"
+            android:textColor="#FF969799"
+            android:textSize="13sp" />
+
+        <!-- 手机号输入栏 -->
+        <LinearLayout
+            android:id="@+id/ll_phone"
+            android:layout_width="match_parent"
+            android:layout_height="50dp"
+            android:layout_below="@id/tvDescc"
+            android:layout_marginHorizontal="16dp"
+            android:layout_marginTop="42dp"
+            android:background="@drawable/login_dialog_rounded_bg"
+            android:gravity="center_vertical"
+            android:orientation="horizontal"
+            android:padding="12dp">
+
+            <ImageView
+                android:id="@+id/iv_phone_icon"
+                android:layout_width="24dp"
+                android:layout_height="24dp"
+                android:src="@drawable/icon_login_phone" />
+
+            <TextView
+                android:id="@+id/tv_country_code"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginStart="8dp"
+                android:text="+86"
+                android:textColor="#FF333333"
+                android:textSize="15sp" />
+
+            <EditText
+                android:id="@+id/et_phone"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_marginStart="8dp"
+                android:layout_marginLeft="14dp"
+                android:layout_weight="1"
+                android:background="@null"
+                android:hint="请输入手机号"
+                android:inputType="phone"
+                android:textColor="#FF333333"
+                android:textSize="15sp" />
+        </LinearLayout>
+
+        <!-- 验证码输入栏 -->
+        <LinearLayout
+            android:id="@+id/ll_verify_code"
+            android:layout_width="match_parent"
+            android:layout_height="50dp"
+            android:layout_below="@id/ll_phone"
+            android:layout_marginHorizontal="16dp"
+            android:layout_marginTop="14dp"
+            android:background="@drawable/login_dialog_rounded_bg"
+            android:gravity="center_vertical"
+            android:orientation="horizontal"
+            android:padding="12dp">
+
+            <ImageView
+                android:id="@+id/iv_verify_icon"
+                android:layout_width="24dp"
+                android:layout_height="24dp"
+                android:src="@drawable/icon_login_code" />
+
+            <EditText
+                android:id="@+id/et_verify_code"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_marginStart="8dp"
+                android:layout_weight="1"
+                android:background="@null"
+                android:hint="请输入验证码"
+                android:inputType="number"
+                android:textColor="#FF333333"
+                android:textSize="16sp" />
+
+            <TextView
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="|" />
+
+            <TextView
+                android:id="@+id/tv_resend"
+                android:layout_width="100dp"
+                android:gravity="center_horizontal"
+                android:layout_height="wrap_content"
+                android:text="获取验证码"
+                android:textColor="#288DFF"
+                android:textSize="14sp" />
+        </LinearLayout>
+
+        <!--android:background="@drawable/login_btn_no_login_rounded"-->
+        <Button
+            android:id="@+id/btnCodeLogin"
+            android:layout_width="match_parent"
+            android:layout_height="44dp"
+            android:layout_below="@id/ll_verify_code"
+            android:layout_marginHorizontal="16dp"
+            android:layout_marginTop="50dp"
+            android:background="@drawable/login_btn_login_rounded"
+            android:text="登  录"
+            android:textColor="#FFFFFFFF"
+            android:textSize="14sp" />
+    </RelativeLayout>
+
+    <!-- 一键登录组：默认显示，顶部接标题 -->
+    <RelativeLayout
+        android:id="@+id/group_login_fast"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        app:layout_constraintEnd_toEndOf="parent"
+        app:layout_constraintStart_toStartOf="parent"
+        app:layout_constraintTop_toBottomOf="@id/title">
+
+        <ImageView
+            android:id="@+id/iv_product_logo"
+            android:layout_width="80dp"
+            android:layout_height="80dp"
+            android:layout_alignParentTop="true"
+            android:layout_centerHorizontal="true"
+            android:layout_marginTop="45dp"
+            android:background="@drawable/coomon_bg_blue_12dp_corner_shape" />
+
+        <RelativeLayout
+            android:id="@+id/rl_phonrnus"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_below="@id/iv_product_logo"
+            android:layout_marginTop="130dp">
+
+            <TextView
+                android:id="@+id/tvPhoneNumber"
+                android:layout_width="187dp"
+                android:layout_height="42dp"
+                android:layout_centerHorizontal="true"
+                android:textColor="#FF333333"
+                android:textSize="32sp"
+                tools:text="135****6789" />
+
+            <TextView
+                android:id="@+id/tvChange"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_centerVertical="true"
+                android:layout_marginLeft="13dp"
+                android:layout_toRightOf="@id/tvPhoneNumber"
+                android:gravity="center"
+                android:padding="5dp"
+                android:background="@drawable/shape_round_bg_with_border"
+                android:text="更 换"
+                android:textColor="#FF288DFF"
+                android:textSize="12sp" />
+        </RelativeLayout>
+
+        <TextView
+            android:id="@+id/tv_desc"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_below="@id/rl_phonrnus"
+            android:layout_centerHorizontal="true"
+            android:layout_marginTop="13dp"
+            android:text="首次登录自动注册账户"
+            android:textColor="#FF999999"
+            android:textSize="13sp" />
+
+        <Button
+            android:id="@+id/btnFast"
+            android:layout_width="match_parent"
+            android:layout_height="50dp"
+            android:layout_below="@id/tv_desc"
+            android:layout_marginHorizontal="16dp"
+            android:layout_marginTop="62dp"
+            android:background="@drawable/login_btn_login_rounded"
+            android:text="本机号码一键登录"
+            android:textColor="#FFFFFFFF"
+            android:textSize="14sp" />
+    </RelativeLayout>
+
+    <!-- 用户协议栏：顶部接屏障（动态贴登录组），底部不约束（不影响底部控件） -->
+    <LinearLayout
+        android:id="@+id/clAgreement"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:orientation="horizontal"
+        android:paddingHorizontal="26dp"
+        app:layout_constraintStart_toStartOf="parent"
+        app:layout_constraintEnd_toEndOf="parent"
+        app:layout_constraintTop_toBottomOf="@id/barrier_login_group_bottom"
+        android:layout_marginTop="10dp"
+        >
+
+        <CheckBox
+            android:id="@+id/cb_agreement"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:text="我已阅读并同意"
+            android:textSize="12sp" />
+
+        <TextView
+            android:id="@+id/tv_user_agreement"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginStart="4dp"
+            android:text="《用户协议》"
+            android:textColor="#1E88E5"
+            android:textSize="12sp" />
+
+        <TextView
+            android:id="@+id/tv_and"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginStart="4dp"
+            android:text="和"
+            android:textSize="12sp" />
+
+        <TextView
+            android:id="@+id/tv_privacy_policy"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginStart="4dp"
+            android:text="《隐私政策》"
+            android:textColor="#1E88E5"
+            android:textSize="12sp" />
+    </LinearLayout>
+
+    <!-- 其它登录方式：固定在ll_login上方，底部约束不变 -->
+    <TextView
+        android:id="@+id/tvOther"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_marginBottom="24dp"
+        android:text="其它登录方式"
+        android:textColor="#FF999999"
+        android:textSize="12sp"
+        app:layout_constraintBottom_toTopOf="@id/ll_login"
+        app:layout_constraintEnd_toEndOf="parent"
+        app:layout_constraintStart_toStartOf="parent" />
+
+    <!-- QQ/微信登录：固定在底部，位置完全不变 -->
+    <LinearLayout
+        android:id="@+id/ll_login"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginBottom="69dp"
+        android:gravity="center_horizontal"
+        app:layout_constraintBottom_toBottomOf="parent">
+
+        <ImageView
+            android:id="@+id/btn_qq"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginRight="15dp"
+            android:src="@drawable/login_qq" />
+
+        <ImageView
+            android:id="@+id/btn_wx"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginLeft="15dp"
+            android:src="@drawable/login_wx" />
+    </LinearLayout>
+
+</androidx.constraintlayout.widget.ConstraintLayout>

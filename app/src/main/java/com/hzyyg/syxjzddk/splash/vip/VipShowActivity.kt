@@ -173,17 +173,27 @@ class VipShowActivity : BaseActivity<ActivityVipShowBinding>() {
             val reducedSwitch = good.reducedSwitch ?: true
             val payTypeValue = resolvePayGoodsType(good)
             val payNameValue = resolvePayGoodsName(good)
+            val priceValue = parsePriceDouble(good.realPrice)
+            val oneTimePayment = shouldUseOneTimePayment(good)
+            if (good.id <= 0L || priceValue <= 0.0) {
+                LogUtil.e(
+                    "VipShowActivity",
+                    "paySingle invalid goods id=${good.id} realPrice=${good.realPrice} parsedPrice=$priceValue good=$good"
+                )
+                "支付商品信息异常，请稍后重试".toast()
+                return@launch
+            }
             LogUtil.d(
                 "VipShowActivity",
-                "start real pay type=$type goodsId=${good.id} price=${good.realPrice} reducedSwitch=$reducedSwitch goodsType=$payTypeValue goodsName=$payNameValue"
+                "start real pay type=$type goodsId=${good.id} price=${good.realPrice} reducedSwitch=$reducedSwitch goodsType=$payTypeValue goodsName=$payNameValue oneTimePayment=$oneTimePayment memberType=${good.memberType} renewalType=${good.renewalType} groupId=${good.groupId} androidGoodId=${good.androidGoodId}"
             )
             AccountManager.pay(
                 payType = type,
                 id = good.id,
                 price = good.realPrice,
                 reducedSwitch = reducedSwitch,
-                type = payTypeValue,
-                name = payNameValue
+                name = payNameValue,
+                isOneTimePayment = oneTimePayment
             ) { result ->
                 LogUtil.e("测试: 支付结果: $result")
                 when (result) {
@@ -199,7 +209,11 @@ class VipShowActivity : BaseActivity<ActivityVipShowBinding>() {
                     }
 
                     is PayResult.Failed -> {
-                        "支付失败".toast()
+                        LogUtil.e(
+                            "VipShowActivity",
+                            "pay failed type=$type goodsId=${good.id} price=${good.realPrice} goodsType=$payTypeValue goodsName=$payNameValue oneTimePayment=$oneTimePayment message=${result.message}"
+                        )
+                        (result.message.takeIf { it.isNotBlank() } ?: "支付失败").toast()
                     }
 
                     is PayResult.Cancel -> {
@@ -211,11 +225,17 @@ class VipShowActivity : BaseActivity<ActivityVipShowBinding>() {
     }
 
     private fun resolvePayGoodsType(good: GoodsItem): String {
-        return good.memberType
-            ?.takeIf { it.isNotBlank() }
-            ?: good.renewalType?.takeIf { it.isNotBlank() }
-            ?: good.groupId?.takeIf { it.isNotBlank() }
-            ?: ""
+        fun normalize(value: String?): String? {
+            val v = value?.trim().orEmpty()
+            if (v.isBlank()) return null
+            // 后端部分接口会把 "0" 视为非法类型，优先过滤后再兜底到可用字段
+            if (v == "0") return null
+            return v
+        }
+        return normalize(good.memberType)
+            ?: normalize(good.renewalType)
+            ?: normalize(good.groupId)
+            ?: good.id.toString()
     }
 
     private fun resolvePayGoodsName(good: GoodsItem): String {
@@ -223,7 +243,18 @@ class VipShowActivity : BaseActivity<ActivityVipShowBinding>() {
             ?.takeIf { it.isNotBlank() }
             ?: good.subject?.takeIf { it.isNotBlank() }
             ?: good.payPageCopy?.takeIf { it.isNotBlank() }
-            ?: ""
+            ?: "vip_${good.id}"
+    }
+
+    private fun shouldUseOneTimePayment(good: GoodsItem): Boolean {
+        val memberType = good.memberType.orEmpty().trim()
+        val renewalType = good.renewalType.orEmpty().trim()
+        val groupId = good.groupId.orEmpty().trim()
+        val name = good.name.orEmpty().trim()
+        return memberType == "0" ||
+            renewalType == "0" ||
+            groupId == "0" ||
+            name.contains("永久")
     }
 
     private fun payAfterLogin(type: PaymentType, good: GoodsItem) {

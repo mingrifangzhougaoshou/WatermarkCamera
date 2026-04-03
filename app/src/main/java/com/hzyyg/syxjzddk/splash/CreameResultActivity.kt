@@ -6,6 +6,7 @@ import android.graphics.BitmapFactory
 import android.graphics.Color
 import android.content.Intent
 import android.view.Gravity
+import android.view.KeyEvent
 import android.view.MotionEvent
 import android.view.View
 import android.view.ViewConfiguration
@@ -18,6 +19,8 @@ import android.widget.Toast
 import android.text.TextUtils
 import androidx.activity.OnBackPressedCallback
 import androidx.core.content.ContextCompat
+import androidx.core.view.ViewCompat
+import androidx.core.view.WindowInsetsCompat
 import androidx.lifecycle.lifecycleScope
 import com.bumptech.glide.Glide
 import com.dream.baselib.base.BaseActivity
@@ -135,6 +138,7 @@ class CreameResultActivity : BaseActivity<ActivityCreameResultBinding>() {
 
     override fun initView() {
         watermarkTouchSlop = ViewConfiguration.get(this).scaledTouchSlop
+        setupSystemBarPlaceholder()
         binding.ivBack.setOnClickListener { showExitConfirm() }
 
         // 3:4 比例时确认页预览容器高度和拍摄页不同，会导致“保存的 offsetDp”无法复现拖拽到顶的效果。
@@ -174,7 +178,7 @@ class CreameResultActivity : BaseActivity<ActivityCreameResultBinding>() {
             if (saving) {
                 return@setOnClickListener
             }
-            openAddWatermarkPage()
+            showWatermarkPopup()
         }
 
         binding.flActionDownload.setOnClickListener {
@@ -187,6 +191,18 @@ class CreameResultActivity : BaseActivity<ActivityCreameResultBinding>() {
     }
 
     override fun showLoading() {
+    }
+
+    override fun onBackPressed() {
+        showExitConfirm()
+    }
+
+    override fun onKeyDown(keyCode: Int, event: KeyEvent?): Boolean {
+        if (keyCode == KeyEvent.KEYCODE_BACK) {
+            showExitConfirm()
+            return true
+        }
+        return super.onKeyDown(keyCode, event)
     }
 
     private fun loadFromIntent(): Boolean {
@@ -296,9 +312,11 @@ class CreameResultActivity : BaseActivity<ActivityCreameResultBinding>() {
                 WarmTipPopup(
                     context = this,
                     title = "温馨提示",
-                    message = "温馨提示\n当前的照片未保存，返回后不保存修复历史，请确认是否返回？",
+                    message = "温馨提示\n您当前的照片未保存，返回后该照片将不会保存，请确认是否返回？",
                     cancelText = "确定",
                     confirmText = "取消",
+                    cancelTextColor = Color.parseColor("#333333"),
+                    confirmTextColor = Color.parseColor("#FFC13B"),
                     onCancel = {
                         finishWithoutSaving()
                     },
@@ -307,6 +325,42 @@ class CreameResultActivity : BaseActivity<ActivityCreameResultBinding>() {
                 )
             )
             .show()
+    }
+
+    private fun setupSystemBarPlaceholder() {
+        val statusBarHeight = getStatusBarHeight()
+        binding.statusBarPlaceholder.layoutParams.height = statusBarHeight
+        binding.statusBarPlaceholder.requestLayout()
+
+        val navigationBarHeight = getNavigationBarHeight()
+        binding.navigationBarPlaceholder.layoutParams.height = navigationBarHeight
+        binding.navigationBarPlaceholder.requestLayout()
+    }
+
+    private fun getStatusBarHeight(): Int {
+        val insets = ViewCompat.getRootWindowInsets(window.decorView)
+        insets?.let {
+            return it.getInsets(WindowInsetsCompat.Type.systemBars()).top
+        }
+        val resourceId = resources.getIdentifier("status_bar_height", "dimen", "android")
+        return if (resourceId > 0) {
+            resources.getDimensionPixelSize(resourceId)
+        } else {
+            (24 * resources.displayMetrics.density).roundToInt()
+        }
+    }
+
+    private fun getNavigationBarHeight(): Int {
+        val insets = ViewCompat.getRootWindowInsets(window.decorView)
+        insets?.let {
+            return it.getInsets(WindowInsetsCompat.Type.systemBars()).bottom
+        }
+        val resourceId = resources.getIdentifier("navigation_bar_height", "dimen", "android")
+        return if (resourceId > 0) {
+            resources.getDimensionPixelSize(resourceId)
+        } else {
+            (40 * resources.displayMetrics.density).roundToInt()
+        }
     }
 
     private fun finishWithoutSaving() {

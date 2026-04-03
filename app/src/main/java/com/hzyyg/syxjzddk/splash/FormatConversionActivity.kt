@@ -48,6 +48,7 @@ class FormatConversionActivity : BaseActivity<ActivityFormatConversionBinding>()
     }
 
     override fun initView() {
+        AdManager.showHalfScreenAd("interstitial_ad_on_format_convert", this)
         val uriString = intent.getStringExtra(EXTRA_IMAGE_URI)
         if (!uriString.isNullOrEmpty()) {
             val uri = Uri.parse(uriString)
@@ -57,8 +58,6 @@ class FormatConversionActivity : BaseActivity<ActivityFormatConversionBinding>()
     }
 
     override fun initData() {
-        AdManager.showHalfScreenAd("ad_photo_ge_half", this)
-
         updateFormatButtons()
         updateButtonsState()
     }

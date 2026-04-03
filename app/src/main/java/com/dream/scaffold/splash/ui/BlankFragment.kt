@@ -1,7 +1,10 @@
 package com.dream.scaffold.splash.ui
 
 import android.content.Intent
+import android.graphics.Color
+import android.view.View
 import android.widget.Toast
+import androidx.fragment.app.Fragment
 import com.dream.baselib.base.BaseFragment
 import com.dream.baselib.ext.setDebounceClickListener
 import com.dream.baselib.ext.toast
@@ -13,33 +16,36 @@ import com.hzyyg.syxjzddk.MainActivity
 import com.hzyyg.syxjzddk.R
 import com.hzyyg.syxjzddk.databinding.FragmentBlankBinding
 import com.hzyyg.syxjzddk.splash.FormatConversionActivity
-import com.hzyyg.syxjzddk.splash.MineActivity
-import com.hzyyg.syxjzddk.splash.MineNoneActivity
 import com.hzyyg.syxjzddk.splash.PhotoCompressionActivity
 import com.hzyyg.syxjzddk.splash.SelectImageActivity
 
 class BlankFragment : BaseFragment<FragmentBlankBinding>() {
+
+    companion object {
+        private const val TAG_MINE_REVIEW = "mine_review_fragment"
+        private const val TAG_MINE_NORMAL = "mine_normal_fragment"
+    }
+
+    private var infoStreamLoaded = false
+    private var isMineSelected = false
+
     override fun initView() {
-        applyTabSelectedState(isMineSelected = false)
+        switchToHome()
     }
 
     override fun initData() {
+        loadInfoStreamAd()
     }
 
     override fun setListeners() {
         binding.tabHome.setDebounceClickListener {
-            applyTabSelectedState(isMineSelected = false)
+            switchToHome()
         }
         binding.ivTabCamera.setDebounceClickListener {
             openCameraWithMode(MainActivity.LAUNCH_MODE_PHOTO)
         }
         binding.tabMine.setDebounceClickListener {
-            applyTabSelectedState(isMineSelected = true)
-            if (AdManager.isReviewMode()) {
-                startActivity(Intent(requireContext(), MineNoneActivity::class.java))
-            } else {
-                startActivity(Intent(requireContext(), MineActivity::class.java))
-            }
+            switchToMine()
         }
 
         binding.ivCardMainCamera.setDebounceClickListener {
@@ -52,7 +58,6 @@ class BlankFragment : BaseFragment<FragmentBlankBinding>() {
             openCameraWithMode(MainActivity.LAUNCH_MODE_VIDEO)
         }
 
-        // 六个特色功能：按 BeautyCamera 的顺序映射
         binding.cardFeature1.setDebounceClickListener {
             openFeatureSelectImage(min = 2, max = 9, type = "横向拼图")
         }
@@ -94,24 +99,76 @@ class BlankFragment : BaseFragment<FragmentBlankBinding>() {
 
     override fun onResume() {
         super.onResume()
-        applyTabSelectedState(isMineSelected = false)
+        renderTabContent()
+        if (!infoStreamLoaded) {
+            loadInfoStreamAd()
+        }
+    }
+
+    private fun loadInfoStreamAd() {
+        val act = activity ?: return
+        binding.flInfoStreamContainer.visibility = View.GONE
+        infoStreamLoaded = AdManager.showInforStreamAd(
+            "ad_home_info_stream",
+            act,
+            binding.flInfoStreamContainer
+        ) { success ->
+            binding.flInfoStreamContainer.visibility =
+                if (success) View.VISIBLE else View.GONE
+        }
+        if (!infoStreamLoaded) {
+            binding.flInfoStreamContainer.visibility = View.GONE
+        }
     }
 
     private fun applyTabSelectedState(isMineSelected: Boolean) {
+        this.isMineSelected = isMineSelected
         binding.ivTabHome.setImageResource(
-            if (isMineSelected) com.hzyyg.syxjzddk.R.drawable.tab_icon_home_unchecked
-            else com.hzyyg.syxjzddk.R.drawable.tab_icon_home_checked
+            if (isMineSelected) R.drawable.tab_icon_home_unchecked
+            else R.drawable.tab_icon_home_checked
         )
         binding.ivTabMine.setImageResource(
-            if (isMineSelected) com.hzyyg.syxjzddk.R.drawable.tab_icon_my_checked
-            else com.hzyyg.syxjzddk.R.drawable.tab_icon_my_unchecked
+            if (isMineSelected) R.drawable.tab_icon_my_checked
+            else R.drawable.tab_icon_my_unchecked
         )
         binding.tvTabHome.setTextColor(
-            android.graphics.Color.parseColor(if (isMineSelected) "#C0C0C0" else "#333333")
+            Color.parseColor(if (isMineSelected) "#C0C0C0" else "#333333")
         )
         binding.tvTabMine.setTextColor(
-            android.graphics.Color.parseColor(if (isMineSelected) "#333333" else "#C0C0C0")
+            Color.parseColor(if (isMineSelected) "#333333" else "#C0C0C0")
         )
+    }
+
+    private fun switchToHome() {
+        applyTabSelectedState(isMineSelected = false)
+        renderTabContent()
+    }
+
+    private fun switchToMine() {
+        applyTabSelectedState(isMineSelected = true)
+        ensureMineFragmentLoaded()
+        renderTabContent()
+    }
+
+    private fun renderTabContent() {
+        binding.homeScroll.visibility = if (isMineSelected) View.GONE else View.VISIBLE
+        binding.mineContainer.visibility = if (isMineSelected) View.VISIBLE else View.GONE
+    }
+
+    private fun ensureMineFragmentLoaded() {
+        val targetTag = if (AdManager.isReviewMode()) TAG_MINE_REVIEW else TAG_MINE_NORMAL
+        val existing = childFragmentManager.findFragmentByTag(targetTag)
+        if (existing != null) {
+            return
+        }
+        val fragment: Fragment = if (AdManager.isReviewMode()) {
+            MineNoneTabFragment()
+        } else {
+            MineTabFragment()
+        }
+        childFragmentManager.beginTransaction()
+            .replace(R.id.mineContainer, fragment, targetTag)
+            .commitAllowingStateLoss()
     }
 
     private fun openCameraWithMode(mode: String) {

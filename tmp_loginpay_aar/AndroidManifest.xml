@@ -1,0 +1,71 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools"
+    package="oooO0OOOoo.aswe" >
+
+    <uses-sdk android:minSdkVersion="24" />
+
+    <uses-permission android:name="android.permission.INTERNET" />
+    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
+
+    <queries>
+        <package android:name="com.tencent.mm" />
+        <package android:name="com.tencent.mobileqq" />
+        <package android:name="com.tencent.tim" />
+        <package android:name="com.tencent.minihd.qq" />
+        <package android:name="com.eg.android.AlipayGphone" />
+    </queries>
+
+    <application>
+        <activity
+            android:name="oooO0OOOoo.ui.ComplaintsActivity"
+            android:exported="false" />
+        <activity
+            android:name="oooO0OOOoo.ui.VipManagerActivity"
+            android:exported="false" />
+        <activity
+            android:name="oooO0OOOoo.ui.MemberPrivilegesActivity"
+            android:exported="false" />
+        <activity
+            android:name="oooO0OOOoo.ui.MemberFaqDetailActivity"
+            android:exported="false" />
+        <activity
+            android:name="oooO0OOOoo.ui.AccountDeletionActivity"
+            android:exported="false" />
+        <activity
+            android:name="oooO0OOOoo.ui.LoginActivity"
+            android:exported="false" >
+            <intent-filter>
+                <action android:name="android.intent.action.oo00Oo0oo0OoooOOO00" />
+
+                <category android:name="android.intent.category.DEFAULT" />
+            </intent-filter>
+        </activity>
+        <activity
+            android:name="oooO0OOOoo.ui.Login2Activity"
+            android:exported="false" >
+            <intent-filter>
+                <action android:name="android.intent.action.oo00Oo0oo0OoooOOO00O" />
+
+                <category android:name="android.intent.category.DEFAULT" />
+            </intent-filter>
+        </activity>
+        <activity
+            android:name="com.tencent.connect.common.AssistActivity"
+            android:configChanges="orientation|keyboardHidden"
+            android:screenOrientation="behind"
+            android:theme="@android:style/Theme.Translucent.NoTitleBar" />
+
+        <provider
+            android:name="androidx.core.content.FileProvider"
+            android:authorities="${applicationId}.fileprovider"
+            android:exported="false"
+            android:grantUriPermissions="true"
+            tools:replace="android:authorities" >
+            <meta-data
+                android:name="android.support.FILE_PROVIDER_PATHS"
+                android:resource="@xml/file_paths" />
+        </provider>
+    </application>
+
+</manifest>

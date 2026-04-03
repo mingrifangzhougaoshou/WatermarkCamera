@@ -25,6 +25,7 @@ class HorizontalImageStitchingActivity : BaseActivity<ActivityHorizontalImageSti
     }
 
     override fun initView() {
+        AdManager.showHalfScreenAd("interstitial_ad_on_horizontal_stitch", this)
         binding.tvTitle.text = "横向拼图"
         val uriStrings =
             intent.getStringArrayListExtra(EXTRA_IMAGE_URIS) ?: return
@@ -34,7 +35,6 @@ class HorizontalImageStitchingActivity : BaseActivity<ActivityHorizontalImageSti
     }
 
     override fun initData() {
-        AdManager.showHalfScreenAd("ad_he_pj_half", this)
     }
 
     override fun observeData() {

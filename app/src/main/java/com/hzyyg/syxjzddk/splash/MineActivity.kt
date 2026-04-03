@@ -3,6 +3,9 @@ package com.hzyyg.syxjzddk.splash
 import android.view.View
 import android.widget.Toast
 import android.util.TypedValue
+import android.widget.ImageView
+import androidx.core.view.ViewCompat
+import androidx.core.view.WindowInsetsCompat
 import androidx.lifecycle.lifecycleScope
 import com.dream.baselib.base.BaseActivity
 import com.dream.baselib.ext.setDebounceClickListener
@@ -61,19 +64,23 @@ class MineActivity : BaseActivity<ActivityMineBinding>() {
     private var countdownInitialized: Boolean = false
     private var pendingOpenAccountAfterLogin: Boolean = false
     private var pendingSaleDurationMs: Long = 0L
+    private var originalHeaderTopPadding: Int = 0
 
     override fun outNavigationBars(): View? {
         return binding.root
     }
 
     override fun initView() {
+        originalHeaderTopPadding = binding.headerContainer.paddingTop
+        applyHeaderTopInset()
+
         // 初始化版本文案
         val versionName = AppUtils.getAppVersionName(this)
         binding.tvVersion.text = "V$versionName"
         LogUtil.d(TAG, "initView versionName=$versionName")
 
         // 读取本地配置初始化开关状态（相机设置）
-        val burstMode = MMKVUtils.getBoolean(DataUtils.BURST_MODE, true)
+        val burstMode = MMKVUtils.getBoolean(DataUtils.BURST_MODE, false)
         val saveOriginal = MMKVUtils.getBoolean(DataUtils.PRESERVE_BASE_IMAGE, false)
         val logoWatermark = MMKVUtils.getBoolean(DataUtils.RIGHT_LOGO, false)
         val shutterSound = MMKVUtils.getBoolean(DataUtils.PHOTO_SOUND, false)
@@ -112,6 +119,29 @@ class MineActivity : BaseActivity<ActivityMineBinding>() {
             TAG,
             "initView burstMode=$burstMode saveOriginal=$saveOriginal logoWatermark=$logoWatermark shutterSound=$shutterSound gridLine=$gridLine photoResolution=$photoResolution watermarkOrientation=$watermarkOrientation"
         )
+    }
+
+    private fun applyHeaderTopInset() {
+        val updatedPaddingTop = originalHeaderTopPadding + getStatusBarHeight()
+        binding.headerContainer.setPadding(
+            binding.headerContainer.paddingLeft,
+            updatedPaddingTop,
+            binding.headerContainer.paddingRight,
+            binding.headerContainer.paddingBottom
+        )
+    }
+
+    private fun getStatusBarHeight(): Int {
+        val insets = ViewCompat.getRootWindowInsets(window.decorView)
+        insets?.let {
+            return it.getInsets(WindowInsetsCompat.Type.systemBars()).top
+        }
+        val resourceId = resources.getIdentifier("status_bar_height", "dimen", "android")
+        return if (resourceId > 0) {
+            resources.getDimensionPixelSize(resourceId)
+        } else {
+            (24 * resources.displayMetrics.density).toInt()
+        }
     }
 
     override fun initData() {
@@ -450,8 +480,10 @@ class MineActivity : BaseActivity<ActivityMineBinding>() {
         binding.tvUserId.text = "ID:${userInfo.id}"
         if (!isPhoneLogin && avatarUrl.isNotEmpty()) {
             GlideUtils.loadCircleImage(this, avatarUrl, binding.ivAvatar)
+            applyAvatarDisplay(useDefaultAvatar = false)
         } else {
             binding.ivAvatar.setImageResource(R.drawable.default_avatar)
+            applyAvatarDisplay(useDefaultAvatar = true)
         }
         LogUtil.d(
             TAG,
@@ -471,6 +503,7 @@ class MineActivity : BaseActivity<ActivityMineBinding>() {
     private fun initUserWithNotLogin() {
         binding.tvUserId.visibility = View.INVISIBLE
         binding.ivAvatar.setImageResource(R.drawable.default_avatar)
+        applyAvatarDisplay(useDefaultAvatar = true)
         binding.tvLogin.text = "点击登录"
         binding.tvLoginDesc.text = "登录享受更多权限"
         applyLoginHeaderStyle(isLogin = false)
@@ -545,6 +578,16 @@ class MineActivity : BaseActivity<ActivityMineBinding>() {
         params.width = sizePx
         params.height = sizePx
         binding.ivAvatar.layoutParams = params
+    }
+
+    private fun applyAvatarDisplay(useDefaultAvatar: Boolean) {
+        binding.ivAvatar.scaleType = if (useDefaultAvatar) {
+            ImageView.ScaleType.CENTER_INSIDE
+        } else {
+            ImageView.ScaleType.CENTER_CROP
+        }
+        val inset = if (useDefaultAvatar) dp(2) else 0
+        binding.ivAvatar.setPadding(inset, inset, inset, inset)
     }
 
     private fun dp(value: Int): Int {

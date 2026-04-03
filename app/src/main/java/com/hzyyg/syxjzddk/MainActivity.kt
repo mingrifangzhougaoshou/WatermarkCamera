@@ -39,6 +39,7 @@ import android.provider.MediaStore
 import android.util.Size
 import android.util.SparseIntArray
 import android.view.Gravity
+import android.view.KeyEvent
 import android.view.MotionEvent
 import android.view.OrientationEventListener
 import android.view.Surface
@@ -195,6 +196,7 @@ class MainActivity : BaseActivity<ActivtyMainBinding>() {
     private var previewRequestBuilder: CaptureRequest.Builder? = null
     private var cameraViewInitialized: Boolean = false
     private var currentPreviewRatio: EnumUtils.PreviewRatio = EnumUtils.PreviewRatio.RATIO_3_4
+    private var pendingPreviewSessionRecreate: Boolean = false
 
     /**
      * 变焦相关
@@ -535,14 +537,7 @@ class MainActivity : BaseActivity<ActivtyMainBinding>() {
         LogUtil.d(TAG, "initView")
         onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {
             override fun handleOnBackPressed() {
-                if (currentMode == EnumUtils.ShootMode.STITCH && stitchCapturedBitmaps.isNotEmpty()) {
-                    LogUtil.d(TAG, "onBackPressed intercept in STITCH mode, show exit confirm")
-                    showStitchExitConfirm()
-                    return
-                }
-                isEnabled = false
-                onBackPressedDispatcher.onBackPressed()
-                isEnabled = true
+                handleMainBackAction()
             }
         })
         updateRatioSwitchIconUi()
@@ -615,7 +610,7 @@ class MainActivity : BaseActivity<ActivtyMainBinding>() {
                 temperature = "${temp}℃",
                 wind = windText,
                 humidity = humidityText,
-                airValue = ""
+                airValue = today.airQuality.orEmpty()
             )
             val weatherJson = GsonTools.toJson(weatherInfo)
             MMKVUtils.put(SpContent.WEATHER_INFO, weatherJson)
@@ -765,25 +760,50 @@ class MainActivity : BaseActivity<ActivtyMainBinding>() {
                 undoLastStitchShot()
                 return@setOnClickListener
             }
-            if (PermissionUtils.isGrantedPermission(
-                    this,
-                    PermissionUtils.PermissionType.READ_MEDIA_IMAGES
-                )
-            ) {
-                startActivityExt<SelectImageActivity>()
-            } else {
-                CenterPermissionStatementPopup(this, R.layout.pop_permission_pop).apply {
-                    setOnConfirmClickListener {
-                        PermissionUtils.requestReadMediaImagesPermission(this@MainActivity) { isApply ->
-                            if (isApply) {
-                                startActivityExt<SelectImageActivity>()
-                            } else {
-                                "未获得相册读取权限，无法加载图片".toast()
+            confirmExitUnsavedVideoIfNeeded("open_album") {
+                if (PermissionUtils.isGrantedPermission(
+                        this,
+                        PermissionUtils.PermissionType.READ_MEDIA_IMAGES
+                    )
+                ) {
+                    startActivityExt<SelectImageActivity>()
+                } else {
+                    CenterPermissionStatementPopup(this, R.layout.pop_permission_pop).apply {
+                        setOnConfirmClickListener {
+                            PermissionUtils.requestReadMediaImagesPermission(this@MainActivity) { isApply ->
+                                if (isApply) {
+                                    startActivityExt<SelectImageActivity>()
+                                } else {
+                                    "未获得相册读取权限，无法加载图片".toast()
+                                }
                             }
                         }
-                    }
-                }.quickShow(this)
+                    }.quickShow(this)
+                }
             }
+        }
+    }
+
+    override fun onBackPressed() {
+        handleMainBackAction()
+    }
+
+    override fun onKeyDown(keyCode: Int, event: KeyEvent?): Boolean {
+        if (keyCode == KeyEvent.KEYCODE_BACK) {
+            handleMainBackAction()
+            return true
+        }
+        return super.onKeyDown(keyCode, event)
+    }
+
+    private fun handleMainBackAction() {
+        if (currentMode == EnumUtils.ShootMode.STITCH && stitchCapturedBitmaps.isNotEmpty()) {
+            LogUtil.d(TAG, "handleMainBackAction intercept in STITCH mode, show exit confirm")
+            showStitchExitConfirm()
+            return
+        }
+        confirmExitUnsavedVideoIfNeeded("system_back") {
+            finish()
         }
     }
 
@@ -2194,19 +2214,22 @@ class MainActivity : BaseActivity<ActivtyMainBinding>() {
                 val exportOffsetYpx = exportOffsetYdp * density
                 val containerW = binding.flWatermark.width
                 val containerH = binding.flWatermark.height
+                val actualOutputW = recorderVideoWidth.takeIf { it > 0 } ?: outputSize.first
+                val actualOutputH = recorderVideoHeight.takeIf { it > 0 } ?: outputSize.second
                 LogUtil.d(
                     TAG,
                     "startVideoRecording realtime watermark config " +
                             "rotation=$lastCaptureRotation followRotation=$followRotation " +
                             "alignRight=$finalAlignRightMain alignBottom=$finalAlignBottomMain " +
                             "offsetDp=($mainOffsetXdp,$mainOffsetYdp) exportOffsetPx=($exportOffsetXpx,$exportOffsetYpx) " +
-                            "container=(${containerW}x${containerH}) preview=${currentPreviewSize.width}x${currentPreviewSize.height}"
+                            "container=(${containerW}x${containerH}) preview=${safePreviewSize.first}x${safePreviewSize.second} " +
+                            "output=${actualOutputW}x${actualOutputH}"
                 )
                 val glRecorder = GlVideoWatermarkRecorder(
-                    inputWidth = currentPreviewSize.width,
-                    inputHeight = currentPreviewSize.height,
-                    outputWidth = outputSize.first,
-                    outputHeight = outputSize.second,
+                    inputWidth = safePreviewSize.first,
+                    inputHeight = safePreviewSize.second,
+                    outputWidth = actualOutputW,
+                    outputHeight = actualOutputH,
                     rotationDegrees = 0,
                     watermarkBitmap = watermarkBitmap,
                     watermarkScale = currentWatermarkScaleForCapture,
@@ -2444,7 +2467,7 @@ class MainActivity : BaseActivity<ActivtyMainBinding>() {
                     binding.tvVideoPauseLabel.text = "暂停"
                     binding.ivVideoPause.setImageResource(R.drawable.tab2_icon_17)
                     updateModeUi()
-                    createCameraPreviewSession()
+                    restoreCameraPreviewSafely("stop_video_recording")
                 }
 
                 if (!saveResult) {
@@ -3051,8 +3074,6 @@ class MainActivity : BaseActivity<ActivtyMainBinding>() {
         val input = inputPath
         val watermark = watermarkFile.absolutePath
         val output = outputFile.absolutePath
-        val wmScale = currentWatermarkScaleForCapture.coerceIn(0.5f, 2.0f)
-        val overlayMarginPx = 24
 
         Thread {
             LogUtil.d(
@@ -3061,8 +3082,11 @@ class MainActivity : BaseActivity<ActivtyMainBinding>() {
             )
             val filter =
                 "[0:v]scale='trunc(iw/2)*2':'trunc(ih/2)*2',setsar=1[base];" +
-                        "[1:v]scale='trunc(iw*$wmScale/2)*2':'trunc(ih*$wmScale/2)*2'[wm];" +
-                        "[base][wm]overlay=$overlayMarginPx:main_h-overlay_h-$overlayMarginPx:format=auto[v]"
+                        "[1:v][base]scale2ref=" +
+                        "w='trunc(W/2)*2':" +
+                        "h='trunc(H/2)*2'" +
+                        "[wm][base_ref];" +
+                        "[base_ref][wm]overlay=0:0:format=auto[v]"
             val cmdPreferred = arrayOf(
                 "-y",
                 "-i", input,
@@ -3234,19 +3258,23 @@ class MainActivity : BaseActivity<ActivtyMainBinding>() {
      */
     private fun generateWatermarkImageFile(): java.io.File? {
         return try {
+            val overlayContainer = binding.flWatermark
             val watermarkView = binding.llWatermarkContent
-            val originalScaleX = watermarkView.scaleX
-            val originalScaleY = watermarkView.scaleY
-            watermarkView.scaleX = 1f
-            watermarkView.scaleY = 1f
+            if (overlayContainer.width <= 0 || overlayContainer.height <= 0) {
+                LogUtil.d(
+                    TAG,
+                    "generateWatermarkImageFile overlay invalid size=${overlayContainer.width}x${overlayContainer.height}"
+                )
+                return null
+            }
             if (watermarkView.width == 0 || watermarkView.height == 0) {
                 watermarkView.measure(
                     View.MeasureSpec.makeMeasureSpec(
-                        binding.flWatermark.width,
+                        overlayContainer.width,
                         View.MeasureSpec.AT_MOST
                     ),
                     View.MeasureSpec.makeMeasureSpec(
-                        binding.flWatermark.height,
+                        overlayContainer.height,
                         View.MeasureSpec.AT_MOST
                     )
                 )
@@ -3259,19 +3287,22 @@ class MainActivity : BaseActivity<ActivtyMainBinding>() {
             }
             if (watermarkView.width == 0 || watermarkView.height == 0) {
                 LogUtil.d(TAG, "generateWatermarkImageFile watermarkView size is zero")
-                watermarkView.scaleX = originalScaleX
-                watermarkView.scaleY = originalScaleY
                 return null
             }
             val bmp = Bitmap.createBitmap(
-                watermarkView.width,
-                watermarkView.height,
+                overlayContainer.width,
+                overlayContainer.height,
                 Bitmap.Config.ARGB_8888
             )
             val canvas = Canvas(bmp)
+            val saveCount = canvas.save()
+            canvas.translate(watermarkView.x, watermarkView.y)
+            canvas.translate(watermarkView.pivotX, watermarkView.pivotY)
+            canvas.scale(watermarkView.scaleX, watermarkView.scaleY)
+            canvas.rotate(watermarkView.rotation)
+            canvas.translate(-watermarkView.pivotX, -watermarkView.pivotY)
             watermarkView.draw(canvas)
-            watermarkView.scaleX = originalScaleX
-            watermarkView.scaleY = originalScaleY
+            canvas.restoreToCount(saveCount)
 
             val dir = java.io.File(cacheDir, "video_watermark")
             if (!dir.exists()) {
@@ -3282,7 +3313,12 @@ class MainActivity : BaseActivity<ActivtyMainBinding>() {
                 bmp.compress(Bitmap.CompressFormat.PNG, 100, output)
             }
             bmp.recycle()
-            LogUtil.d(TAG, "generateWatermarkImageFile success path=${file.absolutePath}")
+            LogUtil.d(
+                TAG,
+                "generateWatermarkImageFile success path=${file.absolutePath} overlay=${overlayContainer.width}x${overlayContainer.height} " +
+                        "view=${watermarkView.width}x${watermarkView.height} pos=(${watermarkView.x},${watermarkView.y}) " +
+                        "scale=(${watermarkView.scaleX},${watermarkView.scaleY}) rotation=${watermarkView.rotation}"
+            )
             file
         } catch (e: Exception) {
             LogUtil.e(TAG, "generateWatermarkImageFile exception=${e.message}")
@@ -3683,6 +3719,16 @@ class MainActivity : BaseActivity<ActivtyMainBinding>() {
                 LogUtil.d(TAG, "onSurfaceTextureAvailable width=$width height=$height")
                 textureViewWidth = width
                 textureViewHeight = height
+                val savedRes = MMKVUtils.getString(DataUtils.PHOTO_RESOLUTION)
+                if (cameraDevice != null && lastAppliedResolution == savedRes) {
+                    LogUtil.d(
+                        TAG,
+                        "onSurfaceTextureAvailable reuse opened camera and recreate preview session"
+                    )
+                    pendingPreviewSessionRecreate = false
+                    createCameraPreviewSession()
+                    return
+                }
                 openCamera()
             }
 
@@ -3699,6 +3745,7 @@ class MainActivity : BaseActivity<ActivtyMainBinding>() {
 
             override fun onSurfaceTextureDestroyed(surface: android.graphics.SurfaceTexture): Boolean {
                 LogUtil.d(TAG, "onSurfaceTextureDestroyed")
+                pendingPreviewSessionRecreate = true
                 return true
             }
 
@@ -3897,20 +3944,35 @@ class MainActivity : BaseActivity<ActivtyMainBinding>() {
      */
     private fun createCameraPreviewSession() {
         try {
+            val camera = cameraDevice
+            if (camera == null) {
+                LogUtil.d(TAG, "createCameraPreviewSession skip, cameraDevice is null")
+                pendingPreviewSessionRecreate = true
+                return
+            }
             val texture = binding.textureView.surfaceTexture
+            if (!binding.textureView.isAvailable || texture == null) {
+                LogUtil.d(
+                    TAG,
+                    "createCameraPreviewSession skip, texture unavailable isAvailable=${binding.textureView.isAvailable} texture=$texture"
+                )
+                pendingPreviewSessionRecreate = true
+                return
+            }
+            pendingPreviewSessionRecreate = false
             val currentPreviewSize = previewSize
             if (currentPreviewSize != null) {
-                texture?.setDefaultBufferSize(currentPreviewSize.width, currentPreviewSize.height)
+                texture.setDefaultBufferSize(currentPreviewSize.width, currentPreviewSize.height)
             }
             val surface = Surface(texture)
 
-            previewRequestBuilder = cameraDevice?.createCaptureRequest(
+            previewRequestBuilder = camera.createCaptureRequest(
                 CameraDevice.TEMPLATE_PREVIEW
             )
             val builder = previewRequestBuilder ?: return
             builder.addTarget(surface)
 
-            cameraDevice?.createCaptureSession(
+            camera.createCaptureSession(
                 listOf(surface, imageReader.surface),
                 object : CameraCaptureSession.StateCallback() {
                     override fun onConfigured(session: CameraCaptureSession) {
@@ -4028,6 +4090,27 @@ class MainActivity : BaseActivity<ActivtyMainBinding>() {
                 Toast.makeText(this, "切换闪光灯失败", Toast.LENGTH_SHORT).show()
             }
         }
+    }
+
+    private fun restoreCameraPreviewSafely(reason: String) {
+        LogUtil.d(
+            TAG,
+            "restoreCameraPreviewSafely reason=$reason isAvailable=${binding.textureView.isAvailable} cameraDevice=$cameraDevice"
+        )
+        if (!hasCameraPermission) {
+            pendingPreviewSessionRecreate = false
+            return
+        }
+        if (!binding.textureView.isAvailable || binding.textureView.surfaceTexture == null) {
+            pendingPreviewSessionRecreate = true
+            LogUtil.d(TAG, "restoreCameraPreviewSafely wait for texture available reason=$reason")
+            return
+        }
+        if (cameraDevice == null) {
+            openCamera()
+            return
+        }
+        createCameraPreviewSession()
     }
 
     /**
@@ -4219,7 +4302,7 @@ class MainActivity : BaseActivity<ActivtyMainBinding>() {
      */
     private fun saveImage(image: Image?) {
         if (image == null) return
-        val burstModeEnabled = MMKVUtils.getBoolean(DataUtils.BURST_MODE, true)
+        val burstModeEnabled = MMKVUtils.getBoolean(DataUtils.BURST_MODE, false)
         val captureWatermarkMode = currentWatermarkMode
         val captureWatermarkVisible = binding.flWatermark.visibility == View.VISIBLE
         val captureTime = currentWatermarkTimeStr
@@ -4786,6 +4869,8 @@ class MainActivity : BaseActivity<ActivtyMainBinding>() {
                     message = "视频未保存，退出不会保存当前视频\n是否确认退出？",
                     cancelText = "确认退出",
                     confirmText = "取消",
+                    cancelTextColor = ContextCompat.getColor(this, R.color.color_333333),
+                    confirmTextColor = ContextCompat.getColor(this, R.color.color_FFC13B),
                     onCancel = {
                         LogUtil.d(TAG, "confirmExitUnsavedVideoIfNeeded confirm scene=$scene")
                         stopVideoRecording(saveResult = false)
@@ -6852,6 +6937,9 @@ class MainActivity : BaseActivity<ActivtyMainBinding>() {
             if (cameraDevice == null || lastAppliedResolution != savedRes) {
                 LogUtil.d(TAG, "onResume openCamera (res changed or camera null) savedRes=$savedRes")
                 openCamera()
+            } else if (pendingPreviewSessionRecreate) {
+                LogUtil.d(TAG, "onResume restore pending preview session")
+                restoreCameraPreviewSafely("on_resume_pending")
             }
         }
         watermarkHandler.removeCallbacks(watermarkUpdateRunnable)

@@ -48,7 +48,7 @@ class PhotoCompressionActivity : BaseActivity<ActivityPhotoCompressionBinding>()
     }
 
     override fun initView() {
-        AdManager.showHalfScreenAd("ad_photo_ys_half", this)
+        AdManager.showHalfScreenAd("interstitial_ad_on_photo_compress", this)
     }
 
     override fun initData() {

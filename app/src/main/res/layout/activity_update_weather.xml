@@ -112,7 +112,8 @@
                 android:layout_height="20dp"
                 android:layout_centerVertical="true"
                 android:layout_alignParentEnd="true"
-                android:src="@drawable/icon_image_select" />
+                android:src="@drawable/tab2_icon_yellowyes"
+                android:visibility="gone" />
         </RelativeLayout>
 
         <View
@@ -139,7 +140,7 @@
                 android:layout_height="20dp"
                 android:layout_centerVertical="true"
                 android:layout_alignParentEnd="true"
-                android:src="@drawable/icon_image_select"
+                android:src="@drawable/tab2_icon_yellowyes"
                 android:visibility="gone" />
         </RelativeLayout>
 
@@ -167,7 +168,7 @@
                 android:layout_height="20dp"
                 android:layout_centerVertical="true"
                 android:layout_alignParentEnd="true"
-                android:src="@drawable/icon_image_select"
+                android:src="@drawable/tab2_icon_yellowyes"
                 android:visibility="gone" />
         </RelativeLayout>
 
@@ -195,7 +196,7 @@
                 android:layout_height="20dp"
                 android:layout_centerVertical="true"
                 android:layout_alignParentEnd="true"
-                android:src="@drawable/icon_image_select"
+                android:src="@drawable/tab2_icon_yellowyes"
                 android:visibility="gone" />
         </RelativeLayout>
 
@@ -223,7 +224,7 @@
                 android:layout_height="20dp"
                 android:layout_centerVertical="true"
                 android:layout_alignParentEnd="true"
-                android:src="@drawable/icon_image_select"
+                android:src="@drawable/tab2_icon_yellowyes"
                 android:visibility="gone" />
         </RelativeLayout>
 
@@ -251,7 +252,7 @@
                 android:layout_height="20dp"
                 android:layout_centerVertical="true"
                 android:layout_alignParentEnd="true"
-                android:src="@drawable/icon_image_select"
+                android:src="@drawable/tab2_icon_yellowyes"
                 android:visibility="gone" />
         </RelativeLayout>
 
@@ -274,3 +275,6 @@
         app:layout_constraintStart_toStartOf="parent" />
 
 </androidx.constraintlayout.widget.ConstraintLayout>
+
+
+

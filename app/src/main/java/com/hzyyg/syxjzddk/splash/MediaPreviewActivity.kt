@@ -12,6 +12,7 @@ import android.os.Build
 import android.os.Environment
 import android.provider.MediaStore
 import android.view.Gravity
+import android.view.KeyEvent
 import android.view.LayoutInflater
 import android.view.MotionEvent
 import android.view.View
@@ -86,6 +87,8 @@ class MediaPreviewActivity : BaseActivity<ActivityMediaPreviewBinding>() {
     private var pendingOverlayScale: Float = 1f
     private var pendingOverlayNormX: Float = 0.05f
     private var pendingOverlayNormY: Float = 0.80f
+    private var pendingOverlayWidthRatio: Float = 0f
+    private var pendingOverlayHeightRatio: Float = 0f
     private var editingWatermarkView: View? = null
     private var editingVideoHolder: MediaPreviewAdapter.MediaHolder? = null
     private var overlayTouchSlop: Int = 0
@@ -114,12 +117,47 @@ class MediaPreviewActivity : BaseActivity<ActivityMediaPreviewBinding>() {
     override fun setListeners() {}
     override fun showLoading() {}
 
+    override fun onBackPressed() {
+        handleBackAction()
+    }
+
+    override fun onKeyDown(keyCode: Int, event: KeyEvent?): Boolean {
+        if (keyCode == KeyEvent.KEYCODE_BACK) {
+            handleBackAction()
+            return true
+        }
+        return super.onKeyDown(keyCode, event)
+    }
+
     private fun handleBackAction() {
         if (isVideoWatermarkEditing) {
-            clearVideoWatermarkEditState(keepSelection = true)
+            showUnsavedVideoExitConfirm()
             return
         }
         finish()
+    }
+
+    private fun showUnsavedVideoExitConfirm() {
+        XPopup.Builder(this)
+            .dismissOnTouchOutside(false)
+            .isDestroyOnDismiss(true)
+            .asCustom(
+                WarmTipPopup(
+                    context = this,
+                    title = "温馨提示",
+                    message = "温馨提示\n您当前的视频未保存，返回后该视频将不会保存，请确认是否返回？",
+                    cancelText = "确定",
+                    confirmText = "取消",
+                    cancelTextColor = ContextCompat.getColor(this, R.color.color_333333),
+                    confirmTextColor = ContextCompat.getColor(this, R.color.color_FFC13B),
+                    onCancel = {
+                        clearVideoWatermarkEditState(keepSelection = true)
+                        finish()
+                    },
+                    onConfirm = {}
+                )
+            )
+            .show()
     }
 
     private fun setupRecyclerView() {
@@ -296,6 +334,7 @@ class MediaPreviewActivity : BaseActivity<ActivityMediaPreviewBinding>() {
         wmView.x = left
         wmView.y = top
         updateOverlayNormPosition(wmView, videoRect)
+        updateOverlaySizeRatio(wmView, videoRect)
     }
 
     private fun attachOverlayDrag(wmView: View, videoRect: RectF) {
@@ -343,6 +382,7 @@ class MediaPreviewActivity : BaseActivity<ActivityMediaPreviewBinding>() {
                             pendingOverlayScale = targetScale
                             clampOverlayInsideVideo(wmView, videoRect)
                             updateOverlayNormPosition(wmView, videoRect)
+                            updateOverlaySizeRatio(wmView, videoRect)
                         }
                         return@setOnTouchListener true
                     }
@@ -355,6 +395,7 @@ class MediaPreviewActivity : BaseActivity<ActivityMediaPreviewBinding>() {
                     wmView.y = startY + dy
                     clampOverlayInsideVideo(wmView, videoRect)
                     updateOverlayNormPosition(wmView, videoRect)
+                    updateOverlaySizeRatio(wmView, videoRect)
                     true
                 }
 
@@ -403,6 +444,14 @@ class MediaPreviewActivity : BaseActivity<ActivityMediaPreviewBinding>() {
         pendingOverlayNormY = ((wmView.y - videoRect.top) / videoRect.height()).coerceIn(0f, 1f)
     }
 
+    private fun updateOverlaySizeRatio(wmView: View, videoRect: RectF) {
+        if (videoRect.width() <= 0f || videoRect.height() <= 0f) return
+        pendingOverlayWidthRatio =
+            ((wmView.width * wmView.scaleX) / videoRect.width()).coerceIn(0.01f, 0.95f)
+        pendingOverlayHeightRatio =
+            ((wmView.height * wmView.scaleY) / videoRect.height()).coerceIn(0.01f, 0.95f)
+    }
+
     private fun clearVideoWatermarkEditState(keepSelection: Boolean) {
         editingWatermarkView?.let { view ->
             (view.parent as? ViewGroup)?.removeView(view)
@@ -438,13 +487,24 @@ class MediaPreviewActivity : BaseActivity<ActivityMediaPreviewBinding>() {
         val scale = pendingOverlayScale
         val normX = pendingOverlayNormX
         val normY = pendingOverlayNormY
+        val holder = editingVideoHolder ?: getCurrentVideoHolder()
+        val editingView = editingWatermarkView
+        if (holder != null && editingView != null) {
+            val rect = getVideoContentRect(holder)
+            updateOverlayNormPosition(editingView, rect)
+            updateOverlaySizeRatio(editingView, rect)
+        }
+        val widthRatio = pendingOverlayWidthRatio
+        val heightRatio = pendingOverlayHeightRatio
         clearVideoWatermarkEditState(keepSelection = true)
         addWatermarkToVideo(
             sourceUri = uri,
             mode = mode,
             overlayScale = scale,
             overlayNormX = normX,
-            overlayNormY = normY
+            overlayNormY = normY,
+            overlayWidthRatio = widthRatio,
+            overlayHeightRatio = heightRatio
         )
     }
 
@@ -516,7 +576,9 @@ class MediaPreviewActivity : BaseActivity<ActivityMediaPreviewBinding>() {
         mode: Int,
         overlayScale: Float,
         overlayNormX: Float,
-        overlayNormY: Float
+        overlayNormY: Float,
+        overlayWidthRatio: Float,
+        overlayHeightRatio: Float
     ) {
         Toast.makeText(this, "正在为视频添加水印，请稍候", Toast.LENGTH_SHORT).show()
         lifecycleScope.launch(Dispatchers.IO) {
@@ -545,17 +607,25 @@ class MediaPreviewActivity : BaseActivity<ActivityMediaPreviewBinding>() {
                 return@launch
             }
 
-            val safeScale = overlayScale.coerceIn(0.5f, 2.0f)
             val safeNormX = overlayNormX.coerceIn(0f, 1f)
             val safeNormY = overlayNormY.coerceIn(0f, 1f)
-            // createWatermarkImageFile 使用 2x 位图导出提高清晰度，这里需要抵消该倍率，确保导出大小与预览一致。
-            val exportScale = (safeScale / VIDEO_WATERMARK_BITMAP_SCALE).coerceIn(0.2f, 2.0f)
-            val scaleText = String.format(Locale.US, "%.4f", exportScale)
+            val safeWidthRatio = overlayWidthRatio.coerceIn(0.01f, 0.95f)
             val xText = String.format(Locale.US, "%.5f", safeNormX)
             val yText = String.format(Locale.US, "%.5f", safeNormY)
+            val widthRatioText = String.format(Locale.US, "%.5f", safeWidthRatio)
+            LogUtil.d(
+                TAG,
+                "addWatermarkToVideo export norm=($safeNormX,$safeNormY) sizeRatio=($overlayWidthRatio,$overlayHeightRatio)"
+            )
             val overlayFilter =
-                "[1:v]scale='trunc(iw*$scaleText/2)*2':'trunc(ih*$scaleText/2)*2'[wm];" +
-                    "[0:v][wm]overlay='trunc(main_w*$xText/2)*2':'trunc(main_h*$yText/2)*2':format=auto[v]"
+                "[1:v][0:v]scale2ref=" +
+                    "w='trunc(W*$widthRatioText/2)*2':" +
+                    "h=-2" +
+                    "[wm][base];" +
+                    "[base][wm]overlay=" +
+                    "'trunc(W*$xText/2)*2':" +
+                    "'trunc(H*$yText/2)*2':" +
+                    "format=auto[v]"
             val cmdPreferred = arrayOf(
                 "-y",
                 "-i", inputFile.absolutePath,

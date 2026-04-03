@@ -43,6 +43,7 @@ class FreeStitchingActivity : BaseActivity<ActivityFreeStitchingBinding>() {
     }
 
     override fun initView() {
+        AdManager.showHalfScreenAd("interstitial_ad_on_free_stitch", this)
         binding.tvTitle.text = "自由拼接"
         val uriStrings = intent.getStringArrayListExtra(EXTRA_IMAGE_URIS) ?: arrayListOf()
         uriStrings.forEach {
@@ -54,7 +55,6 @@ class FreeStitchingActivity : BaseActivity<ActivityFreeStitchingBinding>() {
     }
 
     override fun initData() {
-        AdManager.showHalfScreenAd("ad_free_pj_half", this)
     }
 
     override fun observeData() {

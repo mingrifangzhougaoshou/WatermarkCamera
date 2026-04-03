@@ -1,4 +1,4 @@
-package com.hzyyg.syxjzddk.splash.watermark
+﻿package com.hzyyg.syxjzddk.splash.watermark
 
 import android.app.Activity
 import android.content.Intent
@@ -191,7 +191,7 @@ class UpdateWatermark1Activity : BaseActivity<ActivityWatermark1Binding>() {
             LogUtil.d(TAG, "refreshLocationFromCache no LOCATION_ADDRESS trigger=$trigger")
             binding.tvLocationValue.text = "请开启定位"
             binding.tvLatLngValue.text = "暂无"
-            binding.tvAltitudeValue.text = "0m"
+            binding.tvAltitudeValue.text = "0米"
             latLngManuallyEdited = false
             altitudeManuallyEdited = false
             if (shouldAutoEnable) {
@@ -214,7 +214,7 @@ class UpdateWatermark1Activity : BaseActivity<ActivityWatermark1Binding>() {
             locationText
         }
         val latLngText = LocationHelper.formatLatLngText(savedAddress.latitude, savedAddress.longitude)
-        val altitudeText = "${savedAddress.altitude.roundToInt()}"
+        val altitudeText = AltitudeDisplayUtils.formatDisplay(savedAddress.altitude.roundToInt().toString())
 
         binding.tvLocationValue.text = finalLocationText
         if (!latLngManuallyEdited) {
@@ -324,7 +324,7 @@ class UpdateWatermark1Activity : BaseActivity<ActivityWatermark1Binding>() {
             altitudeManuallyEdited = true
             elevationLookupJob?.cancel()
             elevationLookupJob = null
-            binding.tvAltitudeValue.text = displayText
+            binding.tvAltitudeValue.text = AltitudeDisplayUtils.formatDisplay(displayText)
             binding.ivAltitudeIcon.isChecked = true
             updatePreviewVisibility()
             markDirty("altitude_edit")
@@ -778,7 +778,7 @@ class UpdateWatermark1Activity : BaseActivity<ActivityWatermark1Binding>() {
                 return@launch
             }
 
-            val elevationText = "${elevation.roundToInt()}"
+            val elevationText = AltitudeDisplayUtils.formatDisplay(elevation.roundToInt().toString())
             binding.tvAltitudeValue.text = elevationText
 
             val newInfo = locationInfo.copy(altitude = elevation)
@@ -1533,7 +1533,7 @@ class UpdateWatermark1Activity : BaseActivity<ActivityWatermark1Binding>() {
         binding.tvWeatherValue.text = restoredWeather
         binding.tvLocationValue.text = entry.address
         binding.tvLatLngValue.text = entry.lat
-        binding.tvAltitudeValue.text = entry.elevation
+        binding.tvAltitudeValue.text = AltitudeDisplayUtils.formatDisplay(entry.elevation)
         binding.tvRemarkValue.text = if (entry.remark.isBlank()) "点击添加" else entry.remark
         latLngManuallyEdited = isLatLngManuallyEditedValue(entry.lat)
 
@@ -2231,5 +2231,6 @@ class UpdateWatermark1Activity : BaseActivity<ActivityWatermark1Binding>() {
         }
     }
 }
+
 
 

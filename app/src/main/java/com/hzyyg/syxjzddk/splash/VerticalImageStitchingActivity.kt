@@ -25,6 +25,7 @@ class VerticalImageStitchingActivity : BaseActivity<ActivityVerticalImageStitchi
     }
 
     override fun initView() {
+        AdManager.showHalfScreenAd("interstitial_ad_on_long_stitch", this)
         binding.tvTitle.text = "长图拼接"
         val uriStrings =
             intent.getStringArrayListExtra(EXTRA_IMAGE_URIS) ?: return
@@ -34,7 +35,6 @@ class VerticalImageStitchingActivity : BaseActivity<ActivityVerticalImageStitchi
     }
 
     override fun initData() {
-        AdManager.showHalfScreenAd("ad_v_pj_half", this)
     }
 
     override fun observeData() {

@@ -8,6 +8,7 @@ import com.dream.baselib.base.BaseActivity
 import com.dream.baselib.utils.LogUtil
 import com.dream.common.adn.AdManager
 import com.hzyyg.syxjzddk.databinding.ActivityElevationBinding
+import com.hzyyg.syxjzddk.splash.watermark.AltitudeDisplayUtils
 
 /**
  * 海拔修改页
@@ -31,9 +32,10 @@ class ElevationActivity : BaseActivity<ActivityElevationBinding>() {
         LogUtil.d(TAG, "initView")
         // 读取初始海拔文案并展示在输入框中
         val initial = intent.getStringExtra(EXTRA_INITIAL_VALUE).orEmpty()
-        if (initial.isNotBlank()) {
-            binding.etInput.setText(initial + "米")
-            binding.etInput.setSelection(initial.length)
+        val normalizedInitial = AltitudeDisplayUtils.sanitize(initial)
+        if (normalizedInitial.isNotBlank()) {
+            binding.etInput.setText(AltitudeDisplayUtils.formatDisplay(normalizedInitial))
+            binding.etInput.setSelection(normalizedInitial.length)
         }
     }
 
@@ -55,8 +57,7 @@ class ElevationActivity : BaseActivity<ActivityElevationBinding>() {
 
         binding.tvFinish.setOnClickListener {
             val raw = binding.etInput.text?.toString()?.trim().orEmpty()
-            // 为空时使用 0m 作为默认海拔展示
-            val resultText = if (raw.isBlank()) "0" else raw
+            val resultText = AltitudeDisplayUtils.sanitize(raw).ifBlank { "0" }
             LogUtil.d(TAG, "click tvFinish resultText=$resultText")
             val intent = Intent().apply {
                 putExtra(EXTRA_RESULT_VALUE, resultText)

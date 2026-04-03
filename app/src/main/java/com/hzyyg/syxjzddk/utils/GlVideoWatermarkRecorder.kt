@@ -612,8 +612,12 @@ class GlVideoWatermarkRecorder(
         val maxW = (outputWidth - 2f * marginX).coerceAtLeast(1f)
         val maxH = (outputHeight - 2f * marginY).coerceAtLeast(1f)
 
-        val scaledW = wmWidthPx * scale
-        val scaledH = wmHeightPx * scale
+        // 对齐拍照导出 ToolUtils.addWatermarkToBitmap 的缩放口径：
+        // scale = (输出宽度 / 预览容器宽度) * 用户设置系数
+        val referenceWidth = containerWidth.coerceAtLeast(1).toFloat()
+        val mappedScale = (outputWidth.toFloat() / referenceWidth) * scale
+        val scaledW = wmWidthPx * mappedScale
+        val scaledH = wmHeightPx * mappedScale
 
         val fitScale = min(1f, min(maxW / scaledW, maxH / scaledH))
         val finalW = scaledW * fitScale

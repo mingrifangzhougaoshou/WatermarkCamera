@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<selector xmlns:android="http://schemas.android.com/apk/res/android">
+    <!-- 按钮可用状态，引用蓝色圆角背景 -->
+    <item android:state_enabled="true" android:drawable="@drawable/bg_button_blue_rounded" />
+    <!-- 按钮不可用状态，引用灰色圆角背景 -->
+    <item android:state_enabled="false" android:drawable="@drawable/bg_button_gray_rounded" />
+
+</selector>

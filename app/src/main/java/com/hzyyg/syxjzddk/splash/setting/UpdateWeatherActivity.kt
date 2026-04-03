@@ -204,7 +204,7 @@ class UpdateWeatherActivity : BaseActivity<ActivityUpdateWeatherBinding>() {
             temperature = "${tempInt}℃",
             wind = windText,
             humidity = "${humidityPercent}%",
-            airValue = ""
+            airValue = today.airQuality.orEmpty()
         )
     }
 
@@ -245,24 +245,26 @@ class UpdateWeatherActivity : BaseActivity<ActivityUpdateWeatherBinding>() {
         val weatherText = info?.weather.orEmpty().trim()
         val tempText = normalizeTemperature(info?.temperature.orEmpty())
         val base = joinParts(weatherText, tempText)
-        val windText = info?.wind.orEmpty().trim()
+        val windText = info?.wind.orEmpty().trim().ifBlank { "风力--" }
         val humidityText = normalizeHumidity(info?.humidity.orEmpty())
-        val airText = info?.airValue.orEmpty().trim()
+        val humiditySegment = "湿度${humidityText.ifBlank { "--" }}"
+        val airText = info?.airValue.orEmpty().trim().ifBlank { "--" }
+        val airSegment = "空气质量$airText"
 
         // 与设计图一致的 6 个格式：
-        // 1) 天气+温度
-        // 2) 天气+温度+风
-        // 3) 天气+温度+湿度
-        // 4) 天气+温度+空气质量
-        // 5) 天气+温度+风+湿度
-        // 6) 天气+温度+风+空气质量
+        // 1) 需要参数：天气、温度
+        // 2) 需要参数：天气、温度、风向风级
+        // 3) 需要参数：天气、温度、湿度
+        // 4) 需要参数：天气、温度、空气质量
+        // 5) 需要参数：天气、温度、风向风级、湿度
+        // 6) 需要参数：天气、温度、风向风级、空气质量
         return listOf(
             base,
             joinParts(base, windText),
-            joinParts(base, humidityText.takeIf { it.isNotBlank() }?.let { "湿度$it" }),
-            joinParts(base, airText.takeIf { it.isNotBlank() }?.let { "空气质量$it" }),
-            joinParts(base, windText, humidityText.takeIf { it.isNotBlank() }?.let { "湿度$it" }),
-            joinParts(base, windText, airText.takeIf { it.isNotBlank() }?.let { "空气质量$it" })
+            joinParts(base, humiditySegment),
+            joinParts(base, airSegment),
+            joinParts(base, windText, humiditySegment),
+            joinParts(base, windText, airSegment)
         )
     }
 
@@ -295,7 +297,7 @@ class UpdateWeatherActivity : BaseActivity<ActivityUpdateWeatherBinding>() {
             val textView = layout.getChildAt(0) as? TextView
             val text = formats.getOrNull(index).orEmpty()
             textView?.text = text
-            icon.visibility = if (index == 0 && text.isNotBlank()) View.VISIBLE else View.GONE
+            icon.visibility = View.GONE
         }
     }
 
@@ -311,6 +313,7 @@ class UpdateWeatherActivity : BaseActivity<ActivityUpdateWeatherBinding>() {
             val text = textView?.text?.toString().orEmpty()
             if (text == selectedText) {
                 icon.visibility = View.VISIBLE
+                return
             }
         }
     }

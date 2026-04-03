@@ -1,4 +1,4 @@
-package com.hzyyg.syxjzddk.splash.watermark
+﻿package com.hzyyg.syxjzddk.splash.watermark
 
 import android.app.Activity
 import android.content.Intent
@@ -130,11 +130,11 @@ class UpdateWatermark3Activity : BaseActivity<ActivityWatermark3Binding>() {
             val value = data?.getStringExtra(ElevationActivity.EXTRA_RESULT_VALUE).orEmpty()
             LogUtil.d(TAG, "elevationEditLauncher value=$value")
             val displayText = if (value.isBlank()) {
-                "0m"
+                "0米"
             } else {
                 value
             }
-            binding.tvAltitudeValue.text = displayText
+            binding.tvAltitudeValue.text = AltitudeDisplayUtils.formatDisplay(displayText)
             // 勾选海拔显示开关并刷新预览
             binding.ivAltitudeIcon.isChecked = true
             updatePreviewVisibility()
@@ -559,7 +559,7 @@ class UpdateWatermark3Activity : BaseActivity<ActivityWatermark3Binding>() {
                 return@launch
             }
 
-            val elevationText = "${elevation.roundToInt()}"
+            val elevationText = AltitudeDisplayUtils.formatDisplay(elevation.roundToInt().toString())
             binding.tvAltitudeValue.text = elevationText
 
             val newInfo = locationInfo.copy(altitude = elevation)
@@ -1478,7 +1478,11 @@ class UpdateWatermark3Activity : BaseActivity<ActivityWatermark3Binding>() {
 
         // 恢复内容字段文案
         MMKVUtils.getString("${prefix}latlng_value")?.let { if (it.isNotBlank()) binding.tvLatLngValue.text = it }
-        MMKVUtils.getString("${prefix}altitude_value")?.let { if (it.isNotBlank()) binding.tvAltitudeValue.text = it }
+        MMKVUtils.getString("${prefix}altitude_value")?.let {
+            if (it.isNotBlank()) {
+                binding.tvAltitudeValue.text = AltitudeDisplayUtils.formatDisplay(it)
+            }
+        }
         MMKVUtils.getString("${prefix}remark_value")?.let { if (it.isNotBlank()) binding.tvRemarkValue.text = it }
         MMKVUtils.getString("${prefix}weather_value")?.let { if (it.isNotBlank()) binding.tvWeatherValue.text = it }
         MMKVUtils.getString("${prefix}location_value")?.let { if (it.isNotBlank()) binding.tvLocationValue.text = it }
@@ -1757,5 +1761,6 @@ class UpdateWatermark3Activity : BaseActivity<ActivityWatermark3Binding>() {
         super.onPause()
     }
 }
+
 
 

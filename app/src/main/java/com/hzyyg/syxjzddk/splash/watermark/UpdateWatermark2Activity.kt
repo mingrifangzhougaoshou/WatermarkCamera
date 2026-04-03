@@ -1,4 +1,4 @@
-package com.hzyyg.syxjzddk.splash.watermark
+﻿package com.hzyyg.syxjzddk.splash.watermark
 
 import android.app.Activity
 import android.content.Intent
@@ -133,11 +133,11 @@ class UpdateWatermark2Activity : BaseActivity<ActivityWatermark2Binding>() {
             val value = data?.getStringExtra(ElevationActivity.EXTRA_RESULT_VALUE).orEmpty()
             LogUtil.d(TAG, "elevationEditLauncher value=$value")
             val displayText = if (value.isBlank()) {
-                "0m"
+                "0米"
             } else {
                 value
             }
-            binding.tvAltitudeValue.text = displayText
+            binding.tvAltitudeValue.text = AltitudeDisplayUtils.formatDisplay(displayText)
             binding.ivAltitudeIcon.isChecked = true
             updatePreviewVisibility()
         }
@@ -537,9 +537,9 @@ class UpdateWatermark2Activity : BaseActivity<ActivityWatermark2Binding>() {
                 return@launch
             }
 
-            val elevationText = "${elevation.roundToInt()}"
+            val elevationText = AltitudeDisplayUtils.formatDisplay(elevation.roundToInt().toString())
             val currentAltitude = binding.tvAltitudeValue.text?.toString().orEmpty().trim()
-            val shouldAutoFillAltitude = currentAltitude.isBlank() || currentAltitude == "0m"
+            val shouldAutoFillAltitude = AltitudeDisplayUtils.isZeroLike(currentAltitude)
             if (shouldAutoFillAltitude) {
                 binding.tvAltitudeValue.text = elevationText
             }
@@ -1318,8 +1318,8 @@ class UpdateWatermark2Activity : BaseActivity<ActivityWatermark2Binding>() {
                 binding.tvLocationValue.text = finalLocationText
             }
             val currentAltitude = binding.tvAltitudeValue.text?.toString().orEmpty().trim()
-            if (currentAltitude.isBlank() || currentAltitude == "0m") {
-                binding.tvAltitudeValue.text = "${savedAddress.altitude.roundToInt()}"
+            if (AltitudeDisplayUtils.isZeroLike(currentAltitude)) {
+                binding.tvAltitudeValue.text = AltitudeDisplayUtils.formatDisplay(savedAddress.altitude.roundToInt().toString())
             }
             val currentLatLng = binding.tvLatLngValue.text?.toString().orEmpty().trim()
             if (currentLatLng.isBlank() || currentLatLng == "暂无" || currentLatLng == "暂无经纬度") {
@@ -1334,7 +1334,7 @@ class UpdateWatermark2Activity : BaseActivity<ActivityWatermark2Binding>() {
                 binding.tvLocationValue.text = "请开启定位"
             }
             if (binding.tvAltitudeValue.text?.toString().orEmpty().isBlank()) {
-                binding.tvAltitudeValue.text = "0m"
+                binding.tvAltitudeValue.text = "0米"
             }
             if (binding.tvLatLngValue.text?.toString().orEmpty().isBlank()) {
                 binding.tvLatLngValue.text = "暂无"
@@ -1381,7 +1381,7 @@ class UpdateWatermark2Activity : BaseActivity<ActivityWatermark2Binding>() {
                 locationText
             }
             binding.tvLocationValue.text = finalLocationText
-            binding.tvAltitudeValue.text = "${savedAddress.altitude.roundToInt()}"
+            binding.tvAltitudeValue.text = AltitudeDisplayUtils.formatDisplay(savedAddress.altitude.roundToInt().toString())
             if (!latLngManuallyEdited) {
                 binding.tvLatLngValue.text = LocationHelper.formatLatLngText(savedAddress.latitude, savedAddress.longitude)
             } else {
@@ -1393,7 +1393,7 @@ class UpdateWatermark2Activity : BaseActivity<ActivityWatermark2Binding>() {
             LogUtil.d(TAG, "refreshLocationFromCache use LOCATION_ADDRESS=$savedAddress")
         } else {
             binding.tvLocationValue.text = "请开启定位"
-            binding.tvAltitudeValue.text = "0m"
+            binding.tvAltitudeValue.text = "0米"
             binding.tvLatLngValue.text = "暂无"
             latLngManuallyEdited = false
             LogUtil.d(
@@ -1625,14 +1625,14 @@ class UpdateWatermark2Activity : BaseActivity<ActivityWatermark2Binding>() {
 
         val entryAltitude = entry?.elevation?.trim().orEmpty()
         if (entryAltitude.isNotBlank()) {
-            binding.tvAltitudeValue.text = entryAltitude
+            binding.tvAltitudeValue.text = AltitudeDisplayUtils.formatDisplay(entryAltitude)
                 .removePrefix("海拔：")
                 .removePrefix("海拔:")
                 .trimStart()
         } else {
             MMKVUtils.getString("${prefix}altitude_value")?.let { value ->
                 if (value.isNotBlank()) {
-                    binding.tvAltitudeValue.text = value
+                    binding.tvAltitudeValue.text = AltitudeDisplayUtils.formatDisplay(value)
                 }
             }
         }
@@ -1679,5 +1679,6 @@ class UpdateWatermark2Activity : BaseActivity<ActivityWatermark2Binding>() {
         return if (currentWatermarkMode == 22) "请输入备注" else "点击添加"
     }
 }
+
 
 
