@@ -133,7 +133,11 @@ android {
             isMinifyEnabled = false
             isDebuggable = true
             isJniDebuggable = true
-            signingConfig = signingConfigs.getByName("releaseConfig")
+            signingConfig = if (!windows()) {
+                signingConfigs.getByName("releaseRemote")
+            } else {
+                signingConfigs.getByName("releaseConfig")
+            }
             resValue("bool", "is_debug", "true")
         }
     }
