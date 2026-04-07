@@ -244,6 +244,7 @@ class VipShowActivity : BaseActivity<ActivityVipShowBinding>() {
             ?: good.id.toString()
     }
 
+
     private fun resolvePayGoodsName(good: GoodsItem): String {
         return good.name
             ?.takeIf { it.isNotBlank() }
