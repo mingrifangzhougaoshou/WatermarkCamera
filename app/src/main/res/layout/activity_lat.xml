@@ -158,11 +158,11 @@
 
             <ImageView
                 android:id="@+id/iv_lat1"
-                android:layout_width="20dp"
-                android:layout_height="20dp"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
                 android:layout_alignParentEnd="true"
                 android:layout_centerVertical="true"
-                android:src="@drawable/icon_image_select" />
+                android:src="@drawable/tab2_icon_yellowyes" />
         </RelativeLayout>
 
         <View

@@ -109,6 +109,7 @@ import com.hzyyg.syxjzddk.utils.MiniAntiFakeCodeHelper
 import com.hzyyg.syxjzddk.utils.SpContent
 import com.hzyyg.syxjzddk.utils.ToolUtils
 import com.hzyyg.syxjzddk.utils.ToolUtils.apiTypeToTennkiStr
+import com.hzyyg.syxjzddk.utils.ToolUtils.toAirQualityLabel
 import com.hzyyg.syxjzddk.utils.ToolUtils.dpToPx
 import com.hzyyg.syxjzddk.utils.ToolUtils.getWindDirectionText
 import com.hzyyg.syxjzddk.utils.ToolUtils.speedToWindLevel
@@ -152,10 +153,14 @@ class MainActivity : BaseActivity<ActivtyMainBinding>() {
         private const val ENABLE_REALTIME_VIDEO_WATERMARK = false
         private const val MINI_BASE_LIFT_DP = 32
         private const val MINI_EXTRA_DOWN_DP = 40
-        private const val VIDEO_WATERMARK_FFMPEG_MIN_TIMEOUT_MS = 20_000L
-        private const val VIDEO_WATERMARK_FFMPEG_MAX_TIMEOUT_MS = 120_000L
+        private const val VIDEO_RECORD_HD_LONG_EDGE = 1920
+        private const val VIDEO_EXPORT_WATERMARK_SUPERSAMPLE = 6f
+        private const val VIDEO_EXPORT_OVERLAY_BITMAP_SCALE = 3f
+        private const val VIDEO_WATERMARK_FFMPEG_MIN_TIMEOUT_MS = 45_000L
+        private const val VIDEO_WATERMARK_FFMPEG_MAX_TIMEOUT_MS = 360_000L
         private const val VIDEO_WATERMARK_MPEG4_Q_VALUE = "1"
-        private const val VIDEO_WATERMARK_H264_CRF_VALUE = "17"
+        private const val VIDEO_WATERMARK_H264_CRF_VALUE = "8"
+        private const val VIDEO_WATERMARK_H264_PRESET = "veryslow"
     }
 
     private data class VideoWatermarkExportSpec(
@@ -635,7 +640,7 @@ class MainActivity : BaseActivity<ActivtyMainBinding>() {
                 temperature = "${temp}℃",
                 wind = windText,
                 humidity = humidityText,
-                airValue = today.airQuality.orEmpty()
+                airValue = toAirQualityLabel(today.airQuality)
             )
             val weatherJson = GsonTools.toJson(weatherInfo)
             MMKVUtils.put(SpContent.WEATHER_INFO, weatherJson)
@@ -2111,9 +2116,12 @@ class MainActivity : BaseActivity<ActivtyMainBinding>() {
 
                 else -> {
                     val targetAspect = getTargetVideoAspectRatio()
-                    calculateVideoOutputSize(
-                        inputWidth = currentPreviewSize.width,
-                        inputHeight = currentPreviewSize.height,
+                    ensureHdVideoRecordSize(
+                        baseSize = calculateVideoOutputSize(
+                            inputWidth = currentPreviewSize.width,
+                            inputHeight = currentPreviewSize.height,
+                            targetAspect = targetAspect
+                        ),
                         targetAspect = targetAspect
                     )
                 }
@@ -2704,10 +2712,41 @@ class MainActivity : BaseActivity<ActivtyMainBinding>() {
         val safeWidth = videoWidth.coerceAtLeast(2)
         val safeHeight = videoHeight.coerceAtLeast(2)
         val safeFrameRate = frameRate.coerceAtLeast(24)
-        val bitsPerPixel = 0.22f
+        val bitsPerPixel = 0.45f
         val calculated = (safeWidth.toLong() * safeHeight.toLong() * safeFrameRate.toLong() * bitsPerPixel)
             .roundToInt()
-        return calculated.coerceIn(6_000_000, 20_000_000)
+        return calculated.coerceIn(12_000_000, 50_000_000)
+    }
+
+    private fun ensureHdVideoRecordSize(
+        baseSize: Pair<Int, Int>,
+        targetAspect: Float
+    ): Pair<Int, Int> {
+        val safeAspect = targetAspect.takeIf { it.isFinite() && it > 0f } ?: return baseSize
+        val baseWidth = baseSize.first.coerceAtLeast(2)
+        val baseHeight = baseSize.second.coerceAtLeast(2)
+        val baseLongEdge = maxOf(baseWidth, baseHeight)
+        if (baseLongEdge >= VIDEO_RECORD_HD_LONG_EDGE) {
+            return baseWidth to baseHeight
+        }
+
+        val portrait = baseHeight >= baseWidth
+        val targetWidth: Int
+        val targetHeight: Int
+        if (portrait) {
+            targetHeight = VIDEO_RECORD_HD_LONG_EDGE
+            targetWidth = (targetHeight * safeAspect).roundToInt().coerceAtLeast(2)
+        } else {
+            targetWidth = VIDEO_RECORD_HD_LONG_EDGE
+            targetHeight = (targetWidth / safeAspect).roundToInt().coerceAtLeast(2)
+        }
+        val evenWidth = (targetWidth / 2) * 2
+        val evenHeight = (targetHeight / 2) * 2
+        LogUtil.d(
+            TAG,
+            "ensureHdVideoRecordSize base=${baseWidth}x${baseHeight} targetAspect=$safeAspect upgraded=${evenWidth}x${evenHeight}"
+        )
+        return evenWidth to evenHeight
     }
 
     private fun buildSafeRecordPreviewSize(
@@ -3160,13 +3199,14 @@ class MainActivity : BaseActivity<ActivtyMainBinding>() {
                 )
                 val legacyFilter =
                     "[0:v]setsar=1,$cropFilter,setsar=1[base];" +
-                            "[1:v]scale=iw*$wmScale:ih*$wmScale[wm];" +
+                            "[1:v]scale=iw*$wmScale:ih*$wmScale:flags=lanczos[wm];" +
                             "[base][wm]overlay=main_w*0.05:main_h*0.95-overlay_h,setsar=1[v]"
                 val filterCandidates = buildList {
                     if (!fullOverlayFilter.isNullOrBlank()) {
                         add(fullOverlayFilter)
+                    } else {
+                        add(legacyFilter)
                     }
-                    add(legacyFilter)
                 }.distinct()
                 var rc = Config.RETURN_CODE_CANCEL
                 for ((index, filter) in filterCandidates.withIndex()) {
@@ -3179,6 +3219,7 @@ class MainActivity : BaseActivity<ActivtyMainBinding>() {
                             "-map", "[v]",
                             "-c:v", "libx264",
                             "-crf", VIDEO_WATERMARK_H264_CRF_VALUE,
+                            "-preset", VIDEO_WATERMARK_H264_PRESET,
                             "-pix_fmt", "yuv420p",
                             output
                         ),
@@ -3191,6 +3232,7 @@ class MainActivity : BaseActivity<ActivtyMainBinding>() {
                             "-map", "0:a?",
                             "-c:v", "libx264",
                             "-crf", VIDEO_WATERMARK_H264_CRF_VALUE,
+                            "-preset", VIDEO_WATERMARK_H264_PRESET,
                             "-c:a", "aac",
                             "-b:a", "192k",
                             "-pix_fmt", "yuv420p",
@@ -3205,6 +3247,7 @@ class MainActivity : BaseActivity<ActivtyMainBinding>() {
                             "-map", "0:a?",
                             "-c:v", "libx264",
                             "-crf", VIDEO_WATERMARK_H264_CRF_VALUE,
+                            "-preset", VIDEO_WATERMARK_H264_PRESET,
                             "-c:a", "copy",
                             "-pix_fmt", "yuv420p",
                             output
@@ -3405,7 +3448,7 @@ class MainActivity : BaseActivity<ActivtyMainBinding>() {
 
     private fun calculateVideoWatermarkTimeoutMs(inputPath: String): Long {
         val durationMs = readVideoDurationMsForWatermarkExport(inputPath) ?: return VIDEO_WATERMARK_FFMPEG_MIN_TIMEOUT_MS
-        val calculated = durationMs * 3L + 8_000L
+        val calculated = durationMs * 5L + 15_000L
         return calculated.coerceIn(
             VIDEO_WATERMARK_FFMPEG_MIN_TIMEOUT_MS,
             VIDEO_WATERMARK_FFMPEG_MAX_TIMEOUT_MS
@@ -3492,9 +3535,13 @@ class MainActivity : BaseActivity<ActivtyMainBinding>() {
                 inputHeight = videoSize.second,
                 targetAspect = targetAspect
             )
+            val renderWidth =
+                (outputSize.first * VIDEO_EXPORT_OVERLAY_BITMAP_SCALE).roundToInt().coerceAtLeast(2)
+            val renderHeight =
+                (outputSize.second * VIDEO_EXPORT_OVERLAY_BITMAP_SCALE).roundToInt().coerceAtLeast(2)
             val bmp = generateVideoExportOverlayBitmap(
-                targetWidth = outputSize.first,
-                targetHeight = outputSize.second
+                targetWidth = renderWidth,
+                targetHeight = renderHeight
             )
             if (bmp == null || bmp.width <= 0 || bmp.height <= 0) {
                 LogUtil.d(TAG, "generateWatermarkImageFile export overlay bitmap is null")
@@ -3512,7 +3559,8 @@ class MainActivity : BaseActivity<ActivtyMainBinding>() {
             LogUtil.d(
                 TAG,
                 "generateWatermarkImageFile success path=${file.absolutePath} " +
-                    "videoSize=${videoSize.first}x${videoSize.second} outputSize=${outputSize.first}x${outputSize.second}"
+                    "videoSize=${videoSize.first}x${videoSize.second} outputSize=${outputSize.first}x${outputSize.second} " +
+                    "renderSize=${renderWidth}x${renderHeight}"
             )
             file
         } catch (e: Exception) {
@@ -3541,14 +3589,20 @@ class MainActivity : BaseActivity<ActivtyMainBinding>() {
         resultBitmap.eraseColor(android.graphics.Color.TRANSPARENT)
         var hasContent = false
 
-        val mainBitmap = applyMainWatermarkToBitmap(resultBitmap)
+        val mainBitmap = applyMainWatermarkToBitmap(
+            originalBitmap = resultBitmap,
+            renderSupersampleFloor = VIDEO_EXPORT_WATERMARK_SUPERSAMPLE
+        )
         if (mainBitmap !== resultBitmap) {
             resultBitmap.recycle()
             resultBitmap = mainBitmap
             hasContent = true
         }
 
-        val miniBitmap = applyMiniWatermarkToBitmap(resultBitmap)
+        val miniBitmap = applyMiniWatermarkToBitmap(
+            originalBitmap = resultBitmap,
+            renderSupersampleFloor = VIDEO_EXPORT_WATERMARK_SUPERSAMPLE
+        )
         if (miniBitmap !== resultBitmap) {
             resultBitmap.recycle()
             resultBitmap = miniBitmap
@@ -3589,7 +3643,7 @@ class MainActivity : BaseActivity<ActivtyMainBinding>() {
                 ":h='if(gt(iw/ih,$targetAspect),trunc(ih/2)*2,trunc(iw/$targetAspect/2)*2)'" +
                 ":x='(iw-ow)/2':y='(ih-oh)/2'," +
                 "setsar=1[base];" +
-                "[1:v]scale=$outputWidth:$outputHeight[wm];" +
+                "[1:v]scale=$outputWidth:$outputHeight:flags=lanczos[wm];" +
                 "[base][wm]overlay=0:0:format=auto,setsar=1[v]"
         traceVideoSave(
             "buildFullFrameVideoWatermarkFilter inputSize=${videoSize.first}x${videoSize.second} " +
@@ -5328,7 +5382,10 @@ class MainActivity : BaseActivity<ActivtyMainBinding>() {
         return resultBitmap
     }
 
-    private fun applyMainWatermarkToBitmap(originalBitmap: Bitmap): Bitmap {
+    private fun applyMainWatermarkToBitmap(
+        originalBitmap: Bitmap,
+        renderSupersampleFloor: Float = 1f
+    ): Bitmap {
         if (binding.flWatermark.visibility != View.VISIBLE || binding.llWatermarkContent.visibility != View.VISIBLE) {
             LogUtil.d(TAG, "applyMainWatermarkToBitmap skip because flWatermark is gone")
             return originalBitmap
@@ -5397,11 +5454,15 @@ class MainActivity : BaseActivity<ActivtyMainBinding>() {
             alignRight = finalAlignRightMain,
             alignBottom = finalAlignBottomMain,
             offsetX = exportOffsetXpx,
-            offsetY = exportOffsetYpx
+            offsetY = exportOffsetYpx,
+            renderSupersampleFloor = renderSupersampleFloor
         )
     }
 
-    private fun applyMiniWatermarkToBitmap(originalBitmap: Bitmap): Bitmap {
+    private fun applyMiniWatermarkToBitmap(
+        originalBitmap: Bitmap,
+        renderSupersampleFloor: Float = 1f
+    ): Bitmap {
         val isMiniEnabled = MMKVUtils.getBoolean(DataUtils.RIGHT_LOGO, false)
         val hasMiniView = binding.rlMini.visibility == View.VISIBLE && binding.rlMini.childCount > 0
         if (!isMiniEnabled || !hasMiniView) {
@@ -5440,7 +5501,8 @@ class MainActivity : BaseActivity<ActivtyMainBinding>() {
             alignRight = true,
             alignCenterVertical = true,
             offsetX = offsetXpx,
-            offsetY = offsetYpx
+            offsetY = offsetYpx,
+            renderSupersampleFloor = renderSupersampleFloor
         )
     }
 

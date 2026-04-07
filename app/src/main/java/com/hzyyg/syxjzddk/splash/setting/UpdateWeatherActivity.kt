@@ -22,6 +22,7 @@ import com.hzyyg.syxjzddk.utils.SpContent
 import com.hzyyg.syxjzddk.utils.ToolUtils.apiTypeToTennkiStr
 import com.hzyyg.syxjzddk.utils.ToolUtils.getWindDirectionText
 import com.hzyyg.syxjzddk.utils.ToolUtils.speedToWindLevel
+import com.hzyyg.syxjzddk.utils.ToolUtils.toAirQualityLabel
 import com.hzyyg.syxjzddk.vm.MainViewModel
 import java.util.Calendar
 import kotlin.math.roundToInt
@@ -204,7 +205,7 @@ class UpdateWeatherActivity : BaseActivity<ActivityUpdateWeatherBinding>() {
             temperature = "${tempInt}℃",
             wind = windText,
             humidity = "${humidityPercent}%",
-            airValue = today.airQuality.orEmpty()
+            airValue = toAirQualityLabel(today.airQuality)
         )
     }
 
@@ -248,7 +249,7 @@ class UpdateWeatherActivity : BaseActivity<ActivityUpdateWeatherBinding>() {
         val windText = info?.wind.orEmpty().trim().ifBlank { "风力--" }
         val humidityText = normalizeHumidity(info?.humidity.orEmpty())
         val humiditySegment = "湿度${humidityText.ifBlank { "--" }}"
-        val airText = info?.airValue.orEmpty().trim().ifBlank { "--" }
+        val airText = toAirQualityLabel(info?.airValue).ifBlank { "--" }
         val airSegment = "空气质量$airText"
 
         // 与设计图一致的 6 个格式：

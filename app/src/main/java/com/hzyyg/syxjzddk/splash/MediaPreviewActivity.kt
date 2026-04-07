@@ -78,9 +78,10 @@ class MediaPreviewActivity : BaseActivity<ActivityMediaPreviewBinding>() {
         const val EXTRA_START_INDEX = "extra_start_index"
         const val TYPE_IMAGE = 0
         const val TYPE_VIDEO = 1
-        private const val VIDEO_WATERMARK_BITMAP_SCALE = 2f
+        private const val VIDEO_WATERMARK_BITMAP_SCALE = 12f
         private const val VIDEO_WATERMARK_MPEG4_Q_VALUE = "1"
-        private const val VIDEO_WATERMARK_H264_CRF_VALUE = "17"
+        private const val VIDEO_WATERMARK_H264_CRF_VALUE = "8"
+        private const val VIDEO_WATERMARK_H264_PRESET = "veryslow"
     }
 
     private val mediaList = mutableListOf<MediaItem>()
@@ -644,7 +645,8 @@ class MediaPreviewActivity : BaseActivity<ActivityMediaPreviewBinding>() {
             val overlayFilter =
                 "[1:v][0:v]scale2ref=" +
                     "w='trunc(W*$widthRatioText/2)*2':" +
-                    "h=-2" +
+                    "h=-2:" +
+                    "flags=lanczos" +
                     "[wm][base];" +
                     "[base][wm]overlay=" +
                     "'trunc(W*$xText/2)*2':" +
@@ -659,6 +661,7 @@ class MediaPreviewActivity : BaseActivity<ActivityMediaPreviewBinding>() {
                     "-map", "[v]",
                     "-c:v", "libx264",
                     "-crf", VIDEO_WATERMARK_H264_CRF_VALUE,
+                    "-preset", VIDEO_WATERMARK_H264_PRESET,
                     "-pix_fmt", "yuv420p",
                     "-movflags", "+faststart",
                     outputFile.absolutePath
@@ -672,6 +675,7 @@ class MediaPreviewActivity : BaseActivity<ActivityMediaPreviewBinding>() {
                     "-map", "0:a?",
                     "-c:v", "libx264",
                     "-crf", VIDEO_WATERMARK_H264_CRF_VALUE,
+                    "-preset", VIDEO_WATERMARK_H264_PRESET,
                     "-c:a", "aac",
                     "-b:a", "192k",
                     "-pix_fmt", "yuv420p",
@@ -687,6 +691,7 @@ class MediaPreviewActivity : BaseActivity<ActivityMediaPreviewBinding>() {
                     "-map", "0:a?",
                     "-c:v", "libx264",
                     "-crf", VIDEO_WATERMARK_H264_CRF_VALUE,
+                    "-preset", VIDEO_WATERMARK_H264_PRESET,
                     "-c:a", "copy",
                     "-pix_fmt", "yuv420p",
                     "-movflags", "+faststart",

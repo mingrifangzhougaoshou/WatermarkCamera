@@ -529,7 +529,7 @@ class MineTabFragment : BaseFragment<ActivityMineBinding>() {
             return
         }
         pendingOpenAccountAfterLogin = true
-        AccountManager.goLogin(false, true) { result ->
+        AccountManager.goLogin(false, false) { result ->
             when (result) {
                 is LoginResult.Success -> {
                     initUserInfo()

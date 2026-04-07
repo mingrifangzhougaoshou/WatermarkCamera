@@ -14,6 +14,7 @@ import com.hzyyg.syxjzddk.entry.Skycon08h20h
 import com.hzyyg.syxjzddk.entry.Temperature
 import com.hzyyg.syxjzddk.entry.WeatherDate
 import com.hzyyg.syxjzddk.entry.Wind
+import com.hzyyg.syxjzddk.utils.ToolUtils
 import org.json.JSONArray
 import org.json.JSONObject
 
@@ -194,12 +195,8 @@ class MainViewModel :BaseViewModel(){
     private fun normalizeAirValue(value: Any?): String {
         return when (value) {
             null -> ""
-            is Number -> {
-                val d = value.toDouble()
-                if (d % 1.0 == 0.0) d.toInt().toString() else d.toString()
-            }
-
-            is String -> value.trim()
+            is Number -> ToolUtils.toAirQualityLabel(value.toString())
+            is String -> ToolUtils.toAirQualityLabel(value)
             is JSONObject -> {
                 val keys = arrayOf("aqi", "value", "level", "desc", "chn", "quality", "index", "avg")
                 for (key in keys) {
@@ -215,7 +212,7 @@ class MainViewModel :BaseViewModel(){
                 else normalizeAirValue(value.opt(0))
             }
 
-            else -> value.toString().trim()
+            else -> ToolUtils.toAirQualityLabel(value.toString())
         }
     }
 

@@ -5,6 +5,7 @@ import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.Matrix
+import android.graphics.Paint
 import android.media.MediaScannerConnection
 import android.os.Build
 import android.os.Environment
@@ -22,7 +23,24 @@ import java.io.FileOutputStream
 object ToolUtils {
 
     private const val REFERENCE_WIDTH = 1080f
-    private const val WATERMARK_RENDER_SUPERSAMPLE_MAX = 3f
+    private const val WATERMARK_RENDER_SUPERSAMPLE_MAX = 8f
+
+    fun toAirQualityLabel(raw: String?): String {
+        val text = raw.orEmpty().trim()
+        if (text.isBlank()) return ""
+        val numeric = Regex("-?\\d+(?:\\.\\d+)?").find(text)?.value?.toDoubleOrNull()
+        if (numeric == null) {
+            return text
+        }
+        return when {
+            numeric <= 50.0 -> "优"
+            numeric <= 100.0 -> "良"
+            numeric <= 150.0 -> "轻度污染"
+            numeric <= 200.0 -> "中度污染"
+            numeric <= 300.0 -> "重度污染"
+            else -> "严重污染"
+        }
+    }
 
     /**
      * 将水印渲染到位图上
@@ -42,7 +60,8 @@ object ToolUtils {
         offsetX: Float = 0f,
         offsetY: Float = 0f,
         containerHeight: Int = 0,
-        marginFraction: Float = 0.05f
+        marginFraction: Float = 0.05f,
+        renderSupersampleFloor: Float = 1f
     ): Bitmap {
         var resultBitmap = originalBitmap
         try {
@@ -98,7 +117,9 @@ object ToolUtils {
             // 计算缩放比例：使水印在原图上的比例与在参考宽度下的比例一致
             // scale = (原图宽度 / 参考宽度) * 控制滑杆缩放系数
             val scale = (resultBitmap.width.toFloat() / referenceWidth.toFloat()) * scaleFactor
-            val renderScale = scale.coerceAtLeast(1f).coerceAtMost(WATERMARK_RENDER_SUPERSAMPLE_MAX)
+            val renderScale = scale
+                .coerceAtLeast(renderSupersampleFloor.coerceAtLeast(1f))
+                .coerceAtMost(WATERMARK_RENDER_SUPERSAMPLE_MAX)
             val renderWidth = (viewWidth * renderScale).toInt().coerceAtLeast(1)
             val renderHeight = (viewHeight * renderScale).toInt().coerceAtLeast(1)
 
@@ -117,7 +138,8 @@ object ToolUtils {
                 Bitmap.Config.ARGB_8888
             )
             val resultCanvas = Canvas(result)
-            resultCanvas.drawBitmap(resultBitmap, 0f, 0f, null)
+            val bitmapPaint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG or Paint.DITHER_FLAG)
+            resultCanvas.drawBitmap(resultBitmap, 0f, 0f, bitmapPaint)
 
             val matrix = Matrix()
             // 1. 缩放
@@ -201,7 +223,7 @@ object ToolUtils {
             }
 
             matrix.postTranslate(posX, posY)
-            resultCanvas.drawBitmap(viewBitmap, matrix, null)
+            resultCanvas.drawBitmap(viewBitmap, matrix, bitmapPaint)
 
             resultBitmap = result
             viewBitmap.recycle()
@@ -218,7 +240,8 @@ object ToolUtils {
                         "renderSize=${renderWidth}x${renderHeight} rotation=$rotation pos=($posX,$posY) " +
                         "alignRight=$alignRight alignBottom=$alignBottom alignCenterHorizontal=$alignCenterHorizontal alignCenterVertical=$alignCenterVertical " +
                         "offsetX=$offsetX offsetY=$offsetY offsetScaleX=$offsetScaleX offsetScaleY=$offsetScaleY " +
-                        "containerWidth=$containerWidth containerHeight=$containerHeight marginFraction=$marginFraction"
+                        "containerWidth=$containerWidth containerHeight=$containerHeight marginFraction=$marginFraction " +
+                        "renderSupersampleFloor=$renderSupersampleFloor"
             )
         } catch (e: Exception) {
             LogUtil.e("ToolUtils", "addWatermarkToBitmap exception=${e.message}")

@@ -660,7 +660,7 @@ class MineNoneActivity : BaseActivity<ActivityMineNoneBinding>() {
             return
         }
         pendingOpenAccountAfterLogin = true
-        AccountManager.goLogin(false, true) { result ->
+        AccountManager.goLogin(false, false) { result ->
             when (result) {
                 is LoginResult.Success -> {
                     binding.root.post {
