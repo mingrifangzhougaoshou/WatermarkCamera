@@ -95,6 +95,7 @@
         </LinearLayout>
 
         <View
+            android:id="@+id/viewActionSpacer"
             android:layout_width="72dp"
             android:layout_height="1dp" />
 

@@ -2,6 +2,8 @@ package com.hzyyg.syxjzddk.splash
 
 import android.view.View
 import android.widget.Toast
+import androidx.core.view.ViewCompat
+import androidx.core.view.WindowInsetsCompat
 import com.dream.baselib.base.BaseActivity
 import com.dream.baselib.ext.startActivityExt
 import com.dream.baselib.utils.MMKVUtils
@@ -11,6 +13,9 @@ import com.hzyyg.syxjzddk.utils.DataUtils
 import com.hzyyg.syxjzddk.utils.VipHelper
 
 class ResolutionSettingActivity : BaseActivity<ActivityResolutionSettingBinding>() {
+
+    private var originalHeaderMarginTop: Int = 0
+    private var originalRootPaddingBottom: Int = 0
 
     private enum class Option(val label: String, val value: String) {
         ULTRA("超清", "超清 (4160*3120)"),
@@ -22,6 +27,10 @@ class ResolutionSettingActivity : BaseActivity<ActivityResolutionSettingBinding>
     override fun outNavigationBars(): View? = binding.root
 
     override fun initView() {
+        originalHeaderMarginTop =
+            (binding.headerBar.layoutParams as androidx.constraintlayout.widget.ConstraintLayout.LayoutParams).topMargin
+        originalRootPaddingBottom = binding.root.paddingBottom
+        applySystemBarInsets()
         binding.ivBack.setOnClickListener { finish() }
         syncSelectionUi()
     }
@@ -45,6 +54,24 @@ class ResolutionSettingActivity : BaseActivity<ActivityResolutionSettingBinding>
     }
 
     override fun showLoading() {}
+
+    private fun applySystemBarInsets() {
+        ViewCompat.setOnApplyWindowInsetsListener(binding.root) { _, insets ->
+            val systemBars = insets.getInsets(WindowInsetsCompat.Type.systemBars())
+            (binding.headerBar.layoutParams as androidx.constraintlayout.widget.ConstraintLayout.LayoutParams).apply {
+                topMargin = originalHeaderMarginTop + systemBars.top
+                binding.headerBar.layoutParams = this
+            }
+            binding.root.setPadding(
+                binding.root.paddingLeft,
+                binding.root.paddingTop,
+                binding.root.paddingRight,
+                originalRootPaddingBottom + systemBars.bottom
+            )
+            insets
+        }
+        binding.root.requestApplyInsets()
+    }
 
     private fun saveResolution(option: Option) {
         MMKVUtils.put(DataUtils.PHOTO_RESOLUTION, option.value)

@@ -7,6 +7,8 @@ import android.text.style.StrikethroughSpan
 import android.view.View
 import android.view.ViewGroup
 import android.widget.FrameLayout
+import androidx.core.view.ViewCompat
+import androidx.core.view.WindowInsetsCompat
 import androidx.lifecycle.lifecycleScope
 import com.dream.baselib.base.BaseActivity
 import com.dream.baselib.ext.gone
@@ -52,9 +54,13 @@ class VipShowActivity : BaseActivity<ActivityVipShowBinding>() {
     private var goodsSelect: Int = 0//商品
     private var fromStart = 0
     private var activeCountdownDurationMs: Long = 0L
+    private var originalHeaderPaddingTop: Int = 0
+    private var originalScrollPaddingBottom: Int = 0
 
     override fun initView() {
-
+        originalHeaderPaddingTop = binding.headMain.paddingTop
+        originalScrollPaddingBottom = binding.scrollContainer.paddingBottom
+        applySystemBarInsets()
         fromStart = intent.getIntExtra("vip_from", 0)
 
         initHeaderView()
@@ -492,6 +498,26 @@ class VipShowActivity : BaseActivity<ActivityVipShowBinding>() {
 
     override fun outNavigationBars(): View? {
         return binding.root
+    }
+
+    private fun applySystemBarInsets() {
+        ViewCompat.setOnApplyWindowInsetsListener(binding.root) { _, insets ->
+            val systemBars = insets.getInsets(WindowInsetsCompat.Type.systemBars())
+            binding.headMain.setPadding(
+                binding.headMain.paddingLeft,
+                originalHeaderPaddingTop + systemBars.top,
+                binding.headMain.paddingRight,
+                binding.headMain.paddingBottom
+            )
+            binding.scrollContainer.setPadding(
+                binding.scrollContainer.paddingLeft,
+                binding.scrollContainer.paddingTop,
+                binding.scrollContainer.paddingRight,
+                originalScrollPaddingBottom + systemBars.bottom
+            )
+            insets
+        }
+        binding.root.requestApplyInsets()
     }
 
     private fun createStrikethroughText(content: String): SpannableString {

@@ -54,6 +54,7 @@ class MineNoneActivity : BaseActivity<ActivityMineNoneBinding>() {
     private var pendingOpenAccountAfterLogin: Boolean = false
     private var pendingSaleDurationMs: Long = 0L
     private var originalHeaderTopPadding: Int = 0
+    private var originalScrollBottomPadding: Int = 0
 
     override fun outNavigationBars(): View? {
         return binding.root
@@ -62,7 +63,9 @@ class MineNoneActivity : BaseActivity<ActivityMineNoneBinding>() {
     override fun initView() {
         AdManager.showHalfScreenAd("ad_mine_half",this)
         originalHeaderTopPadding = binding.headerContainer.paddingTop
+        originalScrollBottomPadding = binding.scrollContainer.paddingBottom
         applyHeaderTopInset()
+        applyScrollBottomInset()
 
         // 初始化版本文案
         val versionName = AppUtils.getAppVersionName(this)
@@ -135,6 +138,28 @@ class MineNoneActivity : BaseActivity<ActivityMineNoneBinding>() {
         } else {
             (24 * resources.displayMetrics.density).toInt()
         }
+    }
+
+    private fun getNavigationBarHeight(): Int {
+        val insets = ViewCompat.getRootWindowInsets(window.decorView)
+        insets?.let {
+            return it.getInsets(WindowInsetsCompat.Type.systemBars()).bottom
+        }
+        val resourceId = resources.getIdentifier("navigation_bar_height", "dimen", "android")
+        return if (resourceId > 0) {
+            resources.getDimensionPixelSize(resourceId)
+        } else {
+            0
+        }
+    }
+
+    private fun applyScrollBottomInset() {
+        binding.scrollContainer.setPadding(
+            binding.scrollContainer.paddingLeft,
+            binding.scrollContainer.paddingTop,
+            binding.scrollContainer.paddingRight,
+            originalScrollBottomPadding + getNavigationBarHeight()
+        )
     }
 
     override fun initData() {

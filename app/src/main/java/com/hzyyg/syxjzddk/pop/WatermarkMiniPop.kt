@@ -53,6 +53,18 @@ class WatermarkMiniPop(
 
     private var tvTabAll: TextView? = null
     private var tvTabRecent: TextView? = null
+    private var llCategoryTabs: View? = null
+    private var tvCategoryWatermark: TextView? = null
+    private var tvCategorySize: TextView? = null
+    private var tvCategoryAntiFake: TextView? = null
+    private var tvCategoryAlpha: TextView? = null
+    private var tvCategoryPosition: TextView? = null
+    private var layoutWatermark: View? = null
+    private var layoutSize: View? = null
+    private var layoutAntiFake: View? = null
+    private var layoutAlpha: View? = null
+    private var layoutPosition: View? = null
+    private var selectedCategoryType: String = "watermark"
     private var slotCardViews: List<View?> = emptyList()
     private var slotImageViews: List<ImageView?> = emptyList()
     private var slotLabelViews: List<TextView?> = emptyList()
@@ -98,47 +110,49 @@ class WatermarkMiniPop(
      * 初始化分类tab：水印/大小/防伪/透明/位置
      */
     private fun initCategoryTabs() {
-        val tvWatermark = findViewById<TextView?>(R.id.tvCategoryCommon)
-        val tvSize = findViewById<TextView?>(R.id.tvCategorydx)
-        val tvAntiFake = findViewById<TextView?>(R.id.tvCategoryfw)
-        val tvAlpha = findViewById<TextView?>(R.id.tvCategorytm)
-        val tvPosition = findViewById<TextView?>(R.id.tvCategorywz)
-        val layoutWatermark = findViewById<View?>(R.id.layoutTabWatermark)
-        val layoutSize = findViewById<View?>(R.id.layoutTabSize)
-        val layoutAntiFake = findViewById<View?>(R.id.layoutTabAntiFake)
-        val layoutAlpha = findViewById<View?>(R.id.layoutTabAlpha)
-        val layoutPosition = findViewById<View?>(R.id.layoutTabPosition)
+        llCategoryTabs = findViewById(R.id.llCategoryTabs)
+        tvCategoryWatermark = findViewById(R.id.tvCategoryCommon)
+        tvCategorySize = findViewById(R.id.tvCategorydx)
+        tvCategoryAntiFake = findViewById(R.id.tvCategoryfw)
+        tvCategoryAlpha = findViewById(R.id.tvCategorytm)
+        tvCategoryPosition = findViewById(R.id.tvCategorywz)
+        layoutWatermark = findViewById(R.id.layoutTabWatermark)
+        layoutSize = findViewById(R.id.layoutTabSize)
+        layoutAntiFake = findViewById(R.id.layoutTabAntiFake)
+        layoutAlpha = findViewById(R.id.layoutTabAlpha)
+        layoutPosition = findViewById(R.id.layoutTabPosition)
 
-        fun selectTab(type: String) {
-            val selectedColor = ContextCompat.getColor(context, R.color.color_FFC13B)
-            val normalColor = android.graphics.Color.parseColor("#555555")
-            tvWatermark?.setTextColor(if (type == "watermark") selectedColor else normalColor)
-            tvSize?.setTextColor(if (type == "size") selectedColor else normalColor)
-            tvAntiFake?.setTextColor(if (type == "anti") selectedColor else normalColor)
-            tvAlpha?.setTextColor(if (type == "alpha") selectedColor else normalColor)
-            tvPosition?.setTextColor(if (type == "position") selectedColor else normalColor)
-            tvWatermark?.setBackgroundResource(if (type == "watermark") R.drawable.bg_mini_category_selected else android.R.color.transparent)
-            tvSize?.setBackgroundResource(if (type == "size") R.drawable.bg_mini_category_selected else android.R.color.transparent)
-            tvAntiFake?.setBackgroundResource(if (type == "anti") R.drawable.bg_mini_category_selected else android.R.color.transparent)
-            tvAlpha?.setBackgroundResource(if (type == "alpha") R.drawable.bg_mini_category_selected else android.R.color.transparent)
-            tvPosition?.setBackgroundResource(if (type == "position") R.drawable.bg_mini_category_selected else android.R.color.transparent)
+        tvCategoryWatermark?.setOnClickListener { selectCategoryTab("watermark") }
+        tvCategorySize?.setOnClickListener { selectCategoryTab("size") }
+        tvCategoryAntiFake?.setOnClickListener { selectCategoryTab("anti") }
+        tvCategoryAlpha?.setOnClickListener { selectCategoryTab("alpha") }
+        tvCategoryPosition?.setOnClickListener { selectCategoryTab("position") }
 
-            layoutWatermark?.visibility = if (type == "watermark") View.VISIBLE else View.GONE
-            layoutSize?.visibility = if (type == "size") View.VISIBLE else View.GONE
-            layoutAntiFake?.visibility = if (type == "anti") View.VISIBLE else View.GONE
-            layoutAlpha?.visibility = if (type == "alpha") View.VISIBLE else View.GONE
-            layoutPosition?.visibility = if (type == "position") View.VISIBLE else View.GONE
+        selectCategoryTab("watermark")
+    }
 
-            LogUtil.d(TAG, "selectTab type=$type")
-        }
+    private fun selectCategoryTab(type: String) {
+        selectedCategoryType = type
+        val selectedColor = ContextCompat.getColor(context, R.color.color_FFC13B)
+        val normalColor = android.graphics.Color.parseColor("#555555")
+        tvCategoryWatermark?.setTextColor(if (type == "watermark") selectedColor else normalColor)
+        tvCategorySize?.setTextColor(if (type == "size") selectedColor else normalColor)
+        tvCategoryAntiFake?.setTextColor(if (type == "anti") selectedColor else normalColor)
+        tvCategoryAlpha?.setTextColor(if (type == "alpha") selectedColor else normalColor)
+        tvCategoryPosition?.setTextColor(if (type == "position") selectedColor else normalColor)
+        tvCategoryWatermark?.setBackgroundResource(if (type == "watermark") R.drawable.bg_mini_category_selected else android.R.color.transparent)
+        tvCategorySize?.setBackgroundResource(if (type == "size") R.drawable.bg_mini_category_selected else android.R.color.transparent)
+        tvCategoryAntiFake?.setBackgroundResource(if (type == "anti") R.drawable.bg_mini_category_selected else android.R.color.transparent)
+        tvCategoryAlpha?.setBackgroundResource(if (type == "alpha") R.drawable.bg_mini_category_selected else android.R.color.transparent)
+        tvCategoryPosition?.setBackgroundResource(if (type == "position") R.drawable.bg_mini_category_selected else android.R.color.transparent)
 
-        tvWatermark?.setOnClickListener { selectTab("watermark") }
-        tvSize?.setOnClickListener { selectTab("size") }
-        tvAntiFake?.setOnClickListener { selectTab("anti") }
-        tvAlpha?.setOnClickListener { selectTab("alpha") }
-        tvPosition?.setOnClickListener { selectTab("position") }
+        layoutWatermark?.visibility = if (type == "watermark") View.VISIBLE else View.GONE
+        layoutSize?.visibility = if (type == "size") View.VISIBLE else View.GONE
+        layoutAntiFake?.visibility = if (type == "anti") View.VISIBLE else View.GONE
+        layoutAlpha?.visibility = if (type == "alpha") View.VISIBLE else View.GONE
+        layoutPosition?.visibility = if (type == "position") View.VISIBLE else View.GONE
 
-        selectTab("watermark")
+        LogUtil.d(TAG, "selectCategoryTab type=$type")
     }
 
     /**
@@ -186,6 +200,14 @@ class WatermarkMiniPop(
         val normalColor = android.graphics.Color.parseColor("#A5A5A5")
         tvTabAll?.setTextColor(if (showAll) selectedColor else normalColor)
         tvTabRecent?.setTextColor(if (!showAll) selectedColor else normalColor)
+
+        // 最近使用模式仅展示“最近使用水印列表”，不展示分类栏和其它配置面板
+        llCategoryTabs?.visibility = if (showAll) View.VISIBLE else View.GONE
+        if (showAll) {
+            selectCategoryTab(selectedCategoryType)
+        } else {
+            selectCategoryTab("watermark")
+        }
 
         slotItems = if (showAll) {
             allMiniStyles
@@ -258,10 +280,6 @@ class WatermarkMiniPop(
 
     private fun loadRecentMiniStyles(): List<MiniStyleItem> {
         val styleIds = loadRecentMiniStyleIndexList()
-        if (styleIds.isEmpty()) {
-            val currentStyle = allMiniStyles.firstOrNull { it.styleIndex == currentMiniStyleIndex }
-            return if (currentStyle != null) listOf(currentStyle) else emptyList()
-        }
         return styleIds.mapNotNull { styleId ->
             allMiniStyles.firstOrNull { it.styleIndex == styleId }
         }

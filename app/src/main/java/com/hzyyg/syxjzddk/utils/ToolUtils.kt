@@ -22,6 +22,7 @@ import java.io.FileOutputStream
 object ToolUtils {
 
     private const val REFERENCE_WIDTH = 1080f
+    private const val WATERMARK_RENDER_SUPERSAMPLE_MAX = 3f
 
     /**
      * 将水印渲染到位图上
@@ -94,12 +95,20 @@ object ToolUtils {
                 return resultBitmap
             }
 
+            // 计算缩放比例：使水印在原图上的比例与在参考宽度下的比例一致
+            // scale = (原图宽度 / 参考宽度) * 控制滑杆缩放系数
+            val scale = (resultBitmap.width.toFloat() / referenceWidth.toFloat()) * scaleFactor
+            val renderScale = scale.coerceAtLeast(1f).coerceAtMost(WATERMARK_RENDER_SUPERSAMPLE_MAX)
+            val renderWidth = (viewWidth * renderScale).toInt().coerceAtLeast(1)
+            val renderHeight = (viewHeight * renderScale).toInt().coerceAtLeast(1)
+
             val viewBitmap = Bitmap.createBitmap(
-                viewWidth,
-                viewHeight,
+                renderWidth,
+                renderHeight,
                 Bitmap.Config.ARGB_8888
             )
             val canvas = Canvas(viewBitmap)
+            canvas.scale(renderScale, renderScale)
             watermarkView.draw(canvas)
 
             val result = Bitmap.createBitmap(
@@ -110,13 +119,10 @@ object ToolUtils {
             val resultCanvas = Canvas(result)
             resultCanvas.drawBitmap(resultBitmap, 0f, 0f, null)
 
-            // 计算缩放比例：使水印在原图上的比例与在参考宽度下的比例一致
-            // scale = (原图宽度 / 参考宽度) * 控制滑杆缩放系数
-            val scale = (resultBitmap.width.toFloat() / referenceWidth.toFloat()) * scaleFactor
-
             val matrix = Matrix()
             // 1. 缩放
-            matrix.postScale(scale, scale)
+            val bitmapScale = scale / renderScale
+            matrix.postScale(bitmapScale, bitmapScale)
 
             // 2. 旋转 (在缩放之后旋转，确保旋转中心正确)
             if (rotation != 0f) {
@@ -124,8 +130,8 @@ object ToolUtils {
                 matrix.postRotate(rotation)
             }
 
-            val scaledWidth = viewWidth * scale
-            val scaledHeight = viewHeight * scale
+            val scaledWidth = renderWidth * bitmapScale
+            val scaledHeight = renderHeight * bitmapScale
 
             // 根据旋转调整实际占用的宽高
             val (finalWatermarkWidth, finalWatermarkHeight) = when (rotation) {
@@ -208,7 +214,8 @@ object ToolUtils {
             LogUtil.d(
                 "ToolUtils",
                 "addWatermarkToBitmap done result=${resultBitmap.width}x${resultBitmap.height} " +
-                        "view=$viewWidth x $viewHeight scale=$scale rotation=$rotation pos=($posX,$posY) " +
+                        "view=$viewWidth x $viewHeight scale=$scale renderScale=$renderScale bitmapScale=$bitmapScale " +
+                        "renderSize=${renderWidth}x${renderHeight} rotation=$rotation pos=($posX,$posY) " +
                         "alignRight=$alignRight alignBottom=$alignBottom alignCenterHorizontal=$alignCenterHorizontal alignCenterVertical=$alignCenterVertical " +
                         "offsetX=$offsetX offsetY=$offsetY offsetScaleX=$offsetScaleX offsetScaleY=$offsetScaleY " +
                         "containerWidth=$containerWidth containerHeight=$containerHeight marginFraction=$marginFraction"

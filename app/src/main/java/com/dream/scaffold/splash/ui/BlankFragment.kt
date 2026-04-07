@@ -4,6 +4,8 @@ import android.content.Intent
 import android.graphics.Color
 import android.view.View
 import android.widget.Toast
+import androidx.core.view.ViewCompat
+import androidx.core.view.WindowInsetsCompat
 import androidx.fragment.app.Fragment
 import com.dream.baselib.base.BaseFragment
 import com.dream.baselib.ext.setDebounceClickListener
@@ -28,8 +30,15 @@ class BlankFragment : BaseFragment<FragmentBlankBinding>() {
 
     private var infoStreamLoaded = false
     private var isMineSelected = false
+    private var originalBottomBarHeight = 0
+    private var originalBottomBarPaddingBottom = 0
+    private var originalHomeScrollPaddingBottom = 0
 
     override fun initView() {
+        originalBottomBarHeight = binding.bottomBar.layoutParams.height
+        originalBottomBarPaddingBottom = binding.bottomBar.paddingBottom
+        originalHomeScrollPaddingBottom = binding.homeScroll.paddingBottom
+        applySystemBarInsets()
         switchToHome()
     }
 
@@ -119,6 +128,26 @@ class BlankFragment : BaseFragment<FragmentBlankBinding>() {
         if (!infoStreamLoaded) {
             binding.flInfoStreamContainer.visibility = View.GONE
         }
+    }
+
+    private fun applySystemBarInsets() {
+        ViewCompat.setOnApplyWindowInsetsListener(binding.root) { _, insets ->
+            val systemBars = insets.getInsets(WindowInsetsCompat.Type.systemBars())
+            binding.bottomBar.setPadding(
+                binding.bottomBar.paddingLeft,
+                binding.bottomBar.paddingTop,
+                binding.bottomBar.paddingRight,
+                originalBottomBarPaddingBottom + systemBars.bottom
+            )
+            binding.homeScroll.setPadding(
+                binding.homeScroll.paddingLeft,
+                binding.homeScroll.paddingTop,
+                binding.homeScroll.paddingRight,
+                originalHomeScrollPaddingBottom + systemBars.bottom
+            )
+            insets
+        }
+        binding.root.requestApplyInsets()
     }
 
     private fun applyTabSelectedState(isMineSelected: Boolean) {

@@ -27,6 +27,7 @@ import android.hardware.camera2.params.MeteringRectangle
 import android.media.Image
 import android.media.ImageReader
 import android.media.MediaActionSound
+import android.media.MediaMetadataRetriever
 import android.media.MediaRecorder
 import android.media.MediaScannerConnection
 import android.net.Uri
@@ -36,6 +37,7 @@ import android.os.Handler
 import android.os.Looper
 import android.os.SystemClock
 import android.provider.MediaStore
+import android.util.Log
 import android.util.Size
 import android.util.SparseIntArray
 import android.view.Gravity
@@ -57,6 +59,8 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.viewModels
 import androidx.core.app.ActivityCompat
 import androidx.core.content.ContextCompat
+import androidx.core.view.ViewCompat
+import androidx.core.view.WindowInsetsCompat
 import androidx.lifecycle.lifecycleScope
 import com.amap.api.location.AMapLocationClient
 import com.amap.api.maps.MapsInitializer
@@ -119,8 +123,13 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import java.io.IOException
+import java.io.File
+import java.io.FileInputStream
+import java.io.FileOutputStream
 import java.util.Locale
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
+import java.util.concurrent.atomic.AtomicInteger
 import kotlin.math.abs
 import kotlin.math.cos
 import kotlin.math.max
@@ -143,7 +152,17 @@ class MainActivity : BaseActivity<ActivtyMainBinding>() {
         private const val ENABLE_REALTIME_VIDEO_WATERMARK = false
         private const val MINI_BASE_LIFT_DP = 32
         private const val MINI_EXTRA_DOWN_DP = 40
+        private const val VIDEO_WATERMARK_FFMPEG_MIN_TIMEOUT_MS = 20_000L
+        private const val VIDEO_WATERMARK_FFMPEG_MAX_TIMEOUT_MS = 120_000L
+        private const val VIDEO_WATERMARK_MPEG4_Q_VALUE = "1"
+        private const val VIDEO_WATERMARK_H264_CRF_VALUE = "17"
     }
+
+    private data class VideoWatermarkExportSpec(
+        val normalizedX: Float,
+        val normalizedY: Float,
+        val widthRatio: Float
+    )
 
     /**
      * 当前选中的拍摄模式
@@ -363,6 +382,8 @@ class MainActivity : BaseActivity<ActivtyMainBinding>() {
     private var currentWatermarkWeekStr: String = ""
     private var currentWatermarkLocationStr: String = "暂无定位"
     private var currentWatermarkExtraStr: String = ""
+    private var originalBottomPanelPaddingBottom: Int = 0
+    private var originalBottomPanelMarginBottom: Int = 0
 
     /**
      * 记录当前应用的拍照分辨率，用于比对更新
@@ -484,6 +505,10 @@ class MainActivity : BaseActivity<ActivtyMainBinding>() {
      * 初始化页面视图
      */
     override fun initView() {
+        originalBottomPanelPaddingBottom = binding.bottomPanel.paddingBottom
+        originalBottomPanelMarginBottom =
+            (binding.bottomPanel.layoutParams as? ViewGroup.MarginLayoutParams)?.bottomMargin ?: 0
+        applyBottomPanelInset()
         // 设置API Key
         val extInfo = AdManager.queryExtInfo("amap_key").orEmpty().trim()
         val cachedKey = MMKVUtils.getString("amap_key").orEmpty().trim()
@@ -2147,13 +2172,6 @@ class MainActivity : BaseActivity<ActivtyMainBinding>() {
                 }
             }
             texture.setDefaultBufferSize(currentPreviewSize.width, currentPreviewSize.height)
-            val safePreviewSize = buildSafeRecordPreviewSize(
-                previewWidth = currentPreviewSize.width,
-                previewHeight = currentPreviewSize.height,
-                videoWidth = recorderVideoWidth.takeIf { it > 0 } ?: outputSize.first,
-                videoHeight = recorderVideoHeight.takeIf { it > 0 } ?: outputSize.second
-            )
-            texture.setDefaultBufferSize(safePreviewSize.first, safePreviewSize.second)
             val previewSurface = if (forceVideoRecordOnlyMode) null else Surface(texture)
             val encoderSurface = mediaRecorder?.surface
             if (encoderSurface == null) {
@@ -2222,12 +2240,12 @@ class MainActivity : BaseActivity<ActivtyMainBinding>() {
                             "rotation=$lastCaptureRotation followRotation=$followRotation " +
                             "alignRight=$finalAlignRightMain alignBottom=$finalAlignBottomMain " +
                             "offsetDp=($mainOffsetXdp,$mainOffsetYdp) exportOffsetPx=($exportOffsetXpx,$exportOffsetYpx) " +
-                            "container=(${containerW}x${containerH}) preview=${safePreviewSize.first}x${safePreviewSize.second} " +
+                            "container=(${containerW}x${containerH}) preview=${currentPreviewSize.width}x${currentPreviewSize.height} " +
                             "output=${actualOutputW}x${actualOutputH}"
                 )
                 val glRecorder = GlVideoWatermarkRecorder(
-                    inputWidth = safePreviewSize.first,
-                    inputHeight = safePreviewSize.second,
+                    inputWidth = currentPreviewSize.width,
+                    inputHeight = currentPreviewSize.height,
                     outputWidth = actualOutputW,
                     outputHeight = actualOutputH,
                     rotationDegrees = 0,
@@ -2369,6 +2387,7 @@ class MainActivity : BaseActivity<ActivtyMainBinding>() {
 
                     override fun onConfigureFailed(session: android.hardware.camera2.CameraCaptureSession) {
                         LogUtil.e(TAG, "startVideoRecording onConfigureFailed")
+                        traceVideoSave("startVideoRecording onConfigureFailed")
                         releaseMediaRecorder()
                         if (!hasRetriedVideoConfigOnce) {
                             hasRetriedVideoConfigOnce = true
@@ -2432,82 +2451,85 @@ class MainActivity : BaseActivity<ActivtyMainBinding>() {
     private fun stopVideoRecording(saveResult: Boolean = true) {
         if (!isVideoRecording) {
             LogUtil.d(TAG, "stopVideoRecording not recording")
+            traceVideoSave("stopVideoRecording not recording")
             return
         }
         if (isVideoTransitioning) {
             LogUtil.d(TAG, "stopVideoRecording ignore because transitioning")
+            traceVideoSave("stopVideoRecording ignore because transitioning")
             return
         }
         isVideoTransitioning = true
         LogUtil.d(TAG, "stopVideoRecording stop recorder saveResult=$saveResult")
+        traceVideoSave("stopVideoRecording stop recorder saveResult=$saveResult")
         val inputPath = videoFilePath
         val useRealtimeWatermark = videoRecordingUseRealtimeWatermark
-        videoTimerHandler.removeCallbacks(videoTimerRunnable)
-        Thread {
+        try {
+            videoTimerHandler.removeCallbacks(videoTimerRunnable)
             try {
-                try {
-                    if (useRealtimeWatermark) {
-                        glVideoWatermarkRecorder?.stopRecording()
-                        glVideoWatermarkRecorder?.setPaused(false)
-                    }
-                    mediaRecorder?.stop()
-                } catch (e: Exception) {
-                    LogUtil.e(TAG, "stopVideoRecording mediaRecorder stop exception=${e.message}")
-                    e.printStackTrace()
+                if (useRealtimeWatermark) {
+                    glVideoWatermarkRecorder?.stopRecording()
+                    glVideoWatermarkRecorder?.setPaused(false)
                 }
-                LogUtil.d(TAG, "stopVideoRecording recorder stopped, path=$inputPath")
-            } finally {
-                // 先在后台释放 recorder，确保文件彻底落盘后再执行保存拷贝
-                releaseMediaRecorder()
-                runOnUiThread {
-                    isVideoRecording = false
-                    isVideoPaused = false
-                    videoElapsedSeconds = 0
-                    binding.tvVideoDuration.text = "00:00"
-                    binding.tvVideoPauseLabel.text = "暂停"
-                    binding.ivVideoPause.setImageResource(R.drawable.tab2_icon_17)
-                    updateModeUi()
-                    restoreCameraPreviewSafely("stop_video_recording")
-                }
+                mediaRecorder?.stop()
+            } catch (e: Exception) {
+                LogUtil.e(TAG, "stopVideoRecording mediaRecorder stop exception=${e.message}")
+                traceVideoSave("stopVideoRecording mediaRecorder stop exception=${e.message}")
+                e.printStackTrace()
+            }
+            LogUtil.d(TAG, "stopVideoRecording recorder stopped, path=$inputPath")
+            traceVideoSave("stopVideoRecording recorder stopped, path=$inputPath")
+        } finally {
+            releaseMediaRecorder()
+            isVideoRecording = false
+            isVideoPaused = false
+            videoElapsedSeconds = 0
+            binding.tvVideoDuration.text = "00:00"
+            binding.tvVideoPauseLabel.text = "暂停"
+            binding.ivVideoPause.setImageResource(R.drawable.tab2_icon_17)
+            updateModeUi()
+            traceVideoSave("stopVideoRecording before restoreCameraPreviewSafely")
+            restoreCameraPreviewSafely("stop_video_recording")
+            traceVideoSave("stopVideoRecording after restoreCameraPreviewSafely inputPath=$inputPath useRealtimeWatermark=$useRealtimeWatermark")
 
-                if (!saveResult) {
-                    if (!inputPath.isNullOrEmpty()) {
-                        try {
-                            val inputFile = java.io.File(inputPath)
-                            if (inputFile.exists()) {
-                                val deleted = inputFile.delete()
-                                LogUtil.d(
-                                    TAG,
-                                    "stopVideoRecording discard current video deleted=$deleted path=$inputPath"
-                                )
-                            }
-                        } catch (e: Exception) {
-                            LogUtil.e(TAG, "stopVideoRecording discard exception=${e.message}")
-                        }
-                    }
-                    runOnUiThread {
-                        Toast.makeText(this, "已退出并放弃当前视频", Toast.LENGTH_SHORT).show()
-                    }
-                    videoRecordingUseRealtimeWatermark = false
-                    isVideoTransitioning = false
-                    return@Thread
-                }
-
+            if (!saveResult) {
                 if (!inputPath.isNullOrEmpty()) {
-                    if (useRealtimeWatermark) {
-                        LogUtil.d(TAG, "stopVideoRecording realtime watermark, save direct input=$inputPath")
-                        runOnUiThread {
-                            Toast.makeText(this, "正在保存视频，请稍候", Toast.LENGTH_SHORT).show()
+                    try {
+                        val inputFile = File(inputPath)
+                        if (inputFile.exists()) {
+                            val deleted = inputFile.delete()
+                            LogUtil.d(
+                                TAG,
+                                "stopVideoRecording discard current video deleted=$deleted path=$inputPath"
+                            )
                         }
+                    } catch (e: Exception) {
+                        LogUtil.e(TAG, "stopVideoRecording discard exception=${e.message}")
+                    }
+                }
+                Toast.makeText(this, "已退出并放弃当前视频", Toast.LENGTH_SHORT).show()
+                videoRecordingUseRealtimeWatermark = false
+                isVideoTransitioning = false
+                return
+            }
+
+            if (!inputPath.isNullOrEmpty()) {
+                traceVideoSave("stopVideoRecording branch inputPath valid useRealtimeWatermark=$useRealtimeWatermark")
+                if (useRealtimeWatermark) {
+                    LogUtil.d(TAG, "stopVideoRecording realtime watermark, save direct input=$inputPath")
+                    traceVideoSave("stopVideoRecording realtime watermark, save direct input=$inputPath")
+                    Toast.makeText(this, "正在保存视频，请稍候", Toast.LENGTH_SHORT).show()
+                    Thread {
                         val savedPathOrUri = saveVideoToGallery(inputPath)
                         if (!savedPathOrUri.isNullOrEmpty()) {
                             LogUtil.d(
                                 TAG,
                                 "stopVideoRecording saveVideoToGallery success pathOrUri=$savedPathOrUri"
                             )
+                            traceVideoSave("stopVideoRecording saveVideoToGallery success pathOrUri=$savedPathOrUri")
                             recordRecentWatermark()
                             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-                                val inputFile = java.io.File(inputPath)
+                                val inputFile = File(inputPath)
                                 if (inputFile.exists()) {
                                     val deleted = inputFile.delete()
                                     LogUtil.d(
@@ -2521,6 +2543,7 @@ class MainActivity : BaseActivity<ActivtyMainBinding>() {
                             }
                         } else {
                             LogUtil.d(TAG, "stopVideoRecording saveVideoToGallery failed, fallback scanFile")
+                            traceVideoSave("stopVideoRecording saveVideoToGallery failed, fallback scanFile")
                             MediaScannerConnection.scanFile(
                                 this,
                                 arrayOf(inputPath),
@@ -2532,20 +2555,42 @@ class MainActivity : BaseActivity<ActivtyMainBinding>() {
                                     .show()
                             }
                         }
-                    } else {
-                        LogUtil.d(TAG, "stopVideoRecording start watermark process input=$inputPath")
-                        runOnUiThread {
-                            Toast.makeText(this, "正在生成带水印视频，请稍候", Toast.LENGTH_SHORT).show()
-                            startVideoWatermarkTask(inputPath)
-                        }
-                    }
+                    }.start()
                 } else {
-                    LogUtil.d(TAG, "stopVideoRecording inputPath is null, skip watermark")
+                    LogUtil.d(TAG, "stopVideoRecording start watermark process input=$inputPath")
+                    traceVideoSave("stopVideoRecording start watermark process input=$inputPath")
+                    Toast.makeText(this, "正在生成带水印视频，请稍候", Toast.LENGTH_SHORT).show()
+                    startVideoWatermarkTask(inputPath)
                 }
-                videoRecordingUseRealtimeWatermark = false
-                isVideoTransitioning = false
+            } else {
+                LogUtil.d(TAG, "stopVideoRecording inputPath is null, skip watermark")
+                traceVideoSave("stopVideoRecording inputPath is null, skip watermark")
             }
-        }.start()
+            videoRecordingUseRealtimeWatermark = false
+            isVideoTransitioning = false
+        }
+    }
+
+    private fun applyBottomPanelInset() {
+        ViewCompat.setOnApplyWindowInsetsListener(binding.root) { _, insets ->
+            val navBars = insets.getInsets(WindowInsetsCompat.Type.navigationBars())
+            val bottomInset = navBars.bottom
+            (binding.bottomPanel.layoutParams as? ViewGroup.MarginLayoutParams)?.let { lp ->
+                val targetBottomMargin = originalBottomPanelMarginBottom + bottomInset
+                if (lp.bottomMargin != targetBottomMargin) {
+                    lp.bottomMargin = targetBottomMargin
+                    binding.bottomPanel.layoutParams = lp
+                }
+            }
+            binding.bottomPanel.setPadding(
+                binding.bottomPanel.paddingLeft,
+                binding.bottomPanel.paddingTop,
+                binding.bottomPanel.paddingRight,
+                originalBottomPanelPaddingBottom
+            )
+            insets
+        }
+        binding.root.requestApplyInsets()
     }
 
     /**
@@ -2629,8 +2674,14 @@ class MainActivity : BaseActivity<ActivtyMainBinding>() {
         recorder.setVideoEncoder(MediaRecorder.VideoEncoder.H264)
 
         recorder.setVideoSize(videoWidth, videoHeight)
-        recorder.setVideoEncodingBitRate(5_000_000)
-        recorder.setVideoFrameRate(30)
+        val targetFrameRate = 30
+        val targetBitRate = calculateVideoEncodeBitRate(
+            videoWidth = videoWidth,
+            videoHeight = videoHeight,
+            frameRate = targetFrameRate
+        )
+        recorder.setVideoEncodingBitRate(targetBitRate)
+        recorder.setVideoFrameRate(targetFrameRate)
 
         // orientationHint 是 metadata 旋转（非真正旋转像素）。实时水印默认使用 0，避免二次旋转导致方向错误。
         recorder.setOrientationHint(orientationHint)
@@ -2640,8 +2691,23 @@ class MainActivity : BaseActivity<ActivtyMainBinding>() {
         recorderVideoHeight = videoHeight
         LogUtil.d(
             TAG,
-            "prepareMediaRecorder success output=$videoFilePath size=${videoWidth}x${videoHeight} hint=$orientationHint"
+            "prepareMediaRecorder success output=$videoFilePath size=${videoWidth}x${videoHeight} " +
+                    "bitRate=$targetBitRate frameRate=$targetFrameRate hint=$orientationHint"
         )
+    }
+
+    private fun calculateVideoEncodeBitRate(
+        videoWidth: Int,
+        videoHeight: Int,
+        frameRate: Int
+    ): Int {
+        val safeWidth = videoWidth.coerceAtLeast(2)
+        val safeHeight = videoHeight.coerceAtLeast(2)
+        val safeFrameRate = frameRate.coerceAtLeast(24)
+        val bitsPerPixel = 0.22f
+        val calculated = (safeWidth.toLong() * safeHeight.toLong() * safeFrameRate.toLong() * bitsPerPixel)
+            .roundToInt()
+        return calculated.coerceIn(6_000_000, 20_000_000)
     }
 
     private fun buildSafeRecordPreviewSize(
@@ -2968,7 +3034,7 @@ class MainActivity : BaseActivity<ActivtyMainBinding>() {
     /**
      * 视频输出文件
      */
-    private fun createVideoOutputFile(): java.io.File? {
+    private fun createVideoOutputFile(): File? {
         val dir = getExternalFilesDir(Environment.DIRECTORY_MOVIES)
         if (dir == null) {
             LogUtil.e(TAG, "createVideoOutputFile dir is null")
@@ -2978,7 +3044,7 @@ class MainActivity : BaseActivity<ActivtyMainBinding>() {
             dir.mkdirs()
         }
         val fileName = "Watermark_${System.currentTimeMillis()}.mp4"
-        return java.io.File(dir, fileName)
+        return File(dir, fileName)
     }
 
     /**
@@ -3011,172 +3077,366 @@ class MainActivity : BaseActivity<ActivtyMainBinding>() {
      */
     private fun startVideoWatermarkTask(inputPath: String) {
         LogUtil.d(TAG, "startVideoWatermarkTask inputPath=$inputPath")
-        fun persistRawVideoForFallback(reason: String): Boolean {
-            LogUtil.d(TAG, "persistRawVideoForFallback reason=$reason input=$inputPath")
-            val saved = saveVideoToGallery(inputPath)
-            if (!saved.isNullOrEmpty()) {
-                LogUtil.d(TAG, "persistRawVideoForFallback success pathOrUri=$saved")
-                return true
-            }
+        traceVideoSave("startVideoWatermarkTask inputPath=$inputPath")
+        val preview = previewSize
+        if (preview == null) {
+            LogUtil.d(TAG, "startVideoWatermarkTask previewSize is null")
+            traceVideoSave("startVideoWatermarkTask previewSize is null")
+            Toast.makeText(this, "视频尺寸未知，无法加水印", Toast.LENGTH_SHORT).show()
+            return
+        }
+        if (!File(inputPath).exists()) {
+            LogUtil.d(TAG, "startVideoWatermarkTask input file not exist")
+            traceVideoSave("startVideoWatermarkTask input file not exist")
+            Toast.makeText(this, "原始视频不存在，无法加水印", Toast.LENGTH_SHORT).show()
+            return
+        }
+
+        // 更新一次水印文本，使用录制完成时的时间日期
+        val ratioAtRecord = lastVideoRecordPreviewRatio
+        val targetAspect = getTargetAspectRatio(ratioAtRecord)
+        val safeTargetAspect = targetAspect.takeIf { it.isFinite() && it > 0f } ?: (3f / 4f)
+        traceVideoSave("startVideoWatermarkTask before refreshWatermarkTexts")
+        refreshWatermarkTexts()
+        traceVideoSave("startVideoWatermarkTask after refreshWatermarkTexts")
+        traceVideoSave("startVideoWatermarkTask before generateWatermarkImageFile")
+        val watermarkFile = generateWatermarkImageFile(
+            inputPath = inputPath,
+            targetAspect = safeTargetAspect
+        )
+        traceVideoSave("startVideoWatermarkTask after generateWatermarkImageFile file=${watermarkFile?.absolutePath}")
+        if (watermarkFile == null || !watermarkFile.exists()) {
+            LogUtil.d(TAG, "startVideoWatermarkTask watermark file create failed")
+            traceVideoSave("startVideoWatermarkTask watermark file create failed")
+            Toast.makeText(this, "生成水印失败，已保留原始视频", Toast.LENGTH_SHORT).show()
             MediaScannerConnection.scanFile(
                 this,
                 arrayOf(inputPath),
                 arrayOf("video/mp4"),
                 null
             )
-            return false
-        }
-        val preview = previewSize
-        if (preview == null) {
-            LogUtil.d(TAG, "startVideoWatermarkTask previewSize is null")
-            Toast.makeText(this, "视频尺寸未知，无法加水印", Toast.LENGTH_SHORT).show()
-            return
-        }
-        if (!java.io.File(inputPath).exists()) {
-            LogUtil.d(TAG, "startVideoWatermarkTask input file not exist")
-            Toast.makeText(this, "原始视频不存在，无法加水印", Toast.LENGTH_SHORT).show()
-            return
-        }
-
-        val recordModeSnapshot = lastVideoRecordWatermarkMode
-        val restoreMode = currentWatermarkMode
-        val needRestoreMode = restoreMode != recordModeSnapshot
-        if (needRestoreMode) {
-            LogUtil.d(
-                TAG,
-                "startVideoWatermarkTask switch watermark mode for snapshot recordMode=$recordModeSnapshot currentMode=$restoreMode"
-            )
-            applyWatermarkLayoutForMode(recordModeSnapshot)
-        }
-        // 更新一次水印文本，使用录制完成时的时间日期
-        refreshWatermarkTexts()
-        val watermarkFile = generateWatermarkImageFile()
-        if (needRestoreMode) {
-            applyWatermarkLayoutForMode(restoreMode)
-            refreshWatermarkTexts()
-        }
-        if (watermarkFile == null || !watermarkFile.exists()) {
-            LogUtil.d(TAG, "startVideoWatermarkTask watermark file create failed")
-            persistRawVideoForFallback("watermark_file_null")
-            Toast.makeText(this, "生成水印失败，已保留原始视频", Toast.LENGTH_SHORT).show()
             return
         }
 
         val outputFile = createWatermarkedVideoOutputFile()
         if (outputFile == null) {
             LogUtil.d(TAG, "startVideoWatermarkTask outputFile is null")
-            watermarkFile.delete()
-            persistRawVideoForFallback("watermarked_output_null")
+            traceVideoSave("startVideoWatermarkTask outputFile is null")
             Toast.makeText(this, "创建水印视频失败，已保留原始视频", Toast.LENGTH_SHORT).show()
+            watermarkFile.delete()
+            MediaScannerConnection.scanFile(
+                this,
+                arrayOf(inputPath),
+                arrayOf("video/mp4"),
+                null
+            )
             return
         }
 
-        val input = inputPath
         val watermark = watermarkFile.absolutePath
         val output = outputFile.absolutePath
+        val wmScale = currentWatermarkScaleForCapture.coerceAtLeast(0.1f)
 
         Thread {
-            LogUtil.d(
-                TAG,
-                "startVideoWatermarkTask thread run, input=$input watermark=$watermark output=$output"
-            )
-            val filter =
-                "[0:v]scale='trunc(iw/2)*2':'trunc(ih/2)*2',setsar=1[base];" +
-                        "[1:v][base]scale2ref=" +
-                        "w='trunc(W/2)*2':" +
-                        "h='trunc(H/2)*2'" +
-                        "[wm][base_ref];" +
-                        "[base_ref][wm]overlay=0:0:format=auto[v]"
-            val cmdPreferred = arrayOf(
-                "-y",
-                "-i", input,
-                "-i", watermark,
-                "-filter_complex", filter,
-                "-map", "[v]",
-                "-map", "0:a?",
-                "-c:v", "libx264",
-                "-preset", "medium",
-                "-crf", "18",
-                "-c:a", "copy",
-                "-pix_fmt", "yuv420p",
-                "-movflags", "+faststart",
-                output
-            )
-            val cmdFallback = arrayOf(
-                "-y",
-                "-i", input,
-                "-i", watermark,
-                "-filter_complex", filter,
-                "-map", "[v]",
-                "-map", "0:a?",
-                "-c:v", "mpeg4",
-                "-q:v", "2",
-                "-c:a", "copy",
-                "-pix_fmt", "yuv420p",
-                "-movflags", "+faststart",
-                output
-            )
-            LogUtil.d(TAG, "startVideoWatermarkTask ffmpeg preferred=${cmdPreferred.joinToString(" ")}")
-            var rc = FFmpeg.execute(cmdPreferred)
-            LogUtil.d(TAG, "startVideoWatermarkTask ffmpeg preferred returnCode=$rc")
-            if (rc != Config.RETURN_CODE_SUCCESS) {
-                try {
-                    val failedOutput = java.io.File(output)
-                    if (failedOutput.exists()) failedOutput.delete()
-                } catch (_: Exception) {
-                }
-                LogUtil.d(TAG, "startVideoWatermarkTask ffmpeg fallback=${cmdFallback.joinToString(" ")}")
-                rc = FFmpeg.execute(cmdFallback)
-                LogUtil.d(TAG, "startVideoWatermarkTask ffmpeg fallback returnCode=$rc")
-            }
-            watermarkFile.delete()
-            if (rc == Config.RETURN_CODE_SUCCESS) {
+            var inputCacheFile: File? = null
+            try {
+                inputCacheFile = copyVideoInputToCache(inputPath)
+                val input = inputCacheFile?.absolutePath ?: inputPath
                 LogUtil.d(
                     TAG,
-                    "startVideoWatermarkTask success, output=$output start save to gallery"
+                    "startVideoWatermarkTask thread run, input=$input watermark=$watermark output=$output"
                 )
-                val savedPathOrUri = saveVideoToGallery(output)
-                if (!savedPathOrUri.isNullOrEmpty()) {
-                    LogUtil.d(
-                        TAG,
-                        "startVideoWatermarkTask saveVideoToGallery success pathOrUri=$savedPathOrUri"
+                val safeTargetAspect = targetAspect.takeIf { it.isFinite() && it > 0f } ?: (3f / 4f)
+                val ffmpegTimeoutMs = calculateVideoWatermarkTimeoutMs(input)
+                traceVideoSave("startVideoWatermarkTask ffmpegTimeoutMs=$ffmpegTimeoutMs input=$input")
+                val cropFilter =
+                    "crop=" +
+                            "w='if(gt(iw/ih,$safeTargetAspect),trunc(ih*$safeTargetAspect/2)*2,trunc(iw/2)*2)'" +
+                            ":h='if(gt(iw/ih,$safeTargetAspect),trunc(ih/2)*2,trunc(iw/$safeTargetAspect/2)*2)'" +
+                            ":x='(iw-ow)/2':y='(ih-oh)/2'"
+                val fullOverlayFilter = buildFullFrameVideoWatermarkFilter(
+                    inputPath = input,
+                    targetAspect = safeTargetAspect
+                )
+                val legacyFilter =
+                    "[0:v]setsar=1,$cropFilter,setsar=1[base];" +
+                            "[1:v]scale=iw*$wmScale:ih*$wmScale[wm];" +
+                            "[base][wm]overlay=main_w*0.05:main_h*0.95-overlay_h,setsar=1[v]"
+                val filterCandidates = buildList {
+                    if (!fullOverlayFilter.isNullOrBlank()) {
+                        add(fullOverlayFilter)
+                    }
+                    add(legacyFilter)
+                }.distinct()
+                var rc = Config.RETURN_CODE_CANCEL
+                for ((index, filter) in filterCandidates.withIndex()) {
+                    val commandCandidates = listOf(
+                        "h264_no_audio" to arrayOf(
+                            "-y",
+                            "-i", input,
+                            "-i", watermark,
+                            "-filter_complex", filter,
+                            "-map", "[v]",
+                            "-c:v", "libx264",
+                            "-crf", VIDEO_WATERMARK_H264_CRF_VALUE,
+                            "-pix_fmt", "yuv420p",
+                            output
+                        ),
+                        "h264_aac_audio" to arrayOf(
+                            "-y",
+                            "-i", input,
+                            "-i", watermark,
+                            "-filter_complex", filter,
+                            "-map", "[v]",
+                            "-map", "0:a?",
+                            "-c:v", "libx264",
+                            "-crf", VIDEO_WATERMARK_H264_CRF_VALUE,
+                            "-c:a", "aac",
+                            "-b:a", "192k",
+                            "-pix_fmt", "yuv420p",
+                            output
+                        ),
+                        "h264_copy_audio" to arrayOf(
+                            "-y",
+                            "-i", input,
+                            "-i", watermark,
+                            "-filter_complex", filter,
+                            "-map", "[v]",
+                            "-map", "0:a?",
+                            "-c:v", "libx264",
+                            "-crf", VIDEO_WATERMARK_H264_CRF_VALUE,
+                            "-c:a", "copy",
+                            "-pix_fmt", "yuv420p",
+                            output
+                        ),
+                        "mpeg4_no_audio" to arrayOf(
+                            "-y",
+                            "-i", input,
+                            "-i", watermark,
+                            "-filter_complex", filter,
+                            "-map", "[v]",
+                            "-c:v", "mpeg4",
+                            "-q:v", VIDEO_WATERMARK_MPEG4_Q_VALUE,
+                            "-pix_fmt", "yuv420p",
+                            output
+                        ),
+                        "mpeg4_aac_audio" to arrayOf(
+                            "-y",
+                            "-i", input,
+                            "-i", watermark,
+                            "-filter_complex", filter,
+                            "-map", "[v]",
+                            "-map", "0:a?",
+                            "-c:v", "mpeg4",
+                            "-q:v", VIDEO_WATERMARK_MPEG4_Q_VALUE,
+                            "-c:a", "aac",
+                            "-b:a", "128k",
+                            "-pix_fmt", "yuv420p",
+                            output
+                        ),
+                        "mpeg4_copy_audio" to arrayOf(
+                            "-y",
+                            "-i", input,
+                            "-i", watermark,
+                            "-filter_complex", filter,
+                            "-map", "[v]",
+                            "-map", "0:a?",
+                            "-c:v", "mpeg4",
+                            "-q:v", VIDEO_WATERMARK_MPEG4_Q_VALUE,
+                            "-c:a", "copy",
+                            "-pix_fmt", "yuv420p",
+                            output
+                        )
                     )
-                    // 记录最近使用的水印
-                    recordRecentWatermark()
-                    val inputDeleted = java.io.File(input).delete()
-                    LogUtil.d(TAG, "startVideoWatermarkTask delete temp input after success=$inputDeleted")
-                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-                        val outputFile = java.io.File(output)
-                        if (outputFile.exists()) {
-                            val deleted = outputFile.delete()
-                            LogUtil.d(TAG, "startVideoWatermarkTask delete temp output=$deleted")
+                    for ((stage, command) in commandCandidates) {
+                        LogUtil.d(
+                            TAG,
+                            "startVideoWatermarkTask ffmpeg command filterIndex=$index stage=$stage ${command.joinToString(" ")}"
+                        )
+                        rc = executeFfmpegCommandWithTimeout(
+                            command = command,
+                            stage = stage,
+                            filterIndex = index,
+                            timeoutMs = ffmpegTimeoutMs
+                        )
+                        if (rc == Config.RETURN_CODE_SUCCESS) {
+                            break
+                        }
+                        val lastOutput = try {
+                            Config.getLastCommandOutput()
+                        } catch (e: Exception) {
+                            "getLastCommandOutput exception=${e.message}"
+                        }
+                        if (!lastOutput.isNullOrBlank()) {
+                            traceVideoSave("startVideoWatermarkTask ffmpeg output stage=$stage filterIndex=$index $lastOutput")
+                        }
+                        try {
+                            val outputFile = File(output)
+                            if (outputFile.exists()) {
+                                outputFile.delete()
+                            }
+                        } catch (_: Exception) {
                         }
                     }
-                } else {
+                    if (rc == Config.RETURN_CODE_SUCCESS) {
+                        break
+                    }
+                }
+                LogUtil.d(TAG, "startVideoWatermarkTask ffmpeg returnCode=$rc")
+                traceVideoSave("startVideoWatermarkTask ffmpeg returnCode=$rc")
+                val ffmpegOutput = try {
+                    Config.getLastCommandOutput()
+                } catch (e: Exception) {
+                    "getLastCommandOutput exception=${e.message}"
+                }
+                if (!ffmpegOutput.isNullOrBlank()) {
+                    traceVideoSave("startVideoWatermarkTask ffmpeg output=$ffmpegOutput")
+                }
+                watermarkFile.delete()
+                if (rc == Config.RETURN_CODE_SUCCESS && File(output).exists() && File(output).length() > 0L) {
                     LogUtil.d(
                         TAG,
-                        "startVideoWatermarkTask saveVideoToGallery failed, fallback to persist raw input"
+                        "startVideoWatermarkTask success, output=$output start save to gallery"
                     )
-                    persistRawVideoForFallback("save_watermarked_failed")
+                    if (inputCacheFile != null && inputCacheFile.exists()) {
+                        inputCacheFile.delete()
+                    }
+                    File(inputPath).delete()
+                    val savedPathOrUri = saveVideoToGallery(output)
+                    if (!savedPathOrUri.isNullOrEmpty()) {
+                        LogUtil.d(
+                            TAG,
+                            "startVideoWatermarkTask saveVideoToGallery success pathOrUri=$savedPathOrUri"
+                        )
+                        traceVideoSave("startVideoWatermarkTask saveVideoToGallery success pathOrUri=$savedPathOrUri")
+                        recordRecentWatermark()
+                        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                            val outputFile = File(output)
+                            if (outputFile.exists()) {
+                                val deleted = outputFile.delete()
+                                LogUtil.d(TAG, "startVideoWatermarkTask delete temp output=$deleted")
+                            }
+                        }
+                    } else {
+                        LogUtil.d(
+                            TAG,
+                            "startVideoWatermarkTask saveVideoToGallery failed, fallback scanFile"
+                        )
+                        traceVideoSave("startVideoWatermarkTask saveVideoToGallery failed, fallback scanFile")
+                        MediaScannerConnection.scanFile(
+                            this,
+                            arrayOf(output),
+                            arrayOf("video/mp4")
+                        ) { path, _ ->
+                                LogUtil.d(TAG, "startVideoWatermarkTask fallback scan output path=$path")
+                        }
+                    }
+                    runOnUiThread {
+                        Toast.makeText(this, "已生成带水印视频", Toast.LENGTH_SHORT).show()
+                    }
+                } else {
+                    if (inputCacheFile != null && inputCacheFile.exists()) {
+                        inputCacheFile.delete()
+                    }
+                    LogUtil.d(TAG, "startVideoWatermarkTask ffmpeg failed, keep input video")
+                    traceVideoSave("startVideoWatermarkTask ffmpeg failed, keep input video")
+                    MediaScannerConnection.scanFile(
+                        this,
+                        arrayOf(inputPath),
+                        arrayOf("video/mp4"),
+                        null
+                    )
                     runOnUiThread {
                         Toast.makeText(this, "生成带水印视频失败，已保留原始视频", Toast.LENGTH_SHORT)
                             .show()
                     }
                 }
-                if (!savedPathOrUri.isNullOrEmpty()) {
-                    runOnUiThread {
-                        Toast.makeText(this, "已生成带水印视频", Toast.LENGTH_SHORT).show()
-                    }
+            } catch (e: Exception) {
+                LogUtil.e(TAG, "startVideoWatermarkTask thread exception=${e.message}")
+                traceVideoSave("startVideoWatermarkTask thread exception=${e.message}")
+                watermarkFile.delete()
+                if (inputCacheFile != null && inputCacheFile.exists()) {
+                    inputCacheFile.delete()
                 }
-            } else {
-                LogUtil.d(TAG, "startVideoWatermarkTask ffmpeg failed, keep input video")
-                persistRawVideoForFallback("ffmpeg_failed")
+                MediaScannerConnection.scanFile(
+                    this,
+                    arrayOf(inputPath),
+                    arrayOf("video/mp4"),
+                    null
+                )
                 runOnUiThread {
                     Toast.makeText(this, "生成带水印视频失败，已保留原始视频", Toast.LENGTH_SHORT)
                         .show()
                 }
             }
         }.start()
+    }
+
+    private fun executeFfmpegCommandWithTimeout(
+        command: Array<String>,
+        stage: String,
+        filterIndex: Int,
+        timeoutMs: Long
+    ): Int {
+        val resultRef = AtomicInteger(Config.RETURN_CODE_CANCEL)
+        val latch = CountDownLatch(1)
+        traceVideoSave("executeFfmpegCommandWithTimeout start stage=$stage filterIndex=$filterIndex timeoutMs=$timeoutMs")
+        val executionId = FFmpeg.executeAsync(command) { callbackExecutionId, returnCode ->
+            resultRef.set(returnCode)
+            traceVideoSave(
+                "executeFfmpegCommandWithTimeout callback stage=$stage filterIndex=$filterIndex " +
+                    "executionId=$callbackExecutionId returnCode=$returnCode"
+            )
+            latch.countDown()
+        }
+        traceVideoSave(
+            "executeFfmpegCommandWithTimeout submitted stage=$stage filterIndex=$filterIndex executionId=$executionId"
+        )
+        val completed = latch.await(timeoutMs, TimeUnit.MILLISECONDS)
+        if (!completed) {
+            traceVideoSave(
+                "executeFfmpegCommandWithTimeout timeout stage=$stage filterIndex=$filterIndex executionId=$executionId"
+            )
+            FFmpeg.cancel(executionId)
+            latch.await(3, TimeUnit.SECONDS)
+        }
+        return resultRef.get()
+    }
+
+    private fun calculateVideoWatermarkTimeoutMs(inputPath: String): Long {
+        val durationMs = readVideoDurationMsForWatermarkExport(inputPath) ?: return VIDEO_WATERMARK_FFMPEG_MIN_TIMEOUT_MS
+        val calculated = durationMs * 3L + 8_000L
+        return calculated.coerceIn(
+            VIDEO_WATERMARK_FFMPEG_MIN_TIMEOUT_MS,
+            VIDEO_WATERMARK_FFMPEG_MAX_TIMEOUT_MS
+        )
+    }
+
+    private fun copyVideoInputToCache(inputPath: String): File? {
+        return try {
+            val inputFile = File(inputPath)
+            if (!inputFile.exists() || inputFile.length() <= 0L) {
+                LogUtil.d(TAG, "copyVideoInputToCache invalid input path=$inputPath")
+                traceVideoSave("copyVideoInputToCache invalid input path=$inputPath")
+                return null
+            }
+            val outDir = File(cacheDir, "video_input")
+            if (!outDir.exists()) {
+                outDir.mkdirs()
+            }
+            val outFile = File(outDir, "input_${System.currentTimeMillis()}.mp4")
+            FileInputStream(inputFile).use { input ->
+                FileOutputStream(outFile).use { output ->
+                    input.copyTo(output)
+                }
+            }
+            traceVideoSave("copyVideoInputToCache success path=${outFile.absolutePath} size=${outFile.length()}")
+            outFile
+        } catch (e: Exception) {
+            LogUtil.e(TAG, "copyVideoInputToCache exception=${e.message}")
+            traceVideoSave("copyVideoInputToCache exception=${e.message}")
+            null
+        }
     }
 
     /**
@@ -3199,52 +3459,13 @@ class MainActivity : BaseActivity<ActivtyMainBinding>() {
      */
     private fun generateWatermarkBitmapForVideo(): Bitmap? {
         return try {
-            val watermarkView = binding.llWatermarkContent
-            val originalScaleX = watermarkView.scaleX
-            val originalScaleY = watermarkView.scaleY
-            watermarkView.scaleX = 1f
-            watermarkView.scaleY = 1f
-
-            if (watermarkView.width == 0 || watermarkView.height == 0) {
-                watermarkView.measure(
-                    View.MeasureSpec.makeMeasureSpec(
-                        binding.flWatermark.width,
-                        View.MeasureSpec.AT_MOST
-                    ),
-                    View.MeasureSpec.makeMeasureSpec(
-                        binding.flWatermark.height,
-                        View.MeasureSpec.AT_MOST
-                    )
-                )
-                watermarkView.layout(
-                    0,
-                    0,
-                    watermarkView.measuredWidth,
-                    watermarkView.measuredHeight
+            val bmp = generateFullVideoOverlayBitmap()
+            if (bmp != null) {
+                LogUtil.d(
+                    TAG,
+                    "generateWatermarkBitmapForVideo success size=${bmp.width}x${bmp.height}"
                 )
             }
-            if (watermarkView.width == 0 || watermarkView.height == 0) {
-                LogUtil.d(TAG, "generateWatermarkBitmapForVideo watermarkView size is zero")
-                watermarkView.scaleX = originalScaleX
-                watermarkView.scaleY = originalScaleY
-                return null
-            }
-
-            val bmp = Bitmap.createBitmap(
-                watermarkView.width,
-                watermarkView.height,
-                Bitmap.Config.ARGB_8888
-            )
-            val canvas = Canvas(bmp)
-            watermarkView.draw(canvas)
-
-            watermarkView.scaleX = originalScaleX
-            watermarkView.scaleY = originalScaleY
-
-            LogUtil.d(
-                TAG,
-                "generateWatermarkBitmapForVideo success size=${bmp.width}x${bmp.height}"
-            )
             bmp
         } catch (e: Exception) {
             LogUtil.e(TAG, "generateWatermarkBitmapForVideo exception=${e.message}")
@@ -3256,68 +3477,42 @@ class MainActivity : BaseActivity<ActivtyMainBinding>() {
     /**
      * 生成当前水印视图对应的 PNG 图片
      */
-    private fun generateWatermarkImageFile(): java.io.File? {
+    private fun generateWatermarkImageFile(
+        inputPath: String,
+        targetAspect: Float
+    ): File? {
         return try {
-            val overlayContainer = binding.flWatermark
-            val watermarkView = binding.llWatermarkContent
-            if (overlayContainer.width <= 0 || overlayContainer.height <= 0) {
-                LogUtil.d(
-                    TAG,
-                    "generateWatermarkImageFile overlay invalid size=${overlayContainer.width}x${overlayContainer.height}"
-                )
+            val videoSize = readVideoSizeForWatermarkExport(inputPath)
+            if (videoSize == null) {
+                LogUtil.d(TAG, "generateWatermarkImageFile video size is null input=$inputPath")
                 return null
             }
-            if (watermarkView.width == 0 || watermarkView.height == 0) {
-                watermarkView.measure(
-                    View.MeasureSpec.makeMeasureSpec(
-                        overlayContainer.width,
-                        View.MeasureSpec.AT_MOST
-                    ),
-                    View.MeasureSpec.makeMeasureSpec(
-                        overlayContainer.height,
-                        View.MeasureSpec.AT_MOST
-                    )
-                )
-                watermarkView.layout(
-                    0,
-                    0,
-                    watermarkView.measuredWidth,
-                    watermarkView.measuredHeight
-                )
-            }
-            if (watermarkView.width == 0 || watermarkView.height == 0) {
-                LogUtil.d(TAG, "generateWatermarkImageFile watermarkView size is zero")
-                return null
-            }
-            val bmp = Bitmap.createBitmap(
-                overlayContainer.width,
-                overlayContainer.height,
-                Bitmap.Config.ARGB_8888
+            val outputSize = calculateVideoOutputSize(
+                inputWidth = videoSize.first,
+                inputHeight = videoSize.second,
+                targetAspect = targetAspect
             )
-            val canvas = Canvas(bmp)
-            val saveCount = canvas.save()
-            canvas.translate(watermarkView.x, watermarkView.y)
-            canvas.translate(watermarkView.pivotX, watermarkView.pivotY)
-            canvas.scale(watermarkView.scaleX, watermarkView.scaleY)
-            canvas.rotate(watermarkView.rotation)
-            canvas.translate(-watermarkView.pivotX, -watermarkView.pivotY)
-            watermarkView.draw(canvas)
-            canvas.restoreToCount(saveCount)
-
-            val dir = java.io.File(cacheDir, "video_watermark")
+            val bmp = generateVideoExportOverlayBitmap(
+                targetWidth = outputSize.first,
+                targetHeight = outputSize.second
+            )
+            if (bmp == null || bmp.width <= 0 || bmp.height <= 0) {
+                LogUtil.d(TAG, "generateWatermarkImageFile export overlay bitmap is null")
+                return null
+            }
+            val dir = File(cacheDir, "video_watermark")
             if (!dir.exists()) {
                 dir.mkdirs()
             }
-            val file = java.io.File(dir, "wm_${System.currentTimeMillis()}.png")
-            java.io.FileOutputStream(file).use { output ->
+            val file = File(dir, "wm_${System.currentTimeMillis()}.png")
+            FileOutputStream(file).use { output ->
                 bmp.compress(Bitmap.CompressFormat.PNG, 100, output)
             }
             bmp.recycle()
             LogUtil.d(
                 TAG,
-                "generateWatermarkImageFile success path=${file.absolutePath} overlay=${overlayContainer.width}x${overlayContainer.height} " +
-                        "view=${watermarkView.width}x${watermarkView.height} pos=(${watermarkView.x},${watermarkView.y}) " +
-                        "scale=(${watermarkView.scaleX},${watermarkView.scaleY}) rotation=${watermarkView.rotation}"
+                "generateWatermarkImageFile success path=${file.absolutePath} " +
+                    "videoSize=${videoSize.first}x${videoSize.second} outputSize=${outputSize.first}x${outputSize.second}"
             )
             file
         } catch (e: Exception) {
@@ -3327,10 +3522,249 @@ class MainActivity : BaseActivity<ActivtyMainBinding>() {
         }
     }
 
+    private fun generateVideoExportOverlayBitmap(
+        targetWidth: Int,
+        targetHeight: Int
+    ): Bitmap? {
+        if (targetWidth <= 0 || targetHeight <= 0) {
+            LogUtil.d(
+                TAG,
+                "generateVideoExportOverlayBitmap invalid size=${targetWidth}x${targetHeight}"
+            )
+            return null
+        }
+        var resultBitmap = Bitmap.createBitmap(
+            targetWidth,
+            targetHeight,
+            Bitmap.Config.ARGB_8888
+        )
+        resultBitmap.eraseColor(android.graphics.Color.TRANSPARENT)
+        var hasContent = false
+
+        val mainBitmap = applyMainWatermarkToBitmap(resultBitmap)
+        if (mainBitmap !== resultBitmap) {
+            resultBitmap.recycle()
+            resultBitmap = mainBitmap
+            hasContent = true
+        }
+
+        val miniBitmap = applyMiniWatermarkToBitmap(resultBitmap)
+        if (miniBitmap !== resultBitmap) {
+            resultBitmap.recycle()
+            resultBitmap = miniBitmap
+            hasContent = true
+        }
+
+        if (!hasContent) {
+            resultBitmap.recycle()
+            LogUtil.d(TAG, "generateVideoExportOverlayBitmap no visible watermark content")
+            return null
+        }
+        LogUtil.d(
+            TAG,
+            "generateVideoExportOverlayBitmap success size=${resultBitmap.width}x${resultBitmap.height}"
+        )
+        return resultBitmap
+    }
+
+    private fun buildFullFrameVideoWatermarkFilter(
+        inputPath: String,
+        targetAspect: Float
+    ): String? {
+        val videoSize = readVideoSizeForWatermarkExport(inputPath) ?: run {
+            traceVideoSave("buildFullFrameVideoWatermarkFilter videoSize null input=$inputPath")
+            return null
+        }
+        val outputSize = calculateVideoOutputSize(
+            inputWidth = videoSize.first,
+            inputHeight = videoSize.second,
+            targetAspect = targetAspect
+        )
+        val outputWidth = outputSize.first.coerceAtLeast(2)
+        val outputHeight = outputSize.second.coerceAtLeast(2)
+        val filter =
+            "[0:v]setsar=1," +
+                "crop=" +
+                "w='if(gt(iw/ih,$targetAspect),trunc(ih*$targetAspect/2)*2,trunc(iw/2)*2)'" +
+                ":h='if(gt(iw/ih,$targetAspect),trunc(ih/2)*2,trunc(iw/$targetAspect/2)*2)'" +
+                ":x='(iw-ow)/2':y='(ih-oh)/2'," +
+                "setsar=1[base];" +
+                "[1:v]scale=$outputWidth:$outputHeight[wm];" +
+                "[base][wm]overlay=0:0:format=auto,setsar=1[v]"
+        traceVideoSave(
+            "buildFullFrameVideoWatermarkFilter inputSize=${videoSize.first}x${videoSize.second} " +
+                "outputSize=${outputWidth}x${outputHeight}"
+        )
+        return filter
+    }
+
+    private fun generateFullVideoOverlayBitmap(): Bitmap? {
+        val targetParent = binding.cameraPreviewContainer
+        if (targetParent.width <= 0 || targetParent.height <= 0) {
+            LogUtil.d(
+                TAG,
+                "generateFullVideoOverlayBitmap invalid parent size=${targetParent.width}x${targetParent.height}"
+            )
+            return null
+        }
+        val bitmap = Bitmap.createBitmap(
+            targetParent.width,
+            targetParent.height,
+            Bitmap.Config.ARGB_8888
+        )
+        val canvas = Canvas(bitmap)
+        canvas.drawColor(android.graphics.Color.TRANSPARENT, android.graphics.PorterDuff.Mode.CLEAR)
+        var hasContent = false
+
+        if (binding.flWatermark.visibility == View.VISIBLE && binding.llWatermarkContent.visibility == View.VISIBLE) {
+            hasContent = drawViewIntoVideoOverlayCanvas(
+                canvas = canvas,
+                targetParent = targetParent,
+                sourceView = binding.llWatermarkContent
+            ) || hasContent
+        }
+
+        val isMiniEnabled = MMKVUtils.getBoolean(DataUtils.RIGHT_LOGO, false)
+        val hasMiniView = binding.rlMini.visibility == View.VISIBLE && binding.rlMini.childCount > 0
+        if (isMiniEnabled && hasMiniView) {
+            hasContent = drawViewIntoVideoOverlayCanvas(
+                canvas = canvas,
+                targetParent = targetParent,
+                sourceView = binding.rlMini
+            ) || hasContent
+        }
+
+        if (!hasContent) {
+            bitmap.recycle()
+            LogUtil.d(TAG, "generateFullVideoOverlayBitmap no visible watermark content")
+            return null
+        }
+        LogUtil.d(
+            TAG,
+            "generateFullVideoOverlayBitmap success size=${bitmap.width}x${bitmap.height} miniEnabled=$isMiniEnabled hasMiniView=$hasMiniView"
+        )
+        return bitmap
+    }
+
+    private fun drawViewIntoVideoOverlayCanvas(
+        canvas: Canvas,
+        targetParent: View,
+        sourceView: View
+    ): Boolean {
+        ensureOverlayViewReadyForExport(sourceView, targetParent)
+        if (sourceView.width <= 0 || sourceView.height <= 0 || !sourceView.isShown) {
+            LogUtil.d(
+                TAG,
+                "drawViewIntoVideoOverlayCanvas skip id=${sourceView.id} size=${sourceView.width}x${sourceView.height} shown=${sourceView.isShown}"
+            )
+            return false
+        }
+        val parentLocation = IntArray(2)
+        val sourceLocation = IntArray(2)
+        targetParent.getLocationOnScreen(parentLocation)
+        sourceView.getLocationOnScreen(sourceLocation)
+        val drawLeft = (sourceLocation[0] - parentLocation[0]).toFloat()
+        val drawTop = (sourceLocation[1] - parentLocation[1]).toFloat()
+        val alpha = (sourceView.alpha * 255f).roundToInt().coerceIn(0, 255)
+        canvas.save()
+        canvas.translate(drawLeft, drawTop)
+        canvas.translate(sourceView.pivotX, sourceView.pivotY)
+        canvas.scale(sourceView.scaleX, sourceView.scaleY)
+        canvas.rotate(sourceView.rotation)
+        canvas.translate(-sourceView.pivotX, -sourceView.pivotY)
+        if (alpha in 1..254) {
+            canvas.saveLayerAlpha(
+                0f,
+                0f,
+                sourceView.width.toFloat(),
+                sourceView.height.toFloat(),
+                alpha
+            )
+            sourceView.draw(canvas)
+            canvas.restore()
+        } else {
+            sourceView.draw(canvas)
+        }
+        canvas.restore()
+        LogUtil.d(
+            TAG,
+            "drawViewIntoVideoOverlayCanvas id=${sourceView.id} draw=($drawLeft,$drawTop) size=${sourceView.width}x${sourceView.height} " +
+                "scale=(${sourceView.scaleX},${sourceView.scaleY}) rotation=${sourceView.rotation} alpha=${sourceView.alpha}"
+        )
+        return true
+    }
+
+    private fun ensureOverlayViewReadyForExport(
+        sourceView: View,
+        targetParent: View
+    ) {
+        if (sourceView.width > 0 && sourceView.height > 0) {
+            return
+        }
+        sourceView.measure(
+            View.MeasureSpec.makeMeasureSpec(targetParent.width, View.MeasureSpec.AT_MOST),
+            View.MeasureSpec.makeMeasureSpec(targetParent.height, View.MeasureSpec.AT_MOST)
+        )
+        sourceView.layout(0, 0, sourceView.measuredWidth, sourceView.measuredHeight)
+    }
+
+    private fun readVideoSizeForWatermarkExport(inputPath: String): Pair<Int, Int>? {
+        val retriever = MediaMetadataRetriever()
+        return try {
+            retriever.setDataSource(inputPath)
+            val rawWidth = retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_VIDEO_WIDTH)
+                ?.toIntOrNull()
+                ?: return null
+            val rawHeight = retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_VIDEO_HEIGHT)
+                ?.toIntOrNull()
+                ?: return null
+            val rotation =
+                retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_VIDEO_ROTATION)
+                    ?.toIntOrNull()
+                    ?: 0
+            val normalizedRotation = ((rotation % 360) + 360) % 360
+            val result = if (normalizedRotation == 90 || normalizedRotation == 270) {
+                rawHeight to rawWidth
+            } else {
+                rawWidth to rawHeight
+            }
+            traceVideoSave(
+                "readVideoSizeForWatermarkExport raw=${rawWidth}x${rawHeight} rotation=$rotation display=${result.first}x${result.second}"
+            )
+            result
+        } catch (e: Exception) {
+            LogUtil.e(TAG, "readVideoSizeForWatermarkExport exception=${e.message}")
+            traceVideoSave("readVideoSizeForWatermarkExport exception=${e.message}")
+            null
+        } finally {
+            try {
+                retriever.release()
+            } catch (_: Exception) {
+            }
+        }
+    }
+
+    private fun readVideoDurationMsForWatermarkExport(inputPath: String): Long? {
+        val retriever = MediaMetadataRetriever()
+        return try {
+            retriever.setDataSource(inputPath)
+            retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_DURATION)?.toLongOrNull()
+        } catch (e: Exception) {
+            LogUtil.e(TAG, "readVideoDurationMsForWatermarkExport exception=${e.message}")
+            traceVideoSave("readVideoDurationMsForWatermarkExport exception=${e.message}")
+            null
+        } finally {
+            try {
+                retriever.release()
+            } catch (_: Exception) {
+            }
+        }
+    }
+
     /**
      * 创建带水印视频输出文件
      */
-    private fun createWatermarkedVideoOutputFile(): java.io.File? {
+    private fun createWatermarkedVideoOutputFile(): File? {
         val dir = getExternalFilesDir(Environment.DIRECTORY_MOVIES)
         if (dir == null) {
             LogUtil.e(TAG, "createWatermarkedVideoOutputFile dir is null")
@@ -3340,7 +3774,7 @@ class MainActivity : BaseActivity<ActivtyMainBinding>() {
             dir.mkdirs()
         }
         val fileName = "Watermark_${System.currentTimeMillis()}_wm.mp4"
-        val file = java.io.File(dir, fileName)
+        val file = File(dir, fileName)
         LogUtil.d(TAG, "createWatermarkedVideoOutputFile path=${file.absolutePath}")
         return file
     }
@@ -4889,116 +5323,125 @@ class MainActivity : BaseActivity<ActivtyMainBinding>() {
      */
     private fun addViewsToPhoto(originalBitmap: Bitmap): Bitmap {
         var resultBitmap = originalBitmap
-        // 叠加大水印
-        if (binding.flWatermark.visibility == View.VISIBLE) {
-            LogUtil.d(
-                TAG,
-                "addViewsToPhoto add main watermark flWatermarkWidth=${binding.flWatermark.width}"
-            )
-            val followRotation = !isWatermarkFixedDirection()
-            val alignRightMain: Boolean
-            val alignBottomMain: Boolean
-            when (lastCaptureRotation) {
-                0 -> {
-                    alignRightMain = false
-                    alignBottomMain = true
-                }
-                90 -> {
-                    alignRightMain = true
-                    alignBottomMain = true
-                }
-                180 -> {
-                    alignRightMain = true
-                    alignBottomMain = false
-                }
-                270 -> {
-                    alignRightMain = false
-                    alignBottomMain = false
-                }
-                else -> {
-                    alignRightMain = false
-                    alignBottomMain = true
-                }
-            }
-            val finalAlignRightMain = if (followRotation) alignRightMain else false
-            val finalAlignBottomMain = if (followRotation) alignBottomMain else true
+        resultBitmap = applyMainWatermarkToBitmap(resultBitmap)
+        resultBitmap = applyMiniWatermarkToBitmap(resultBitmap)
+        return resultBitmap
+    }
 
-            val normalizedDegrees =
-                normalizeWatermarkDegrees(if (followRotation) lastCaptureRotation else 0)
-            val (mainOffsetXdp, mainOffsetYdp) = getWatermarkOffsetDp(normalizedDegrees)
-            val exportOffsetYdp = if (finalAlignBottomMain) -mainOffsetYdp else mainOffsetYdp
-            val density = resources.displayMetrics.density
-            val exportOffsetXpx = mainOffsetXdp * density
-            val exportOffsetYpx = exportOffsetYdp * density
-            // 使用拍照瞬间的方向，避免拍照后旋转手机导致导出角度不一致
-            val watermarkRotation = when (lastCaptureRotation) {
-                90 -> -90f          // 手机右边朝下横着：逆时针 90°
-                270 -> 90f          // 手机左边朝下横着：顺时针 90°
-                else -> lastCaptureRotation.toFloat()
-            }
-
-            LogUtil.d(
-                TAG,
-                "addViewsToPhoto main watermark rotation=$lastCaptureRotation alignRight=$alignRightMain alignBottom=$alignBottomMain " +
-                        "watermarkRotation=$watermarkRotation offsetDp=($mainOffsetXdp,$mainOffsetYdp) exportOffsetYdp=$exportOffsetYdp " +
-                        "exportOffsetPx=($exportOffsetXpx,$exportOffsetYpx)"
-            )
-            resultBitmap = ToolUtils.addWatermarkToBitmap(
-                originalBitmap = resultBitmap,
-                watermarkView = binding.llWatermarkContent,
-                containerWidth = binding.flWatermark.width,
-                scaleFactor = currentWatermarkScaleForCapture,
-                rotation = if (followRotation) watermarkRotation else 0f,
-                alignRight = finalAlignRightMain,
-                alignBottom = finalAlignBottomMain,
-                offsetX = exportOffsetXpx,
-                offsetY = exportOffsetYpx
-            )
-        } else {
-            LogUtil.d(TAG, "addViewsToPhoto skip main watermark because flWatermark is gone")
+    private fun applyMainWatermarkToBitmap(originalBitmap: Bitmap): Bitmap {
+        if (binding.flWatermark.visibility != View.VISIBLE || binding.llWatermarkContent.visibility != View.VISIBLE) {
+            LogUtil.d(TAG, "applyMainWatermarkToBitmap skip because flWatermark is gone")
+            return originalBitmap
         }
+        LogUtil.d(
+            TAG,
+            "applyMainWatermarkToBitmap flWatermarkWidth=${binding.flWatermark.width}"
+        )
+        val followRotation = !isWatermarkFixedDirection()
+        val alignRightMain: Boolean
+        val alignBottomMain: Boolean
+        when (lastCaptureRotation) {
+            0 -> {
+                alignRightMain = false
+                alignBottomMain = true
+            }
+            90 -> {
+                alignRightMain = true
+                alignBottomMain = true
+            }
+            180 -> {
+                alignRightMain = true
+                alignBottomMain = false
+            }
+            270 -> {
+                alignRightMain = false
+                alignBottomMain = false
+            }
+            else -> {
+                alignRightMain = false
+                alignBottomMain = true
+            }
+        }
+        val finalAlignRightMain = if (followRotation) alignRightMain else false
+        val finalAlignBottomMain = if (followRotation) alignBottomMain else true
 
+        val normalizedDegrees =
+            normalizeWatermarkDegrees(if (followRotation) lastCaptureRotation else 0)
+        val (mainOffsetXdp, mainOffsetYdp) = getWatermarkOffsetDp(normalizedDegrees)
+        val exportOffsetYdp = if (finalAlignBottomMain) -mainOffsetYdp else mainOffsetYdp
+        val density = resources.displayMetrics.density
+        val exportOffsetXpx = mainOffsetXdp * density
+        val exportOffsetYpx = exportOffsetYdp * density
+        val watermarkRotation = when (lastCaptureRotation) {
+            90 -> -90f
+            270 -> 90f
+            else -> lastCaptureRotation.toFloat()
+        }
+        val mainContainerWidth =
+            binding.flWatermark.width.takeIf { it > 0 }
+                ?: binding.cameraPreviewContainer.width.takeIf { it > 0 }
+                ?: originalBitmap.width
 
-        // 叠加右下角 mini 水印
+        LogUtil.d(
+            TAG,
+            "applyMainWatermarkToBitmap rotation=$lastCaptureRotation alignRight=$alignRightMain alignBottom=$alignBottomMain " +
+                "watermarkRotation=$watermarkRotation offsetDp=($mainOffsetXdp,$mainOffsetYdp) exportOffsetYdp=$exportOffsetYdp " +
+                "exportOffsetPx=($exportOffsetXpx,$exportOffsetYpx) mainContainerWidth=$mainContainerWidth"
+        )
+        return ToolUtils.addWatermarkToBitmap(
+            originalBitmap = originalBitmap,
+            watermarkView = binding.llWatermarkContent,
+            containerWidth = mainContainerWidth,
+            scaleFactor = currentWatermarkScaleForCapture,
+            rotation = if (followRotation) watermarkRotation else 0f,
+            alignRight = finalAlignRightMain,
+            alignBottom = finalAlignBottomMain,
+            offsetX = exportOffsetXpx,
+            offsetY = exportOffsetYpx
+        )
+    }
+
+    private fun applyMiniWatermarkToBitmap(originalBitmap: Bitmap): Bitmap {
         val isMiniEnabled = MMKVUtils.getBoolean(DataUtils.RIGHT_LOGO, false)
         val hasMiniView = binding.rlMini.visibility == View.VISIBLE && binding.rlMini.childCount > 0
-        if (isMiniEnabled && hasMiniView) {
-            val sizeProgress = MMKVUtils.getInt(DataUtils.MINI_SIZE_PROGRESS, 50)
-            val density = resources.displayMetrics.density
-            val offsetXdp = MMKVUtils.getInt(DataUtils.MINI_OFFSET_X, 0)
-            val offsetYdp =
-                MMKVUtils.getInt(DataUtils.MINI_OFFSET_Y, 0) + MINI_BASE_LIFT_DP - MINI_EXTRA_DOWN_DP - miniExtraDownShiftDp
-            val offsetXpx = offsetXdp * density
-            val offsetYpx = offsetYdp * density
-            val fraction = sizeProgress / 100f
-            val minScale = 0.8f
-            val maxScale = 1.3f
-            val miniScaleFactor = minScale + (maxScale - minScale) * fraction
-            val miniContainerWidth = binding.root.width
+        if (!isMiniEnabled || !hasMiniView) {
             LogUtil.d(
                 TAG,
-                "addViewsToPhoto add mini watermark enabled=$isMiniEnabled hasMiniView=$hasMiniView " +
-                        "sizeProgress=$sizeProgress miniScaleFactor=$miniScaleFactor miniContainerWidth=$miniContainerWidth " +
-                        "offsetDp=($offsetXdp,$offsetYdp) offsetPx=($offsetXpx,$offsetYpx)"
+                "applyMiniWatermarkToBitmap skip enabled=$isMiniEnabled hasMiniView=$hasMiniView"
             )
-            resultBitmap = ToolUtils.addWatermarkToBitmap(
-                originalBitmap = resultBitmap,
-                watermarkView = binding.rlMini,
-                containerWidth = miniContainerWidth,
-                scaleFactor = miniScaleFactor,
-                alignRight = true,
-                alignCenterVertical = true,
-                offsetX = offsetXpx,
-                offsetY = offsetYpx
-            )
-        } else {
-            LogUtil.d(
-                TAG,
-                "addViewsToPhoto skip mini watermark enabled=$isMiniEnabled hasMiniView=$hasMiniView"
-            )
+            return originalBitmap
         }
-
-        return resultBitmap
+        val sizeProgress = MMKVUtils.getInt(DataUtils.MINI_SIZE_PROGRESS, 50)
+        val density = resources.displayMetrics.density
+        val offsetXdp = MMKVUtils.getInt(DataUtils.MINI_OFFSET_X, 0)
+        val offsetYdp =
+            MMKVUtils.getInt(DataUtils.MINI_OFFSET_Y, 0) + MINI_BASE_LIFT_DP - MINI_EXTRA_DOWN_DP - miniExtraDownShiftDp
+        val offsetXpx = offsetXdp * density
+        val offsetYpx = offsetYdp * density
+        val fraction = sizeProgress / 100f
+        val minScale = 0.8f
+        val maxScale = 1.3f
+        val miniScaleFactor = minScale + (maxScale - minScale) * fraction
+        val miniContainerWidth =
+            binding.root.width.takeIf { it > 0 }
+                ?: binding.cameraPreviewContainer.width.takeIf { it > 0 }
+                ?: originalBitmap.width
+        LogUtil.d(
+            TAG,
+            "applyMiniWatermarkToBitmap enabled=$isMiniEnabled hasMiniView=$hasMiniView " +
+                "sizeProgress=$sizeProgress miniScaleFactor=$miniScaleFactor miniContainerWidth=$miniContainerWidth " +
+                "offsetDp=($offsetXdp,$offsetYdp) offsetPx=($offsetXpx,$offsetYpx)"
+        )
+        return ToolUtils.addWatermarkToBitmap(
+            originalBitmap = originalBitmap,
+            watermarkView = binding.rlMini,
+            containerWidth = miniContainerWidth,
+            scaleFactor = miniScaleFactor,
+            alignRight = true,
+            alignCenterVertical = true,
+            offsetX = offsetXpx,
+            offsetY = offsetYpx
+        )
     }
 
     /**
@@ -5022,7 +5465,7 @@ class MainActivity : BaseActivity<ActivtyMainBinding>() {
                 val targetUri = if (pathOrUri.startsWith("content://")) {
                     Uri.parse(pathOrUri)
                 } else {
-                    Uri.fromFile(java.io.File(pathOrUri))
+                    Uri.fromFile(File(pathOrUri))
                 }
                 binding.ivPhotoAlbum.scaleType = ImageView.ScaleType.CENTER_CROP
                 val mimeType = contentResolver.getType(targetUri).orEmpty()
@@ -5094,9 +5537,9 @@ class MainActivity : BaseActivity<ActivtyMainBinding>() {
             dir.mkdirs()
         }
         val fileName = "Watermark_${System.currentTimeMillis()}.jpg"
-        val file = java.io.File(dir, fileName)
+        val file = File(dir, fileName)
         return try {
-            java.io.FileOutputStream(file).use { outputStream ->
+            FileOutputStream(file).use { outputStream ->
                 bitmap.compress(Bitmap.CompressFormat.JPEG, 90, outputStream)
             }
             MediaScannerConnection.scanFile(
@@ -5114,31 +5557,31 @@ class MainActivity : BaseActivity<ActivtyMainBinding>() {
     }
 
     private fun saveVideoToGallery(path: String): String? {
-        val savedPathOrUri = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-            val uri = saveVideoToMediaStore(path)
-            if (!uri.isNullOrBlank()) {
-                uri
-            } else {
-                // Q+ 机型兜底：复制到公开 DCIM/Camera 并扫描，保证系统相册可见
-                saveVideoToPublicDcim(path)
-            }
+        return if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+            saveVideoToMediaStore(path)
         } else {
-            saveVideoToPublicDcim(path)
+            try {
+                MediaScannerConnection.scanFile(
+                    this,
+                    arrayOf(path),
+                    arrayOf("video/mp4")
+                ) { scannedPath, _ ->
+                    LogUtil.d(TAG, "saveVideoToGallery legacy scannedPath=$scannedPath")
+                }
+                path
+            } catch (e: Exception) {
+                LogUtil.e(TAG, "saveVideoToGallery legacy exception=${e.message}")
+                e.printStackTrace()
+                null
+            }
         }
-        if (!savedPathOrUri.isNullOrBlank()) {
-            notifyLatestAlbumThumbnail(savedPathOrUri)
-        }
-        return savedPathOrUri
     }
 
     private fun saveVideoToMediaStore(path: String): String? {
-        val file = java.io.File(path)
+        val file = File(path)
         if (!file.exists()) {
             LogUtil.d(TAG, "saveVideoToMediaStore file not exist path=$path")
-            return null
-        }
-        if (file.length() <= 0L) {
-            LogUtil.d(TAG, "saveVideoToMediaStore file is empty path=$path")
+            traceVideoSave("saveVideoToMediaStore file not exist path=$path")
             return null
         }
         val values = ContentValues().apply {
@@ -5146,95 +5589,45 @@ class MainActivity : BaseActivity<ActivtyMainBinding>() {
             put(MediaStore.MediaColumns.MIME_TYPE, "video/mp4")
             put(
                 MediaStore.MediaColumns.RELATIVE_PATH,
-                Environment.DIRECTORY_DCIM + "/Camera"
+                Environment.DIRECTORY_MOVIES + "/WatermarkCamera"
             )
-            put(MediaStore.MediaColumns.DATE_ADDED, System.currentTimeMillis() / 1000)
-            put(MediaStore.MediaColumns.DATE_MODIFIED, System.currentTimeMillis() / 1000)
             put(MediaStore.MediaColumns.IS_PENDING, 1)
         }
         val resolver = contentResolver
-        val collection = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-            MediaStore.Video.Media.getContentUri(MediaStore.VOLUME_EXTERNAL)
-        } else {
-            MediaStore.Video.Media.EXTERNAL_CONTENT_URI
-        }
+        val collection = MediaStore.Video.Media.getContentUri(MediaStore.VOLUME_EXTERNAL_PRIMARY)
         val uri = resolver.insert(collection, values)
         if (uri == null) {
             LogUtil.d(TAG, "saveVideoToMediaStore insert uri null")
+            traceVideoSave("saveVideoToMediaStore insert uri null")
             return null
         }
         return try {
-            var copiedBytes = 0L
-            val outputStream = resolver.openOutputStream(uri)
-                ?: throw IOException("openOutputStream null for uri=$uri")
-            outputStream.use {
-                java.io.FileInputStream(file).use { inputStream ->
+            resolver.openOutputStream(uri)?.use { outputStream ->
+                FileInputStream(file).use { inputStream ->
                     val buffer = ByteArray(8 * 1024)
                     while (true) {
                         val len = inputStream.read(buffer)
                         if (len <= 0) break
-                        it.write(buffer, 0, len)
-                        copiedBytes += len
+                        outputStream.write(buffer, 0, len)
                     }
                 }
-            }
-            if (copiedBytes <= 0L) {
-                throw IOException("copied video bytes is 0")
             }
             values.clear()
             values.put(MediaStore.MediaColumns.IS_PENDING, 0)
             resolver.update(uri, values, null, null)
-            resolver.notifyChange(uri, null)
             LogUtil.d(TAG, "saveVideoToMediaStore success uri=$uri")
+            traceVideoSave("saveVideoToMediaStore success uri=$uri")
             uri.toString()
         } catch (e: Exception) {
             LogUtil.e(TAG, "saveVideoToMediaStore exception=${e.message}")
+            traceVideoSave("saveVideoToMediaStore exception=${e.message}")
             e.printStackTrace()
-            try {
-                resolver.delete(uri, null, null)
-            } catch (_: Exception) {
-            }
             null
         }
     }
 
-    private fun saveVideoToPublicDcim(path: String): String? {
-        val input = java.io.File(path)
-        if (!input.exists() || input.length() <= 0L) {
-            LogUtil.d(TAG, "saveVideoToPublicDcim invalid input path=$path")
-            return null
-        }
-        return try {
-            val dcimDir = Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DCIM)
-            val cameraDir = java.io.File(dcimDir, "Camera")
-            if (!cameraDir.exists()) {
-                cameraDir.mkdirs()
-            }
-            val outFile = java.io.File(cameraDir, "Watermark_${System.currentTimeMillis()}.mp4")
-            java.io.FileInputStream(input).use { fis ->
-                java.io.FileOutputStream(outFile).use { fos ->
-                    val buffer = ByteArray(8 * 1024)
-                    while (true) {
-                        val len = fis.read(buffer)
-                        if (len <= 0) break
-                        fos.write(buffer, 0, len)
-                    }
-                    fos.flush()
-                }
-            }
-            MediaScannerConnection.scanFile(
-                this,
-                arrayOf(outFile.absolutePath),
-                arrayOf("video/mp4")
-            ) { scannedPath, scannedUri ->
-                LogUtil.d(TAG, "saveVideoToPublicDcim scannedPath=$scannedPath uri=$scannedUri")
-            }
-            outFile.absolutePath
-        } catch (e: Exception) {
-            LogUtil.e(TAG, "saveVideoToPublicDcim exception=${e.message}")
-            e.printStackTrace()
-            null
-        }
+    private fun traceVideoSave(message: String) {
+        Log.e("LOGS-MainActivity", message)
     }
 
     /**

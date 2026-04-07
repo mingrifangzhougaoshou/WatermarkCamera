@@ -169,6 +169,45 @@ class SelectImageActivity : BaseActivity<ActivitySelectImageBinding>() {
         }
     }
 
+    private fun pruneDeletedMediaItems() {
+        if (imageList.isEmpty()) return
+        lifecycleScope.launch(Dispatchers.IO) {
+            val deletedUris = mutableSetOf<Uri>()
+            imageList.forEach { item ->
+                if (!isMediaUriExists(item.uri)) {
+                    deletedUris.add(item.uri)
+                }
+            }
+            if (deletedUris.isEmpty()) return@launch
+            withContext(Dispatchers.Main) {
+                val beforeSize = imageList.size
+                imageList.removeAll { deletedUris.contains(it.uri) }
+                val removedCount = beforeSize - imageList.size
+                if (removedCount > 0) {
+                    LogUtil.d(TAG, "pruneDeletedMediaItems removed=$removedCount")
+                    imageAdapter.notifyDataSetChanged()
+                    updateSelectionUi()
+                }
+            }
+        }
+    }
+
+    private fun isMediaUriExists(uri: Uri): Boolean {
+        return try {
+            contentResolver.query(
+                uri,
+                arrayOf(MediaStore.MediaColumns._ID),
+                null,
+                null,
+                null
+            )?.use { cursor ->
+                cursor.moveToFirst()
+            } ?: false
+        } catch (e: Exception) {
+            false
+        }
+    }
+
     private fun setupRecyclerView() {
         imageAdapter = SelectImageAdapter(imageList) { position ->
             onImageItemClicked(position)
@@ -289,13 +328,39 @@ class SelectImageActivity : BaseActivity<ActivitySelectImageBinding>() {
         )
         loadJob?.cancel()
         isLoadingPage = false
-        currentOffset = 0
-        hasMoreData = true
-        lastSingleSelectedIndex = -1
-        clearAllSelections()
-        imageList.clear()
-        imageAdapter.notifyDataSetChanged()
-        loadImagesFromAlbum()
+        forceReloadFirstPage()
+    }
+
+    private fun forceReloadFirstPage() {
+        if (!ensureMediaReadPermission()) {
+            return
+        }
+        val keepVisible = binding.recyclerView.visibility == View.VISIBLE
+        if (keepVisible) {
+            binding.recyclerView.visibility = View.VISIBLE
+        }
+        loadJob = lifecycleScope.launch(Dispatchers.IO) {
+            try {
+                val firstPage = queryDeviceImages(0, PAGE_SIZE)
+                withContext(Dispatchers.Main) {
+                    lastSingleSelectedIndex = -1
+                    imageList.clear()
+                    imageList.addAll(firstPage)
+                    imageAdapter.notifyDataSetChanged()
+                    currentOffset = firstPage.size
+                    hasMoreData = firstPage.size >= PAGE_SIZE
+                    isLoadingPage = false
+                    binding.recyclerView.visibility = View.VISIBLE
+                    updateSelectionUi()
+                }
+            } catch (e: Exception) {
+                LogUtil.e(TAG, "forceReloadFirstPage error=${e.message}", e)
+                withContext(Dispatchers.Main) {
+                    isLoadingPage = false
+                    binding.recyclerView.visibility = View.VISIBLE
+                }
+            }
+        }
     }
 
     private fun prependSavedMedia(uriValue: String, isVideo: Boolean) {
@@ -335,11 +400,6 @@ class SelectImageActivity : BaseActivity<ActivitySelectImageBinding>() {
         isLoadingPage = true
         val loadOffset = currentOffset
 
-        // 显示加载指示器（如果重置）
-        if (reset) {
-            binding.recyclerView.visibility = View.GONE
-        }
-
         // 取消之前的加载任务
         loadJob?.cancel()
 
@@ -362,7 +422,6 @@ class SelectImageActivity : BaseActivity<ActivitySelectImageBinding>() {
                     // 优化更新策略
                     if (reset) {
                         imageAdapter.notifyDataSetChanged()
-                        binding.recyclerView.visibility = View.VISIBLE
                     } else if (images.isNotEmpty()) {
                         // 分批更新，避免一次性更新太多
                         val batchSize = 10
@@ -375,13 +434,14 @@ class SelectImageActivity : BaseActivity<ActivitySelectImageBinding>() {
                     currentOffset += images.size
                     hasMoreData = images.size >= PAGE_SIZE
                     isLoadingPage = false
+                    binding.recyclerView.visibility = View.VISIBLE
                     updateSelectionUi()
                 }
             } catch (e: Exception) {
                 LogUtil.e(TAG, "loadNextPage error: ${e.message}", e)
                 withContext(Dispatchers.Main) {
                     isLoadingPage = false
-
+                    binding.recyclerView.visibility = View.VISIBLE
                 }
             }
         }
@@ -403,10 +463,16 @@ class SelectImageActivity : BaseActivity<ActivitySelectImageBinding>() {
                 "${MediaStore.Files.FileColumns.MEDIA_TYPE}=$imageType OR " +
                         "${MediaStore.Files.FileColumns.MEDIA_TYPE}=$videoType"
 
-            val selection = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-                "($mediaTypeSelection) AND ${MediaStore.MediaColumns.IS_PENDING} = 0"
-            } else {
-                mediaTypeSelection
+            val selection = when {
+                Build.VERSION.SDK_INT >= Build.VERSION_CODES.R -> {
+                    "($mediaTypeSelection) AND ${MediaStore.MediaColumns.IS_PENDING} = 0 AND ${MediaStore.MediaColumns.IS_TRASHED} = 0"
+                }
+                Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q -> {
+                    "($mediaTypeSelection) AND ${MediaStore.MediaColumns.IS_PENDING} = 0"
+                }
+                else -> {
+                    mediaTypeSelection
+                }
             }
 
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
