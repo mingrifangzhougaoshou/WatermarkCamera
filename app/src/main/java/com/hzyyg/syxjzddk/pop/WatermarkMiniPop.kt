@@ -30,7 +30,8 @@ class WatermarkMiniPop(
     companion object {
         private const val TAG = "WatermarkMiniPop"
         private const val MINI_OFFSET_MIN = 0
-        private const val MINI_OFFSET_MAX = 10
+        private const val MINI_OFFSET_MAX = 100
+        private const val MINI_POSITION_STEP = 10
         private const val MAX_RECENT_MINI_COUNT = 10
     }
 
@@ -443,16 +444,16 @@ class WatermarkMiniPop(
         }
 
         btnLeft?.setOnClickListener {
-            adjustMiniOffset(leftDelta = 1, upDelta = 0)
+            adjustMiniOffset(leftDelta = MINI_POSITION_STEP, upDelta = 0)
         }
         btnRight?.setOnClickListener {
-            adjustMiniOffset(leftDelta = -1, upDelta = 0)
+            adjustMiniOffset(leftDelta = -MINI_POSITION_STEP, upDelta = 0)
         }
         btnUp?.setOnClickListener {
-            adjustMiniOffset(leftDelta = 0, upDelta = 1)
+            adjustMiniOffset(leftDelta = 0, upDelta = MINI_POSITION_STEP)
         }
         btnDown?.setOnClickListener {
-            adjustMiniOffset(leftDelta = 0, upDelta = -1)
+            adjustMiniOffset(leftDelta = 0, upDelta = -MINI_POSITION_STEP)
         }
     }
 
@@ -504,7 +505,7 @@ class WatermarkMiniPop(
         val btnLeft = findViewById<View?>(R.id.btnPosLeftRightLeft)
         val btnRight = findViewById<View?>(R.id.btnPosLeftRightRight)
 
-        val step = 1
+        val step = MINI_POSITION_STEP
 
         fun clampAndSaveOffset(x: Int, y: Int) {
             val leftDistance = (-x).coerceIn(MINI_OFFSET_MIN, MINI_OFFSET_MAX)
