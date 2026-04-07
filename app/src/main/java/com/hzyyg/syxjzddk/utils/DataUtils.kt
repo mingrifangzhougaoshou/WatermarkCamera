@@ -71,6 +71,8 @@ object DataUtils {
     var MINI_OFFSET_Y = "mini_offset_y"
     // 水平方向偏移，单位dp，可正可负
     var MINI_OFFSET_X = "mini_offset_x"
+    // mini 水印默认上移，避免底部防伪码被底栏遮挡
+    const val MINI_OFFSET_Y_DEFAULT_DP = 18
 
     var WATERMARK_OFFSET_X_0 = "watermark_offset_x_0"
     var WATERMARK_OFFSET_Y_0 = "watermark_offset_y_0"

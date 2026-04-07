@@ -96,6 +96,82 @@
 
             </RelativeLayout>
 
+            <io.supercharge.shimmerlayout.ShimmerLayout
+                android:id="@+id/shimm"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginHorizontal="16dp"
+                app:layout_constraintTop_toBottomOf="@id/headerContainer"
+                app:shimmer_color="#80ffffff">
+
+                <androidx.constraintlayout.widget.ConstraintLayout
+                    android:id="@+id/cl_vip_banner"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:background="@drawable/tab3_icon_vip_bg"
+                    android:padding="12dp">
+
+                    <ImageView
+                        android:id="@+id/iv_icon_vip"
+                        android:layout_width="24dp"
+                        android:layout_height="24dp"
+                        android:src="@drawable/tab3_icon_vip_3"
+                        app:layout_constraintStart_toStartOf="parent"
+                        app:layout_constraintTop_toTopOf="parent" />
+
+                    <TextView
+                        android:id="@+id/tv_vip_text"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:layout_marginStart="6dp"
+                        android:text="解锁会员权益！"
+                        android:textColor="#522E18"
+                        android:textSize="16sp"
+                        app:layout_constraintBottom_toBottomOf="@id/iv_icon_vip"
+                        app:layout_constraintStart_toEndOf="@id/iv_icon_vip"
+                        app:layout_constraintTop_toTopOf="@id/iv_icon_vip" />
+
+                    <TextView
+                        android:id="@+id/tv_vip_time"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:text="到期日：2024/8/8"
+                        android:textColor="#8A653E"
+                        android:textSize="14sp"
+                        android:visibility="gone"
+                        app:layout_constraintTop_toTopOf="@id/iv_icon_vip"
+                        app:layout_constraintBottom_toBottomOf="@id/iv_icon_vip"
+                        app:layout_constraintEnd_toEndOf="parent"
+                        android:layout_marginEnd="16dp" />
+
+                    <TextView
+                        android:id="@+id/tv_grant_vip"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:background="@drawable/bg_vip_grant_pill"
+                        android:gravity="center"
+                        android:includeFontPadding="false"
+                        android:minHeight="22dp"
+                        android:paddingHorizontal="12dp"
+                        android:paddingVertical="3dp"
+                        android:text="9.9元起丨立即开通"
+                        android:textColor="#F7DEB4"
+                        android:textSize="12sp"
+                        app:layout_constraintBottom_toBottomOf="@id/iv_icon_vip"
+                        app:layout_constraintEnd_toEndOf="parent"
+                        app:layout_constraintTop_toTopOf="@id/iv_icon_vip" />
+
+                    <ImageView
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="16dp"
+                        android:src="@drawable/tab3_icon_vip_2"
+                        app:layout_constraintTop_toBottomOf="@id/iv_icon_vip" />
+
+                </androidx.constraintlayout.widget.ConstraintLayout>
+
+            </io.supercharge.shimmerlayout.ShimmerLayout>
+
             <LinearLayout
                 android:id="@+id/rl_sale"
                 android:layout_width="160dp"
@@ -126,69 +202,6 @@
                     android:textStyle="bold" />
 
             </LinearLayout>
-
-            <io.supercharge.shimmerlayout.ShimmerLayout
-                android:id="@+id/shimm"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:layout_marginHorizontal="16dp"
-                app:layout_constraintTop_toBottomOf="@id/headerContainer"
-                app:shimmer_color="#80ffffff">
-
-                <androidx.constraintlayout.widget.ConstraintLayout
-                    android:id="@+id/cl_vip_banner"
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:background="@drawable/tab3_icon_vip_bg"
-                    android:padding="12dp">
-
-                    <ImageView
-                        android:id="@+id/iv_icon_vip"
-                        android:layout_width="24dp"
-                        android:layout_height="24dp"
-                        android:src="@drawable/tab3_icon_vip_3"
-                        app:layout_constraintStart_toStartOf="parent"
-                        app:layout_constraintTop_toTopOf="parent" />
-
-                    <TextView
-                        android:id="@+id/tv_vip_text"
-                        android:layout_width="wrap_content"
-                        android:layout_height="wrap_content"
-                        android:layout_marginStart="4dp"
-                        android:text="解锁会员权益！"
-                        android:textColor="#522E18"
-                        android:textSize="16sp"
-                        app:layout_constraintBottom_toBottomOf="@id/iv_icon_vip"
-                        app:layout_constraintStart_toEndOf="@id/iv_icon_vip"
-                        app:layout_constraintTop_toTopOf="@id/iv_icon_vip" />
-
-                    <TextView
-                        android:id="@+id/tv_grant_vip"
-                        android:layout_width="wrap_content"
-                        android:layout_height="wrap_content"
-                        android:background="@drawable/bg_vip_grant_pill"
-                        android:gravity="center"
-                        android:includeFontPadding="false"
-                        android:minHeight="22dp"
-                        android:paddingHorizontal="12dp"
-                        android:paddingVertical="3dp"
-                        android:text="9.9元起丨立即开通"
-                        android:textColor="#F7DEB4"
-                        android:textSize="12sp"
-                        app:layout_constraintBottom_toBottomOf="@id/iv_icon_vip"
-                        app:layout_constraintEnd_toEndOf="parent"
-                        app:layout_constraintTop_toTopOf="@id/iv_icon_vip" />
-
-                    <ImageView
-                        android:layout_width="match_parent"
-                        android:layout_height="wrap_content"
-                        android:layout_marginTop="16dp"
-                        android:src="@drawable/tab3_icon_vip_2"
-                        app:layout_constraintTop_toBottomOf="@id/iv_icon_vip" />
-
-                </androidx.constraintlayout.widget.ConstraintLayout>
-
-            </io.supercharge.shimmerlayout.ShimmerLayout>
 
             <LinearLayout
                 android:id="@+id/ll_camera_set"
@@ -492,7 +505,7 @@
                 app:layout_constraintTop_toBottomOf="@id/ll_camera_set"
                 android:background="@drawable/shape_white_10"
                 android:paddingHorizontal="12dp"
-                android:paddingVertical="20dp"
+                android:paddingVertical="13dp"
                 android:layout_marginTop="16dp">
 
                 <LinearLayout
@@ -617,6 +630,7 @@
                     android:id="@+id/ll_version"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
+                    android:layout_marginBottom="10dp"
                     android:orientation="horizontal"
                     android:gravity="center_vertical">
 

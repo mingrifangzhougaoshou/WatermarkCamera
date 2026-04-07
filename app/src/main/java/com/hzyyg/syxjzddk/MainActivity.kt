@@ -41,6 +41,7 @@ import android.util.Log
 import android.util.Size
 import android.util.SparseIntArray
 import android.view.Gravity
+import android.view.KeyCharacterMap
 import android.view.KeyEvent
 import android.view.MotionEvent
 import android.view.OrientationEventListener
@@ -151,8 +152,6 @@ class MainActivity : BaseActivity<ActivtyMainBinding>() {
         // TEST FLAG: 功能联调期间临时关闭拍摄会员拦截（保留原有会员逻辑，改回 false 即恢复）
         private const val BYPASS_SHUTTER_VIP_FOR_TEST = true
         private const val ENABLE_REALTIME_VIDEO_WATERMARK = false
-        private const val MINI_BASE_LIFT_DP = 32
-        private const val MINI_EXTRA_DOWN_DP = 40
         private const val VIDEO_RECORD_HD_LONG_EDGE = 1920
         private const val VIDEO_EXPORT_WATERMARK_SUPERSAMPLE = 6f
         private const val VIDEO_EXPORT_OVERLAY_BITMAP_SCALE = 3f
@@ -387,7 +386,6 @@ class MainActivity : BaseActivity<ActivtyMainBinding>() {
     private var currentWatermarkWeekStr: String = ""
     private var currentWatermarkLocationStr: String = "暂无定位"
     private var currentWatermarkExtraStr: String = ""
-    private var originalBottomPanelPaddingBottom: Int = 0
     private var originalBottomPanelMarginBottom: Int = 0
 
     /**
@@ -406,8 +404,6 @@ class MainActivity : BaseActivity<ActivtyMainBinding>() {
     private val timerSwitchLegacySizeDp: Int = 26
     private var defaultPhotoTimerIconWidth: Int? = null
     private var defaultPhotoTimerIconHeight: Int? = null
-    private val miniExtraDownShiftDp: Int = 15
-
     /**
      * 相册选图 launcher
      */
@@ -510,7 +506,6 @@ class MainActivity : BaseActivity<ActivtyMainBinding>() {
      * 初始化页面视图
      */
     override fun initView() {
-        originalBottomPanelPaddingBottom = binding.bottomPanel.paddingBottom
         originalBottomPanelMarginBottom =
             (binding.bottomPanel.layoutParams as? ViewGroup.MarginLayoutParams)?.bottomMargin ?: 0
         applyBottomPanelInset()
@@ -2581,8 +2576,7 @@ class MainActivity : BaseActivity<ActivtyMainBinding>() {
 
     private fun applyBottomPanelInset() {
         ViewCompat.setOnApplyWindowInsetsListener(binding.root) { _, insets ->
-            val navBars = insets.getInsets(WindowInsetsCompat.Type.navigationBars())
-            val bottomInset = navBars.bottom
+            val bottomInset = resolveBottomNavigationInset(insets)
             (binding.bottomPanel.layoutParams as? ViewGroup.MarginLayoutParams)?.let { lp ->
                 val targetBottomMargin = originalBottomPanelMarginBottom + bottomInset
                 if (lp.bottomMargin != targetBottomMargin) {
@@ -2590,15 +2584,31 @@ class MainActivity : BaseActivity<ActivtyMainBinding>() {
                     binding.bottomPanel.layoutParams = lp
                 }
             }
-            binding.bottomPanel.setPadding(
-                binding.bottomPanel.paddingLeft,
-                binding.bottomPanel.paddingTop,
-                binding.bottomPanel.paddingRight,
-                originalBottomPanelPaddingBottom
-            )
             insets
         }
         binding.root.requestApplyInsets()
+    }
+
+    private fun resolveBottomNavigationInset(insets: WindowInsetsCompat): Int {
+        val navBars = insets.getInsets(WindowInsetsCompat.Type.navigationBars())
+        val navBarsIgnoringVisibility =
+            insets.getInsetsIgnoringVisibility(WindowInsetsCompat.Type.navigationBars())
+        val systemGestures = insets.getInsets(WindowInsetsCompat.Type.systemGestures())
+        val insetBottom = max(navBars.bottom, max(navBarsIgnoringVisibility.bottom, systemGestures.bottom))
+        if (insetBottom > 0) return insetBottom
+        if (!isLikelyUsingSoftwareNavigationKeys()) return 0
+        return getNavigationBarHeightFromRes()
+    }
+
+    private fun isLikelyUsingSoftwareNavigationKeys(): Boolean {
+        val hasMenuKey = ViewConfiguration.get(this).hasPermanentMenuKey()
+        val hasBackKey = KeyCharacterMap.deviceHasKey(KeyEvent.KEYCODE_BACK)
+        return !hasMenuKey && !hasBackKey
+    }
+
+    private fun getNavigationBarHeightFromRes(): Int {
+        val resId = resources.getIdentifier("navigation_bar_height", "dimen", "android")
+        return if (resId > 0) resources.getDimensionPixelSize(resId) else 0
     }
 
     /**
@@ -5475,9 +5485,8 @@ class MainActivity : BaseActivity<ActivtyMainBinding>() {
         val sizeProgress = MMKVUtils.getInt(DataUtils.MINI_SIZE_PROGRESS, 50)
         val density = resources.displayMetrics.density
         val offsetXdp = MMKVUtils.getInt(DataUtils.MINI_OFFSET_X, 0)
-        val offsetYdp =
-            MMKVUtils.getInt(DataUtils.MINI_OFFSET_Y, 0) + MINI_BASE_LIFT_DP - MINI_EXTRA_DOWN_DP - miniExtraDownShiftDp
-        val offsetXpx = offsetXdp * density
+        val offsetYdp = MMKVUtils.getInt(DataUtils.MINI_OFFSET_Y, DataUtils.MINI_OFFSET_Y_DEFAULT_DP)
+        val offsetXpx = (offsetXdp - 12) * density
         val offsetYpx = offsetYdp * density
         val fraction = sizeProgress / 100f
         val minScale = 0.8f
@@ -5499,9 +5508,10 @@ class MainActivity : BaseActivity<ActivtyMainBinding>() {
             containerWidth = miniContainerWidth,
             scaleFactor = miniScaleFactor,
             alignRight = true,
-            alignCenterVertical = true,
+            alignBottom = true,
             offsetX = offsetXpx,
             offsetY = offsetYpx,
+            marginFraction = 0f,
             renderSupersampleFloor = renderSupersampleFloor
         )
     }
@@ -5529,6 +5539,9 @@ class MainActivity : BaseActivity<ActivtyMainBinding>() {
                 } else {
                     Uri.fromFile(File(pathOrUri))
                 }
+                // 真实图库缩略图统一固定为 28dp
+                updatePhotoAlbumIconSize(isUndoState = true)
+                applyAlbumThumbnailContainerStyle(isRealThumbnail = true)
                 binding.ivPhotoAlbum.scaleType = ImageView.ScaleType.CENTER_CROP
                 val mimeType = contentResolver.getType(targetUri).orEmpty()
                 val isVideo = mimeType.startsWith("video/") ||
@@ -7621,7 +7634,7 @@ class MainActivity : BaseActivity<ActivtyMainBinding>() {
      * 应用mini水印的位置偏移
      */
     private fun applyMiniPositionOffset() {
-        val offsetY = MMKVUtils.getInt(DataUtils.MINI_OFFSET_Y, 0) + MINI_BASE_LIFT_DP - MINI_EXTRA_DOWN_DP - miniExtraDownShiftDp
+        val offsetY = MMKVUtils.getInt(DataUtils.MINI_OFFSET_Y, DataUtils.MINI_OFFSET_Y_DEFAULT_DP)
         val offsetX = MMKVUtils.getInt(DataUtils.MINI_OFFSET_X, 0)
         val density = resources.displayMetrics.density
         val translationX = offsetX * density
@@ -8155,6 +8168,7 @@ class MainActivity : BaseActivity<ActivtyMainBinding>() {
         val hasShot = stitchShotCount > 0
         if (hasShot) {
             updatePhotoAlbumIconSize(isUndoState = true)
+            applyAlbumThumbnailContainerStyle(isRealThumbnail = false)
             binding.ivPhotoAlbum.scaleType = ImageView.ScaleType.CENTER_INSIDE
             binding.ivPhotoAlbum.setImageResource(getStitchUndoIconRes())
         } else {
@@ -8171,6 +8185,16 @@ class MainActivity : BaseActivity<ActivtyMainBinding>() {
             lp.width = targetSize
             lp.height = targetSize
             binding.ivPhotoAlbum.layoutParams = lp
+        }
+    }
+
+    private fun applyAlbumThumbnailContainerStyle(isRealThumbnail: Boolean) {
+        if (isRealThumbnail) {
+            binding.ivPhotoAlbum.setBackgroundResource(R.drawable.bg_album_thumb_cut_corner)
+            binding.ivPhotoAlbum.clipToOutline = true
+        } else {
+            binding.ivPhotoAlbum.background = null
+            binding.ivPhotoAlbum.clipToOutline = false
         }
     }
 
@@ -8352,6 +8376,7 @@ class MainActivity : BaseActivity<ActivtyMainBinding>() {
         )
         if (!hasReadPermission) {
             updatePhotoAlbumIconSize(isUndoState = false)
+            applyAlbumThumbnailContainerStyle(isRealThumbnail = false)
             binding.ivPhotoAlbum.scaleType = ImageView.ScaleType.CENTER
             binding.ivPhotoAlbum.setImageResource(R.drawable.icon_pz_xc)
             return
@@ -8359,11 +8384,14 @@ class MainActivity : BaseActivity<ActivtyMainBinding>() {
         val latestMediaUri = queryLatestGalleryMediaUri() ?: queryLatestGalleryImageUri()
         if (latestMediaUri == null) {
             updatePhotoAlbumIconSize(isUndoState = false)
+            applyAlbumThumbnailContainerStyle(isRealThumbnail = false)
             binding.ivPhotoAlbum.scaleType = ImageView.ScaleType.CENTER
             binding.ivPhotoAlbum.setImageResource(R.drawable.icon_pz_xc)
             return
         }
-        updatePhotoAlbumIconSize(isUndoState = false)
+        // 真实图库缩略图统一固定为 28dp
+        updatePhotoAlbumIconSize(isUndoState = true)
+        applyAlbumThumbnailContainerStyle(isRealThumbnail = true)
         binding.ivPhotoAlbum.scaleType = ImageView.ScaleType.CENTER_CROP
         try {
             val type = contentResolver.getType(latestMediaUri).orEmpty()

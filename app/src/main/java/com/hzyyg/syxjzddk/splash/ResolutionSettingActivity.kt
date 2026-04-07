@@ -1,16 +1,12 @@
 package com.hzyyg.syxjzddk.splash
 
 import android.view.View
-import android.widget.Toast
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
 import com.dream.baselib.base.BaseActivity
-import com.dream.baselib.ext.startActivityExt
 import com.dream.baselib.utils.MMKVUtils
 import com.hzyyg.syxjzddk.databinding.ActivityResolutionSettingBinding
-import com.hzyyg.syxjzddk.splash.vip.VipShowActivity
 import com.hzyyg.syxjzddk.utils.DataUtils
-import com.hzyyg.syxjzddk.utils.VipHelper
 
 class ResolutionSettingActivity : BaseActivity<ActivityResolutionSettingBinding>() {
 
@@ -40,14 +36,7 @@ class ResolutionSettingActivity : BaseActivity<ActivityResolutionSettingBinding>
     override fun observeData() {}
 
     override fun setListeners() {
-        binding.itemUltra.setOnClickListener {
-            if (!VipHelper.isValidVip()) {
-                Toast.makeText(this, "超清为会员专享，请先开通会员", Toast.LENGTH_SHORT).show()
-                startActivityExt<VipShowActivity>()
-                return@setOnClickListener
-            }
-            saveResolution(Option.ULTRA)
-        }
+        binding.itemUltra.setOnClickListener { saveResolution(Option.ULTRA) }
         binding.itemHigh.setOnClickListener { saveResolution(Option.HIGH) }
         binding.itemNormal.setOnClickListener { saveResolution(Option.NORMAL) }
         binding.itemLow.setOnClickListener { saveResolution(Option.LOW) }

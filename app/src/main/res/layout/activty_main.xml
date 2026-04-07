@@ -323,9 +323,8 @@
                 android:id="@+id/rl_mini"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                app:layout_constraintEnd_toEndOf="parent"
-                app:layout_constraintTop_toTopOf="parent"
-                app:layout_constraintBottom_toBottomOf="parent"
+                app:layout_constraintEnd_toEndOf="@id/cameraPreviewContainer"
+                app:layout_constraintBottom_toBottomOf="@id/cameraPreviewContainer"
                 android:layout_marginEnd="12dp"/>
 
             <!-- 网格线仅覆盖实际相机预览区域（cameraPreviewContainer），不覆盖上方黑边 -->

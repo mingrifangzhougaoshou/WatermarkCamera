@@ -520,7 +520,7 @@ class WatermarkMiniPop(
 
         fun updateDisplay() {
             val offsetX = MMKVUtils.getInt(DataUtils.MINI_OFFSET_X, 0)
-            val offsetY = MMKVUtils.getInt(DataUtils.MINI_OFFSET_Y, 0)
+            val offsetY = MMKVUtils.getInt(DataUtils.MINI_OFFSET_Y, DataUtils.MINI_OFFSET_Y_DEFAULT_DP)
             val leftDistance = (-offsetX).coerceIn(MINI_OFFSET_MIN, MINI_OFFSET_MAX)
             val upDistance = offsetY.coerceIn(MINI_OFFSET_MIN, MINI_OFFSET_MAX)
             tvLeftRightValue?.text = leftDistance.toString()
@@ -542,7 +542,7 @@ class WatermarkMiniPop(
         // 修正历史值：避免出现右/下方向偏移
         run {
             val offsetX = MMKVUtils.getInt(DataUtils.MINI_OFFSET_X, 0)
-            val offsetY = MMKVUtils.getInt(DataUtils.MINI_OFFSET_Y, 0)
+            val offsetY = MMKVUtils.getInt(DataUtils.MINI_OFFSET_Y, DataUtils.MINI_OFFSET_Y_DEFAULT_DP)
             val leftDistance = (-offsetX).coerceIn(MINI_OFFSET_MIN, MINI_OFFSET_MAX)
             val upDistance = offsetY.coerceIn(MINI_OFFSET_MIN, MINI_OFFSET_MAX)
             val normalizedX = -leftDistance
@@ -555,35 +555,35 @@ class WatermarkMiniPop(
 
         btnDown?.setOnClickListener {
             val offsetX = MMKVUtils.getInt(DataUtils.MINI_OFFSET_X, 0)
-            val offsetY = MMKVUtils.getInt(DataUtils.MINI_OFFSET_Y, 0)
+            val offsetY = MMKVUtils.getInt(DataUtils.MINI_OFFSET_Y, DataUtils.MINI_OFFSET_Y_DEFAULT_DP)
             clampAndSaveOffset(offsetX, offsetY - step)
             updateDisplay()
             onConfigChanged?.invoke()
         }
         btnUp?.setOnClickListener {
             val offsetX = MMKVUtils.getInt(DataUtils.MINI_OFFSET_X, 0)
-            val offsetY = MMKVUtils.getInt(DataUtils.MINI_OFFSET_Y, 0)
+            val offsetY = MMKVUtils.getInt(DataUtils.MINI_OFFSET_Y, DataUtils.MINI_OFFSET_Y_DEFAULT_DP)
             clampAndSaveOffset(offsetX, offsetY + step)
             updateDisplay()
             onConfigChanged?.invoke()
         }
         btnLeft?.setOnClickListener {
             val offsetX = MMKVUtils.getInt(DataUtils.MINI_OFFSET_X, 0)
-            val offsetY = MMKVUtils.getInt(DataUtils.MINI_OFFSET_Y, 0)
+            val offsetY = MMKVUtils.getInt(DataUtils.MINI_OFFSET_Y, DataUtils.MINI_OFFSET_Y_DEFAULT_DP)
             clampAndSaveOffset(offsetX - step, offsetY)
             updateDisplay()
             onConfigChanged?.invoke()
         }
         btnRight?.setOnClickListener {
             val offsetX = MMKVUtils.getInt(DataUtils.MINI_OFFSET_X, 0)
-            val offsetY = MMKVUtils.getInt(DataUtils.MINI_OFFSET_Y, 0)
+            val offsetY = MMKVUtils.getInt(DataUtils.MINI_OFFSET_Y, DataUtils.MINI_OFFSET_Y_DEFAULT_DP)
             clampAndSaveOffset(offsetX + step, offsetY)
             updateDisplay()
             onConfigChanged?.invoke()
         }
 
         tvReset?.setOnClickListener {
-            clampAndSaveOffset(0, 0)
+            clampAndSaveOffset(0, DataUtils.MINI_OFFSET_Y_DEFAULT_DP)
             updateDisplay()
             onConfigChanged?.invoke()
         }
@@ -591,7 +591,7 @@ class WatermarkMiniPop(
 
     private fun adjustMiniOffset(leftDelta: Int, upDelta: Int) {
         val currentX = MMKVUtils.getInt(DataUtils.MINI_OFFSET_X, 0)
-        val currentY = MMKVUtils.getInt(DataUtils.MINI_OFFSET_Y, 0)
+        val currentY = MMKVUtils.getInt(DataUtils.MINI_OFFSET_Y, DataUtils.MINI_OFFSET_Y_DEFAULT_DP)
         val currentLeft = (-currentX).coerceIn(MINI_OFFSET_MIN, MINI_OFFSET_MAX)
         val currentUp = currentY.coerceIn(MINI_OFFSET_MIN, MINI_OFFSET_MAX)
         val nextLeft = (currentLeft + leftDelta).coerceIn(MINI_OFFSET_MIN, MINI_OFFSET_MAX)

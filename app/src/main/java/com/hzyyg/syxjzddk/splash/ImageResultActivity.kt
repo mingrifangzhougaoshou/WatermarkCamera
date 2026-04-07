@@ -5,6 +5,8 @@ import android.view.ViewGroup
 import android.widget.FrameLayout
 import android.widget.ImageView
 import android.widget.Toast
+import android.content.Intent
+import android.net.Uri
 import androidx.lifecycle.lifecycleScope
 import androidx.recyclerview.widget.GridLayoutManager
 import androidx.recyclerview.widget.RecyclerView
@@ -137,6 +139,9 @@ class ImageResultActivity : BaseActivity<ActivityImageResultBinding>() {
             
             // 缓存图片已经带了水印，不需要再动态添加
             holder.flWatermark.removeAllViews()
+            holder.itemView.setOnClickListener {
+                openEditorForImage(position)
+            }
         }
 
         override fun getItemCount(): Int = imagePaths.size
@@ -145,5 +150,20 @@ class ImageResultActivity : BaseActivity<ActivityImageResultBinding>() {
             val ivImage: ImageView = view.findViewById(R.id.ivImage)
             val flWatermark: FrameLayout = view.findViewById(R.id.flWatermarkContainer)
         }
+    }
+
+    private fun openEditorForImage(position: Int) {
+        if (position !in imagePaths.indices) return
+        val uriStrings = ArrayList<String>(imagePaths.size)
+        imagePaths.forEach { path ->
+            uriStrings.add(Uri.fromFile(File(path)).toString())
+        }
+        val intent = Intent(this, ImageIngActivity::class.java).apply {
+            putStringArrayListExtra(ImageIngActivity.EXTRA_IMAGE_URIS, uriStrings)
+            putExtra(ImageIngActivity.EXTRA_START_INDEX, position)
+            putExtra(ImageIngActivity.EXTRA_EDIT_MODE, true)
+            putExtra(ImageIngActivity.EXTRA_FORCE_DETAIL_UI, true)
+        }
+        startActivity(intent)
     }
 }

@@ -80,12 +80,6 @@
                         android:textColor="#444444"
                         android:textSize="20sp"
                         android:textStyle="bold" />
-
-                    <ImageView
-                        android:layout_width="28dp"
-                        android:layout_height="18dp"
-                        android:layout_marginStart="6dp"
-                        android:src="@drawable/vip_icon" />
                 </LinearLayout>
 
                 <TextView

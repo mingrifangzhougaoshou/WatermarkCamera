@@ -35,6 +35,8 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import oooO0OOOoo.data.GoodsItem
 import oooO0OOOoo.data.GoodsInfo
+import java.text.SimpleDateFormat
+import java.util.Locale
 
 class MineNoneActivity : BaseActivity<ActivityMineNoneBinding>() {
 
@@ -397,6 +399,7 @@ class MineNoneActivity : BaseActivity<ActivityMineNoneBinding>() {
         if (VipHelper.isMemberUser()) {
             pendingSaleDurationMs = 0L
             binding.rlSale.visibility = View.GONE
+            initVipWithValid()
             return
         }
         val goods = DataUtils.Flag.goodInfo
@@ -433,11 +436,65 @@ class MineNoneActivity : BaseActivity<ActivityMineNoneBinding>() {
     private fun initVipWithNotValid(goodInfo: GoodsItem) {
         binding.tvVipText.text = "解锁会员权益！"
         binding.tvGrantVip.text = "9.9元起丨立即开通"
+        binding.tvVipTime.visibility = View.GONE
+        binding.tvGrantVip.visibility = View.VISIBLE
     }
 
     private fun initVipWithDefault() {
         binding.tvVipText.text = "解锁会员权益！"
         binding.tvGrantVip.text = "9.9元起丨立即开通"
+        binding.tvVipTime.visibility = View.GONE
+        binding.tvGrantVip.visibility = View.VISIBLE
+    }
+
+    private fun initVipWithValid() {
+        binding.tvVipText.text = "尊贵的会员用户！"
+        binding.tvGrantVip.visibility = View.GONE
+        binding.tvVipTime.visibility = View.VISIBLE
+        binding.tvVipTime.text = buildVipExpireText()
+        binding.clVipBanner.setOnClickListener { "您已是超级会员".toast() }
+    }
+
+    private fun buildVipExpireText(): String {
+        val rawExpireTime = AccountManager.vipMexpireTime().orEmpty().trim()
+        if (rawExpireTime.isNotEmpty()) {
+            return "到期日：${formatVipExpireDate(rawExpireTime)}"
+        }
+        return if (VipHelper.isPerpetualVip()) {
+            "到期日：永久会员"
+        } else {
+            "到期日：--"
+        }
+    }
+
+    private fun formatVipExpireDate(rawValue: String): String {
+        val normalizedValue = rawValue.removePrefix("到期日：").trim()
+        val patterns = listOf(
+            "yyyy-MM-dd HH:mm:ss",
+            "yyyy/MM/dd HH:mm:ss",
+            "yyyy-MM-dd HH:mm",
+            "yyyy/MM/dd HH:mm",
+            "yyyy-MM-dd",
+            "yyyy/MM/dd",
+            "yyyy-M-d HH:mm:ss",
+            "yyyy/M/d HH:mm:ss",
+            "yyyy-M-d HH:mm",
+            "yyyy/M/d HH:mm",
+            "yyyy-M-d",
+            "yyyy/M/d"
+        )
+        patterns.forEach { pattern ->
+            runCatching {
+                val parser = SimpleDateFormat(pattern, Locale.getDefault()).apply {
+                    isLenient = false
+                }
+                val parsedDate = parser.parse(normalizedValue) ?: return@runCatching null
+                SimpleDateFormat("yyyy/M/d", Locale.getDefault()).format(parsedDate)
+            }.getOrNull()?.let { formatted ->
+                return formatted
+            }
+        }
+        return normalizedValue.split(" ").firstOrNull().orEmpty().replace("-", "/")
     }
 
     private fun initSaleCountdown(goodInfo: GoodsItem) {

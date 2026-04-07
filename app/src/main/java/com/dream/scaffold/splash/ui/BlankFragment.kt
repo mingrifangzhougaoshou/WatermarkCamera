@@ -26,17 +26,22 @@ class BlankFragment : BaseFragment<FragmentBlankBinding>() {
     companion object {
         private const val TAG_MINE_REVIEW = "mine_review_fragment"
         private const val TAG_MINE_NORMAL = "mine_normal_fragment"
+        private const val NAV_BAR_OCCUPIED_MIN_DP = 32
     }
 
     private var infoStreamLoaded = false
     private var isMineSelected = false
     private var originalBottomBarHeight = 0
     private var originalBottomBarPaddingBottom = 0
+    private var originalBottomBarMarginBottom = 0
     private var originalHomeScrollPaddingBottom = 0
 
     override fun initView() {
         originalBottomBarHeight = binding.bottomBar.layoutParams.height
         originalBottomBarPaddingBottom = binding.bottomBar.paddingBottom
+        originalBottomBarMarginBottom =
+            (binding.bottomBar.layoutParams as? android.view.ViewGroup.MarginLayoutParams)?.bottomMargin
+                ?: 0
         originalHomeScrollPaddingBottom = binding.homeScroll.paddingBottom
         applySystemBarInsets()
         switchToHome()
@@ -132,22 +137,49 @@ class BlankFragment : BaseFragment<FragmentBlankBinding>() {
 
     private fun applySystemBarInsets() {
         ViewCompat.setOnApplyWindowInsetsListener(binding.root) { _, insets ->
-            val systemBars = insets.getInsets(WindowInsetsCompat.Type.systemBars())
+            val navBarOccupiedBottom = resolveNavigationBarOccupiedBottom(insets)
+            (binding.bottomBar.layoutParams as? android.view.ViewGroup.MarginLayoutParams)?.let { lp ->
+                val targetBottomMargin = originalBottomBarMarginBottom + navBarOccupiedBottom
+                val targetHeight = originalBottomBarHeight
+                var changed = false
+                if (lp.bottomMargin != targetBottomMargin) {
+                    lp.bottomMargin = targetBottomMargin
+                    changed = true
+                }
+                if (lp.height != targetHeight) {
+                    lp.height = targetHeight
+                    changed = true
+                }
+                if (changed) {
+                    binding.bottomBar.layoutParams = lp
+                }
+            }
             binding.bottomBar.setPadding(
                 binding.bottomBar.paddingLeft,
                 binding.bottomBar.paddingTop,
                 binding.bottomBar.paddingRight,
-                originalBottomBarPaddingBottom + systemBars.bottom
+                originalBottomBarPaddingBottom
             )
             binding.homeScroll.setPadding(
                 binding.homeScroll.paddingLeft,
                 binding.homeScroll.paddingTop,
                 binding.homeScroll.paddingRight,
-                originalHomeScrollPaddingBottom + systemBars.bottom
+                originalHomeScrollPaddingBottom
             )
             insets
         }
         binding.root.requestApplyInsets()
+    }
+
+    /**
+     * 获取底部导航栏实际占位（像素）：
+     * - 仅当占位达到“典型三键导航高度”时才生效
+     * - 过滤手势导航下较小的系统手势保留区
+     */
+    private fun resolveNavigationBarOccupiedBottom(insets: WindowInsetsCompat): Int {
+        val bottom = insets.getInsets(WindowInsetsCompat.Type.navigationBars()).bottom
+        val minPx = (resources.displayMetrics.density * NAV_BAR_OCCUPIED_MIN_DP).toInt()
+        return if (bottom >= minPx) bottom else 0
     }
 
     private fun applyTabSelectedState(isMineSelected: Boolean) {

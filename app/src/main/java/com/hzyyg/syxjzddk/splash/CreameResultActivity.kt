@@ -65,10 +65,6 @@ class CreameResultActivity : BaseActivity<ActivityCreameResultBinding>() {
 
     companion object {
         private const val TAG = "CreameResultActivity"
-        private const val MINI_BASE_LIFT_DP = 32
-        private const val MINI_EXTRA_DOWN_DP = 40
-        private const val MINI_EXTRA_DOWN_SHIFT_DP = 15
-
         const val EXTRA_IMAGE_PATH = "extra_image_path"
         const val EXTRA_WATERMARK_MODE = "extra_watermark_mode"
         const val EXTRA_WATERMARK_VISIBLE = "extra_watermark_visible"
@@ -2334,10 +2330,9 @@ class CreameResultActivity : BaseActivity<ActivityCreameResultBinding>() {
             val sizeProgress = MMKVUtils.getInt(DataUtils.MINI_SIZE_PROGRESS, 50)
             val alphaProgress = MMKVUtils.getInt(DataUtils.MINI_ALPHA_PROGRESS, 100)
             val offsetXdp = MMKVUtils.getInt(DataUtils.MINI_OFFSET_X, 0)
-            val offsetYdp =
-                MMKVUtils.getInt(DataUtils.MINI_OFFSET_Y, 0) + MINI_BASE_LIFT_DP - MINI_EXTRA_DOWN_DP - MINI_EXTRA_DOWN_SHIFT_DP
+            val offsetYdp = MMKVUtils.getInt(DataUtils.MINI_OFFSET_Y, DataUtils.MINI_OFFSET_Y_DEFAULT_DP)
             val density = resources.displayMetrics.density
-            val offsetXpx = offsetXdp * density
+            val offsetXpx = (offsetXdp - 12) * density
             val offsetYpx = offsetYdp * density
             val fraction = sizeProgress / 100f
             val miniScaleFactor = (0.8f + (1.3f - 0.8f) * fraction)
@@ -2358,9 +2353,10 @@ class CreameResultActivity : BaseActivity<ActivityCreameResultBinding>() {
                     containerWidth = miniContainerWidth,
                     scaleFactor = miniScaleFactor,
                     alignRight = true,
-                    alignCenterVertical = true,
+                    alignBottom = true,
                     offsetX = offsetXpx,
-                    offsetY = offsetYpx
+                    offsetY = offsetYpx,
+                    marginFraction = 0f
                 )
             }
         } else {
@@ -2387,7 +2383,7 @@ class CreameResultActivity : BaseActivity<ActivityCreameResultBinding>() {
                 ViewGroup.LayoutParams.WRAP_CONTENT,
                 ViewGroup.LayoutParams.WRAP_CONTENT
             ).apply {
-                gravity = Gravity.END or Gravity.CENTER_VERTICAL
+                gravity = Gravity.END or Gravity.BOTTOM
                 marginEnd = ToolUtils.dpToPx(12)
             }
             it.layoutParams = lp
@@ -2561,7 +2557,7 @@ class CreameResultActivity : BaseActivity<ActivityCreameResultBinding>() {
     }
 
     private fun applyMiniPositionOffset(container: View) {
-        val offsetY = MMKVUtils.getInt(DataUtils.MINI_OFFSET_Y, 0) + MINI_BASE_LIFT_DP - MINI_EXTRA_DOWN_DP - MINI_EXTRA_DOWN_SHIFT_DP
+        val offsetY = MMKVUtils.getInt(DataUtils.MINI_OFFSET_Y, DataUtils.MINI_OFFSET_Y_DEFAULT_DP)
         val offsetX = MMKVUtils.getInt(DataUtils.MINI_OFFSET_X, 0)
         val density = resources.displayMetrics.density
         val translationX = offsetX * density
