@@ -1,0 +1,785 @@
+﻿Compiled from "AdManager.kt"
+public final class com.dream.common.adn.AdManager implements com.dream.common.adn.IAdvertising {
+  public static final com.dream.common.adn.AdManager INSTANCE;
+
+  private static boolean riskFlag;
+
+  private static boolean gloableAd;
+
+  private static com.dream.common.api.model.AdConfigResponse adConfig;
+
+  private static boolean adInit;
+
+  private com.dream.common.adn.AdManager();
+    Code:
+       0: aload_0
+       1: invokespecial #10                 // Method java/lang/Object."<init>":()V
+       4: return
+
+  public final com.dream.common.api.model.AdConfigResponse getAdConfig();
+    Code:
+       0: getstatic     #19                 // Field adConfig:Lcom/dream/common/api/model/AdConfigResponse;
+       3: areturn
+
+  public final void setAdConfig(com.dream.common.api.model.AdConfigResponse);
+    Code:
+       0: getstatic     #27                 // Field com/dream/common/adn/AdController.INSTANCE:Lcom/dream/common/adn/AdController;
+       3: aload_1
+       4: invokevirtual #29                 // Method com/dream/common/adn/AdController.setAdConfig:(Lcom/dream/common/api/model/AdConfigResponse;)V
+       7: aload_1
+       8: putstatic     #19                 // Field adConfig:Lcom/dream/common/api/model/AdConfigResponse;
+      11: return
+
+  public final void createAdvertiser(com.dream.common.factory.AdvertisingType);
+    Code:
+       0: aload_1
+       1: ldc           #35                 // String type
+       3: invokestatic  #41                 // Method kotlin/jvm/internal/Intrinsics.checkNotNullParameter:(Ljava/lang/Object;Ljava/lang/String;)V
+       6: getstatic     #47                 // Field com/dream/common/factory/AdvertiserFactory.Companion:Lcom/dream/common/factory/AdvertiserFactory$Companion;
+       9: invokevirtual #53                 // Method com/dream/common/factory/AdvertiserFactory$Companion.getInstance:()Lcom/dream/common/factory/AdvertiserFactory;
+      12: aload_1
+      13: invokevirtual #56                 // Method com/dream/common/factory/AdvertiserFactory.createDevice:(Lcom/dream/common/factory/AdvertisingType;)V
+      16: return
+
+  public static void createAdvertiser$default(com.dream.common.adn.AdManager, com.dream.common.factory.AdvertisingType, int, java.lang.Object);
+    Code:
+       0: iload_2
+       1: iconst_1
+       2: iand
+       3: ifeq          10
+       6: getstatic     #64                 // Field com/dream/common/factory/AdvertisingType.VENDOR_GRO:Lcom/dream/common/factory/AdvertisingType;
+       9: astore_1
+      10: aload_0
+      11: aload_1
+      12: invokevirtual #66                 // Method createAdvertiser:(Lcom/dream/common/factory/AdvertisingType;)V
+      15: return
+
+  public final void toggleAds(boolean);
+    Code:
+       0: iload_1
+       1: putstatic     #72                 // Field gloableAd:Z
+       4: return
+
+  public void preInit(android.content.Context);
+    Code:
+       0: aload_1
+       1: ldc           #77                 // String context
+       3: invokestatic  #41                 // Method kotlin/jvm/internal/Intrinsics.checkNotNullParameter:(Ljava/lang/Object;Ljava/lang/String;)V
+       6: getstatic     #47                 // Field com/dream/common/factory/AdvertiserFactory.Companion:Lcom/dream/common/factory/AdvertiserFactory$Companion;
+       9: invokevirtual #53                 // Method com/dream/common/factory/AdvertiserFactory$Companion.getInstance:()Lcom/dream/common/factory/AdvertiserFactory;
+      12: invokevirtual #81                 // Method com/dream/common/factory/AdvertiserFactory.getCurrentAdvertising:()Lcom/dream/common/adn/IAdvertising;
+      15: dup
+      16: ifnull        28
+      19: aload_1
+      20: invokeinterface #83,  2           // InterfaceMethod com/dream/common/adn/IAdvertising.preInit:(Landroid/content/Context;)V
+      25: goto          29
+      28: pop
+      29: return
+
+  public void init(android.content.Context, boolean, kotlin.jvm.functions.Function1<? super java.lang.Boolean, kotlin.Unit>);
+    Code:
+       0: aload_1
+       1: ldc           #77                 // String context
+       3: invokestatic  #41                 // Method kotlin/jvm/internal/Intrinsics.checkNotNullParameter:(Ljava/lang/Object;Ljava/lang/String;)V
+       6: aload_3
+       7: ldc           #91                 // String callback
+       9: invokestatic  #41                 // Method kotlin/jvm/internal/Intrinsics.checkNotNullParameter:(Ljava/lang/Object;Ljava/lang/String;)V
+      12: nop
+      13: getstatic     #96                 // Field kotlin/Result.Companion:Lkotlin/Result$Companion;
+      16: pop
+      17: iconst_0
+      18: istore        4
+      20: getstatic     #98                 // Field INSTANCE:Lcom/dream/common/adn/AdManager;
+      23: invokespecial #101                // Method restoreRiskFlagState:()V
+      26: ldc           #103                // String risk_event
+      28: invokestatic  #109                // Method com/jeremyliao/liveeventbus/LiveEventBus.get:(Ljava/lang/String;)Lcom/jeremyliao/liveeventbus/core/Observable;
+      31: invokedynamic #128,  0            // InvokeDynamic #0:onChanged:()Landroidx/lifecycle/Observer;
+      36: invokeinterface #134,  2          // InterfaceMethod com/jeremyliao/liveeventbus/core/Observable.observeForever:(Landroidx/lifecycle/Observer;)V
+      41: getstatic     #47                 // Field com/dream/common/factory/AdvertiserFactory.Companion:Lcom/dream/common/factory/AdvertiserFactory$Companion;
+      44: invokevirtual #53                 // Method com/dream/common/factory/AdvertiserFactory$Companion.getInstance:()Lcom/dream/common/factory/AdvertiserFactory;
+      47: invokevirtual #81                 // Method com/dream/common/factory/AdvertiserFactory.getCurrentAdvertising:()Lcom/dream/common/adn/IAdvertising;
+      50: dup
+      51: ifnull        68
+      54: aload_1
+      55: iload_2
+      56: aload_3
+      57: invokeinterface #136,  4          // InterfaceMethod com/dream/common/adn/IAdvertising.init:(Landroid/content/Context;ZLkotlin/jvm/functions/Function1;)V
+      62: getstatic     #141                // Field kotlin/Unit.INSTANCE:Lkotlin/Unit;
+      65: goto          70
+      68: pop
+      69: aconst_null
+      70: invokestatic  #145                // Method kotlin/Result."constructor-impl":(Ljava/lang/Object;)Ljava/lang/Object;
+      73: astore        4
+      75: goto          94
+      78: astore        5
+      80: getstatic     #96                 // Field kotlin/Result.Companion:Lkotlin/Result$Companion;
+      83: pop
+      84: aload         5
+      86: invokestatic  #151                // Method kotlin/ResultKt.createFailure:(Ljava/lang/Throwable;)Ljava/lang/Object;
+      89: invokestatic  #145                // Method kotlin/Result."constructor-impl":(Ljava/lang/Object;)Ljava/lang/Object;
+      92: astore        4
+      94: aload         4
+      96: astore        4
+      98: aload         4
+     100: invokestatic  #155                // Method kotlin/Result."exceptionOrNull-impl":(Ljava/lang/Object;)Ljava/lang/Throwable;
+     103: dup
+     104: ifnull        133
+     107: astore        5
+     109: aload         5
+     111: astore        6
+     113: iconst_0
+     114: istore        7
+     116: getstatic     #98                 // Field INSTANCE:Lcom/dream/common/adn/AdManager;
+     119: aload         6
+     121: invokedynamic #167,  0            // InvokeDynamic #1:makeConcatWithConstants:(Ljava/lang/Throwable;)Ljava/lang/String;
+     126: invokestatic  #172                // Method com/dream/baselib/utils/LogUtilKt.logError:(Ljava/lang/Object;Ljava/lang/String;)V
+     129: nop
+     130: goto          134
+     133: pop
+     134: return
+    Exception table:
+       from    to  target type
+          12    75    78   Class java/lang/Throwable
+
+  public final java.lang.Object awaitInit(android.content.Context, boolean, kotlin.coroutines.Continuation<? super java.lang.Boolean>);
+    Code:
+       0: iconst_0
+       1: istore        4
+       3: aload_3
+       4: astore        5
+       6: iconst_0
+       7: istore        6
+       9: new           #188                // class kotlinx/coroutines/CancellableContinuationImpl
+      12: dup
+      13: aload         5
+      15: invokestatic  #194                // Method kotlin/coroutines/intrinsics/IntrinsicsKt.intercepted:(Lkotlin/coroutines/Continuation;)Lkotlin/coroutines/Continuation;
+      18: iconst_1
+      19: invokespecial #197                // Method kotlinx/coroutines/CancellableContinuationImpl."<init>":(Lkotlin/coroutines/Continuation;I)V
+      22: astore        7
+      24: aload         7
+      26: invokevirtual #200                // Method kotlinx/coroutines/CancellableContinuationImpl.initCancellability:()V
+      29: aload         7
+      31: checkcast     #202                // class kotlinx/coroutines/CancellableContinuation
+      34: astore        8
+      36: iconst_0
+      37: istore        9
+      39: getstatic     #98                 // Field INSTANCE:Lcom/dream/common/adn/AdManager;
+      42: aload_1
+      43: iload_2
+      44: new           #204                // class com/dream/common/adn/AdManager$awaitInit$2$1
+      47: dup
+      48: aload         8
+      50: invokespecial #207                // Method com/dream/common/adn/AdManager$awaitInit$2$1."<init>":(Lkotlinx/coroutines/CancellableContinuation;)V
+      53: checkcast     #183                // class kotlin/jvm/functions/Function1
+      56: invokevirtual #208                // Method init:(Landroid/content/Context;ZLkotlin/jvm/functions/Function1;)V
+      59: nop
+      60: nop
+      61: aload         7
+      63: invokevirtual #212                // Method kotlinx/coroutines/CancellableContinuationImpl.getResult:()Ljava/lang/Object;
+      66: dup
+      67: invokestatic  #215                // Method kotlin/coroutines/intrinsics/IntrinsicsKt.getCOROUTINE_SUSPENDED:()Ljava/lang/Object;
+      70: if_acmpne     77
+      73: aload_3
+      74: invokestatic  #221                // Method kotlin/coroutines/jvm/internal/DebugProbesKt.probeCoroutineSuspended:(Lkotlin/coroutines/Continuation;)V
+      77: nop
+      78: areturn
+
+  private final void updateRiskFlag(boolean);
+    Code:
+       0: iload_1
+       1: ifeq          79
+       4: aload_0
+       5: invokespecial #238                // Method canSetNewTimestamp:()Z
+       8: ifeq          72
+      11: getstatic     #243                // Field com/dream/baselib/utils/TimeUtils.INSTANCE:Lcom/dream/baselib/utils/TimeUtils;
+      14: invokevirtual #247                // Method com/dream/baselib/utils/TimeUtils.getCurrentTimeMillis:()J
+      17: lstore_2
+      18: getstatic     #252                // Field com/dream/baselib/utils/MMKVUtils.INSTANCE:Lcom/dream/baselib/utils/MMKVUtils;
+      21: ldc           #254                // String risk_flag_timestamp
+      23: lload_2
+      24: invokestatic  #260                // Method java/lang/Long.valueOf:(J)Ljava/lang/Long;
+      27: invokevirtual #264                // Method com/dream/baselib/utils/MMKVUtils.put:(Ljava/lang/String;Ljava/lang/Object;)Z
+      30: pop
+      31: getstatic     #252                // Field com/dream/baselib/utils/MMKVUtils.INSTANCE:Lcom/dream/baselib/utils/MMKVUtils;
+      34: ldc_w         #266                // String risk_flag_value
+      37: iconst_1
+      38: invokestatic  #271                // Method java/lang/Boolean.valueOf:(Z)Ljava/lang/Boolean;
+      41: invokevirtual #264                // Method com/dream/baselib/utils/MMKVUtils.put:(Ljava/lang/String;Ljava/lang/Object;)Z
+      44: pop
+      45: aload_0
+      46: iconst_1
+      47: invokespecial #274                // Method changeRiskFlag:(Z)V
+      50: aload_0
+      51: getstatic     #243                // Field com/dream/baselib/utils/TimeUtils.INSTANCE:Lcom/dream/baselib/utils/TimeUtils;
+      54: lload_2
+      55: aconst_null
+      56: iconst_2
+      57: aconst_null
+      58: invokestatic  #278                // Method com/dream/baselib/utils/TimeUtils.timestampToString$default:(Lcom/dream/baselib/utils/TimeUtils;JLjava/lang/String;ILjava/lang/Object;)Ljava/lang/String;
+      61: invokedynamic #283,  0            // InvokeDynamic #2:makeConcatWithConstants:(Ljava/lang/String;)Ljava/lang/String;
+      66: invokestatic  #286                // Method com/dream/baselib/utils/LogUtilKt.logDebug:(Ljava/lang/Object;Ljava/lang/String;)V
+      69: goto          79
+      72: aload_0
+      73: ldc_w         #288                // String 当前时间不允许设置新的时间戳，保持原有状态
+      76: invokestatic  #286                // Method com/dream/baselib/utils/LogUtilKt.logDebug:(Ljava/lang/Object;Ljava/lang/String;)V
+      79: return
+
+  private final void changeRiskFlag(boolean);
+    Code:
+       0: iload_1
+       1: ifeq          16
+       4: getstatic     #296                // Field com/dream/common/manager/UninstallRetainManager.INSTANCE:Lcom/dream/common/manager/UninstallRetainManager;
+       7: getstatic     #301                // Field com/dream/baselib/utils/GlobalUtils.INSTANCE:Lcom/dream/baselib/utils/GlobalUtils;
+      10: invokevirtual #305                // Method com/dream/baselib/utils/GlobalUtils.getGlobalContext:()Landroid/content/Context;
+      13: invokevirtual #308                // Method com/dream/common/manager/UninstallRetainManager.removeUninstallShortcut:(Landroid/content/Context;)V
+      16: iload_1
+      17: putstatic     #311                // Field riskFlag:Z
+      20: return
+
+  private final boolean canSetNewTimestamp();
+    Code:
+       0: getstatic     #252                // Field com/dream/baselib/utils/MMKVUtils.INSTANCE:Lcom/dream/baselib/utils/MMKVUtils;
+       3: ldc           #254                // String risk_flag_timestamp
+       5: lconst_0
+       6: invokevirtual #316                // Method com/dream/baselib/utils/MMKVUtils.getLong:(Ljava/lang/String;J)J
+       9: lstore_1
+      10: lload_1
+      11: lconst_0
+      12: lcmp
+      13: ifne          25
+      16: aload_0
+      17: ldc_w         #318                // String 从未设置过时间戳，允许设置新时间戳
+      20: invokestatic  #286                // Method com/dream/baselib/utils/LogUtilKt.logDebug:(Ljava/lang/Object;Ljava/lang/String;)V
+      23: iconst_1
+      24: ireturn
+      25: getstatic     #243                // Field com/dream/baselib/utils/TimeUtils.INSTANCE:Lcom/dream/baselib/utils/TimeUtils;
+      28: invokevirtual #247                // Method com/dream/baselib/utils/TimeUtils.getCurrentTimeMillis:()J
+      31: lstore_3
+      32: getstatic     #243                // Field com/dream/baselib/utils/TimeUtils.INSTANCE:Lcom/dream/baselib/utils/TimeUtils;
+      35: lload_1
+      36: lload_3
+      37: invokevirtual #322                // Method com/dream/baselib/utils/TimeUtils.isSameDay:(JJ)Z
+      40: ifne          52
+      43: aload_0
+      44: ldc_w         #324                // String 不在同一天，允许设置新时间戳
+      47: invokestatic  #286                // Method com/dream/baselib/utils/LogUtilKt.logDebug:(Ljava/lang/Object;Ljava/lang/String;)V
+      50: iconst_1
+      51: ireturn
+      52: getstatic     #243                // Field com/dream/baselib/utils/TimeUtils.INSTANCE:Lcom/dream/baselib/utils/TimeUtils;
+      55: lload_1
+      56: invokevirtual #328                // Method com/dream/baselib/utils/TimeUtils.isBeforeEndOfDay:(J)Z
+      59: ifne          66
+      62: iconst_1
+      63: goto          67
+      66: iconst_0
+      67: istore        5
+      69: iload         5
+      71: ifeq          83
+      74: aload_0
+      75: ldc_w         #330                // String 同一天23时59分59秒之后，允许设置新时间戳
+      78: invokestatic  #286                // Method com/dream/baselib/utils/LogUtilKt.logDebug:(Ljava/lang/Object;Ljava/lang/String;)V
+      81: iconst_1
+      82: ireturn
+      83: aload_0
+      84: ldc_w         #332                // String 同一天23时59分59秒之前，不允许设置新时间戳
+      87: invokestatic  #286                // Method com/dream/baselib/utils/LogUtilKt.logDebug:(Ljava/lang/Object;Ljava/lang/String;)V
+      90: iconst_0
+      91: ireturn
+
+  private final void restoreRiskFlagState();
+    Code:
+       0: getstatic     #252                // Field com/dream/baselib/utils/MMKVUtils.INSTANCE:Lcom/dream/baselib/utils/MMKVUtils;
+       3: ldc           #254                // String risk_flag_timestamp
+       5: lconst_0
+       6: invokevirtual #316                // Method com/dream/baselib/utils/MMKVUtils.getLong:(Ljava/lang/String;J)J
+       9: lstore_1
+      10: getstatic     #252                // Field com/dream/baselib/utils/MMKVUtils.INSTANCE:Lcom/dream/baselib/utils/MMKVUtils;
+      13: ldc_w         #266                // String risk_flag_value
+      16: iconst_0
+      17: invokevirtual #338                // Method com/dream/baselib/utils/MMKVUtils.getBoolean:(Ljava/lang/String;Z)Z
+      20: istore_3
+      21: lload_1
+      22: lconst_0
+      23: lcmp
+      24: ifle          126
+      27: iload_3
+      28: ifeq          126
+      31: getstatic     #243                // Field com/dream/baselib/utils/TimeUtils.INSTANCE:Lcom/dream/baselib/utils/TimeUtils;
+      34: invokevirtual #247                // Method com/dream/baselib/utils/TimeUtils.getCurrentTimeMillis:()J
+      37: lstore        4
+      39: getstatic     #243                // Field com/dream/baselib/utils/TimeUtils.INSTANCE:Lcom/dream/baselib/utils/TimeUtils;
+      42: lload_1
+      43: lload         4
+      45: invokevirtual #322                // Method com/dream/baselib/utils/TimeUtils.isSameDay:(JJ)Z
+      48: ifne          83
+      51: aload_0
+      52: ldc_w         #340                // String 不在同一天，重置riskFlag状态
+      55: invokestatic  #286                // Method com/dream/baselib/utils/LogUtilKt.logDebug:(Ljava/lang/Object;Ljava/lang/String;)V
+      58: getstatic     #252                // Field com/dream/baselib/utils/MMKVUtils.INSTANCE:Lcom/dream/baselib/utils/MMKVUtils;
+      61: ldc           #254                // String risk_flag_timestamp
+      63: invokevirtual #344                // Method com/dream/baselib/utils/MMKVUtils.removeKey:(Ljava/lang/String;)V
+      66: getstatic     #252                // Field com/dream/baselib/utils/MMKVUtils.INSTANCE:Lcom/dream/baselib/utils/MMKVUtils;
+      69: ldc_w         #266                // String risk_flag_value
+      72: invokevirtual #344                // Method com/dream/baselib/utils/MMKVUtils.removeKey:(Ljava/lang/String;)V
+      75: aload_0
+      76: iconst_0
+      77: invokespecial #274                // Method changeRiskFlag:(Z)V
+      80: goto          141
+      83: getstatic     #243                // Field com/dream/baselib/utils/TimeUtils.INSTANCE:Lcom/dream/baselib/utils/TimeUtils;
+      86: lload_1
+      87: invokevirtual #328                // Method com/dream/baselib/utils/TimeUtils.isBeforeEndOfDay:(J)Z
+      90: ifeq          108
+      93: aload_0
+      94: iconst_1
+      95: invokespecial #274                // Method changeRiskFlag:(Z)V
+      98: aload_0
+      99: ldc_w         #346                // String 同一天23时59分59秒之前，riskFlag强制设置为true
+     102: invokestatic  #286                // Method com/dream/baselib/utils/LogUtilKt.logDebug:(Ljava/lang/Object;Ljava/lang/String;)V
+     105: goto          141
+     108: aload_0
+     109: iload_3
+     110: invokespecial #274                // Method changeRiskFlag:(Z)V
+     113: aload_0
+     114: iload_3
+     115: invokedynamic #351,  0            // InvokeDynamic #3:makeConcatWithConstants:(Z)Ljava/lang/String;
+     120: invokestatic  #286                // Method com/dream/baselib/utils/LogUtilKt.logDebug:(Ljava/lang/Object;Ljava/lang/String;)V
+     123: goto          141
+     126: aload_0
+     127: iload_3
+     128: invokespecial #274                // Method changeRiskFlag:(Z)V
+     131: aload_0
+     132: iload_3
+     133: invokedynamic #354,  0            // InvokeDynamic #4:makeConcatWithConstants:(Z)Ljava/lang/String;
+     138: invokestatic  #286                // Method com/dream/baselib/utils/LogUtilKt.logDebug:(Ljava/lang/Object;Ljava/lang/String;)V
+     141: return
+
+  public final boolean getRiskFlag();
+    Code:
+       0: getstatic     #311                // Field riskFlag:Z
+       3: ireturn
+
+  public boolean showBannerAd(java.lang.String, android.app.Activity, android.view.ViewGroup, kotlin.jvm.functions.Function1<? super java.lang.Boolean, kotlin.Unit>);
+    Code:
+       0: aload_1
+       1: ldc_w         #361                // String key
+       4: invokestatic  #41                 // Method kotlin/jvm/internal/Intrinsics.checkNotNullParameter:(Ljava/lang/Object;Ljava/lang/String;)V
+       7: aload_2
+       8: ldc_w         #363                // String act
+      11: invokestatic  #41                 // Method kotlin/jvm/internal/Intrinsics.checkNotNullParameter:(Ljava/lang/Object;Ljava/lang/String;)V
+      14: aload_0
+      15: aload_1
+      16: invokevirtual #367                // Method queryKeyState:(Ljava/lang/String;)Z
+      19: istore        5
+      21: iload         5
+      23: ifeq          55
+      26: getstatic     #47                 // Field com/dream/common/factory/AdvertiserFactory.Companion:Lcom/dream/common/factory/AdvertiserFactory$Companion;
+      29: invokevirtual #53                 // Method com/dream/common/factory/AdvertiserFactory$Companion.getInstance:()Lcom/dream/common/factory/AdvertiserFactory;
+      32: invokevirtual #81                 // Method com/dream/common/factory/AdvertiserFactory.getCurrentAdvertising:()Lcom/dream/common/adn/IAdvertising;
+      35: astore        6
+      37: aload         6
+      39: ifnull        55
+      42: aload         6
+      44: aload_1
+      45: aload_2
+      46: aload_3
+      47: aload         4
+      49: invokeinterface #369,  5          // InterfaceMethod com/dream/common/adn/IAdvertising.showBannerAd:(Ljava/lang/String;Landroid/app/Activity;Landroid/view/ViewGroup;Lkotlin/jvm/functions/Function1;)Z
+      54: pop
+      55: iload         5
+      57: ireturn
+
+  public boolean showFullScreenAd(java.lang.String, android.app.Activity, com.dream.common.adn.SplashAdCallback);
+    Code:
+       0: aload_1
+       1: ldc_w         #361                // String key
+       4: invokestatic  #41                 // Method kotlin/jvm/internal/Intrinsics.checkNotNullParameter:(Ljava/lang/Object;Ljava/lang/String;)V
+       7: aload_2
+       8: ldc_w         #363                // String act
+      11: invokestatic  #41                 // Method kotlin/jvm/internal/Intrinsics.checkNotNullParameter:(Ljava/lang/Object;Ljava/lang/String;)V
+      14: ldc_w         #377                // String
+      17: astore        4
+      19: getstatic     #296                // Field com/dream/common/manager/UninstallRetainManager.INSTANCE:Lcom/dream/common/manager/UninstallRetainManager;
+      22: invokevirtual #380                // Method com/dream/common/manager/UninstallRetainManager.obatinUninstallType:()Z
+      25: ifeq          42
+      28: ldc_w         #382                // String show_splash_ad_from_uninstall
+      31: astore        4
+      33: aload_0
+      34: aload         4
+      36: invokevirtual #367                // Method queryKeyState:(Ljava/lang/String;)Z
+      39: goto          51
+      42: aload_1
+      43: astore        4
+      45: aload_0
+      46: aload         4
+      48: invokevirtual #367                // Method queryKeyState:(Ljava/lang/String;)Z
+      51: istore        5
+      53: iload         5
+      55: ifeq          89
+      58: getstatic     #47                 // Field com/dream/common/factory/AdvertiserFactory.Companion:Lcom/dream/common/factory/AdvertiserFactory$Companion;
+      61: invokevirtual #53                 // Method com/dream/common/factory/AdvertiserFactory$Companion.getInstance:()Lcom/dream/common/factory/AdvertiserFactory;
+      64: invokevirtual #81                 // Method com/dream/common/factory/AdvertiserFactory.getCurrentAdvertising:()Lcom/dream/common/adn/IAdvertising;
+      67: astore        6
+      69: aload         6
+      71: ifnull        103
+      74: aload         6
+      76: aload         4
+      78: aload_2
+      79: aload_3
+      80: invokeinterface #384,  4          // InterfaceMethod com/dream/common/adn/IAdvertising.showFullScreenAd:(Ljava/lang/String;Landroid/app/Activity;Lcom/dream/common/adn/SplashAdCallback;)Z
+      85: pop
+      86: goto          103
+      89: aload_3
+      90: dup
+      91: ifnull        102
+      94: invokeinterface #389,  1          // InterfaceMethod com/dream/common/adn/SplashAdCallback.task:()V
+      99: goto          103
+     102: pop
+     103: iload         5
+     105: ireturn
+
+  public boolean showHalfScreenAd(java.lang.String, android.app.Activity, com.dream.common.adn.HalfScreenAdCallback);
+    Code:
+       0: aload_1
+       1: ldc_w         #361                // String key
+       4: invokestatic  #41                 // Method kotlin/jvm/internal/Intrinsics.checkNotNullParameter:(Ljava/lang/Object;Ljava/lang/String;)V
+       7: aload_2
+       8: ldc_w         #363                // String act
+      11: invokestatic  #41                 // Method kotlin/jvm/internal/Intrinsics.checkNotNullParameter:(Ljava/lang/Object;Ljava/lang/String;)V
+      14: aload_0
+      15: aload_1
+      16: invokevirtual #367                // Method queryKeyState:(Ljava/lang/String;)Z
+      19: istore        4
+      21: iload         4
+      23: ifeq          56
+      26: getstatic     #47                 // Field com/dream/common/factory/AdvertiserFactory.Companion:Lcom/dream/common/factory/AdvertiserFactory$Companion;
+      29: invokevirtual #53                 // Method com/dream/common/factory/AdvertiserFactory$Companion.getInstance:()Lcom/dream/common/factory/AdvertiserFactory;
+      32: invokevirtual #81                 // Method com/dream/common/factory/AdvertiserFactory.getCurrentAdvertising:()Lcom/dream/common/adn/IAdvertising;
+      35: astore        5
+      37: aload         5
+      39: ifnull        70
+      42: aload         5
+      44: aload_1
+      45: aload_2
+      46: aload_3
+      47: invokeinterface #397,  4          // InterfaceMethod com/dream/common/adn/IAdvertising.showHalfScreenAd:(Ljava/lang/String;Landroid/app/Activity;Lcom/dream/common/adn/HalfScreenAdCallback;)Z
+      52: pop
+      53: goto          70
+      56: aload_3
+      57: dup
+      58: ifnull        69
+      61: invokeinterface #400,  1          // InterfaceMethod com/dream/common/adn/HalfScreenAdCallback.task:()V
+      66: goto          70
+      69: pop
+      70: iload         4
+      72: ireturn
+
+  public boolean showInforStreamAd(java.lang.String, android.app.Activity, android.view.ViewGroup, kotlin.jvm.functions.Function1<? super java.lang.Boolean, kotlin.Unit>);
+    Code:
+       0: aload_1
+       1: ldc_w         #361                // String key
+       4: invokestatic  #41                 // Method kotlin/jvm/internal/Intrinsics.checkNotNullParameter:(Ljava/lang/Object;Ljava/lang/String;)V
+       7: aload_2
+       8: ldc_w         #363                // String act
+      11: invokestatic  #41                 // Method kotlin/jvm/internal/Intrinsics.checkNotNullParameter:(Ljava/lang/Object;Ljava/lang/String;)V
+      14: aload_0
+      15: aload_1
+      16: invokevirtual #367                // Method queryKeyState:(Ljava/lang/String;)Z
+      19: istore        5
+      21: iload         5
+      23: ifeq          55
+      26: getstatic     #47                 // Field com/dream/common/factory/AdvertiserFactory.Companion:Lcom/dream/common/factory/AdvertiserFactory$Companion;
+      29: invokevirtual #53                 // Method com/dream/common/factory/AdvertiserFactory$Companion.getInstance:()Lcom/dream/common/factory/AdvertiserFactory;
+      32: invokevirtual #81                 // Method com/dream/common/factory/AdvertiserFactory.getCurrentAdvertising:()Lcom/dream/common/adn/IAdvertising;
+      35: astore        6
+      37: aload         6
+      39: ifnull        55
+      42: aload         6
+      44: aload_1
+      45: aload_2
+      46: aload_3
+      47: aload         4
+      49: invokeinterface #404,  5          // InterfaceMethod com/dream/common/adn/IAdvertising.showInforStreamAd:(Ljava/lang/String;Landroid/app/Activity;Landroid/view/ViewGroup;Lkotlin/jvm/functions/Function1;)Z
+      54: pop
+      55: iload         5
+      57: ireturn
+
+  public boolean showMotivationalVideoAd(java.lang.String, android.app.Activity, com.dream.common.adn.MotivationalVideoCallback);
+    Code:
+       0: aload_1
+       1: ldc_w         #361                // String key
+       4: invokestatic  #41                 // Method kotlin/jvm/internal/Intrinsics.checkNotNullParameter:(Ljava/lang/Object;Ljava/lang/String;)V
+       7: aload_2
+       8: ldc_w         #363                // String act
+      11: invokestatic  #41                 // Method kotlin/jvm/internal/Intrinsics.checkNotNullParameter:(Ljava/lang/Object;Ljava/lang/String;)V
+      14: aload_0
+      15: aload_1
+      16: invokevirtual #367                // Method queryKeyState:(Ljava/lang/String;)Z
+      19: istore        4
+      21: iload         4
+      23: ifeq          56
+      26: getstatic     #47                 // Field com/dream/common/factory/AdvertiserFactory.Companion:Lcom/dream/common/factory/AdvertiserFactory$Companion;
+      29: invokevirtual #53                 // Method com/dream/common/factory/AdvertiserFactory$Companion.getInstance:()Lcom/dream/common/factory/AdvertiserFactory;
+      32: invokevirtual #81                 // Method com/dream/common/factory/AdvertiserFactory.getCurrentAdvertising:()Lcom/dream/common/adn/IAdvertising;
+      35: astore        5
+      37: aload         5
+      39: ifnull        70
+      42: aload         5
+      44: aload_1
+      45: aload_2
+      46: aload_3
+      47: invokeinterface #408,  4          // InterfaceMethod com/dream/common/adn/IAdvertising.showMotivationalVideoAd:(Ljava/lang/String;Landroid/app/Activity;Lcom/dream/common/adn/MotivationalVideoCallback;)Z
+      52: pop
+      53: goto          70
+      56: aload_3
+      57: dup
+      58: ifnull        69
+      61: invokeinterface #411,  1          // InterfaceMethod com/dream/common/adn/MotivationalVideoCallback.task:()V
+      66: goto          70
+      69: pop
+      70: iload         4
+      72: ireturn
+
+  public final boolean queryKeyState(java.lang.String);
+    Code:
+       0: aload_1
+       1: ldc_w         #361                // String key
+       4: invokestatic  #41                 // Method kotlin/jvm/internal/Intrinsics.checkNotNullParameter:(Ljava/lang/Object;Ljava/lang/String;)V
+       7: iconst_0
+       8: istore_2
+       9: aload_0
+      10: invokevirtual #415                // Method isReviewMode:()Z
+      13: ifeq          36
+      16: getstatic     #420                // Field com/dream/baselib/utils/LocalFileLogger.Companion:Lcom/dream/baselib/utils/LocalFileLogger$Companion;
+      19: invokevirtual #425                // Method com/dream/baselib/utils/LocalFileLogger$Companion.getInstance:()Lcom/dream/baselib/utils/LocalFileLogger;
+      22: ldc_w         #427                // String AdManager
+      25: aload_1
+      26: invokedynamic #430,  0            // InvokeDynamic #5:makeConcatWithConstants:(Ljava/lang/String;)Ljava/lang/String;
+      31: invokevirtual #434                // Method com/dream/baselib/utils/LocalFileLogger.d:(Ljava/lang/String;Ljava/lang/String;)V
+      34: iload_2
+      35: ireturn
+      36: getstatic     #420                // Field com/dream/baselib/utils/LocalFileLogger.Companion:Lcom/dream/baselib/utils/LocalFileLogger$Companion;
+      39: invokevirtual #425                // Method com/dream/baselib/utils/LocalFileLogger$Companion.getInstance:()Lcom/dream/baselib/utils/LocalFileLogger;
+      42: ldc_w         #427                // String AdManager
+      45: aload_1
+      46: invokedynamic #437,  0            // InvokeDynamic #6:makeConcatWithConstants:(Ljava/lang/String;)Ljava/lang/String;
+      51: invokevirtual #434                // Method com/dream/baselib/utils/LocalFileLogger.d:(Ljava/lang/String;Ljava/lang/String;)V
+      54: getstatic     #19                 // Field adConfig:Lcom/dream/common/api/model/AdConfigResponse;
+      57: ifnull        68
+      60: getstatic     #27                 // Field com/dream/common/adn/AdController.INSTANCE:Lcom/dream/common/adn/AdController;
+      63: aload_1
+      64: invokevirtual #438                // Method com/dream/common/adn/AdController.queryKeyState:(Ljava/lang/String;)Z
+      67: istore_2
+      68: iload_2
+      69: ifne          74
+      72: iload_2
+      73: ireturn
+      74: getstatic     #27                 // Field com/dream/common/adn/AdController.INSTANCE:Lcom/dream/common/adn/AdController;
+      77: aload_1
+      78: invokevirtual #441                // Method com/dream/common/adn/AdController.isShowAd:(Ljava/lang/String;)Z
+      81: istore_3
+      82: iload_2
+      83: ifeq          112
+      86: getstatic     #311                // Field riskFlag:Z
+      89: ifne          112
+      92: getstatic     #72                 // Field gloableAd:Z
+      95: ifeq          112
+      98: getstatic     #444                // Field adInit:Z
+     101: ifeq          112
+     104: iload_3
+     105: ifeq          112
+     108: iconst_1
+     109: goto          113
+     112: iconst_0
+     113: istore        4
+     115: aload_0
+     116: aload_1
+     117: iload_2
+     118: getstatic     #311                // Field riskFlag:Z
+     121: getstatic     #72                 // Field gloableAd:Z
+     124: getstatic     #444                // Field adInit:Z
+     127: iload_3
+     128: invokedynamic #449,  0            // InvokeDynamic #7:makeConcatWithConstants:(Ljava/lang/String;ZZZZZ)Ljava/lang/String;
+     133: invokestatic  #172                // Method com/dream/baselib/utils/LogUtilKt.logError:(Ljava/lang/Object;Ljava/lang/String;)V
+     136: getstatic     #420                // Field com/dream/baselib/utils/LocalFileLogger.Companion:Lcom/dream/baselib/utils/LocalFileLogger$Companion;
+     139: invokevirtual #425                // Method com/dream/baselib/utils/LocalFileLogger$Companion.getInstance:()Lcom/dream/baselib/utils/LocalFileLogger;
+     142: ldc_w         #427                // String AdManager
+     145: iload         4
+     147: invokedynamic #452,  0            // InvokeDynamic #8:makeConcatWithConstants:(Z)Ljava/lang/String;
+     152: invokevirtual #434                // Method com/dream/baselib/utils/LocalFileLogger.d:(Ljava/lang/String;Ljava/lang/String;)V
+     155: iload         4
+     157: ireturn
+
+  public final int queryKeyValue(java.lang.String);
+    Code:
+       0: aload_1
+       1: ldc_w         #361                // String key
+       4: invokestatic  #41                 // Method kotlin/jvm/internal/Intrinsics.checkNotNullParameter:(Ljava/lang/Object;Ljava/lang/String;)V
+       7: getstatic     #19                 // Field adConfig:Lcom/dream/common/api/model/AdConfigResponse;
+      10: ifnull        102
+      13: getstatic     #19                 // Field adConfig:Lcom/dream/common/api/model/AdConfigResponse;
+      16: dup
+      17: invokestatic  #460                // Method kotlin/jvm/internal/Intrinsics.checkNotNull:(Ljava/lang/Object;)V
+      20: invokevirtual #466                // Method com/dream/common/api/model/AdConfigResponse.getAdOpVos:()Ljava/util/List;
+      23: astore_2
+      24: aload_2
+      25: checkcast     #468                // class java/lang/Iterable
+      28: astore_3
+      29: aload_3
+      30: invokeinterface #472,  1          // InterfaceMethod java/lang/Iterable.iterator:()Ljava/util/Iterator;
+      35: astore        4
+      37: aload         4
+      39: invokeinterface #477,  1          // InterfaceMethod java/util/Iterator.hasNext:()Z
+      44: ifeq          83
+      47: aload         4
+      49: invokeinterface #480,  1          // InterfaceMethod java/util/Iterator.next:()Ljava/lang/Object;
+      54: astore        5
+      56: aload         5
+      58: checkcast     #482                // class com/dream/common/api/model/AdOpVo
+      61: astore        6
+      63: iconst_0
+      64: istore        7
+      66: aload         6
+      68: invokevirtual #486                // Method com/dream/common/api/model/AdOpVo.getOp:()Ljava/lang/String;
+      71: aload_1
+      72: invokestatic  #490                // Method kotlin/jvm/internal/Intrinsics.areEqual:(Ljava/lang/Object;Ljava/lang/Object;)Z
+      75: ifeq          37
+      78: aload         5
+      80: goto          84
+      83: aconst_null
+      84: checkcast     #482                // class com/dream/common/api/model/AdOpVo
+      87: dup
+      88: ifnull        97
+      91: invokevirtual #494                // Method com/dream/common/api/model/AdOpVo.getOpValue:()I
+      94: goto          103
+      97: pop
+      98: iconst_0
+      99: goto          103
+     102: iconst_0
+     103: ireturn
+
+  public final java.lang.String queryExtInfo(java.lang.String);
+    Code:
+       0: aload_1
+       1: ldc_w         #361                // String key
+       4: invokestatic  #41                 // Method kotlin/jvm/internal/Intrinsics.checkNotNullParameter:(Ljava/lang/Object;Ljava/lang/String;)V
+       7: new           #503                // class kotlin/jvm/internal/Ref$ObjectRef
+      10: dup
+      11: invokespecial #504                // Method kotlin/jvm/internal/Ref$ObjectRef."<init>":()V
+      14: astore_2
+      15: aload_2
+      16: ldc_w         #377                // String
+      19: putfield      #508                // Field kotlin/jvm/internal/Ref$ObjectRef.element:Ljava/lang/Object;
+      22: getstatic     #19                 // Field adConfig:Lcom/dream/common/api/model/AdConfigResponse;
+      25: dup
+      26: ifnull        164
+      29: astore_3
+      30: aload_3
+      31: astore        4
+      33: iconst_0
+      34: istore        5
+      36: aload         4
+      38: invokevirtual #511                // Method com/dream/common/api/model/AdConfigResponse.getAdInfoVos:()Ljava/util/List;
+      41: invokeinterface #514,  1          // InterfaceMethod java/util/List.isEmpty:()Z
+      46: ifeq          63
+      49: aload         4
+      51: aload_1
+      52: invokedynamic #517,  0            // InvokeDynamic #9:makeConcatWithConstants:(Ljava/lang/String;)Ljava/lang/String;
+      57: invokestatic  #172                // Method com/dream/baselib/utils/LogUtilKt.logError:(Ljava/lang/Object;Ljava/lang/String;)V
+      60: goto          160
+      63: aload_2
+      64: aload         4
+      66: invokevirtual #511                // Method com/dream/common/api/model/AdConfigResponse.getAdInfoVos:()Ljava/util/List;
+      69: checkcast     #468                // class java/lang/Iterable
+      72: astore        6
+      74: astore        7
+      76: aload         6
+      78: astore        8
+      80: aload         8
+      82: invokeinterface #472,  1          // InterfaceMethod java/lang/Iterable.iterator:()Ljava/util/Iterator;
+      87: astore        9
+      89: aload         9
+      91: invokeinterface #477,  1          // InterfaceMethod java/util/Iterator.hasNext:()Z
+      96: ifeq          135
+      99: aload         9
+     101: invokeinterface #480,  1          // InterfaceMethod java/util/Iterator.next:()Ljava/lang/Object;
+     106: astore        10
+     108: aload         10
+     110: checkcast     #519                // class com/dream/common/api/model/AdInfoVo
+     113: astore        11
+     115: iconst_0
+     116: istore        12
+     118: aload         11
+     120: invokevirtual #522                // Method com/dream/common/api/model/AdInfoVo.getOpKey:()Ljava/lang/String;
+     123: aload_1
+     124: invokestatic  #490                // Method kotlin/jvm/internal/Intrinsics.areEqual:(Ljava/lang/Object;Ljava/lang/Object;)Z
+     127: ifeq          89
+     130: aload         10
+     132: goto          136
+     135: aconst_null
+     136: aload         7
+     138: swap
+     139: checkcast     #519                // class com/dream/common/api/model/AdInfoVo
+     142: dup
+     143: ifnull        153
+     146: invokevirtual #524                // Method com/dream/common/api/model/AdInfoVo.getOpValue:()Ljava/lang/String;
+     149: dup
+     150: ifnonnull     157
+     153: pop
+     154: ldc_w         #377                // String
+     157: putfield      #508                // Field kotlin/jvm/internal/Ref$ObjectRef.element:Ljava/lang/Object;
+     160: nop
+     161: goto          166
+     164: pop
+     165: nop
+     166: aload_0
+     167: aload_1
+     168: aload_2
+     169: getfield      #508                // Field kotlin/jvm/internal/Ref$ObjectRef.element:Ljava/lang/Object;
+     172: invokedynamic #529,  0            // InvokeDynamic #10:makeConcatWithConstants:(Ljava/lang/String;Ljava/lang/Object;)Ljava/lang/String;
+     177: invokestatic  #286                // Method com/dream/baselib/utils/LogUtilKt.logDebug:(Ljava/lang/Object;Ljava/lang/String;)V
+     180: aload_2
+     181: getfield      #508                // Field kotlin/jvm/internal/Ref$ObjectRef.element:Ljava/lang/Object;
+     184: checkcast     #393                // class java/lang/String
+     187: areturn
+
+  public final boolean isReviewMode();
+    Code:
+       0: getstatic     #19                 // Field adConfig:Lcom/dream/common/api/model/AdConfigResponse;
+       3: dup
+       4: ifnull        13
+       7: invokevirtual #537                // Method com/dream/common/api/model/AdConfigResponse.getStatus:()Z
+      10: goto          15
+      13: pop
+      14: iconst_1
+      15: ireturn
+
+  private static final void init$lambda$1$lambda$0(java.lang.Boolean);
+    Code:
+       0: getstatic     #98                 // Field INSTANCE:Lcom/dream/common/adn/AdManager;
+       3: aload_0
+       4: invokedynamic #542,  0            // InvokeDynamic #11:makeConcatWithConstants:(Ljava/lang/Boolean;)Ljava/lang/String;
+       9: invokestatic  #286                // Method com/dream/baselib/utils/LogUtilKt.logDebug:(Ljava/lang/Object;Ljava/lang/String;)V
+      12: getstatic     #98                 // Field INSTANCE:Lcom/dream/common/adn/AdManager;
+      15: aload_0
+      16: invokestatic  #460                // Method kotlin/jvm/internal/Intrinsics.checkNotNull:(Ljava/lang/Object;)V
+      19: aload_0
+      20: invokevirtual #545                // Method java/lang/Boolean.booleanValue:()Z
+      23: invokespecial #547                // Method updateRiskFlag:(Z)V
+      26: return
+
+  public static final void access$setAdInit$p(boolean);
+    Code:
+       0: iload_0
+       1: putstatic     #444                // Field adInit:Z
+       4: return
+
+  static {};
+    Code:
+       0: new           #2                  // class com/dream/common/adn/AdManager
+       3: dup
+       4: invokespecial #552                // Method "<init>":()V
+       7: putstatic     #98                 // Field INSTANCE:Lcom/dream/common/adn/AdManager;
+      10: iconst_1
+      11: putstatic     #72                 // Field gloableAd:Z
+      14: return
+}

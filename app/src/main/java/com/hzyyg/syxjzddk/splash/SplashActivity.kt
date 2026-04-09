@@ -1,6 +1,7 @@
 package com.hzyyg.syxjzddk.splash
 
 import android.content.Intent
+import android.view.View
 import androidx.lifecycle.lifecycleScope
 import com.amap.api.location.AMapLocationClient
 import com.amap.apis.utils.core.api.AMapUtilCoreApi
@@ -27,9 +28,14 @@ class SplashActivity : BaseActivity<ActivitySplashBinding>() {
     val updateInterval = 10L   // 每10毫秒更新一次
     val totalSteps = totalDuration / updateInterval//总步数
     lateinit var progressJob: Job
+    private var splashAdWatchdogJob: Job? = null
+    private var privacyFlowWatchdogJob: Job? = null
     private var hasNavigatedHome = false
+    private var launchFlowStarted = false
     override fun initData() {
     }
+
+    override fun outNavigationBars(): View? = binding.root
 
     override fun initView() {
         binding.progressBar.max = totalSteps.toInt()
@@ -53,20 +59,56 @@ class SplashActivity : BaseActivity<ActivitySplashBinding>() {
         }
         PrivacyManager.showPrivacyDialogWithLinks(this) {
             //todo 第一次下载app,这里会弹窗,用户同意隐私权限后,每次启动这里会执行
-            progressJob.start()
-            showFullScreenAd()
-
-            AMapLocationClient.updatePrivacyShow(this, true, true)
-            AMapLocationClient.updatePrivacyAgree(this, true)
-            AMapUtilCoreApi.setCollectInfoEnable(false);
+            onPrivacyAgreed()
+        }
+        privacyFlowWatchdogJob?.cancel()
+        privacyFlowWatchdogJob = lifecycleScope.launch {
+            delay(6000L)
+            if (hasNavigatedHome || launchFlowStarted) {
+                return@launch
+            }
+            val agreed = PrivacyManager.isPrivacyAgreed()
+            LogUtil.e(TAG, "privacyFlow watchdog trigger agreed=$agreed")
+            if (agreed) {
+                onPrivacyAgreed()
+            }
         }
     }
 
+    private fun onPrivacyAgreed() {
+        if (launchFlowStarted) {
+            return
+        }
+        launchFlowStarted = true
+        privacyFlowWatchdogJob?.cancel()
+        if (!progressJob.isActive && !progressJob.isCompleted && !progressJob.isCancelled) {
+            progressJob.start()
+        }
+        AMapLocationClient.updatePrivacyShow(this, true, true)
+        AMapLocationClient.updatePrivacyAgree(this, true)
+        AMapUtilCoreApi.setCollectInfoEnable(false)
+
+        runCatching { showFullScreenAd() }
+            .onFailure {
+                LogUtil.e(TAG, "showFullScreenAd exception=${it.message}")
+                intoHome()
+            }
+    }
+
     private fun showFullScreenAd() {
+        splashAdWatchdogJob?.cancel()
+        splashAdWatchdogJob = lifecycleScope.launch {
+            delay(6000L)
+            if (!hasNavigatedHome) {
+                LogUtil.e(TAG, "showFullScreenAd timeout fallback intoHome")
+                intoHome()
+            }
+        }
 
         if (!AdManager.showFullScreenAd(AdConstant.SPLASH_AD, this, object : SplashAdCallback {
                 override fun adShowState(adShowState: Boolean) {
                     if (!adShowState) {
+                        splashAdWatchdogJob?.cancel()
                         intoHome()
                     } else {
                         // 广告展示时不再取消进度条动画，避免“进度条不动”的视觉问题
@@ -75,15 +117,17 @@ class SplashActivity : BaseActivity<ActivitySplashBinding>() {
                 }
 
                 override fun adClose(enum: SplashAdCloseEnum) {
+                    splashAdWatchdogJob?.cancel()
                     intoHome()
                 }
 
                 override fun task() {
-//                    intoHome()
+                    splashAdWatchdogJob?.cancel()
                 }
 
             })
         ) {
+            splashAdWatchdogJob?.cancel()
             intoHome()
         }
     }
@@ -102,6 +146,8 @@ class SplashActivity : BaseActivity<ActivitySplashBinding>() {
             return
         }
         hasNavigatedHome = true
+        privacyFlowWatchdogJob?.cancel()
+        splashAdWatchdogJob?.cancel()
         if (this::progressJob.isInitialized) {
             progressJob.cancel()
         }

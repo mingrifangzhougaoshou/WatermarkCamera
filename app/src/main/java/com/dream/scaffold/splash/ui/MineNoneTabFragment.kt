@@ -1,6 +1,7 @@
 package com.dream.scaffold.splash.ui
 
 import android.view.View
+import android.view.ViewGroup
 import android.widget.ImageView
 import android.widget.Toast
 import androidx.core.view.ViewCompat
@@ -16,6 +17,7 @@ import com.dream.common.manager.FeedbackManager
 import com.dream.common.privacy.PrivacyManager
 import com.dream.common.utils.AndroidIdHelper
 import com.dream.baselib.ext.startActivityExt
+import com.hzyyg.syxjzddk.R
 import com.hzyyg.syxjzddk.databinding.ActivityMineNoneBinding
 import com.hzyyg.syxjzddk.pop.IosChoicePopup
 import com.hzyyg.syxjzddk.pop.WatermarkOrientationBottomPopup
@@ -25,6 +27,7 @@ import com.hzyyg.syxjzddk.service.CountdownServiceConnector
 import com.hzyyg.syxjzddk.service.CountdownState
 import com.hzyyg.syxjzddk.splash.vip.VipShowActivity
 import com.hzyyg.syxjzddk.utils.DataUtils
+import com.hzyyg.syxjzddk.utils.LoginInitGuard
 import com.hzyyg.syxjzddk.utils.VipGoodsDebugLogger
 import com.hzyyg.syxjzddk.utils.VipHelper
 import com.hzyyg.syxjzddk.utils.VipSaleCountdownHelper
@@ -55,8 +58,13 @@ class MineNoneTabFragment : BaseFragment<ActivityMineNoneBinding>() {
     private var pendingOpenAccountAfterLogin: Boolean = false
     private var pendingSaleDurationMs: Long = 0L
     private var originalHeaderTopPadding: Int = 0
+    private val isReviewModeUi: Boolean
+        get() = AdManager.isReviewMode()
 
     override fun initView() {
+        if (ensureModeFragmentSync()) {
+            return
+        }
         activity?.let {
             AdManager.showHalfScreenAd("ad_mine_half", it)
         }
@@ -105,6 +113,7 @@ class MineNoneTabFragment : BaseFragment<ActivityMineNoneBinding>() {
         binding.ivAvatar.scaleType = ImageView.ScaleType.CENTER_INSIDE
         val avatarInset = (2 * resources.displayMetrics.density).toInt()
         binding.ivAvatar.setPadding(avatarInset, avatarInset, avatarInset, avatarInset)
+        applyReviewModeUiIfNeeded()
         disableOptionPressEffect()
 
         LogUtil.d(
@@ -137,6 +146,13 @@ class MineNoneTabFragment : BaseFragment<ActivityMineNoneBinding>() {
     }
 
     override fun initData() {
+        if (ensureModeFragmentSync()) {
+            return
+        }
+        if (isReviewModeUi) {
+            applyReviewModeUiIfNeeded()
+            return
+        }
         serviceConnector = CountdownServiceConnector(requireContext())
         serviceConnector.bindService()
         lifecycleScope.launch {
@@ -159,6 +175,13 @@ class MineNoneTabFragment : BaseFragment<ActivityMineNoneBinding>() {
 
     override fun onStart() {
         super.onStart()
+        if (ensureModeFragmentSync()) {
+            return
+        }
+        if (isReviewModeUi) {
+            applyReviewModeUiIfNeeded()
+            return
+        }
         requestVipGoodsAndRefresh()
         if (pendingOpenAccountAfterLogin && isRealAccountLogin()) {
             pendingOpenAccountAfterLogin = false
@@ -173,20 +196,27 @@ class MineNoneTabFragment : BaseFragment<ActivityMineNoneBinding>() {
 
 
         // 顶部登录区域
-        binding.headerContainer.setOnClickListener {
-            LogUtil.d(TAG, "click headerContainer open account entry")
-            openAccountEntryByLib()
-        }
-        binding.llLogin.setOnClickListener {
-            LogUtil.d(TAG, "click llLogin open account entry")
-            openAccountEntryByLib()
-        }
-        binding.tvLogin.setOnClickListener {
-            LogUtil.d(TAG, "click tvLogin open account entry")
-            openAccountEntryByLib()
-        }
-        binding.clVipBanner.setOnClickListener {
-            startActivityExt<VipShowActivity>()
+        if (isReviewModeUi) {
+            binding.headerContainer.setOnClickListener(null)
+            binding.llLogin.setOnClickListener(null)
+            binding.tvLogin.setOnClickListener(null)
+            binding.clVipBanner.setOnClickListener(null)
+        } else {
+            binding.headerContainer.setOnClickListener {
+                LogUtil.d(TAG, "click headerContainer open account entry")
+                openAccountEntryByLib()
+            }
+            binding.llLogin.setOnClickListener {
+                LogUtil.d(TAG, "click llLogin open account entry")
+                openAccountEntryByLib()
+            }
+            binding.tvLogin.setOnClickListener {
+                LogUtil.d(TAG, "click tvLogin open account entry")
+                openAccountEntryByLib()
+            }
+            binding.clVipBanner.setOnClickListener {
+                startActivityExt<VipShowActivity>()
+            }
         }
 
 
@@ -255,8 +285,12 @@ class MineNoneTabFragment : BaseFragment<ActivityMineNoneBinding>() {
         }
 
         // 账号管理
-        binding.llAccount.setOnClickListener {
-            openAccountEntryByLib()
+        if (isReviewModeUi) {
+            binding.llAccount.setOnClickListener(null)
+        } else {
+            binding.llAccount.setOnClickListener {
+                openAccountEntryByLib()
+            }
         }
 
         // 意见反馈
@@ -361,13 +395,26 @@ class MineNoneTabFragment : BaseFragment<ActivityMineNoneBinding>() {
 
     override fun onResume() {
         super.onResume()
+        if (ensureModeFragmentSync()) {
+            return
+        }
         val current = MMKVUtils.getString(DataUtils.PHOTO_RESOLUTION, DEFAULT_PHOTO_RESOLUTION)
             ?: DEFAULT_PHOTO_RESOLUTION
         binding.tvPhotoResolution.text = "$current >"
+        if (isReviewModeUi) {
+            applyReviewModeUiIfNeeded()
+            return
+        }
         syncSaleCountdownOnResume()
     }
 
     private fun initVipInfo() {
+        if (isReviewModeUi) {
+            binding.shimm.visibility = View.GONE
+            binding.clVipBanner.visibility = View.GONE
+            binding.rlSale.visibility = View.GONE
+            return
+        }
         if (VipHelper.isMemberUser()) {
             pendingSaleDurationMs = 0L
             binding.rlSale.visibility = View.GONE
@@ -634,7 +681,7 @@ class MineNoneTabFragment : BaseFragment<ActivityMineNoneBinding>() {
             return
         }
         pendingOpenAccountAfterLogin = true
-        AccountManager.goLogin(false, false) { result ->
+        LoginInitGuard.goLoginSafely(requireActivity(), false, false) { result ->
             when (result) {
                 is LoginResult.Success -> {
                     binding.root.post {
@@ -658,6 +705,68 @@ class MineNoneTabFragment : BaseFragment<ActivityMineNoneBinding>() {
 
     private fun isRealAccountLogin(): Boolean {
         return AccountManager.obtainUserInfo() != null && !VipHelper.isDeviceLogin()
+    }
+
+    private fun ensureModeFragmentSync(): Boolean {
+        if (isReviewModeUi) {
+            return false
+        }
+        if (!isAdded) {
+            return false
+        }
+        parentFragmentManager.beginTransaction()
+            .replace(R.id.mineContainer, MineTabFragment(), "mine_tab_normal")
+            .commitAllowingStateLoss()
+        return true
+    }
+
+    private fun applyReviewModeUiIfNeeded() {
+        if (!isReviewModeUi) return
+        binding.ivAvatar.setImageResource(R.mipmap.icon_logo)
+        binding.ivAvatar.setCornerRadius(0f)
+        binding.ivAvatar.scaleType = ImageView.ScaleType.CENTER_INSIDE
+        binding.ivAvatar.setPadding(0, 0, 0, 0)
+        val compactTopPadding = getStatusBarHeight() + dp(20)
+        val compactBottomPadding = dp(8)
+        binding.headerContainer.setPadding(
+            binding.headerContainer.paddingLeft,
+            compactTopPadding,
+            binding.headerContainer.paddingRight,
+            compactBottomPadding
+        )
+        (binding.llLogin.layoutParams as? ViewGroup.MarginLayoutParams)?.let { lp ->
+            lp.topMargin = dp(8)
+            binding.llLogin.layoutParams = lp
+        }
+        binding.llLogin.minimumHeight = dp(72)
+        binding.llLogin.setPadding(
+            binding.llLogin.paddingLeft,
+            dp(8),
+            binding.llLogin.paddingRight,
+            dp(8)
+        )
+        binding.tvLogin.text = "水印相机自动打卡"
+        binding.tvLoginDesc.text = "ID:56869526"
+        binding.tvUserId.visibility = View.GONE
+        binding.shimm.visibility = View.GONE
+        binding.clVipBanner.visibility = View.GONE
+        binding.rlSale.visibility = View.GONE
+        binding.shimm.stopShimmerAnimation()
+        hideAccountSection()
+    }
+
+    private fun hideAccountSection() {
+        binding.llAccount.visibility = View.GONE
+        val parent = binding.llAccount.parent as? ViewGroup ?: return
+        val index = parent.indexOfChild(binding.llAccount)
+        if (index >= 0 && index + 1 < parent.childCount) {
+            val divider = parent.getChildAt(index + 1)
+            divider.visibility = View.GONE
+        }
+    }
+
+    private fun dp(value: Int): Int {
+        return (value * resources.displayMetrics.density + 0.5f).toInt()
     }
 
 

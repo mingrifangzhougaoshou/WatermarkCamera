@@ -1,0 +1,567 @@
+﻿Compiled from "PrivacyManager.kt"
+public final class com.dream.common.privacy.PrivacyManager {
+  public static final com.dream.common.privacy.PrivacyManager INSTANCE;
+
+  private static com.dream.common.api.model.PolicyLinksResponse policy;
+
+  private static final java.lang.String PRIVACY_POLICY_URL;
+
+  private static final java.lang.String USER_AGREEMENT_URL;
+
+  public static final java.lang.String content;
+
+  private static final java.lang.String title;
+
+  private static boolean agreePrivacyInit;
+
+  private com.dream.common.privacy.PrivacyManager();
+    Code:
+       0: aload_0
+       1: invokespecial #8                  // Method java/lang/Object."<init>":()V
+       4: return
+
+  public final com.dream.common.api.model.PolicyLinksResponse getPolicy();
+    Code:
+       0: getstatic     #17                 // Field policy:Lcom/dream/common/api/model/PolicyLinksResponse;
+       3: areturn
+
+  public final void setPolicy(com.dream.common.api.model.PolicyLinksResponse);
+    Code:
+       0: aload_1
+       1: putstatic     #17                 // Field policy:Lcom/dream/common/api/model/PolicyLinksResponse;
+       4: return
+
+  public final boolean isPrivacyAgreed();
+    Code:
+       0: getstatic     #28                 // Field com/dream/common/manager/PreferenceManager.INSTANCE:Lcom/dream/common/manager/PreferenceManager;
+       3: invokevirtual #30                 // Method com/dream/common/manager/PreferenceManager.isPrivacyAgreed:()Z
+       6: ireturn
+
+  public final void setPrivacyAgreed(boolean);
+    Code:
+       0: getstatic     #28                 // Field com/dream/common/manager/PreferenceManager.INSTANCE:Lcom/dream/common/manager/PreferenceManager;
+       3: iload_1
+       4: invokevirtual #34                 // Method com/dream/common/manager/PreferenceManager.setPrivacyAgreed:(Z)V
+       7: getstatic     #39                 // Field com/dream/baselib/utils/LogUtil.INSTANCE:Lcom/dream/baselib/utils/LogUtil;
+      10: iload_1
+      11: invokedynamic #51,  0             // InvokeDynamic #0:makeConcatWithConstants:(Z)Ljava/lang/String;
+      16: invokevirtual #55                 // Method com/dream/baselib/utils/LogUtil.d:(Ljava/lang/String;)V
+      19: return
+
+  public final void openPrivacyPolicy(android.content.Context);
+    Code:
+       0: aload_1
+       1: ldc           #64                 // String context
+       3: invokestatic  #70                 // Method kotlin/jvm/internal/Intrinsics.checkNotNullParameter:(Ljava/lang/Object;Ljava/lang/String;)V
+       6: nop
+       7: getstatic     #17                 // Field policy:Lcom/dream/common/api/model/PolicyLinksResponse;
+      10: dup
+      11: ifnull        21
+      14: invokevirtual #76                 // Method com/dream/common/api/model/PolicyLinksResponse.getPrivacyPolicy:()Ljava/lang/String;
+      17: dup
+      18: ifnonnull     24
+      21: pop
+      22: ldc           #78                 // String
+      24: astore_2
+      25: new           #80                 // class android/content/Intent
+      28: dup
+      29: aload_1
+      30: ldc           #82                 // class com/dream/common/ui/activity/WebActivity
+      32: invokespecial #85                 // Method android/content/Intent."<init>":(Landroid/content/Context;Ljava/lang/Class;)V
+      35: astore_3
+      36: aload_3
+      37: ldc           #87                 // String url
+      39: aload_2
+      40: invokevirtual #91                 // Method android/content/Intent.putExtra:(Ljava/lang/String;Ljava/lang/String;)Landroid/content/Intent;
+      43: pop
+      44: aload_3
+      45: ldc           #93                 // String title
+      47: ldc           #95                 // String 隐私政策
+      49: invokevirtual #91                 // Method android/content/Intent.putExtra:(Ljava/lang/String;Ljava/lang/String;)Landroid/content/Intent;
+      52: pop
+      53: aload_1
+      54: aload_3
+      55: invokevirtual #101                // Method android/content/Context.startActivity:(Landroid/content/Intent;)V
+      58: goto          74
+      61: astore_2
+      62: getstatic     #39                 // Field com/dream/baselib/utils/LogUtil.INSTANCE:Lcom/dream/baselib/utils/LogUtil;
+      65: ldc           #103                // String 打开隐私政策失败
+      67: aload_2
+      68: checkcast     #105                // class java/lang/Throwable
+      71: invokevirtual #109                // Method com/dream/baselib/utils/LogUtil.e:(Ljava/lang/String;Ljava/lang/Throwable;)V
+      74: return
+    Exception table:
+       from    to  target type
+           6    58    61   Class java/lang/Exception
+
+  public final void openUserAgreement(android.content.Context);
+    Code:
+       0: aload_1
+       1: ldc           #64                 // String context
+       3: invokestatic  #70                 // Method kotlin/jvm/internal/Intrinsics.checkNotNullParameter:(Ljava/lang/Object;Ljava/lang/String;)V
+       6: nop
+       7: getstatic     #17                 // Field policy:Lcom/dream/common/api/model/PolicyLinksResponse;
+      10: dup
+      11: ifnull        21
+      14: invokevirtual #121                // Method com/dream/common/api/model/PolicyLinksResponse.getUserAgreement:()Ljava/lang/String;
+      17: dup
+      18: ifnonnull     24
+      21: pop
+      22: ldc           #78                 // String
+      24: astore_2
+      25: new           #80                 // class android/content/Intent
+      28: dup
+      29: aload_1
+      30: ldc           #82                 // class com/dream/common/ui/activity/WebActivity
+      32: invokespecial #85                 // Method android/content/Intent."<init>":(Landroid/content/Context;Ljava/lang/Class;)V
+      35: astore_3
+      36: aload_3
+      37: ldc           #87                 // String url
+      39: aload_2
+      40: invokevirtual #91                 // Method android/content/Intent.putExtra:(Ljava/lang/String;Ljava/lang/String;)Landroid/content/Intent;
+      43: pop
+      44: aload_3
+      45: ldc           #93                 // String title
+      47: ldc           #123                // String 用户协议
+      49: invokevirtual #91                 // Method android/content/Intent.putExtra:(Ljava/lang/String;Ljava/lang/String;)Landroid/content/Intent;
+      52: pop
+      53: aload_1
+      54: aload_3
+      55: invokevirtual #101                // Method android/content/Context.startActivity:(Landroid/content/Intent;)V
+      58: goto          74
+      61: astore_2
+      62: getstatic     #39                 // Field com/dream/baselib/utils/LogUtil.INSTANCE:Lcom/dream/baselib/utils/LogUtil;
+      65: ldc           #125                // String 打开用户协议失败
+      67: aload_2
+      68: checkcast     #105                // class java/lang/Throwable
+      71: invokevirtual #109                // Method com/dream/baselib/utils/LogUtil.e:(Ljava/lang/String;Ljava/lang/Throwable;)V
+      74: return
+    Exception table:
+       from    to  target type
+           6    58    61   Class java/lang/Exception
+
+  private final void showPrivacyDialogWithLinksOld(android.app.Activity, kotlin.jvm.functions.Function0<kotlin.Unit>);
+    Code:
+       0: aload_0
+       1: invokevirtual #130                // Method isPrivacyAgreed:()Z
+       4: ifeq          15
+       7: aload_2
+       8: invokeinterface #136,  1          // InterfaceMethod kotlin/jvm/functions/Function0.invoke:()Ljava/lang/Object;
+      13: pop
+      14: return
+      15: new           #138                // class android/text/SpannableString
+      18: dup
+      19: ldc           #140                // String 您点击同意即表示您已阅读并同意《用户协议》以及《隐私政策》我们依据最新的法律，向您说明该软件的隐私政策，特向您推送本提示。请您阅读并充分理解相关条款我们承诺:我们会严格按照《网络安全法》、《信息网络传播保护条例》等保护您的个人信息;如果未经您的授权.我们不会使用您的个人信息用于您未授权的其他途径或目的。
+      21: checkcast     #142                // class java/lang/CharSequence
+      24: invokespecial #145                // Method android/text/SpannableString."<init>":(Ljava/lang/CharSequence;)V
+      27: astore_3
+      28: ldc           #147                // String 《隐私政策》
+      30: astore        4
+      32: ldc           #149                // String 《用户协议》
+      34: astore        5
+      36: ldc           #140                // String 您点击同意即表示您已阅读并同意《用户协议》以及《隐私政策》我们依据最新的法律，向您说明该软件的隐私政策，特向您推送本提示。请您阅读并充分理解相关条款我们承诺:我们会严格按照《网络安全法》、《信息网络传播保护条例》等保护您的个人信息;如果未经您的授权.我们不会使用您的个人信息用于您未授权的其他途径或目的。
+      38: checkcast     #142                // class java/lang/CharSequence
+      41: aload         4
+      43: iconst_0
+      44: iconst_0
+      45: bipush        6
+      47: aconst_null
+      48: invokestatic  #155                // Method kotlin/text/StringsKt.indexOf$default:(Ljava/lang/CharSequence;Ljava/lang/String;IZILjava/lang/Object;)I
+      51: istore        6
+      53: iload         6
+      55: iflt          82
+      58: aload_3
+      59: new           #157                // class com/dream/common/privacy/PrivacyManager$showPrivacyDialogWithLinksOld$1
+      62: dup
+      63: aload_1
+      64: invokespecial #160                // Method com/dream/common/privacy/PrivacyManager$showPrivacyDialogWithLinksOld$1."<init>":(Landroid/app/Activity;)V
+      67: iload         6
+      69: iload         6
+      71: aload         4
+      73: invokevirtual #164                // Method java/lang/String.length:()I
+      76: iadd
+      77: bipush        33
+      79: invokevirtual #168                // Method android/text/SpannableString.setSpan:(Ljava/lang/Object;III)V
+      82: ldc           #140                // String 您点击同意即表示您已阅读并同意《用户协议》以及《隐私政策》我们依据最新的法律，向您说明该软件的隐私政策，特向您推送本提示。请您阅读并充分理解相关条款我们承诺:我们会严格按照《网络安全法》、《信息网络传播保护条例》等保护您的个人信息;如果未经您的授权.我们不会使用您的个人信息用于您未授权的其他途径或目的。
+      84: checkcast     #142                // class java/lang/CharSequence
+      87: aload         5
+      89: iconst_0
+      90: iconst_0
+      91: bipush        6
+      93: aconst_null
+      94: invokestatic  #155                // Method kotlin/text/StringsKt.indexOf$default:(Ljava/lang/CharSequence;Ljava/lang/String;IZILjava/lang/Object;)I
+      97: istore        7
+      99: iload         7
+     101: iflt          128
+     104: aload_3
+     105: new           #170                // class com/dream/common/privacy/PrivacyManager$showPrivacyDialogWithLinksOld$2
+     108: dup
+     109: aload_1
+     110: invokespecial #171                // Method com/dream/common/privacy/PrivacyManager$showPrivacyDialogWithLinksOld$2."<init>":(Landroid/app/Activity;)V
+     113: iload         7
+     115: iload         7
+     117: aload         5
+     119: invokevirtual #164                // Method java/lang/String.length:()I
+     122: iadd
+     123: bipush        33
+     125: invokevirtual #168                // Method android/text/SpannableString.setSpan:(Ljava/lang/Object;III)V
+     128: new           #173                // class android/widget/TextView
+     131: dup
+     132: aload_1
+     133: checkcast     #97                 // class android/content/Context
+     136: invokespecial #175                // Method android/widget/TextView."<init>":(Landroid/content/Context;)V
+     139: astore        8
+     141: aload         8
+     143: aload_3
+     144: checkcast     #142                // class java/lang/CharSequence
+     147: invokevirtual #178                // Method android/widget/TextView.setText:(Ljava/lang/CharSequence;)V
+     150: aload         8
+     152: invokestatic  #184                // Method android/text/method/LinkMovementMethod.getInstance:()Landroid/text/method/MovementMethod;
+     155: invokevirtual #188                // Method android/widget/TextView.setMovementMethod:(Landroid/text/method/MovementMethod;)V
+     158: aload         8
+     160: bipush        60
+     162: bipush        40
+     164: bipush        60
+     166: iconst_0
+     167: invokevirtual #192                // Method android/widget/TextView.setPadding:(IIII)V
+     170: aload         8
+     172: ldc           #193                // float 16.0f
+     174: invokevirtual #197                // Method android/widget/TextView.setTextSize:(F)V
+     177: new           #199                // class androidx/appcompat/app/AlertDialog$Builder
+     180: dup
+     181: aload_1
+     182: checkcast     #97                 // class android/content/Context
+     185: invokespecial #200                // Method androidx/appcompat/app/AlertDialog$Builder."<init>":(Landroid/content/Context;)V
+     188: ldc           #95                 // String 隐私政策
+     190: checkcast     #142                // class java/lang/CharSequence
+     193: invokevirtual #204                // Method androidx/appcompat/app/AlertDialog$Builder.setTitle:(Ljava/lang/CharSequence;)Landroidx/appcompat/app/AlertDialog$Builder;
+     196: aload         8
+     198: checkcast     #206                // class android/view/View
+     201: invokevirtual #210                // Method androidx/appcompat/app/AlertDialog$Builder.setView:(Landroid/view/View;)Landroidx/appcompat/app/AlertDialog$Builder;
+     204: iconst_0
+     205: invokevirtual #214                // Method androidx/appcompat/app/AlertDialog$Builder.setCancelable:(Z)Landroidx/appcompat/app/AlertDialog$Builder;
+     208: ldc           #216                // String 同意
+     210: checkcast     #142                // class java/lang/CharSequence
+     213: aload_2
+     214: invokedynamic #234,  0            // InvokeDynamic #1:onClick:(Lkotlin/jvm/functions/Function0;)Landroid/content/DialogInterface$OnClickListener;
+     219: invokevirtual #238                // Method androidx/appcompat/app/AlertDialog$Builder.setPositiveButton:(Ljava/lang/CharSequence;Landroid/content/DialogInterface$OnClickListener;)Landroidx/appcompat/app/AlertDialog$Builder;
+     222: ldc           #240                // String 拒绝
+     224: checkcast     #142                // class java/lang/CharSequence
+     227: aload_1
+     228: invokedynamic #248,  0            // InvokeDynamic #2:onClick:(Landroid/app/Activity;)Landroid/content/DialogInterface$OnClickListener;
+     233: invokevirtual #251                // Method androidx/appcompat/app/AlertDialog$Builder.setNegativeButton:(Ljava/lang/CharSequence;Landroid/content/DialogInterface$OnClickListener;)Landroidx/appcompat/app/AlertDialog$Builder;
+     236: invokevirtual #255                // Method androidx/appcompat/app/AlertDialog$Builder.show:()Landroidx/appcompat/app/AlertDialog;
+     239: pop
+     240: return
+
+  private final void showPermissionDialog(android.app.Activity, java.lang.String, java.lang.String, java.lang.String);
+    Code:
+       0: new           #199                // class androidx/appcompat/app/AlertDialog$Builder
+       3: dup
+       4: aload_1
+       5: checkcast     #97                 // class android/content/Context
+       8: invokespecial #200                // Method androidx/appcompat/app/AlertDialog$Builder."<init>":(Landroid/content/Context;)V
+      11: aload_2
+      12: checkcast     #142                // class java/lang/CharSequence
+      15: invokevirtual #204                // Method androidx/appcompat/app/AlertDialog$Builder.setTitle:(Ljava/lang/CharSequence;)Landroidx/appcompat/app/AlertDialog$Builder;
+      18: aload_3
+      19: checkcast     #142                // class java/lang/CharSequence
+      22: invokevirtual #275                // Method androidx/appcompat/app/AlertDialog$Builder.setMessage:(Ljava/lang/CharSequence;)Landroidx/appcompat/app/AlertDialog$Builder;
+      25: ldc_w         #277                // String 去设置
+      28: checkcast     #142                // class java/lang/CharSequence
+      31: aload         4
+      33: aload_1
+      34: invokedynamic #285,  0            // InvokeDynamic #3:onClick:(Ljava/lang/String;Landroid/app/Activity;)Landroid/content/DialogInterface$OnClickListener;
+      39: invokevirtual #238                // Method androidx/appcompat/app/AlertDialog$Builder.setPositiveButton:(Ljava/lang/CharSequence;Landroid/content/DialogInterface$OnClickListener;)Landroidx/appcompat/app/AlertDialog$Builder;
+      42: ldc_w         #287                // String 取消
+      45: checkcast     #142                // class java/lang/CharSequence
+      48: aconst_null
+      49: invokevirtual #251                // Method androidx/appcompat/app/AlertDialog$Builder.setNegativeButton:(Ljava/lang/CharSequence;Landroid/content/DialogInterface$OnClickListener;)Landroidx/appcompat/app/AlertDialog$Builder;
+      52: invokevirtual #255                // Method androidx/appcompat/app/AlertDialog$Builder.show:()Landroidx/appcompat/app/AlertDialog;
+      55: pop
+      56: return
+
+  public final boolean getAgreePrivacyInit();
+    Code:
+       0: getstatic     #293                // Field agreePrivacyInit:Z
+       3: ireturn
+
+  public final void setAgreePrivacyInit(boolean);
+    Code:
+       0: iload_1
+       1: putstatic     #293                // Field agreePrivacyInit:Z
+       4: return
+
+  public final void agreePrivacyInit(android.app.Activity, kotlin.jvm.functions.Function0<kotlin.Unit>);
+    Code:
+       0: aload_1
+       1: ldc_w         #295                // String activity
+       4: invokestatic  #70                 // Method kotlin/jvm/internal/Intrinsics.checkNotNullParameter:(Ljava/lang/Object;Ljava/lang/String;)V
+       7: aload_2
+       8: ldc_w         #296                // String onAgree
+      11: invokestatic  #70                 // Method kotlin/jvm/internal/Intrinsics.checkNotNullParameter:(Ljava/lang/Object;Ljava/lang/String;)V
+      14: getstatic     #301                // Field com/dream/baselib/utils/GlobalUtils.INSTANCE:Lcom/dream/baselib/utils/GlobalUtils;
+      17: iconst_0
+      18: aconst_null
+      19: new           #303                // class com/dream/common/privacy/PrivacyManager$agreePrivacyInit$1
+      22: dup
+      23: aload_2
+      24: aconst_null
+      25: invokespecial #306                // Method com/dream/common/privacy/PrivacyManager$agreePrivacyInit$1."<init>":(Lkotlin/jvm/functions/Function0;Lkotlin/coroutines/Continuation;)V
+      28: checkcast     #308                // class kotlin/jvm/functions/Function2
+      31: iconst_3
+      32: aconst_null
+      33: invokestatic  #312                // Method com/dream/baselib/utils/GlobalUtils.doActionInIO$default:(Lcom/dream/baselib/utils/GlobalUtils;ZLkotlinx/coroutines/CoroutineStart;Lkotlin/jvm/functions/Function2;ILjava/lang/Object;)Lkotlinx/coroutines/Job;
+      36: pop
+      37: return
+
+  public final void showPrivacyDialogWithLinks(android.app.Activity, kotlin.jvm.functions.Function0<kotlin.Unit>);
+    Code:
+       0: aload_1
+       1: ldc_w         #295                // String activity
+       4: invokestatic  #70                 // Method kotlin/jvm/internal/Intrinsics.checkNotNullParameter:(Ljava/lang/Object;Ljava/lang/String;)V
+       7: aload_2
+       8: ldc_w         #296                // String onAgree
+      11: invokestatic  #70                 // Method kotlin/jvm/internal/Intrinsics.checkNotNullParameter:(Ljava/lang/Object;Ljava/lang/String;)V
+      14: aload_0
+      15: invokevirtual #130                // Method isPrivacyAgreed:()Z
+      18: ifeq          44
+      21: getstatic     #293                // Field agreePrivacyInit:Z
+      24: ifeq          37
+      27: aload_2
+      28: invokeinterface #136,  1          // InterfaceMethod kotlin/jvm/functions/Function0.invoke:()Ljava/lang/Object;
+      33: pop
+      34: goto          43
+      37: aload_0
+      38: aload_1
+      39: aload_2
+      40: invokevirtual #315                // Method agreePrivacyInit:(Landroid/app/Activity;Lkotlin/jvm/functions/Function0;)V
+      43: return
+      44: new           #317                // class com/lxj/xpopup/XPopup$Builder
+      47: dup
+      48: aload_1
+      49: checkcast     #97                 // class android/content/Context
+      52: invokespecial #318                // Method com/lxj/xpopup/XPopup$Builder."<init>":(Landroid/content/Context;)V
+      55: iconst_0
+      56: invokestatic  #324                // Method java/lang/Boolean.valueOf:(Z)Ljava/lang/Boolean;
+      59: invokevirtual #328                // Method com/lxj/xpopup/XPopup$Builder.dismissOnTouchOutside:(Ljava/lang/Boolean;)Lcom/lxj/xpopup/XPopup$Builder;
+      62: iconst_0
+      63: invokestatic  #324                // Method java/lang/Boolean.valueOf:(Z)Ljava/lang/Boolean;
+      66: invokevirtual #331                // Method com/lxj/xpopup/XPopup$Builder.dismissOnBackPressed:(Ljava/lang/Boolean;)Lcom/lxj/xpopup/XPopup$Builder;
+      69: iconst_1
+      70: invokevirtual #335                // Method com/lxj/xpopup/XPopup$Builder.isDestroyOnDismiss:(Z)Lcom/lxj/xpopup/XPopup$Builder;
+      73: iconst_1
+      74: invokestatic  #324                // Method java/lang/Boolean.valueOf:(Z)Ljava/lang/Boolean;
+      77: invokevirtual #338                // Method com/lxj/xpopup/XPopup$Builder.hasShadowBg:(Ljava/lang/Boolean;)Lcom/lxj/xpopup/XPopup$Builder;
+      80: iconst_1
+      81: invokevirtual #341                // Method com/lxj/xpopup/XPopup$Builder.hasBlurBg:(Z)Lcom/lxj/xpopup/XPopup$Builder;
+      84: iconst_1
+      85: invokevirtual #344                // Method com/lxj/xpopup/XPopup$Builder.isViewMode:(Z)Lcom/lxj/xpopup/XPopup$Builder;
+      88: new           #346                // class com/dream/common/privacy/PrivacyXPopup
+      91: dup
+      92: aload_1
+      93: aload_2
+      94: invokespecial #348                // Method com/dream/common/privacy/PrivacyXPopup."<init>":(Landroid/app/Activity;Lkotlin/jvm/functions/Function0;)V
+      97: checkcast     #350                // class com/lxj/xpopup/core/BasePopupView
+     100: invokevirtual #354                // Method com/lxj/xpopup/XPopup$Builder.asCustom:(Lcom/lxj/xpopup/core/BasePopupView;)Lcom/lxj/xpopup/core/BasePopupView;
+     103: invokevirtual #357                // Method com/lxj/xpopup/core/BasePopupView.show:()Lcom/lxj/xpopup/core/BasePopupView;
+     106: astore_3
+     107: return
+
+  public final void intoPrivacyList(android.app.Activity);
+    Code:
+       0: aload_1
+       1: ldc_w         #295                // String activity
+       4: invokestatic  #70                 // Method kotlin/jvm/internal/Intrinsics.checkNotNullParameter:(Ljava/lang/Object;Ljava/lang/String;)V
+       7: aload_1
+       8: checkcast     #97                 // class android/content/Context
+      11: astore_2
+      12: iconst_0
+      13: istore_3
+      14: iconst_0
+      15: istore        4
+      17: new           #80                 // class android/content/Intent
+      20: dup
+      21: aload_2
+      22: ldc_w         #362                // class com/dream/common/ui/activity/CommonPrivacyListActivity
+      25: invokespecial #85                 // Method android/content/Intent."<init>":(Landroid/content/Context;Ljava/lang/Class;)V
+      28: astore        5
+      30: nop
+      31: aload_2
+      32: aload         5
+      34: invokevirtual #101                // Method android/content/Context.startActivity:(Landroid/content/Intent;)V
+      37: nop
+      38: return
+
+  public final void copyEmail(java.lang.String);
+    Code:
+       0: aload_1
+       1: ldc_w         #369                // String email
+       4: invokestatic  #70                 // Method kotlin/jvm/internal/Intrinsics.checkNotNullParameter:(Ljava/lang/Object;Ljava/lang/String;)V
+       7: getstatic     #301                // Field com/dream/baselib/utils/GlobalUtils.INSTANCE:Lcom/dream/baselib/utils/GlobalUtils;
+      10: invokevirtual #373                // Method com/dream/baselib/utils/GlobalUtils.getGlobalContext:()Landroid/content/Context;
+      13: ldc_w         #375                // String clipboard
+      16: invokevirtual #379                // Method android/content/Context.getSystemService:(Ljava/lang/String;)Ljava/lang/Object;
+      19: dup
+      20: ldc_w         #381                // String null cannot be cast to non-null type android.content.ClipboardManager
+      23: invokestatic  #384                // Method kotlin/jvm/internal/Intrinsics.checkNotNull:(Ljava/lang/Object;Ljava/lang/String;)V
+      26: checkcast     #386                // class android/content/ClipboardManager
+      29: astore_2
+      30: ldc_w         #388                // String 邮箱
+      33: checkcast     #142                // class java/lang/CharSequence
+      36: aload_1
+      37: checkcast     #142                // class java/lang/CharSequence
+      40: invokestatic  #394                // Method android/content/ClipData.newPlainText:(Ljava/lang/CharSequence;Ljava/lang/CharSequence;)Landroid/content/ClipData;
+      43: astore_3
+      44: aload_2
+      45: aload_3
+      46: invokevirtual #398                // Method android/content/ClipboardManager.setPrimaryClip:(Landroid/content/ClipData;)V
+      49: aload_1
+      50: invokedynamic #403,  0            // InvokeDynamic #4:makeConcatWithConstants:(Ljava/lang/String;)Ljava/lang/String;
+      55: getstatic     #301                // Field com/dream/baselib/utils/GlobalUtils.INSTANCE:Lcom/dream/baselib/utils/GlobalUtils;
+      58: invokevirtual #373                // Method com/dream/baselib/utils/GlobalUtils.getGlobalContext:()Landroid/content/Context;
+      61: iconst_0
+      62: iconst_2
+      63: aconst_null
+      64: invokestatic  #409                // Method com/dream/baselib/ext/StringKt.toast$default:(Ljava/lang/String;Landroid/content/Context;IILjava/lang/Object;)V
+      67: return
+
+  private final void initNavigationManager();
+    Code:
+       0: getstatic     #418                // Field com/dream/common/adn/AdManager.INSTANCE:Lcom/dream/common/adn/AdManager;
+       3: ldc_w         #420                // String amap_key
+       6: invokevirtual #423                // Method com/dream/common/adn/AdManager.queryExtInfo:(Ljava/lang/String;)Ljava/lang/String;
+       9: astore_1
+      10: aload_1
+      11: checkcast     #142                // class java/lang/CharSequence
+      14: invokeinterface #424,  1          // InterfaceMethod java/lang/CharSequence.length:()I
+      19: ifne          26
+      22: iconst_1
+      23: goto          27
+      26: iconst_0
+      27: ifeq          31
+      30: return
+      31: nop
+      32: new           #426                // class com/dream/navigation/NavigationConfig
+      35: dup
+      36: aload_1
+      37: iconst_0
+      38: ldc2_w        #427                // long 5000l
+      41: iconst_1
+      42: iconst_1
+      43: ldc2_w        #429                // long 10000l
+      46: ldc_w         #431                // float 15.0f
+      49: sipush        5000
+      52: iconst_2
+      53: aconst_null
+      54: invokespecial #434                // Method com/dream/navigation/NavigationConfig."<init>":(Ljava/lang/String;ZJZZJFIILkotlin/jvm/internal/DefaultConstructorMarker;)V
+      57: astore_2
+      58: getstatic     #439                // Field com/dream/navigation/NavigationFactory.INSTANCE:Lcom/dream/navigation/NavigationFactory;
+      61: getstatic     #301                // Field com/dream/baselib/utils/GlobalUtils.INSTANCE:Lcom/dream/baselib/utils/GlobalUtils;
+      64: invokevirtual #373                // Method com/dream/baselib/utils/GlobalUtils.getGlobalContext:()Landroid/content/Context;
+      67: aload_2
+      68: invokevirtual #443                // Method com/dream/navigation/NavigationFactory.createNavigationManager:(Landroid/content/Context;Lcom/dream/navigation/NavigationConfig;)Lcom/dream/navigation/NavigationManager;
+      71: astore_3
+      72: aload_3
+      73: ifnull        91
+      76: getstatic     #39                 // Field com/dream/baselib/utils/LogUtil.INSTANCE:Lcom/dream/baselib/utils/LogUtil;
+      79: ldc_w         #445                // String MyApplication
+      82: ldc_w         #447                // String 导航管理器初始化成功
+      85: invokevirtual #450                // Method com/dream/baselib/utils/LogUtil.d:(Ljava/lang/String;Ljava/lang/String;)V
+      88: goto          125
+      91: getstatic     #39                 // Field com/dream/baselib/utils/LogUtil.INSTANCE:Lcom/dream/baselib/utils/LogUtil;
+      94: ldc_w         #445                // String MyApplication
+      97: ldc_w         #452                // String 导航管理器初始化失败
+     100: invokevirtual #455                // Method com/dream/baselib/utils/LogUtil.w:(Ljava/lang/String;Ljava/lang/String;)V
+     103: goto          125
+     106: astore_2
+     107: getstatic     #39                 // Field com/dream/baselib/utils/LogUtil.INSTANCE:Lcom/dream/baselib/utils/LogUtil;
+     110: ldc_w         #445                // String MyApplication
+     113: aload_2
+     114: invokevirtual #458                // Method java/lang/Exception.getMessage:()Ljava/lang/String;
+     117: invokedynamic #461,  0            // InvokeDynamic #5:makeConcatWithConstants:(Ljava/lang/String;)Ljava/lang/String;
+     122: invokevirtual #463                // Method com/dream/baselib/utils/LogUtil.e:(Ljava/lang/String;Ljava/lang/String;)V
+     125: return
+    Exception table:
+       from    to  target type
+          31   103   106   Class java/lang/Exception
+
+  private final void sendBroadcast();
+    Code:
+       0: new           #80                 // class android/content/Intent
+       3: dup
+       4: getstatic     #301                // Field com/dream/baselib/utils/GlobalUtils.INSTANCE:Lcom/dream/baselib/utils/GlobalUtils;
+       7: invokevirtual #373                // Method com/dream/baselib/utils/GlobalUtils.getGlobalContext:()Landroid/content/Context;
+      10: ldc_w         #472                // class com/dream/common/broadcast/RiskReceiver
+      13: invokespecial #85                 // Method android/content/Intent."<init>":(Landroid/content/Context;Ljava/lang/Class;)V
+      16: astore_1
+      17: getstatic     #301                // Field com/dream/baselib/utils/GlobalUtils.INSTANCE:Lcom/dream/baselib/utils/GlobalUtils;
+      20: invokevirtual #373                // Method com/dream/baselib/utils/GlobalUtils.getGlobalContext:()Landroid/content/Context;
+      23: aload_1
+      24: invokevirtual #474                // Method android/content/Context.sendBroadcast:(Landroid/content/Intent;)V
+      27: return
+
+  private static final void showPrivacyDialogWithLinksOld$lambda$0(kotlin.jvm.functions.Function0, android.content.DialogInterface, int);
+    Code:
+       0: getstatic     #477                // Field INSTANCE:Lcom/dream/common/privacy/PrivacyManager;
+       3: iconst_1
+       4: invokevirtual #478                // Method setPrivacyAgreed:(Z)V
+       7: aload_0
+       8: invokeinterface #136,  1          // InterfaceMethod kotlin/jvm/functions/Function0.invoke:()Ljava/lang/Object;
+      13: pop
+      14: return
+
+  private static final void showPrivacyDialogWithLinksOld$lambda$1(android.app.Activity, android.content.DialogInterface, int);
+    Code:
+       0: getstatic     #477                // Field INSTANCE:Lcom/dream/common/privacy/PrivacyManager;
+       3: iconst_0
+       4: invokevirtual #478                // Method setPrivacyAgreed:(Z)V
+       7: aload_0
+       8: invokevirtual #482                // Method android/app/Activity.finish:()V
+      11: return
+
+  private static final void showPermissionDialog$lambda$2(java.lang.String, android.app.Activity, android.content.DialogInterface, int);
+    Code:
+       0: nop
+       1: new           #80                 // class android/content/Intent
+       4: dup
+       5: aload_0
+       6: invokespecial #485                // Method android/content/Intent."<init>":(Ljava/lang/String;)V
+       9: astore        4
+      11: aload         4
+      13: ldc_w         #487                // String package
+      16: aload_1
+      17: invokevirtual #490                // Method android/app/Activity.getPackageName:()Ljava/lang/String;
+      20: aconst_null
+      21: invokestatic  #496                // Method android/net/Uri.fromParts:(Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;)Landroid/net/Uri;
+      24: invokevirtual #500                // Method android/content/Intent.setData:(Landroid/net/Uri;)Landroid/content/Intent;
+      27: pop
+      28: aload_1
+      29: aload         4
+      31: invokevirtual #501                // Method android/app/Activity.startActivity:(Landroid/content/Intent;)V
+      34: goto          53
+      37: astore        4
+      39: getstatic     #39                 // Field com/dream/baselib/utils/LogUtil.INSTANCE:Lcom/dream/baselib/utils/LogUtil;
+      42: ldc_w         #503                // String 打开设置页面失败
+      45: aload         4
+      47: checkcast     #105                // class java/lang/Throwable
+      50: invokevirtual #109                // Method com/dream/baselib/utils/LogUtil.e:(Ljava/lang/String;Ljava/lang/Throwable;)V
+      53: return
+    Exception table:
+       from    to  target type
+           0    34    37   Class java/lang/Exception
+
+  public static final void access$initNavigationManager(com.dream.common.privacy.PrivacyManager);
+    Code:
+       0: aload_0
+       1: invokespecial #508                // Method initNavigationManager:()V
+       4: return
+
+  static {};
+    Code:
+       0: new           #2                  // class com/dream/common/privacy/PrivacyManager
+       3: dup
+       4: invokespecial #511                // Method "<init>":()V
+       7: putstatic     #477                // Field INSTANCE:Lcom/dream/common/privacy/PrivacyManager;
+      10: return
+}

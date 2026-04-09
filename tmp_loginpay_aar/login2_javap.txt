@@ -1,0 +1,993 @@
+﻿Compiled from "Login2Activity.kt"
+public final class oooO0OOOoo.ui.Login2Activity extends com.dream.baselib.base.BaseActivity<oooO0OOOoo.aswe.databinding.ActivityLogin2Binding> {
+  private com.google.android.material.bottomsheet.BottomSheetDialog agreementDialog;
+
+  private int currentLoginType;
+
+  private final kotlin.Lazy asLoading$delegate;
+
+  private boolean isBinde;
+
+  private final kotlin.jvm.functions.Function1<oooO0OOOoo.data.LoginInnerResult, kotlin.Unit> loginListener;
+
+  public oooO0OOOoo.ui.Login2Activity();
+    Code:
+       0: aload_0
+       1: invokespecial #9                  // Method com/dream/baselib/base/BaseActivity."<init>":()V
+       4: aload_0
+       5: iconst_1
+       6: putfield      #13                 // Field currentLoginType:I
+       9: aload_0
+      10: aload_0
+      11: invokedynamic #33,  0             // InvokeDynamic #0:invoke:(LoooO0OOOoo/ui/Login2Activity;)Lkotlin/jvm/functions/Function0;
+      16: invokestatic  #39                 // Method kotlin/LazyKt.lazy:(Lkotlin/jvm/functions/Function0;)Lkotlin/Lazy;
+      19: putfield      #43                 // Field asLoading$delegate:Lkotlin/Lazy;
+      22: aload_0
+      23: aload_0
+      24: invokedynamic #55,  0             // InvokeDynamic #1:invoke:(LoooO0OOOoo/ui/Login2Activity;)Lkotlin/jvm/functions/Function1;
+      29: putfield      #59                 // Field loginListener:Lkotlin/jvm/functions/Function1;
+      32: return
+
+  public final com.lxj.xpopup.impl.LoadingPopupView getAsLoading();
+    Code:
+       0: aload_0
+       1: getfield      #43                 // Field asLoading$delegate:Lkotlin/Lazy;
+       4: astore_1
+       5: aload_1
+       6: invokeinterface #67,  1           // InterfaceMethod kotlin/Lazy.getValue:()Ljava/lang/Object;
+      11: checkcast     #69                 // class com/lxj/xpopup/impl/LoadingPopupView
+      14: areturn
+
+  public final boolean isBinde();
+    Code:
+       0: aload_0
+       1: getfield      #74                 // Field isBinde:Z
+       4: ireturn
+
+  public final void setBinde(boolean);
+    Code:
+       0: aload_0
+       1: iload_1
+       2: putfield      #74                 // Field isBinde:Z
+       5: return
+
+  protected androidx.constraintlayout.widget.ConstraintLayout outSystemBars();
+    Code:
+       0: aload_0
+       1: invokevirtual #84                 // Method getBinding:()Landroidx/viewbinding/ViewBinding;
+       4: checkcast     #86                 // class oooO0OOOoo/aswe/databinding/ActivityLogin2Binding
+       7: getfield      #90                 // Field oooO0OOOoo/aswe/databinding/ActivityLogin2Binding.container:Landroidx/constraintlayout/widget/ConstraintLayout;
+      10: dup
+      11: ldc           #91                 // String container
+      13: invokestatic  #97                 // Method kotlin/jvm/internal/Intrinsics.checkNotNullExpressionValue:(Ljava/lang/Object;Ljava/lang/String;)V
+      16: areturn
+
+  public void initView();
+    Code:
+       0: getstatic     #104                // Field oooO0OOOoo/AggregationLoginManager.INSTANCE:LoooO0OOOoo/AggregationLoginManager;
+       3: invokevirtual #107                // Method oooO0OOOoo/AggregationLoginManager.init:()V
+       6: getstatic     #112                // Field com/dream/baselib/utils/GlideUtils.INSTANCE:Lcom/dream/baselib/utils/GlideUtils;
+       9: aload_0
+      10: checkcast     #114                // class android/content/Context
+      13: getstatic     #119                // Field oooO0OOOoo/aswe/R$mipmap.icon_logo:I
+      16: aload_0
+      17: invokevirtual #84                 // Method getBinding:()Landroidx/viewbinding/ViewBinding;
+      20: checkcast     #86                 // class oooO0OOOoo/aswe/databinding/ActivityLogin2Binding
+      23: getfield      #123                // Field oooO0OOOoo/aswe/databinding/ActivityLogin2Binding.ivProductLogo:Landroid/widget/ImageView;
+      26: dup
+      27: ldc           #124                // String ivProductLogo
+      29: invokestatic  #97                 // Method kotlin/jvm/internal/Intrinsics.checkNotNullExpressionValue:(Ljava/lang/Object;Ljava/lang/String;)V
+      32: bipush        10
+      34: invokevirtual #128                // Method com/dream/baselib/utils/GlideUtils.loadRoundCornerImage:(Landroid/content/Context;ILandroid/widget/ImageView;I)V
+      37: aload_0
+      38: invokevirtual #84                 // Method getBinding:()Landroidx/viewbinding/ViewBinding;
+      41: checkcast     #86                 // class oooO0OOOoo/aswe/databinding/ActivityLogin2Binding
+      44: getfield      #123                // Field oooO0OOOoo/aswe/databinding/ActivityLogin2Binding.ivProductLogo:Landroid/widget/ImageView;
+      47: dup
+      48: ldc           #124                // String ivProductLogo
+      50: invokestatic  #97                 // Method kotlin/jvm/internal/Intrinsics.checkNotNullExpressionValue:(Ljava/lang/Object;Ljava/lang/String;)V
+      53: checkcast     #130                // class android/view/View
+      56: ldc           #132                // String #DDDDDD
+      58: ldc           #133                // float 5.0f
+      60: aconst_null
+      61: iconst_4
+      62: aconst_null
+      63: invokestatic  #139                // Method com/dream/baselib/ext/ViewKt.setRoundRectBgExt$default:(Landroid/view/View;Ljava/lang/String;FLjava/lang/String;ILjava/lang/Object;)V
+      66: aload_0
+      67: invokevirtual #84                 // Method getBinding:()Landroidx/viewbinding/ViewBinding;
+      70: checkcast     #86                 // class oooO0OOOoo/aswe/databinding/ActivityLogin2Binding
+      73: getfield      #143                // Field oooO0OOOoo/aswe/databinding/ActivityLogin2Binding.tvProductName:Landroid/widget/TextView;
+      76: getstatic     #148                // Field com/dream/baselib/utils/AppUtils.INSTANCE:Lcom/dream/baselib/utils/AppUtils;
+      79: aload_0
+      80: checkcast     #114                // class android/content/Context
+      83: invokevirtual #152                // Method com/dream/baselib/utils/AppUtils.getAppName:(Landroid/content/Context;)Ljava/lang/String;
+      86: checkcast     #154                // class java/lang/CharSequence
+      89: invokevirtual #160                // Method android/widget/TextView.setText:(Ljava/lang/CharSequence;)V
+      92: getstatic     #104                // Field oooO0OOOoo/AggregationLoginManager.INSTANCE:LoooO0OOOoo/AggregationLoginManager;
+      95: invokevirtual #164                // Method oooO0OOOoo/AggregationLoginManager.getQqid:()Ljava/lang/String;
+      98: checkcast     #154                // class java/lang/CharSequence
+     101: invokeinterface #168,  1          // InterfaceMethod java/lang/CharSequence.length:()I
+     106: ifne          113
+     109: iconst_1
+     110: goto          114
+     113: iconst_0
+     114: ifeq          148
+     117: aload_0
+     118: invokevirtual #84                 // Method getBinding:()Landroidx/viewbinding/ViewBinding;
+     121: checkcast     #86                 // class oooO0OOOoo/aswe/databinding/ActivityLogin2Binding
+     124: getfield      #172                // Field oooO0OOOoo/aswe/databinding/ActivityLogin2Binding.btnQq:Landroid/widget/LinearLayout;
+     127: dup
+     128: ldc           #173                // String btnQq
+     130: invokestatic  #97                 // Method kotlin/jvm/internal/Intrinsics.checkNotNullExpressionValue:(Ljava/lang/Object;Ljava/lang/String;)V
+     133: checkcast     #130                // class android/view/View
+     136: astore_1
+     137: iconst_1
+     138: istore_2
+     139: iconst_0
+     140: istore_3
+     141: aload_1
+     142: bipush        8
+     144: invokevirtual #177                // Method android/view/View.setVisibility:(I)V
+     147: nop
+     148: getstatic     #104                // Field oooO0OOOoo/AggregationLoginManager.INSTANCE:LoooO0OOOoo/AggregationLoginManager;
+     151: invokevirtual #180                // Method oooO0OOOoo/AggregationLoginManager.getWxid:()Ljava/lang/String;
+     154: checkcast     #154                // class java/lang/CharSequence
+     157: invokeinterface #168,  1          // InterfaceMethod java/lang/CharSequence.length:()I
+     162: ifne          169
+     165: iconst_1
+     166: goto          170
+     169: iconst_0
+     170: ifeq          204
+     173: aload_0
+     174: invokevirtual #84                 // Method getBinding:()Landroidx/viewbinding/ViewBinding;
+     177: checkcast     #86                 // class oooO0OOOoo/aswe/databinding/ActivityLogin2Binding
+     180: getfield      #183                // Field oooO0OOOoo/aswe/databinding/ActivityLogin2Binding.btnWx:Landroid/widget/LinearLayout;
+     183: dup
+     184: ldc           #184                // String btnWx
+     186: invokestatic  #97                 // Method kotlin/jvm/internal/Intrinsics.checkNotNullExpressionValue:(Ljava/lang/Object;Ljava/lang/String;)V
+     189: checkcast     #130                // class android/view/View
+     192: astore_1
+     193: iconst_1
+     194: istore_2
+     195: iconst_0
+     196: istore_3
+     197: aload_1
+     198: bipush        8
+     200: invokevirtual #177                // Method android/view/View.setVisibility:(I)V
+     203: nop
+     204: return
+
+  public void initData();
+    Code:
+       0: aload_0
+       1: aload_0
+       2: invokevirtual #193                // Method getIntent:()Landroid/content/Intent;
+       5: ldc           #195                // String BIND_KEY
+       7: iconst_0
+       8: invokevirtual #201                // Method android/content/Intent.getBooleanExtra:(Ljava/lang/String;Z)Z
+      11: putfield      #74                 // Field isBinde:Z
+      14: aload_0
+      15: aload_0
+      16: getfield      #74                 // Field isBinde:Z
+      19: invokedynamic #213,  0            // InvokeDynamic #2:makeConcatWithConstants:(Z)Ljava/lang/String;
+      24: invokestatic  #218                // Method com/dream/baselib/utils/LogUtilKt.logError:(Ljava/lang/Object;Ljava/lang/String;)V
+      27: return
+
+  public void setListeners();
+    Code:
+       0: aload_0
+       1: invokevirtual #84                 // Method getBinding:()Landroidx/viewbinding/ViewBinding;
+       4: checkcast     #86                 // class oooO0OOOoo/aswe/databinding/ActivityLogin2Binding
+       7: getfield      #222                // Field oooO0OOOoo/aswe/databinding/ActivityLogin2Binding.ivClose:Landroid/widget/ImageView;
+      10: dup
+      11: ldc           #223                // String ivClose
+      13: invokestatic  #97                 // Method kotlin/jvm/internal/Intrinsics.checkNotNullExpressionValue:(Ljava/lang/Object;Ljava/lang/String;)V
+      16: checkcast     #130                // class android/view/View
+      19: lconst_0
+      20: aload_0
+      21: invokedynamic #231,  0            // InvokeDynamic #3:invoke:(LoooO0OOOoo/ui/Login2Activity;)Lkotlin/jvm/functions/Function1;
+      26: iconst_1
+      27: aconst_null
+      28: invokestatic  #235                // Method com/dream/baselib/ext/ViewKt.setDebounceClickListener$default:(Landroid/view/View;JLkotlin/jvm/functions/Function1;ILjava/lang/Object;)V
+      31: aload_0
+      32: invokevirtual #84                 // Method getBinding:()Landroidx/viewbinding/ViewBinding;
+      35: checkcast     #86                 // class oooO0OOOoo/aswe/databinding/ActivityLogin2Binding
+      38: getfield      #172                // Field oooO0OOOoo/aswe/databinding/ActivityLogin2Binding.btnQq:Landroid/widget/LinearLayout;
+      41: dup
+      42: ldc           #173                // String btnQq
+      44: invokestatic  #97                 // Method kotlin/jvm/internal/Intrinsics.checkNotNullExpressionValue:(Ljava/lang/Object;Ljava/lang/String;)V
+      47: checkcast     #130                // class android/view/View
+      50: lconst_0
+      51: aload_0
+      52: invokedynamic #240,  0            // InvokeDynamic #4:invoke:(LoooO0OOOoo/ui/Login2Activity;)Lkotlin/jvm/functions/Function1;
+      57: iconst_1
+      58: aconst_null
+      59: invokestatic  #235                // Method com/dream/baselib/ext/ViewKt.setDebounceClickListener$default:(Landroid/view/View;JLkotlin/jvm/functions/Function1;ILjava/lang/Object;)V
+      62: aload_0
+      63: invokevirtual #84                 // Method getBinding:()Landroidx/viewbinding/ViewBinding;
+      66: checkcast     #86                 // class oooO0OOOoo/aswe/databinding/ActivityLogin2Binding
+      69: getfield      #183                // Field oooO0OOOoo/aswe/databinding/ActivityLogin2Binding.btnWx:Landroid/widget/LinearLayout;
+      72: dup
+      73: ldc           #184                // String btnWx
+      75: invokestatic  #97                 // Method kotlin/jvm/internal/Intrinsics.checkNotNullExpressionValue:(Ljava/lang/Object;Ljava/lang/String;)V
+      78: checkcast     #130                // class android/view/View
+      81: lconst_0
+      82: aload_0
+      83: invokedynamic #245,  0            // InvokeDynamic #5:invoke:(LoooO0OOOoo/ui/Login2Activity;)Lkotlin/jvm/functions/Function1;
+      88: iconst_1
+      89: aconst_null
+      90: invokestatic  #235                // Method com/dream/baselib/ext/ViewKt.setDebounceClickListener$default:(Landroid/view/View;JLkotlin/jvm/functions/Function1;ILjava/lang/Object;)V
+      93: aload_0
+      94: invokevirtual #84                 // Method getBinding:()Landroidx/viewbinding/ViewBinding;
+      97: checkcast     #86                 // class oooO0OOOoo/aswe/databinding/ActivityLogin2Binding
+     100: getfield      #248                // Field oooO0OOOoo/aswe/databinding/ActivityLogin2Binding.tvUserAgreement:Landroid/widget/TextView;
+     103: dup
+     104: ldc           #249                // String tvUserAgreement
+     106: invokestatic  #97                 // Method kotlin/jvm/internal/Intrinsics.checkNotNullExpressionValue:(Ljava/lang/Object;Ljava/lang/String;)V
+     109: checkcast     #130                // class android/view/View
+     112: lconst_0
+     113: aload_0
+     114: invokedynamic #254,  0            // InvokeDynamic #6:invoke:(LoooO0OOOoo/ui/Login2Activity;)Lkotlin/jvm/functions/Function1;
+     119: iconst_1
+     120: aconst_null
+     121: invokestatic  #235                // Method com/dream/baselib/ext/ViewKt.setDebounceClickListener$default:(Landroid/view/View;JLkotlin/jvm/functions/Function1;ILjava/lang/Object;)V
+     124: aload_0
+     125: invokevirtual #84                 // Method getBinding:()Landroidx/viewbinding/ViewBinding;
+     128: checkcast     #86                 // class oooO0OOOoo/aswe/databinding/ActivityLogin2Binding
+     131: getfield      #257                // Field oooO0OOOoo/aswe/databinding/ActivityLogin2Binding.tvPrivacyPolicy:Landroid/widget/TextView;
+     134: dup
+     135: ldc_w         #258                // String tvPrivacyPolicy
+     138: invokestatic  #97                 // Method kotlin/jvm/internal/Intrinsics.checkNotNullExpressionValue:(Ljava/lang/Object;Ljava/lang/String;)V
+     141: checkcast     #130                // class android/view/View
+     144: lconst_0
+     145: aload_0
+     146: invokedynamic #263,  0            // InvokeDynamic #7:invoke:(LoooO0OOOoo/ui/Login2Activity;)Lkotlin/jvm/functions/Function1;
+     151: iconst_1
+     152: aconst_null
+     153: invokestatic  #235                // Method com/dream/baselib/ext/ViewKt.setDebounceClickListener$default:(Landroid/view/View;JLkotlin/jvm/functions/Function1;ILjava/lang/Object;)V
+     156: return
+
+  private final boolean checkAgreement();
+    Code:
+       0: aload_0
+       1: invokevirtual #84                 // Method getBinding:()Landroidx/viewbinding/ViewBinding;
+       4: checkcast     #86                 // class oooO0OOOoo/aswe/databinding/ActivityLogin2Binding
+       7: getfield      #268                // Field oooO0OOOoo/aswe/databinding/ActivityLogin2Binding.cbAgreement:Landroid/widget/CheckBox;
+      10: invokevirtual #273                // Method android/widget/CheckBox.isChecked:()Z
+      13: ifeq          18
+      16: iconst_1
+      17: ireturn
+      18: aload_0
+      19: invokespecial #276                // Method showAgreementDialog:()V
+      22: iconst_0
+      23: ireturn
+
+  private final void showAgreementDialog();
+    Code:
+       0: aload_0
+       1: getfield      #280                // Field agreementDialog:Lcom/google/android/material/bottomsheet/BottomSheetDialog;
+       4: ifnonnull     192
+       7: aload_0
+       8: new           #282                // class com/google/android/material/bottomsheet/BottomSheetDialog
+      11: dup
+      12: aload_0
+      13: checkcast     #114                // class android/content/Context
+      16: invokespecial #285                // Method com/google/android/material/bottomsheet/BottomSheetDialog."<init>":(Landroid/content/Context;)V
+      19: putfield      #280                // Field agreementDialog:Lcom/google/android/material/bottomsheet/BottomSheetDialog;
+      22: aload_0
+      23: checkcast     #114                // class android/content/Context
+      26: invokestatic  #291                // Method android/view/LayoutInflater.from:(Landroid/content/Context;)Landroid/view/LayoutInflater;
+      29: invokestatic  #297                // Method oooO0OOOoo/aswe/databinding/DialogAgreementBinding.inflate:(Landroid/view/LayoutInflater;)LoooO0OOOoo/aswe/databinding/DialogAgreementBinding;
+      32: dup
+      33: ldc_w         #299                // String inflate(...)
+      36: invokestatic  #97                 // Method kotlin/jvm/internal/Intrinsics.checkNotNullExpressionValue:(Ljava/lang/Object;Ljava/lang/String;)V
+      39: astore_1
+      40: aload_1
+      41: getfield      #303                // Field oooO0OOOoo/aswe/databinding/DialogAgreementBinding.btnCancel:Landroid/widget/Button;
+      44: dup
+      45: ldc_w         #304                // String btnCancel
+      48: invokestatic  #97                 // Method kotlin/jvm/internal/Intrinsics.checkNotNullExpressionValue:(Ljava/lang/Object;Ljava/lang/String;)V
+      51: checkcast     #130                // class android/view/View
+      54: ldc_w         #306                // String #F6F6F6
+      57: ldc_w         #307                // float 10.0f
+      60: ldc_w         #309                // String #99F6F6F6
+      63: invokestatic  #313                // Method com/dream/baselib/ext/ViewKt.setRoundRectBgExt:(Landroid/view/View;Ljava/lang/String;FLjava/lang/String;)V
+      66: aload_0
+      67: aload_1
+      68: getfield      #316                // Field oooO0OOOoo/aswe/databinding/DialogAgreementBinding.tvMessage:Landroid/widget/TextView;
+      71: dup
+      72: ldc_w         #317                // String tvMessage
+      75: invokestatic  #97                 // Method kotlin/jvm/internal/Intrinsics.checkNotNullExpressionValue:(Ljava/lang/Object;Ljava/lang/String;)V
+      78: invokevirtual #321                // Method spant:(Landroid/widget/TextView;)V
+      81: aload_1
+      82: getfield      #303                // Field oooO0OOOoo/aswe/databinding/DialogAgreementBinding.btnCancel:Landroid/widget/Button;
+      85: aload_0
+      86: invokedynamic #332,  0            // InvokeDynamic #8:onClick:(LoooO0OOOoo/ui/Login2Activity;)Landroid/view/View$OnClickListener;
+      91: invokevirtual #338                // Method android/widget/Button.setOnClickListener:(Landroid/view/View$OnClickListener;)V
+      94: aload_1
+      95: getfield      #341                // Field oooO0OOOoo/aswe/databinding/DialogAgreementBinding.btnAgree:Landroid/widget/Button;
+      98: dup
+      99: ldc_w         #342                // String btnAgree
+     102: invokestatic  #97                 // Method kotlin/jvm/internal/Intrinsics.checkNotNullExpressionValue:(Ljava/lang/Object;Ljava/lang/String;)V
+     105: checkcast     #130                // class android/view/View
+     108: ldc_w         #344                // String #008DFF
+     111: ldc_w         #307                // float 10.0f
+     114: ldc_w         #346                // String #009DEE
+     117: invokestatic  #313                // Method com/dream/baselib/ext/ViewKt.setRoundRectBgExt:(Landroid/view/View;Ljava/lang/String;FLjava/lang/String;)V
+     120: aload_1
+     121: getfield      #341                // Field oooO0OOOoo/aswe/databinding/DialogAgreementBinding.btnAgree:Landroid/widget/Button;
+     124: aload_0
+     125: checkcast     #114                // class android/content/Context
+     128: getstatic     #351                // Field com/dream/baselib/R$color.white:I
+     131: invokestatic  #357                // Method androidx/core/content/ContextCompat.getColor:(Landroid/content/Context;I)I
+     134: invokevirtual #360                // Method android/widget/Button.setTextColor:(I)V
+     137: aload_1
+     138: getfield      #341                // Field oooO0OOOoo/aswe/databinding/DialogAgreementBinding.btnAgree:Landroid/widget/Button;
+     141: aload_0
+     142: invokedynamic #365,  0            // InvokeDynamic #9:onClick:(LoooO0OOOoo/ui/Login2Activity;)Landroid/view/View$OnClickListener;
+     147: invokevirtual #338                // Method android/widget/Button.setOnClickListener:(Landroid/view/View$OnClickListener;)V
+     150: aload_0
+     151: getfield      #280                // Field agreementDialog:Lcom/google/android/material/bottomsheet/BottomSheetDialog;
+     154: dup
+     155: ifnull        171
+     158: aload_1
+     159: invokevirtual #368                // Method oooO0OOOoo/aswe/databinding/DialogAgreementBinding.getRoot:()Landroidx/constraintlayout/widget/ConstraintLayout;
+     162: checkcast     #130                // class android/view/View
+     165: invokevirtual #371                // Method com/google/android/material/bottomsheet/BottomSheetDialog.setContentView:(Landroid/view/View;)V
+     168: goto          172
+     171: pop
+     172: aload_0
+     173: getfield      #280                // Field agreementDialog:Lcom/google/android/material/bottomsheet/BottomSheetDialog;
+     176: dup
+     177: ifnull        191
+     180: invokedynamic #381,  0            // InvokeDynamic #10:onShow:()Landroid/content/DialogInterface$OnShowListener;
+     185: invokevirtual #385                // Method com/google/android/material/bottomsheet/BottomSheetDialog.setOnShowListener:(Landroid/content/DialogInterface$OnShowListener;)V
+     188: goto          192
+     191: pop
+     192: aload_0
+     193: getfield      #280                // Field agreementDialog:Lcom/google/android/material/bottomsheet/BottomSheetDialog;
+     196: dup
+     197: ifnull        206
+     200: invokevirtual #388                // Method com/google/android/material/bottomsheet/BottomSheetDialog.show:()V
+     203: goto          207
+     206: pop
+     207: return
+
+  public void observeData();
+    Code:
+       0: return
+
+  public void showLoading();
+    Code:
+       0: return
+
+  protected void onActivityResult(int, int, android.content.Intent);
+    Code:
+       0: aload_0
+       1: iload_1
+       2: iload_2
+       3: aload_3
+       4: invokespecial #400                // Method com/dream/baselib/base/BaseActivity.onActivityResult:(IILandroid/content/Intent;)V
+       7: getstatic     #104                // Field oooO0OOOoo/AggregationLoginManager.INSTANCE:LoooO0OOOoo/AggregationLoginManager;
+      10: iload_1
+      11: iload_2
+      12: aload_3
+      13: invokevirtual #403                // Method oooO0OOOoo/AggregationLoginManager.handleQQActivityResult:(IILandroid/content/Intent;)V
+      16: return
+
+  protected void onDestroy();
+    Code:
+       0: aload_0
+       1: invokespecial #410                // Method com/dream/baselib/base/BaseActivity.onDestroy:()V
+       4: aload_0
+       5: getfield      #280                // Field agreementDialog:Lcom/google/android/material/bottomsheet/BottomSheetDialog;
+       8: dup
+       9: ifnull        18
+      12: invokevirtual #413                // Method com/google/android/material/bottomsheet/BottomSheetDialog.dismiss:()V
+      15: goto          19
+      18: pop
+      19: aload_0
+      20: aconst_null
+      21: putfield      #280                // Field agreementDialog:Lcom/google/android/material/bottomsheet/BottomSheetDialog;
+      24: getstatic     #104                // Field oooO0OOOoo/AggregationLoginManager.INSTANCE:LoooO0OOOoo/AggregationLoginManager;
+      27: invokevirtual #416                // Method oooO0OOOoo/AggregationLoginManager.release:()V
+      30: aload_0
+      31: invokevirtual #418                // Method getAsLoading:()Lcom/lxj/xpopup/impl/LoadingPopupView;
+      34: invokevirtual #419                // Method com/lxj/xpopup/impl/LoadingPopupView.dismiss:()V
+      37: getstatic     #104                // Field oooO0OOOoo/AggregationLoginManager.INSTANCE:LoooO0OOOoo/AggregationLoginManager;
+      40: invokevirtual #422                // Method oooO0OOOoo/AggregationLoginManager.clearCallback:()V
+      43: return
+
+  public final void spant(android.widget.TextView);
+    Code:
+       0: aload_1
+       1: ldc_w         #424                // String view
+       4: invokestatic  #427                // Method kotlin/jvm/internal/Intrinsics.checkNotNullParameter:(Ljava/lang/Object;Ljava/lang/String;)V
+       7: ldc_w         #429                // String 请阅读并同意《用户协议》和《隐私政策》
+      10: astore_2
+      11: ldc_w         #431                // String 《隐私政策》
+      14: astore_3
+      15: ldc_w         #433                // String 《用户协议》
+      18: astore        4
+      20: new           #435                // class android/text/SpannableString
+      23: dup
+      24: aload_2
+      25: checkcast     #154                // class java/lang/CharSequence
+      28: invokespecial #437                // Method android/text/SpannableString."<init>":(Ljava/lang/CharSequence;)V
+      31: astore        5
+      33: aload_2
+      34: checkcast     #154                // class java/lang/CharSequence
+      37: aload_3
+      38: iconst_0
+      39: iconst_0
+      40: bipush        6
+      42: aconst_null
+      43: invokestatic  #443                // Method kotlin/text/StringsKt.indexOf$default:(Ljava/lang/CharSequence;Ljava/lang/String;IZILjava/lang/Object;)I
+      46: istore        6
+      48: iload         6
+      50: iflt          77
+      53: aload         5
+      55: new           #445                // class oooO0OOOoo/ui/Login2Activity$spant$1
+      58: dup
+      59: aload_0
+      60: invokespecial #448                // Method oooO0OOOoo/ui/Login2Activity$spant$1."<init>":(LoooO0OOOoo/ui/Login2Activity;)V
+      63: iload         6
+      65: iload         6
+      67: aload_3
+      68: invokevirtual #451                // Method java/lang/String.length:()I
+      71: iadd
+      72: bipush        33
+      74: invokevirtual #455                // Method android/text/SpannableString.setSpan:(Ljava/lang/Object;III)V
+      77: aload_2
+      78: checkcast     #154                // class java/lang/CharSequence
+      81: aload         4
+      83: iconst_0
+      84: iconst_0
+      85: bipush        6
+      87: aconst_null
+      88: invokestatic  #443                // Method kotlin/text/StringsKt.indexOf$default:(Ljava/lang/CharSequence;Ljava/lang/String;IZILjava/lang/Object;)I
+      91: istore        7
+      93: iload         7
+      95: iflt          123
+      98: aload         5
+     100: new           #457                // class oooO0OOOoo/ui/Login2Activity$spant$2
+     103: dup
+     104: aload_0
+     105: invokespecial #458                // Method oooO0OOOoo/ui/Login2Activity$spant$2."<init>":(LoooO0OOOoo/ui/Login2Activity;)V
+     108: iload         7
+     110: iload         7
+     112: aload         4
+     114: invokevirtual #451                // Method java/lang/String.length:()I
+     117: iadd
+     118: bipush        33
+     120: invokevirtual #455                // Method android/text/SpannableString.setSpan:(Ljava/lang/Object;III)V
+     123: aload_1
+     124: aload         5
+     126: checkcast     #154                // class java/lang/CharSequence
+     129: invokevirtual #160                // Method android/widget/TextView.setText:(Ljava/lang/CharSequence;)V
+     132: aload_1
+     133: invokestatic  #464                // Method android/text/method/LinkMovementMethod.getInstance:()Landroid/text/method/MovementMethod;
+     136: invokevirtual #468                // Method android/widget/TextView.setMovementMethod:(Landroid/text/method/MovementMethod;)V
+     139: return
+
+  public final void goLogin(int);
+    Code:
+       0: aload_0
+       1: iload_1
+       2: putfield      #13                 // Field currentLoginType:I
+       5: iload_1
+       6: tableswitch   { // 1 to 2
+
+                     1: 28
+
+                     2: 52
+               default: 73
+          }
+      28: aload_0
+      29: invokespecial #479                // Method checkAgreement:()Z
+      32: ifeq          73
+      35: getstatic     #104                // Field oooO0OOOoo/AggregationLoginManager.INSTANCE:LoooO0OOOoo/AggregationLoginManager;
+      38: aload_0
+      39: checkcast     #481                // class android/app/Activity
+      42: aload_0
+      43: getfield      #59                 // Field loginListener:Lkotlin/jvm/functions/Function1;
+      46: invokevirtual #485                // Method oooO0OOOoo/AggregationLoginManager.doWeChatLogin:(Landroid/app/Activity;Lkotlin/jvm/functions/Function1;)V
+      49: goto          73
+      52: aload_0
+      53: invokespecial #479                // Method checkAgreement:()Z
+      56: ifeq          73
+      59: getstatic     #104                // Field oooO0OOOoo/AggregationLoginManager.INSTANCE:LoooO0OOOoo/AggregationLoginManager;
+      62: aload_0
+      63: checkcast     #481                // class android/app/Activity
+      66: aload_0
+      67: getfield      #59                 // Field loginListener:Lkotlin/jvm/functions/Function1;
+      70: invokevirtual #488                // Method oooO0OOOoo/AggregationLoginManager.doQQLogin:(Landroid/app/Activity;Lkotlin/jvm/functions/Function1;)V
+      73: return
+
+  private final java.lang.Object reportRegisterIfNeeded(int, kotlin.coroutines.Continuation<? super kotlin.Unit>);
+    Code:
+       0: aload_2
+       1: instanceof    #494                // class oooO0OOOoo/ui/Login2Activity$reportRegisterIfNeeded$1
+       4: ifeq          41
+       7: aload_2
+       8: checkcast     #494                // class oooO0OOOoo/ui/Login2Activity$reportRegisterIfNeeded$1
+      11: astore        7
+      13: aload         7
+      15: getfield      #497                // Field oooO0OOOoo/ui/Login2Activity$reportRegisterIfNeeded$1.label:I
+      18: ldc_w         #498                // int -2147483648
+      21: iand
+      22: ifeq          41
+      25: aload         7
+      27: dup
+      28: getfield      #497                // Field oooO0OOOoo/ui/Login2Activity$reportRegisterIfNeeded$1.label:I
+      31: ldc_w         #498                // int -2147483648
+      34: isub
+      35: putfield      #497                // Field oooO0OOOoo/ui/Login2Activity$reportRegisterIfNeeded$1.label:I
+      38: goto          52
+      41: new           #494                // class oooO0OOOoo/ui/Login2Activity$reportRegisterIfNeeded$1
+      44: dup
+      45: aload_0
+      46: aload_2
+      47: invokespecial #501                // Method oooO0OOOoo/ui/Login2Activity$reportRegisterIfNeeded$1."<init>":(LoooO0OOOoo/ui/Login2Activity;Lkotlin/coroutines/Continuation;)V
+      50: astore        7
+      52: aload         7
+      54: getfield      #505                // Field oooO0OOOoo/ui/Login2Activity$reportRegisterIfNeeded$1.result:Ljava/lang/Object;
+      57: astore        6
+      59: invokestatic  #510                // Method kotlin/coroutines/intrinsics/IntrinsicsKt.getCOROUTINE_SUSPENDED:()Ljava/lang/Object;
+      62: astore        8
+      64: aload         7
+      66: getfield      #497                // Field oooO0OOOoo/ui/Login2Activity$reportRegisterIfNeeded$1.label:I
+      69: tableswitch   { // 0 to 1
+
+                     0: 92
+
+                     1: 216
+               default: 269
+          }
+      92: aload         6
+      94: invokestatic  #516                // Method kotlin/ResultKt.throwOnFailure:(Ljava/lang/Object;)V
+      97: getstatic     #521                // Field com/dream/common/constant/CommonConfig.INSTANCE:Lcom/dream/common/constant/CommonConfig;
+     100: invokevirtual #524                // Method com/dream/common/constant/CommonConfig.getIsCommitRegister:()Z
+     103: ifeq          110
+     106: getstatic     #529                // Field kotlin/Unit.INSTANCE:Lkotlin/Unit;
+     109: areturn
+     110: getstatic     #521                // Field com/dream/common/constant/CommonConfig.INSTANCE:Lcom/dream/common/constant/CommonConfig;
+     113: invokevirtual #524                // Method com/dream/common/constant/CommonConfig.getIsCommitRegister:()Z
+     116: ifeq          123
+     119: getstatic     #529                // Field kotlin/Unit.INSTANCE:Lkotlin/Unit;
+     122: areturn
+     123: getstatic     #534                // Field oooO0OOOoo/utils/LoginUtils.INSTANCE:LoooO0OOOoo/utils/LoginUtils;
+     126: iload_1
+     127: invokevirtual #538                // Method oooO0OOOoo/utils/LoginUtils.loginInnerType:(I)Ljava/lang/String;
+     130: astore_3
+     131: new           #540                // class com/dream/common/api/model/BehaviorRequest
+     134: dup
+     135: aconst_null
+     136: aconst_null
+     137: aconst_null
+     138: aconst_null
+     139: aconst_null
+     140: aconst_null
+     141: aconst_null
+     142: aconst_null
+     143: aconst_null
+     144: aconst_null
+     145: sipush        1023
+     148: aconst_null
+     149: invokespecial #543                // Method com/dream/common/api/model/BehaviorRequest."<init>":(Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/Integer;Ljava/lang/Integer;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+     152: aconst_null
+     153: ldc_w         #545                // String REGISTER
+     156: aconst_null
+     157: aconst_null
+     158: bipush        13
+     160: aconst_null
+     161: invokestatic  #551                // Method com/dream/common/api/model/BehaviorRequestKt.obtain$default:(Lcom/dream/common/api/model/BehaviorRequest;Ljava/lang/String;Ljava/lang/String;Ljava/lang/Integer;Ljava/lang/Integer;ILjava/lang/Object;)Lcom/dream/common/api/model/BehaviorRequest;
+     164: astore        4
+     166: getstatic     #556                // Field com/dream/common/manager/NetDataManager.INSTANCE:Lcom/dream/common/manager/NetDataManager;
+     169: aload         4
+     171: aload         7
+     173: aload         7
+     175: aload_3
+     176: invokestatic  #561                // Method kotlin/coroutines/jvm/internal/SpillingKt.nullOutSpilledVariable:(Ljava/lang/Object;)Ljava/lang/Object;
+     179: putfield      #564                // Field oooO0OOOoo/ui/Login2Activity$reportRegisterIfNeeded$1.L$0:Ljava/lang/Object;
+     182: aload         7
+     184: aload         4
+     186: invokestatic  #561                // Method kotlin/coroutines/jvm/internal/SpillingKt.nullOutSpilledVariable:(Ljava/lang/Object;)Ljava/lang/Object;
+     189: putfield      #567                // Field oooO0OOOoo/ui/Login2Activity$reportRegisterIfNeeded$1.L$1:Ljava/lang/Object;
+     192: aload         7
+     194: iload_1
+     195: putfield      #570                // Field oooO0OOOoo/ui/Login2Activity$reportRegisterIfNeeded$1.I$0:I
+     198: aload         7
+     200: iconst_1
+     201: putfield      #497                // Field oooO0OOOoo/ui/Login2Activity$reportRegisterIfNeeded$1.label:I
+     204: invokevirtual #574                // Method com/dream/common/manager/NetDataManager.sendBehavior:(Lcom/dream/common/api/model/BehaviorRequest;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+     207: dup
+     208: aload         8
+     210: if_acmpne     248
+     213: aload         8
+     215: areturn
+     216: aload         7
+     218: getfield      #570                // Field oooO0OOOoo/ui/Login2Activity$reportRegisterIfNeeded$1.I$0:I
+     221: istore_1
+     222: aload         7
+     224: getfield      #567                // Field oooO0OOOoo/ui/Login2Activity$reportRegisterIfNeeded$1.L$1:Ljava/lang/Object;
+     227: checkcast     #540                // class com/dream/common/api/model/BehaviorRequest
+     230: astore        4
+     232: aload         7
+     234: getfield      #564                // Field oooO0OOOoo/ui/Login2Activity$reportRegisterIfNeeded$1.L$0:Ljava/lang/Object;
+     237: checkcast     #450                // class java/lang/String
+     240: astore_3
+     241: aload         6
+     243: invokestatic  #516                // Method kotlin/ResultKt.throwOnFailure:(Ljava/lang/Object;)V
+     246: aload         6
+     248: checkcast     #576                // class com/dream/common/api/model/BehaviorResponse
+     251: astore        5
+     253: aload         5
+     255: ifnull        265
+     258: getstatic     #521                // Field com/dream/common/constant/CommonConfig.INSTANCE:Lcom/dream/common/constant/CommonConfig;
+     261: iconst_1
+     262: invokevirtual #579                // Method com/dream/common/constant/CommonConfig.saveCommitRegister:(Z)V
+     265: getstatic     #529                // Field kotlin/Unit.INSTANCE:Lkotlin/Unit;
+     268: areturn
+     269: new           #581                // class java/lang/IllegalStateException
+     272: dup
+     273: ldc_w         #583                // String call to \'resume\' before \'invoke\' with coroutine
+     276: invokespecial #586                // Method java/lang/IllegalStateException."<init>":(Ljava/lang/String;)V
+     279: athrow
+
+  private static final com.lxj.xpopup.impl.LoadingPopupView asLoading_delegate$lambda$0(oooO0OOOoo.ui.Login2Activity);
+    Code:
+       0: new           #602                // class com/lxj/xpopup/XPopup$Builder
+       3: dup
+       4: aload_0
+       5: checkcast     #114                // class android/content/Context
+       8: invokespecial #603                // Method com/lxj/xpopup/XPopup$Builder."<init>":(Landroid/content/Context;)V
+      11: ldc_w         #605                // String 登陆中...
+      14: checkcast     #154                // class java/lang/CharSequence
+      17: invokevirtual #609                // Method com/lxj/xpopup/XPopup$Builder.asLoading:(Ljava/lang/CharSequence;)Lcom/lxj/xpopup/impl/LoadingPopupView;
+      20: areturn
+
+  private static final kotlin.Unit loginListener$lambda$2(oooO0OOOoo.ui.Login2Activity, oooO0OOOoo.data.LoginInnerResult);
+    Code:
+       0: aload_1
+       1: ldc_w         #611                // String result
+       4: invokestatic  #427                // Method kotlin/jvm/internal/Intrinsics.checkNotNullParameter:(Ljava/lang/Object;Ljava/lang/String;)V
+       7: aload_1
+       8: astore_2
+       9: aload_2
+      10: instanceof    #613                // class oooO0OOOoo/data/LoginInnerResult$InnerSuccess
+      13: ifeq          335
+      16: aload_1
+      17: checkcast     #613                // class oooO0OOOoo/data/LoginInnerResult$InnerSuccess
+      20: invokevirtual #616                // Method oooO0OOOoo/data/LoginInnerResult$InnerSuccess.getLoginType:()I
+      23: tableswitch   { // 1 to 2
+
+                     1: 44
+
+                     2: 44
+               default: 44
+          }
+      44: invokestatic  #622                // Method kotlin/collections/MapsKt.createMapBuilder:()Ljava/util/Map;
+      47: astore        4
+      49: aload         4
+      51: astore        5
+      53: iconst_0
+      54: istore        6
+      56: aload         5
+      58: ldc_w         #624                // String grant_type
+      61: ldc_w         #626                // String app
+      64: invokeinterface #632,  3          // InterfaceMethod java/util/Map.put:(Ljava/lang/Object;Ljava/lang/Object;)Ljava/lang/Object;
+      69: pop
+      70: aload         5
+      72: ldc_w         #634                // String loginId
+      75: aload_1
+      76: checkcast     #613                // class oooO0OOOoo/data/LoginInnerResult$InnerSuccess
+      79: invokevirtual #637                // Method oooO0OOOoo/data/LoginInnerResult$InnerSuccess.getOpenId:()Ljava/lang/String;
+      82: dup
+      83: invokestatic  #640                // Method kotlin/jvm/internal/Intrinsics.checkNotNull:(Ljava/lang/Object;)V
+      86: invokeinterface #632,  3          // InterfaceMethod java/util/Map.put:(Ljava/lang/Object;Ljava/lang/Object;)Ljava/lang/Object;
+      91: pop
+      92: aload         5
+      94: ldc_w         #642                // String scope
+      97: ldc_w         #644                // String user
+     100: invokeinterface #632,  3          // InterfaceMethod java/util/Map.put:(Ljava/lang/Object;Ljava/lang/Object;)Ljava/lang/Object;
+     105: pop
+     106: nop
+     107: aload         4
+     109: invokestatic  #648                // Method kotlin/collections/MapsKt.build:(Ljava/util/Map;)Ljava/util/Map;
+     112: astore_3
+     113: aload_0
+     114: getfield      #13                 // Field currentLoginType:I
+     117: iconst_2
+     118: if_icmpne     130
+     121: getstatic     #104                // Field oooO0OOOoo/AggregationLoginManager.INSTANCE:LoooO0OOOoo/AggregationLoginManager;
+     124: invokevirtual #164                // Method oooO0OOOoo/AggregationLoginManager.getQqid:()Ljava/lang/String;
+     127: goto          136
+     130: getstatic     #104                // Field oooO0OOOoo/AggregationLoginManager.INSTANCE:LoooO0OOOoo/AggregationLoginManager;
+     133: invokevirtual #180                // Method oooO0OOOoo/AggregationLoginManager.getWxid:()Ljava/lang/String;
+     136: astore        4
+     138: getstatic     #534                // Field oooO0OOOoo/utils/LoginUtils.INSTANCE:LoooO0OOOoo/utils/LoginUtils;
+     141: aload_0
+     142: getfield      #13                 // Field currentLoginType:I
+     145: invokevirtual #538                // Method oooO0OOOoo/utils/LoginUtils.loginInnerType:(I)Ljava/lang/String;
+     148: astore        5
+     150: invokestatic  #654                // Method java/lang/System.currentTimeMillis:()J
+     153: lstore        6
+     155: new           #656                // class kotlin/jvm/internal/Ref$ObjectRef
+     158: dup
+     159: invokespecial #657                // Method kotlin/jvm/internal/Ref$ObjectRef."<init>":()V
+     162: astore        8
+     164: aload_0
+     165: getfield      #74                 // Field isBinde:Z
+     168: ifeq          232
+     171: aload         8
+     173: new           #659                // class oooO0OOOoo/data/TokenRequest
+     176: dup
+     177: aload_1
+     178: checkcast     #613                // class oooO0OOOoo/data/LoginInnerResult$InnerSuccess
+     181: invokevirtual #662                // Method oooO0OOOoo/data/LoginInnerResult$InnerSuccess.getAccessToken:()Ljava/lang/String;
+     184: aload_1
+     185: checkcast     #613                // class oooO0OOOoo/data/LoginInnerResult$InnerSuccess
+     188: invokevirtual #665                // Method oooO0OOOoo/data/LoginInnerResult$InnerSuccess.getHeadUrl:()Ljava/lang/String;
+     191: dup
+     192: invokestatic  #640                // Method kotlin/jvm/internal/Intrinsics.checkNotNull:(Ljava/lang/Object;)V
+     195: aconst_null
+     196: aload_1
+     197: checkcast     #613                // class oooO0OOOoo/data/LoginInnerResult$InnerSuccess
+     200: invokevirtual #668                // Method oooO0OOOoo/data/LoginInnerResult$InnerSuccess.getNickName:()Ljava/lang/String;
+     203: dup
+     204: invokestatic  #640                // Method kotlin/jvm/internal/Intrinsics.checkNotNull:(Ljava/lang/Object;)V
+     207: aconst_null
+     208: aconst_null
+     209: aload         5
+     211: aconst_null
+     212: aload_1
+     213: checkcast     #613                // class oooO0OOOoo/data/LoginInnerResult$InnerSuccess
+     216: invokevirtual #637                // Method oooO0OOOoo/data/LoginInnerResult$InnerSuccess.getOpenId:()Ljava/lang/String;
+     219: dup
+     220: invokestatic  #640                // Method kotlin/jvm/internal/Intrinsics.checkNotNull:(Ljava/lang/Object;)V
+     223: invokespecial #671                // Method oooO0OOOoo/data/TokenRequest."<init>":(Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/Long;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;)V
+     226: putfield      #674                // Field kotlin/jvm/internal/Ref$ObjectRef.element:Ljava/lang/Object;
+     229: goto          306
+     232: aload         8
+     234: new           #659                // class oooO0OOOoo/data/TokenRequest
+     237: dup
+     238: aload_1
+     239: checkcast     #613                // class oooO0OOOoo/data/LoginInnerResult$InnerSuccess
+     242: invokevirtual #662                // Method oooO0OOOoo/data/LoginInnerResult$InnerSuccess.getAccessToken:()Ljava/lang/String;
+     245: aload_1
+     246: checkcast     #613                // class oooO0OOOoo/data/LoginInnerResult$InnerSuccess
+     249: invokevirtual #665                // Method oooO0OOOoo/data/LoginInnerResult$InnerSuccess.getHeadUrl:()Ljava/lang/String;
+     252: dup
+     253: invokestatic  #640                // Method kotlin/jvm/internal/Intrinsics.checkNotNull:(Ljava/lang/Object;)V
+     256: getstatic     #679                // Field com/dream/baselib/utils/EncodeUtils.INSTANCE:Lcom/dream/baselib/utils/EncodeUtils;
+     259: getstatic     #521                // Field com/dream/common/constant/CommonConfig.INSTANCE:Lcom/dream/common/constant/CommonConfig;
+     262: invokevirtual #682                // Method com/dream/common/constant/CommonConfig.getAndroidId:()Ljava/lang/String;
+     265: invokevirtual #686                // Method com/dream/baselib/utils/EncodeUtils.base64Encode:(Ljava/lang/String;)Ljava/lang/String;
+     268: aload_1
+     269: checkcast     #613                // class oooO0OOOoo/data/LoginInnerResult$InnerSuccess
+     272: invokevirtual #668                // Method oooO0OOOoo/data/LoginInnerResult$InnerSuccess.getNickName:()Ljava/lang/String;
+     275: dup
+     276: invokestatic  #640                // Method kotlin/jvm/internal/Intrinsics.checkNotNull:(Ljava/lang/Object;)V
+     279: aload         4
+     281: lload         6
+     283: invokestatic  #692                // Method java/lang/Long.valueOf:(J)Ljava/lang/Long;
+     286: aload         5
+     288: aload_1
+     289: checkcast     #613                // class oooO0OOOoo/data/LoginInnerResult$InnerSuccess
+     292: invokevirtual #695                // Method oooO0OOOoo/data/LoginInnerResult$InnerSuccess.getUnionId:()Ljava/lang/String;
+     295: aconst_null
+     296: sipush        256
+     299: aconst_null
+     300: invokespecial #698                // Method oooO0OOOoo/data/TokenRequest."<init>":(Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/Long;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+     303: putfield      #674                // Field kotlin/jvm/internal/Ref$ObjectRef.element:Ljava/lang/Object;
+     306: getstatic     #703                // Field com/dream/baselib/utils/GlobalUtils.INSTANCE:Lcom/dream/baselib/utils/GlobalUtils;
+     309: iconst_0
+     310: aconst_null
+     311: new           #705                // class oooO0OOOoo/ui/Login2Activity$loginListener$1$1
+     314: dup
+     315: aload_0
+     316: aload         8
+     318: aload_1
+     319: aconst_null
+     320: invokespecial #708                // Method oooO0OOOoo/ui/Login2Activity$loginListener$1$1."<init>":(LoooO0OOOoo/ui/Login2Activity;Lkotlin/jvm/internal/Ref$ObjectRef;LoooO0OOOoo/data/LoginInnerResult;Lkotlin/coroutines/Continuation;)V
+     323: checkcast     #710                // class kotlin/jvm/functions/Function2
+     326: iconst_3
+     327: aconst_null
+     328: invokestatic  #714                // Method com/dream/baselib/utils/GlobalUtils.doActionInMain$default:(Lcom/dream/baselib/utils/GlobalUtils;ZLkotlinx/coroutines/CoroutineStart;Lkotlin/jvm/functions/Function2;ILjava/lang/Object;)Lkotlinx/coroutines/Job;
+     331: pop
+     332: goto          505
+     335: aload_2
+     336: instanceof    #716                // class oooO0OOOoo/data/LoginInnerResult$InnerCancel
+     339: ifeq          374
+     342: ldc_w         #718                // String 用户取消登录
+     345: iconst_0
+     346: iconst_1
+     347: aconst_null
+     348: invokestatic  #724                // Method com/dream/baselib/ext/StringKt.toast$default:(Ljava/lang/String;IILjava/lang/Object;)V
+     351: aload_0
+     352: invokevirtual #418                // Method getAsLoading:()Lcom/lxj/xpopup/impl/LoadingPopupView;
+     355: invokevirtual #419                // Method com/lxj/xpopup/impl/LoadingPopupView.dismiss:()V
+     358: getstatic     #104                // Field oooO0OOOoo/AggregationLoginManager.INSTANCE:LoooO0OOOoo/AggregationLoginManager;
+     361: aload_1
+     362: checkcast     #716                // class oooO0OOOoo/data/LoginInnerResult$InnerCancel
+     365: invokevirtual #725                // Method oooO0OOOoo/data/LoginInnerResult$InnerCancel.getLoginType:()I
+     368: invokevirtual #728                // Method oooO0OOOoo/AggregationLoginManager.notifyLoginCanceled:(I)V
+     371: goto          505
+     374: aload_2
+     375: instanceof    #730                // class oooO0OOOoo/data/LoginInnerResult$InnerError
+     378: ifeq          497
+     381: ldc_w         #732                // String
+     384: astore_3
+     385: aload_1
+     386: checkcast     #730                // class oooO0OOOoo/data/LoginInnerResult$InnerError
+     389: invokevirtual #733                // Method oooO0OOOoo/data/LoginInnerResult$InnerError.getLoginType:()I
+     392: tableswitch   { // 1 to 2
+
+                     1: 416
+
+                     2: 423
+               default: 427
+          }
+     416: ldc_w         #735                // String ,请尝试QQ登录
+     419: astore_3
+     420: goto          427
+     423: ldc_w         #737                // String ,请尝试微信登录
+     426: astore_3
+     427: aload_1
+     428: checkcast     #730                // class oooO0OOOoo/data/LoginInnerResult$InnerError
+     431: invokevirtual #740                // Method oooO0OOOoo/data/LoginInnerResult$InnerError.getErrorMsg:()Ljava/lang/String;
+     434: aload_3
+     435: invokedynamic #745,  0            // InvokeDynamic #11:makeConcatWithConstants:(Ljava/lang/String;Ljava/lang/String;)Ljava/lang/String;
+     440: iconst_0
+     441: iconst_1
+     442: aconst_null
+     443: invokestatic  #724                // Method com/dream/baselib/ext/StringKt.toast$default:(Ljava/lang/String;IILjava/lang/Object;)V
+     446: aload_0
+     447: aload_1
+     448: checkcast     #730                // class oooO0OOOoo/data/LoginInnerResult$InnerError
+     451: invokevirtual #740                // Method oooO0OOOoo/data/LoginInnerResult$InnerError.getErrorMsg:()Ljava/lang/String;
+     454: invokedynamic #749,  0            // InvokeDynamic #12:makeConcatWithConstants:(Ljava/lang/String;)Ljava/lang/String;
+     459: invokestatic  #218                // Method com/dream/baselib/utils/LogUtilKt.logError:(Ljava/lang/Object;Ljava/lang/String;)V
+     462: getstatic     #104                // Field oooO0OOOoo/AggregationLoginManager.INSTANCE:LoooO0OOOoo/AggregationLoginManager;
+     465: aload_1
+     466: checkcast     #730                // class oooO0OOOoo/data/LoginInnerResult$InnerError
+     469: invokevirtual #733                // Method oooO0OOOoo/data/LoginInnerResult$InnerError.getLoginType:()I
+     472: aload_1
+     473: checkcast     #730                // class oooO0OOOoo/data/LoginInnerResult$InnerError
+     476: invokevirtual #740                // Method oooO0OOOoo/data/LoginInnerResult$InnerError.getErrorMsg:()Ljava/lang/String;
+     479: invokedynamic #749,  0            // InvokeDynamic #12:makeConcatWithConstants:(Ljava/lang/String;)Ljava/lang/String;
+     484: invokevirtual #753                // Method oooO0OOOoo/AggregationLoginManager.notifyLoginFailed:(ILjava/lang/String;)V
+     487: aload_0
+     488: invokevirtual #418                // Method getAsLoading:()Lcom/lxj/xpopup/impl/LoadingPopupView;
+     491: invokevirtual #419                // Method com/lxj/xpopup/impl/LoadingPopupView.dismiss:()V
+     494: goto          505
+     497: new           #755                // class kotlin/NoWhenBranchMatchedException
+     500: dup
+     501: invokespecial #756                // Method kotlin/NoWhenBranchMatchedException."<init>":()V
+     504: athrow
+     505: getstatic     #529                // Field kotlin/Unit.INSTANCE:Lkotlin/Unit;
+     508: areturn
+
+  private static final kotlin.Unit setListeners$lambda$3(oooO0OOOoo.ui.Login2Activity, android.view.View);
+    Code:
+       0: aload_1
+       1: ldc_w         #770                // String it
+       4: invokestatic  #427                // Method kotlin/jvm/internal/Intrinsics.checkNotNullParameter:(Ljava/lang/Object;Ljava/lang/String;)V
+       7: aload_0
+       8: invokevirtual #773                // Method finish:()V
+      11: getstatic     #529                // Field kotlin/Unit.INSTANCE:Lkotlin/Unit;
+      14: areturn
+
+  private static final kotlin.Unit setListeners$lambda$4(oooO0OOOoo.ui.Login2Activity, android.view.View);
+    Code:
+       0: aload_1
+       1: ldc_w         #770                // String it
+       4: invokestatic  #427                // Method kotlin/jvm/internal/Intrinsics.checkNotNullParameter:(Ljava/lang/Object;Ljava/lang/String;)V
+       7: aload_0
+       8: iconst_2
+       9: invokevirtual #775                // Method goLogin:(I)V
+      12: getstatic     #529                // Field kotlin/Unit.INSTANCE:Lkotlin/Unit;
+      15: areturn
+
+  private static final kotlin.Unit setListeners$lambda$5(oooO0OOOoo.ui.Login2Activity, android.view.View);
+    Code:
+       0: aload_1
+       1: ldc_w         #770                // String it
+       4: invokestatic  #427                // Method kotlin/jvm/internal/Intrinsics.checkNotNullParameter:(Ljava/lang/Object;Ljava/lang/String;)V
+       7: aload_0
+       8: iconst_1
+       9: invokevirtual #775                // Method goLogin:(I)V
+      12: getstatic     #529                // Field kotlin/Unit.INSTANCE:Lkotlin/Unit;
+      15: areturn
+
+  private static final kotlin.Unit setListeners$lambda$6(oooO0OOOoo.ui.Login2Activity, android.view.View);
+    Code:
+       0: aload_1
+       1: ldc_w         #770                // String it
+       4: invokestatic  #427                // Method kotlin/jvm/internal/Intrinsics.checkNotNullParameter:(Ljava/lang/Object;Ljava/lang/String;)V
+       7: getstatic     #780                // Field com/dream/common/privacy/PrivacyManager.INSTANCE:Lcom/dream/common/privacy/PrivacyManager;
+      10: aload_0
+      11: checkcast     #114                // class android/content/Context
+      14: invokevirtual #783                // Method com/dream/common/privacy/PrivacyManager.openUserAgreement:(Landroid/content/Context;)V
+      17: getstatic     #529                // Field kotlin/Unit.INSTANCE:Lkotlin/Unit;
+      20: areturn
+
+  private static final kotlin.Unit setListeners$lambda$7(oooO0OOOoo.ui.Login2Activity, android.view.View);
+    Code:
+       0: aload_1
+       1: ldc_w         #770                // String it
+       4: invokestatic  #427                // Method kotlin/jvm/internal/Intrinsics.checkNotNullParameter:(Ljava/lang/Object;Ljava/lang/String;)V
+       7: getstatic     #780                // Field com/dream/common/privacy/PrivacyManager.INSTANCE:Lcom/dream/common/privacy/PrivacyManager;
+      10: aload_0
+      11: checkcast     #114                // class android/content/Context
+      14: invokevirtual #786                // Method com/dream/common/privacy/PrivacyManager.openPrivacyPolicy:(Landroid/content/Context;)V
+      17: getstatic     #529                // Field kotlin/Unit.INSTANCE:Lkotlin/Unit;
+      20: areturn
+
+  private static final void showAgreementDialog$lambda$8(oooO0OOOoo.ui.Login2Activity, android.view.View);
+    Code:
+       0: aload_0
+       1: getfield      #280                // Field agreementDialog:Lcom/google/android/material/bottomsheet/BottomSheetDialog;
+       4: dup
+       5: ifnull        14
+       8: invokevirtual #413                // Method com/google/android/material/bottomsheet/BottomSheetDialog.dismiss:()V
+      11: goto          15
+      14: pop
+      15: return
+
+  private static final void showAgreementDialog$lambda$9(oooO0OOOoo.ui.Login2Activity, android.view.View);
+    Code:
+       0: aload_0
+       1: invokevirtual #84                 // Method getBinding:()Landroidx/viewbinding/ViewBinding;
+       4: checkcast     #86                 // class oooO0OOOoo/aswe/databinding/ActivityLogin2Binding
+       7: getfield      #268                // Field oooO0OOOoo/aswe/databinding/ActivityLogin2Binding.cbAgreement:Landroid/widget/CheckBox;
+      10: iconst_1
+      11: invokevirtual #789                // Method android/widget/CheckBox.setChecked:(Z)V
+      14: aload_0
+      15: getfield      #280                // Field agreementDialog:Lcom/google/android/material/bottomsheet/BottomSheetDialog;
+      18: dup
+      19: ifnull        28
+      22: invokevirtual #413                // Method com/google/android/material/bottomsheet/BottomSheetDialog.dismiss:()V
+      25: goto          29
+      28: pop
+      29: aload_0
+      30: aload_0
+      31: getfield      #13                 // Field currentLoginType:I
+      34: invokevirtual #775                // Method goLogin:(I)V
+      37: return
+
+  private static final void showAgreementDialog$lambda$10(android.content.DialogInterface);
+    Code:
+       0: aload_0
+       1: ldc_w         #791                // String null cannot be cast to non-null type com.google.android.material.bottomsheet.BottomSheetDialog
+       4: invokestatic  #793                // Method kotlin/jvm/internal/Intrinsics.checkNotNull:(Ljava/lang/Object;Ljava/lang/String;)V
+       7: aload_0
+       8: checkcast     #282                // class com/google/android/material/bottomsheet/BottomSheetDialog
+      11: getstatic     #798                // Field com/google/android/material/R$id.design_bottom_sheet:I
+      14: invokevirtual #802                // Method com/google/android/material/bottomsheet/BottomSheetDialog.findViewById:(I)Landroid/view/View;
+      17: astore_1
+      18: aload_1
+      19: dup
+      20: ifnull        32
+      23: getstatic     #807                // Field oooO0OOOoo/aswe/R$drawable.login_dialog_rounded_bg:I
+      26: invokevirtual #810                // Method android/view/View.setBackgroundResource:(I)V
+      29: goto          33
+      32: pop
+      33: return
+
+  public android.view.ViewGroup outSystemBars();
+    Code:
+       0: aload_0
+       1: invokevirtual #818                // Method outSystemBars:()Landroidx/constraintlayout/widget/ConstraintLayout;
+       4: checkcast     #820                // class android/view/ViewGroup
+       7: areturn
+
+  public static final java.lang.Object access$reportRegisterIfNeeded(oooO0OOOoo.ui.Login2Activity, int, kotlin.coroutines.Continuation);
+    Code:
+       0: aload_0
+       1: iload_1
+       2: aload_2
+       3: invokespecial #824                // Method reportRegisterIfNeeded:(ILkotlin/coroutines/Continuation;)Ljava/lang/Object;
+       6: areturn
+}

@@ -26,6 +26,7 @@ import com.hzyyg.syxjzddk.service.CountdownService
 import com.hzyyg.syxjzddk.service.CountdownServiceConnector
 import com.hzyyg.syxjzddk.service.CountdownState
 import com.hzyyg.syxjzddk.utils.DataUtils
+import com.hzyyg.syxjzddk.utils.LoginInitGuard
 import com.hzyyg.syxjzddk.utils.VipGoodsDebugLogger
 import com.hzyyg.syxjzddk.utils.VipHelper
 import com.hzyyg.syxjzddk.utils.VipSaleCountdownHelper
@@ -265,7 +266,7 @@ class VipShowActivity : BaseActivity<ActivityVipShowBinding>() {
     }
 
     private fun payAfterLogin(type: PaymentType, good: GoodsItem) {
-        AccountManager.goLogin(false, false) { result ->
+        LoginInitGuard.goLoginSafely(this, false, false) { result ->
             when (result) {
                 is LoginResult.Cancel -> {
                     "登录取消".toast()

@@ -28,6 +28,7 @@ import com.hzyyg.syxjzddk.service.CountdownServiceConnector
 import com.hzyyg.syxjzddk.service.CountdownState
 import com.hzyyg.syxjzddk.splash.vip.VipShowActivity
 import com.hzyyg.syxjzddk.utils.DataUtils
+import com.hzyyg.syxjzddk.utils.LoginInitGuard
 import com.hzyyg.syxjzddk.utils.VipGoodsDebugLogger
 import com.hzyyg.syxjzddk.utils.VipHelper
 import com.hzyyg.syxjzddk.utils.VipSaleCountdownHelper
@@ -555,7 +556,7 @@ class MineActivity : BaseActivity<ActivityMineBinding>() {
             return
         }
         pendingOpenAccountAfterLogin = true
-        AccountManager.goLogin(false, false) { result ->
+        LoginInitGuard.goLoginSafely(this, false, false) { result ->
             when (result) {
                 is LoginResult.Success -> {
                     initUserInfo()

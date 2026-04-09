@@ -550,7 +550,7 @@
                         android:layout_marginHorizontal="10dp"
                         android:textSize="16sp"
                         android:textColor="@color/color_333333"
-                        android:text="联系我们" />
+                        android:text="关于我们" />
 
                     <ImageView
                         android:layout_width="wrap_content"
@@ -578,7 +578,7 @@
                         android:layout_marginHorizontal="10dp"
                         android:textSize="16sp"
                         android:textColor="@color/color_333333"
-                        android:text="意见反馈" />
+                        android:text="投诉反馈" />
 
                     <ImageView
                         android:layout_width="wrap_content"
