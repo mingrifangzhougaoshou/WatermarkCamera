@@ -204,9 +204,11 @@ class PhotoCompressionActivity : BaseActivity<ActivityPhotoCompressionBinding>()
         if (enabled) {
             binding.tvCompress.alpha = 1f
             binding.tvCompress.setBackgroundResource(R.drawable.shape_pink_10)
+            binding.tvCompress.setTextColor(Color.WHITE)
         } else {
             binding.tvCompress.alpha = 0.4f
-            binding.tvCompress.setBackgroundResource(R.drawable.shape_1111_10)
+            binding.tvCompress.setBackgroundResource(R.drawable.shape_yellow_line_10)
+            binding.tvCompress.setTextColor(Color.parseColor("#FFC13B"))
         }
     }
 

@@ -559,7 +559,7 @@ class UpdateWatermark3Activity : BaseActivity<ActivityWatermark3Binding>() {
                 return@launch
             }
 
-            val elevationText = AltitudeDisplayUtils.formatDisplay(elevation.roundToInt().toString())
+            val elevationText = AltitudeDisplayUtils.formatDisplay(elevation.toString())
             binding.tvAltitudeValue.text = elevationText
 
             val newInfo = locationInfo.copy(altitude = elevation)

@@ -444,7 +444,7 @@ class UpdateWatermark42Activity : BaseActivity<ActivityWatermark42Binding>() {
             }
             if (locationInfo.altitude > 0) {
                 binding.tvAltitudeValue.text =
-                    AltitudeDisplayUtils.formatDisplay(locationInfo.altitude.roundToInt().toString())
+                    AltitudeDisplayUtils.formatDisplay(locationInfo.altitude.toString())
             }
         }
 
@@ -556,7 +556,7 @@ class UpdateWatermark42Activity : BaseActivity<ActivityWatermark42Binding>() {
                 return@launch
             }
 
-            val elevationText = AltitudeDisplayUtils.formatDisplay(elevation.roundToInt().toString())
+            val elevationText = AltitudeDisplayUtils.formatDisplay(elevation.toString())
             binding.tvAltitudeValue.text = elevationText
 
             val newInfo = locationInfo.copy(altitude = elevation)

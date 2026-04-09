@@ -28,7 +28,7 @@
             android:layout_height="36dp"
             android:padding="@dimen/dp_5"
             android:layout_marginTop="10dp"
-            android:src="@drawable/icon_home_mine"
+            android:src="@drawable/tab2_icon_back"
             app:layout_constraintBottom_toBottomOf="parent"
             app:layout_constraintStart_toStartOf="parent"
             app:layout_constraintTop_toTopOf="parent" />
@@ -325,7 +325,34 @@
                 android:layout_height="wrap_content"
                 app:layout_constraintEnd_toEndOf="@id/cameraPreviewContainer"
                 app:layout_constraintBottom_toBottomOf="@id/cameraPreviewContainer"
-                android:layout_marginEnd="12dp"/>
+                android:layout_marginEnd="25dp"/>
+
+            <ImageView
+                android:id="@+id/iv_location_entry"
+                android:layout_width="30dp"
+                android:layout_height="30dp"
+                android:layout_marginBottom="6dp"
+                android:padding="0dp"
+                android:src="@drawable/icon_sy_location"
+                android:translationX="12dp"
+                android:translationY="-10dp"
+                app:layout_constraintBottom_toTopOf="@id/tv_location_entry_label"
+                app:layout_constraintEnd_toEndOf="@id/rl_mini"
+                app:layout_constraintStart_toStartOf="@id/rl_mini" />
+
+            <TextView
+                android:id="@+id/tv_location_entry_label"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginBottom="8dp"
+                android:text="定位"
+                android:textColor="@android:color/white"
+                android:textSize="11sp"
+                android:translationX="12dp"
+                android:translationY="-10dp"
+                app:layout_constraintBottom_toTopOf="@id/rl_mini"
+                app:layout_constraintEnd_toEndOf="@id/rl_mini"
+                app:layout_constraintStart_toStartOf="@id/rl_mini" />
 
             <!-- 网格线仅覆盖实际相机预览区域（cameraPreviewContainer），不覆盖上方黑边 -->
             <FrameLayout
@@ -536,7 +563,9 @@
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
         android:layout_marginEnd="12dp"
-        android:layout_marginBottom="8dp"
+        android:layout_marginBottom="14dp"
+        android:clipChildren="false"
+        android:clipToPadding="false"
         android:gravity="center"
         android:minWidth="64dp"
         android:orientation="vertical"
@@ -552,6 +581,8 @@
             android:layout_width="50dp"
             android:layout_height="40dp"
             android:layout_marginTop="@dimen/dp_20"
+            android:translationX="-5dp"
+            android:translationY="-40dp"
             android:src="@drawable/icon_home_pb" />
 
 

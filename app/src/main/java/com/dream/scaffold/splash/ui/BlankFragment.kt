@@ -3,6 +3,7 @@ package com.dream.scaffold.splash.ui
 import android.content.Intent
 import android.graphics.Color
 import android.view.View
+import android.view.ViewGroup
 import android.widget.Toast
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
@@ -43,6 +44,7 @@ class BlankFragment : BaseFragment<FragmentBlankBinding>() {
             (binding.bottomBar.layoutParams as? android.view.ViewGroup.MarginLayoutParams)?.bottomMargin
                 ?: 0
         originalHomeScrollPaddingBottom = binding.homeScroll.paddingBottom
+        ensureCameraTabCanOverflow()
         applySystemBarInsets()
         switchToHome()
     }
@@ -180,6 +182,16 @@ class BlankFragment : BaseFragment<FragmentBlankBinding>() {
         val bottom = insets.getInsets(WindowInsetsCompat.Type.navigationBars()).bottom
         val minPx = (resources.displayMetrics.density * NAV_BAR_OCCUPIED_MIN_DP).toInt()
         return if (bottom >= minPx) bottom else 0
+    }
+
+    private fun ensureCameraTabCanOverflow() {
+        var current: View? = binding.ivTabCamera
+        while (current != null) {
+            val parent = current.parent as? ViewGroup ?: break
+            parent.clipChildren = false
+            parent.clipToPadding = false
+            current = parent
+        }
     }
 
     private fun applyTabSelectedState(isMineSelected: Boolean) {

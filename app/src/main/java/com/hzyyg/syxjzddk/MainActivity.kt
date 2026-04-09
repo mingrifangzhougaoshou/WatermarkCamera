@@ -90,10 +90,9 @@ import com.hzyyg.syxjzddk.pop.WarmTipPopup
 import com.hzyyg.syxjzddk.pop.WatermarkListPopup
 import com.hzyyg.syxjzddk.pop.WatermarkMiniPop
 import com.hzyyg.syxjzddk.service.CountdownServiceConnector
-import com.hzyyg.syxjzddk.splash.MineActivity
-import com.hzyyg.syxjzddk.splash.MineNoneActivity
 import com.hzyyg.syxjzddk.splash.SelectImageActivity
 import com.hzyyg.syxjzddk.splash.location.ChooseLocationActivity
+import com.hzyyg.syxjzddk.splash.watermark.AltitudeDisplayUtils
 import com.hzyyg.syxjzddk.splash.watermark.UpdateWatermark1Activity
 import com.hzyyg.syxjzddk.splash.watermark.UpdateWatermark2Activity
 import com.hzyyg.syxjzddk.splash.watermark.UpdateWatermark3Activity
@@ -153,13 +152,14 @@ class MainActivity : BaseActivity<ActivtyMainBinding>() {
         private const val BYPASS_SHUTTER_VIP_FOR_TEST = true
         private const val ENABLE_REALTIME_VIDEO_WATERMARK = false
         private const val VIDEO_RECORD_HD_LONG_EDGE = 1920
-        private const val VIDEO_EXPORT_WATERMARK_SUPERSAMPLE = 6f
-        private const val VIDEO_EXPORT_OVERLAY_BITMAP_SCALE = 3f
+        private const val VIDEO_EXPORT_WATERMARK_SUPERSAMPLE = 3f
+        private const val VIDEO_EXPORT_OVERLAY_BITMAP_SCALE = 1f
         private const val VIDEO_WATERMARK_FFMPEG_MIN_TIMEOUT_MS = 45_000L
         private const val VIDEO_WATERMARK_FFMPEG_MAX_TIMEOUT_MS = 360_000L
         private const val VIDEO_WATERMARK_MPEG4_Q_VALUE = "1"
-        private const val VIDEO_WATERMARK_H264_CRF_VALUE = "8"
-        private const val VIDEO_WATERMARK_H264_PRESET = "veryslow"
+        private const val VIDEO_WATERMARK_H264_CRF_VALUE = "18"
+        private const val VIDEO_WATERMARK_H264_PRESET = "veryfast"
+        private const val MINI_RATIO_1_1_EXTRA_LIFT_DP = 8
     }
 
     private data class VideoWatermarkExportSpec(
@@ -455,6 +455,23 @@ class MainActivity : BaseActivity<ActivtyMainBinding>() {
         }
 
     /**
+     * 定位入口会员开通结果回调
+     */
+    private val vipLocationLauncher =
+        registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
+            LogUtil.d(TAG, "vipLocationLauncher resultCode=${result.resultCode}")
+            if (result.resultCode == Activity.RESULT_OK) {
+                val isVip = VipHelper.isValidVip() || VipHelper.isPerpetualVip()
+                LogUtil.d(TAG, "vipLocationLauncher isVip=$isVip")
+                if (isVip) {
+                    startActivityExt<ChooseLocationActivity>()
+                } else {
+                    Toast.makeText(this, "未开通会员，无法修改地点", Toast.LENGTH_SHORT).show()
+                }
+            }
+        }
+
+    /**
      * 初始化数据
      */
     override fun initData() {
@@ -695,13 +712,7 @@ class MainActivity : BaseActivity<ActivtyMainBinding>() {
     private fun setupCameraSettingModule() {
         binding.apply {
             ivMine.setDebounceClickListener {
-                confirmExitUnsavedVideoIfNeeded("goto_mine") {
-                    if (AdManager.isReviewMode()) {
-                        startActivityExt<MineNoneActivity>()
-                    } else {
-                        startActivityExt<MineActivity>()
-                    }
-                }
+                handleMainBackAction()
             }
             tvRatio11.setOnClickListener {
                 LogUtil.d(TAG, "click tv_ratio_11 currentPreviewRatio=$currentPreviewRatio")
@@ -729,6 +740,23 @@ class MainActivity : BaseActivity<ActivtyMainBinding>() {
             ivFlash.setOnClickListener {
                 LogUtil.d(TAG, "click ivFlash currentFlashMode=$currentFlashMode")
                 toggleFlash()
+            }
+            ivLocationEntry.setOnClickListener {
+                LogUtil.d(TAG, "click ivLocationEntry")
+                if (AdManager.isReviewMode()) {
+                    startActivityExt<ChooseLocationActivity>()
+                    return@setOnClickListener
+                }
+                val isVip = VipHelper.isValidVip() || VipHelper.isPerpetualVip()
+                LogUtil.d(TAG, "click ivLocationEntry reviewMode=false isVip=$isVip")
+                if (isVip) {
+                    startActivityExt<ChooseLocationActivity>()
+                } else {
+                    val intent = Intent(this@MainActivity, VipShowActivity::class.java).apply {
+                        putExtra("vip_from", 0)
+                    }
+                    vipLocationLauncher.launch(intent)
+                }
             }
             itemFlashOff.setOnClickListener {
                 applyFlashMode(EnumUtils.FlashMode.OFF, fromUser = true)
@@ -3147,6 +3175,7 @@ class MainActivity : BaseActivity<ActivtyMainBinding>() {
         val safeTargetAspect = targetAspect.takeIf { it.isFinite() && it > 0f } ?: (3f / 4f)
         traceVideoSave("startVideoWatermarkTask before refreshWatermarkTexts")
         refreshWatermarkTexts()
+        syncWatermarkLayoutBeforeVideoExport()
         traceVideoSave("startVideoWatermarkTask after refreshWatermarkTexts")
         traceVideoSave("startVideoWatermarkTask before generateWatermarkImageFile")
         val watermarkFile = generateWatermarkImageFile(
@@ -3189,8 +3218,7 @@ class MainActivity : BaseActivity<ActivtyMainBinding>() {
         Thread {
             var inputCacheFile: File? = null
             try {
-                inputCacheFile = copyVideoInputToCache(inputPath)
-                val input = inputCacheFile?.absolutePath ?: inputPath
+                val input = inputPath
                 LogUtil.d(
                     TAG,
                     "startVideoWatermarkTask thread run, input=$input watermark=$watermark output=$output"
@@ -3423,6 +3451,43 @@ class MainActivity : BaseActivity<ActivtyMainBinding>() {
                 }
             }
         }.start()
+    }
+
+    /**
+     * 导出视频水印前强制同步一次水印层布局，避免文本更新后（如 10:00）尚未完成重排导致字符被裁剪。
+     */
+    private fun syncWatermarkLayoutBeforeVideoExport() {
+        val watermarkRoot = binding.flWatermark
+        val rootWidth = watermarkRoot.width
+        val rootHeight = watermarkRoot.height
+        if (rootWidth <= 0 || rootHeight <= 0) {
+            LogUtil.d(
+                TAG,
+                "syncWatermarkLayoutBeforeVideoExport skip invalid root size=${rootWidth}x${rootHeight}"
+            )
+            return
+        }
+        val left = watermarkRoot.left
+        val top = watermarkRoot.top
+        watermarkRoot.measure(
+            View.MeasureSpec.makeMeasureSpec(rootWidth, View.MeasureSpec.EXACTLY),
+            View.MeasureSpec.makeMeasureSpec(rootHeight, View.MeasureSpec.EXACTLY)
+        )
+        watermarkRoot.layout(
+            left,
+            top,
+            left + watermarkRoot.measuredWidth,
+            top + watermarkRoot.measuredHeight
+        )
+        watermarkRoot.invalidate()
+        binding.llWatermarkContent.invalidate()
+        binding.rlMini.invalidate()
+        LogUtil.d(
+            TAG,
+            "syncWatermarkLayoutBeforeVideoExport root=${watermarkRoot.measuredWidth}x${watermarkRoot.measuredHeight} " +
+                "main=${binding.llWatermarkContent.width}x${binding.llWatermarkContent.height} " +
+                "mini=${binding.rlMini.width}x${binding.rlMini.height} time=${watermarkTimeView?.text}"
+        )
     }
 
     private fun executeFfmpegCommandWithTimeout(
@@ -7134,7 +7199,7 @@ class MainActivity : BaseActivity<ActivtyMainBinding>() {
         val cachedLatLngValue = cachedLocationInfo?.let {
             LocationHelper.formatLatLngText(it.latitude, it.longitude)
         }.orEmpty()
-        val cachedAltitudeValue = cachedLocationInfo?.let { ensureAltitudeWithMeter("${it.altitude.roundToInt()}") }.orEmpty()
+        val cachedAltitudeValue = cachedLocationInfo?.let { ensureAltitudeWithMeter("${it.altitude}") }.orEmpty()
 
         val latDisplayValue =
             entry?.lat?.takeIf { it.isNotBlank() } ?: cachedLatLngValue.takeIf { showLat && it.isNotBlank() }
@@ -7469,10 +7534,11 @@ class MainActivity : BaseActivity<ActivtyMainBinding>() {
 
         val styleIndex = MMKVUtils.getInt(DataUtils.MINI_STYLE_INDEX, 1)
         val iconRes = when (styleIndex) {
+            1 -> R.drawable.icon_mini_zsxj
             2 -> R.drawable.icon_mini_ssps
             3 -> R.drawable.icon_mini_jrsy
             4 -> R.drawable.icon_mini_100zs
-            else -> R.drawable.tab2_icon_mini
+            else -> R.drawable.icon_mini_zsxj
         }
         LogUtil.d(TAG, "initMiniWatermarkFromSettings styleIndex=$styleIndex iconRes=$iconRes")
 
@@ -7636,14 +7702,17 @@ class MainActivity : BaseActivity<ActivtyMainBinding>() {
     private fun applyMiniPositionOffset() {
         val offsetY = MMKVUtils.getInt(DataUtils.MINI_OFFSET_Y, DataUtils.MINI_OFFSET_Y_DEFAULT_DP)
         val offsetX = MMKVUtils.getInt(DataUtils.MINI_OFFSET_X, 0)
+        val ratioExtraLiftDp =
+            if (currentPreviewRatio == EnumUtils.PreviewRatio.RATIO_1_1) MINI_RATIO_1_1_EXTRA_LIFT_DP else 0
         val density = resources.displayMetrics.density
         val translationX = offsetX * density
-        val translationY = offsetY * density
+        val translationY = (offsetY + ratioExtraLiftDp) * density
         binding.rlMini.translationX = translationX
         binding.rlMini.translationY = -translationY
         LogUtil.d(
             TAG,
-            "applyMiniPositionOffset offsetX=$offsetX offsetY=$offsetY translationX=$translationX translationY=${-translationY}"
+            "applyMiniPositionOffset offsetX=$offsetX offsetY=$offsetY ratioExtraLiftDp=$ratioExtraLiftDp " +
+                "translationX=$translationX translationY=${-translationY}"
         )
     }
 
@@ -8006,6 +8075,7 @@ class MainActivity : BaseActivity<ActivtyMainBinding>() {
             updateTransform(w, h)
         }
         updateZoomModeUiByRatio()
+        applyMiniPositionOffset()
 
         // 切换预览比例后，重新按照当前设备方向刷新大水印的初始位置
         binding.llWatermarkContent.post {
@@ -8082,14 +8152,8 @@ class MainActivity : BaseActivity<ActivtyMainBinding>() {
     private fun ensureAltitudeWithMeter(value: String): String {
         val raw = value.trim()
         if (raw.isBlank()) return raw
-        if (raw.endsWith("米")) return raw
         if (raw == "暂无") return raw
-        val noMeter = raw.removeSuffix("m").removeSuffix("M").trim()
-        return if (noMeter.matches(Regex("^-?\\d+(\\.\\d+)?$"))) {
-            "${noMeter}米"
-        } else {
-            raw
-        }
+        return AltitudeDisplayUtils.formatDisplay(raw, emptyFallback = raw)
     }
 
     private fun ensurePhotoTimerIconSize26dp() {

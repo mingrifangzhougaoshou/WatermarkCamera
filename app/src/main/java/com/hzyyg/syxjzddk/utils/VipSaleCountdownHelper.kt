@@ -8,8 +8,10 @@ import com.manager.AccountManager
 
 object VipSaleCountdownHelper {
 
-    const val DEFAULT_SALE_COUNTDOWN_MS: Long = 24L * 60L * 60L * 1000L
+    const val DEFAULT_SALE_COUNTDOWN_MS: Long = 30L * 60L * 1000L
     private const val TAG = "VipSaleCountdown"
+    private const val SMALL_DURATION_AS_MINUTES_THRESHOLD = 60L
+    private val DIGIT_REGEX = Regex("""\d+""")
 
     fun canUseSaleCountdown(): Boolean {
         return true
@@ -88,7 +90,15 @@ object VipSaleCountdownHelper {
                 return CountdownState.RUNNING(durationMs)
             }
             return when (val state = service.checkTaskState(countdownId)) {
-                is CountdownState.RUNNING -> state
+                is CountdownState.RUNNING -> {
+                    if ((state.remainingTime - durationMs).let { kotlin.math.abs(it) } > 1500L) {
+                        service.endCountdown(countdownId)
+                        service.startCountdown(countdownId, durationMs)
+                        CountdownState.RUNNING(durationMs)
+                    } else {
+                        state
+                    }
+                }
                 is CountdownState.PAUSED -> {
                     service.endCountdown(countdownId)
                     service.startCountdown(countdownId, durationMs)
@@ -110,6 +120,12 @@ object VipSaleCountdownHelper {
         if (endAt <= 0L) {
             endAt = now + durationMs
             saveCountdownEndAtMs(endAt)
+        } else {
+            val cachedRemaining = (endAt - now).coerceAtLeast(0L)
+            if (durationMs > 0L && cachedRemaining > durationMs) {
+                endAt = now + durationMs
+                saveCountdownEndAtMs(endAt)
+            }
         }
 
         val remaining = (endAt - now).coerceAtLeast(0L)
@@ -151,16 +167,27 @@ object VipSaleCountdownHelper {
     }
 
     fun resolveBackendCountdownDurationMs(rawValue: Any?): Long {
+        val rawText = rawValue?.toString()?.trim().orEmpty()
+        val lowerRawText = rawText.lowercase()
         val raw = when (rawValue) {
             null -> 0L
             is Number -> rawValue.toLong()
-            else -> rawValue.toString().trim().toLongOrNull() ?: 0L
+            else -> rawText.toLongOrNull() ?: 0L
         }
         if (raw <= 0L) {
             LogUtil.d(TAG, "resolveBackendCountdownDurationMs rawValue=$rawValue parsedRaw=$raw -> 0")
             return 0L
         }
         val now = System.currentTimeMillis()
+        // epoch seconds compatibility
+        if (raw in 1_000_000_000L..9_999_999_999L) {
+            val remain = (raw * 1000L - now).coerceAtLeast(0L)
+            LogUtil.d(
+                TAG,
+                "resolveBackendCountdownDurationMs rawValue=$rawValue parsedRaw=$raw mode=timestamp_seconds now=$now remainMs=$remain"
+            )
+            return remain
+        }
         if (raw > now / 2L) {
             val remain = (raw - now).coerceAtLeast(0L)
             LogUtil.d(
@@ -169,7 +196,28 @@ object VipSaleCountdownHelper {
             )
             return remain
         }
-        val durationMs = if (raw.toString().length <= 6) raw * 1000L else raw
+        val explicitNumber = DIGIT_REGEX.find(rawText)?.value?.toLongOrNull() ?: raw
+        val durationMs = when {
+            lowerRawText.contains("分钟") || lowerRawText.contains("min") || lowerRawText.contains("minute") -> {
+                explicitNumber * 60_000L
+            }
+            lowerRawText.contains("秒") || lowerRawText.contains("sec") || lowerRawText.contains("second") -> {
+                explicitNumber * 1000L
+            }
+            lowerRawText.contains("毫秒") || lowerRawText.contains("ms") -> {
+                explicitNumber
+            }
+            // backend contract: plain small number represents minutes (e.g. 30 -> 30min)
+            raw <= SMALL_DURATION_AS_MINUTES_THRESHOLD -> {
+                raw * 60_000L
+            }
+            raw.toString().length <= 6 -> {
+                raw * 1000L
+            }
+            else -> {
+                raw
+            }
+        }
         LogUtil.d(
             TAG,
             "resolveBackendCountdownDurationMs rawValue=$rawValue parsedRaw=$raw mode=duration durationMs=$durationMs"

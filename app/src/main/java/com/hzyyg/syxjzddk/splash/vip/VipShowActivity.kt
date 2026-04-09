@@ -1,4 +1,4 @@
-package com.hzyyg.syxjzddk.splash.vip
+﻿package com.hzyyg.syxjzddk.splash.vip
 
 import android.text.Html
 import android.text.Spannable
@@ -32,9 +32,11 @@ import com.hzyyg.syxjzddk.utils.VipHelper
 import com.hzyyg.syxjzddk.utils.VipSaleCountdownHelper
 import com.manager.AccountManager
 import com.manager.LoginResult
+import com.dream.common.manager.PreferenceManager
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import oooO0OOOoo.api.ApiManager
 import oooO0OOOoo.data.GoodsInfo
 import oooO0OOOoo.data.GoodsItem
 import oooO0OOOoo.interfaces.login.LoginConstants.LOGIN_DEV
@@ -199,19 +201,23 @@ class VipShowActivity : BaseActivity<ActivityVipShowBinding>() {
                 id = good.id,
                 price = good.realPrice,
                 reducedSwitch = reducedSwitch,
+
                 name = payNameValue,
                 isOneTimePayment = oneTimePayment
             ) { result ->
                 LogUtil.e("测试: 支付结果: $result")
                 when (result) {
-                    is PayResult.Success -> {
-                        "支付成功".toast()
-                        if (fromStart == 1) {
-                            startActivityExt<HomeActivity>()
-                            finish()
-                        } else {
-                            setResult(RESULT_OK)
-                            finish()
+                is PayResult.Success -> {
+                        lifecycleScope.launch {
+                            refreshMemberStateAfterPay()
+                            "支付成功".toast()
+                            if (fromStart == 1) {
+                                startActivityExt<HomeActivity>()
+                                finish()
+                            } else {
+                                setResult(RESULT_OK)
+                                finish()
+                            }
                         }
                     }
 
@@ -632,6 +638,26 @@ class VipShowActivity : BaseActivity<ActivityVipShowBinding>() {
             null -> 0L
             is Number -> value.toLong()
             else -> value.toString().trim().toLongOrNull() ?: 0L
+        }
+    }
+
+    private suspend fun refreshMemberStateAfterPay() {
+        runCatching {
+            val latestUserInfo = withContext(Dispatchers.IO) {
+                ApiManager.userInfo()
+            }
+            if (latestUserInfo != null) {
+                PreferenceManager.saveUserInfo(latestUserInfo)
+            }
+            LogUtil.d(
+                "VipShowActivity",
+                "refreshMemberStateAfterPay userInfoNull=${latestUserInfo == null} mStatus=${latestUserInfo?.mStatus} mExpireStatus=${latestUserInfo?.mExpireStatus} mType=${latestUserInfo?.mType} expireTime=${latestUserInfo?.expireTime}"
+            )
+        }.onFailure { throwable ->
+            LogUtil.e(
+                "VipShowActivity",
+                "refreshMemberStateAfterPay failed message=${throwable.message}"
+            )
         }
     }
 

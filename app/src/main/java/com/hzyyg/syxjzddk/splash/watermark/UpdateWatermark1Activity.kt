@@ -214,7 +214,7 @@ class UpdateWatermark1Activity : BaseActivity<ActivityWatermark1Binding>() {
             locationText
         }
         val latLngText = LocationHelper.formatLatLngText(savedAddress.latitude, savedAddress.longitude)
-        val altitudeText = AltitudeDisplayUtils.formatDisplay(savedAddress.altitude.roundToInt().toString())
+        val altitudeText = AltitudeDisplayUtils.formatDisplay(savedAddress.altitude.toString())
 
         binding.tvLocationValue.text = finalLocationText
         if (!latLngManuallyEdited) {
@@ -778,7 +778,7 @@ class UpdateWatermark1Activity : BaseActivity<ActivityWatermark1Binding>() {
                 return@launch
             }
 
-            val elevationText = AltitudeDisplayUtils.formatDisplay(elevation.roundToInt().toString())
+            val elevationText = AltitudeDisplayUtils.formatDisplay(elevation.toString())
             binding.tvAltitudeValue.text = elevationText
 
             val newInfo = locationInfo.copy(altitude = elevation)

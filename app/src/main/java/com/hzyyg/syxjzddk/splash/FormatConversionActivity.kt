@@ -140,9 +140,11 @@ class FormatConversionActivity : BaseActivity<ActivityFormatConversionBinding>()
         if (enabled) {
             binding.tvConvert.alpha = 1f
             binding.tvConvert.setBackgroundResource(R.drawable.shape_pink_10)
+            binding.tvConvert.setTextColor(Color.WHITE)
         } else {
             binding.tvConvert.alpha = 0.4f
-            binding.tvConvert.setBackgroundResource(R.drawable.shape_1111_10)
+            binding.tvConvert.setBackgroundResource(R.drawable.shape_yellow_line_10)
+            binding.tvConvert.setTextColor(Color.parseColor("#FFC13B"))
         }
     }
 
