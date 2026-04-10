@@ -26,7 +26,6 @@
             android:id="@+id/iv_mine"
             android:layout_width="36dp"
             android:layout_height="36dp"
-            android:padding="@dimen/dp_5"
             android:layout_marginTop="10dp"
             android:src="@drawable/tab2_icon_back"
             app:layout_constraintBottom_toBottomOf="parent"

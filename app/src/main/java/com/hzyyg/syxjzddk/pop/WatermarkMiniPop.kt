@@ -97,8 +97,9 @@ class WatermarkMiniPop(
      */
     private fun initTopActions() {
         findViewById<View?>(R.id.iv_close)?.setOnClickListener {
-            LogUtil.d(TAG, "click iv_close dismiss popup and disable mini watermark")
+            LogUtil.d(TAG, "click iv_close dismiss popup and switch mini watermark to placeholder")
             MMKVUtils.put(DataUtils.RIGHT_LOGO, false)
+            MMKVUtils.put(DataUtils.MINI_STYLE_SELECTED, false)
             dismiss()
         }
         findViewById<View?>(R.id.iv_down_arrow)?.setOnClickListener {
@@ -253,6 +254,8 @@ class WatermarkMiniPop(
     private fun updateSelectedStyle(styleIndex: Int, recordRecent: Boolean) {
         currentMiniStyleIndex = styleIndex.coerceIn(1, 4)
         MMKVUtils.put(DataUtils.MINI_STYLE_INDEX, currentMiniStyleIndex)
+        MMKVUtils.put(DataUtils.RIGHT_LOGO, true)
+        MMKVUtils.put(DataUtils.MINI_STYLE_SELECTED, true)
         if (recordRecent) {
             recordRecentMiniStyle(currentMiniStyleIndex)
             if (isRecentMode) {

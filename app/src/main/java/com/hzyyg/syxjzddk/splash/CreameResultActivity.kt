@@ -255,7 +255,21 @@ class CreameResultActivity : BaseActivity<ActivityCreameResultBinding>() {
 
         params.dimensionRatio = ratioStr
         params.verticalBias = verticalBias
+        params.bottomToTop = if (capturePreviewRatio == EnumUtils.PreviewRatio.RATIO_9_16) {
+            binding.navigationBarPlaceholder.id
+        } else {
+            binding.bottomPanel.id
+        }
         binding.flPreviewWatermark.layoutParams = params
+
+        if (capturePreviewRatio == EnumUtils.PreviewRatio.RATIO_9_16) {
+            binding.bottomPanel.setBackgroundColor(Color.TRANSPARENT)
+            binding.bottomTopDivider.visibility = View.GONE
+        } else {
+            binding.bottomPanel.setBackgroundColor(Color.WHITE)
+            binding.bottomTopDivider.visibility = View.VISIBLE
+        }
+
         binding.flPreviewWatermark.requestLayout()
         binding.flPreviewWatermark.post {
             updatePreviewMainWatermarkPosition(captureRotation)
@@ -309,7 +323,7 @@ class CreameResultActivity : BaseActivity<ActivityCreameResultBinding>() {
                 WarmTipPopup(
                     context = this,
                     title = "温馨提示",
-                    message = "温馨提示\n您当前的照片未保存，返回后该照片将不会保存，请确认是否返回？",
+                    message = "您当前的照片未保存，返回后该照片将不会保存，请确认是否返回？",
                     cancelText = "确定",
                     confirmText = "取消",
                     cancelTextColor = Color.parseColor("#333333"),
@@ -332,12 +346,30 @@ class CreameResultActivity : BaseActivity<ActivityCreameResultBinding>() {
         val navigationBarHeight = getNavigationBarHeight()
         binding.navigationBarPlaceholder.layoutParams.height = navigationBarHeight
         binding.navigationBarPlaceholder.requestLayout()
+
+        ViewCompat.setOnApplyWindowInsetsListener(binding.root) { _, insets ->
+            val statusInsets = insets.getInsets(WindowInsetsCompat.Type.statusBars()).top
+            val navigationInsets = insets.getInsets(WindowInsetsCompat.Type.navigationBars()).bottom
+
+            if (binding.statusBarPlaceholder.layoutParams.height != statusInsets) {
+                binding.statusBarPlaceholder.layoutParams.height = statusInsets
+                binding.statusBarPlaceholder.requestLayout()
+            }
+
+            if (binding.navigationBarPlaceholder.layoutParams.height != navigationInsets) {
+                binding.navigationBarPlaceholder.layoutParams.height = navigationInsets
+                binding.navigationBarPlaceholder.requestLayout()
+            }
+
+            insets
+        }
+        ViewCompat.requestApplyInsets(binding.root)
     }
 
     private fun getStatusBarHeight(): Int {
         val insets = ViewCompat.getRootWindowInsets(window.decorView)
         insets?.let {
-            return it.getInsets(WindowInsetsCompat.Type.systemBars()).top
+            return it.getInsets(WindowInsetsCompat.Type.statusBars()).top
         }
         val resourceId = resources.getIdentifier("status_bar_height", "dimen", "android")
         return if (resourceId > 0) {
@@ -350,7 +382,7 @@ class CreameResultActivity : BaseActivity<ActivityCreameResultBinding>() {
     private fun getNavigationBarHeight(): Int {
         val insets = ViewCompat.getRootWindowInsets(window.decorView)
         insets?.let {
-            return it.getInsets(WindowInsetsCompat.Type.systemBars()).bottom
+            return it.getInsets(WindowInsetsCompat.Type.navigationBars()).bottom
         }
         val resourceId = resources.getIdentifier("navigation_bar_height", "dimen", "android")
         return if (resourceId > 0) {
@@ -2157,10 +2189,15 @@ class CreameResultActivity : BaseActivity<ActivityCreameResultBinding>() {
         val scaleSnapshot = currentWatermarkScaleForExport
         val rotationSnapshot = captureRotation
         val logoEnabledSnapshot = MMKVUtils.getBoolean(DataUtils.RIGHT_LOGO, false)
+        val shouldUsePreviewCompositeForSave =
+            watermarkVisibleSnapshot && capturePreviewRatio != EnumUtils.PreviewRatio.RATIO_9_16
+        val previewCompositeSnapshot =
+            if (shouldUsePreviewCompositeForSave) capturePreviewCompositeBitmap() else null
         LogUtil.d(
             TAG,
             "saveCurrentImage start visible=$watermarkVisibleSnapshot hasMain=${watermarkView != null} logoEnabled=$logoEnabledSnapshot " +
-                    "containerWidth=$containerWidth rotation=$rotationSnapshot scale=$scaleSnapshot"
+                    "containerWidth=$containerWidth rotation=$rotationSnapshot scale=$scaleSnapshot " +
+                    "usePreviewComposite=$shouldUsePreviewCompositeForSave previewComposite=${previewCompositeSnapshot != null}"
         )
 
         saving = true
@@ -2173,19 +2210,22 @@ class CreameResultActivity : BaseActivity<ActivityCreameResultBinding>() {
                         ToolUtils.saveImageToGallery(this@CreameResultActivity, originalImagePath)
                     }
 
-                    val shouldRenderMain = watermarkVisibleSnapshot && watermarkView != null
-                    val shouldRenderMini = logoEnabledSnapshot
+                    val shouldRenderMain =
+                        watermarkVisibleSnapshot && watermarkView != null && previewCompositeSnapshot == null
+                    val shouldRenderMini = logoEnabledSnapshot && previewCompositeSnapshot == null
                     LogUtil.d(
                         TAG,
-                        "saveCurrentImage shouldRenderMain=$shouldRenderMain shouldRenderMini=$shouldRenderMini"
+                        "saveCurrentImage shouldRenderMain=$shouldRenderMain shouldRenderMini=$shouldRenderMini " +
+                                "hasPreviewComposite=${previewCompositeSnapshot != null}"
                     )
 
                     // 保存最终图：主水印和 mini 都关闭时直接保存原图；否则渲染后保存
-                    val finalSaved = if (!shouldRenderMain && !shouldRenderMini) {
+                    val finalSaved = if (previewCompositeSnapshot == null && !shouldRenderMain && !shouldRenderMini) {
                         ToolUtils.saveImageToGallery(this@CreameResultActivity, originalImagePath)
                     } else {
-                        val originalBitmap =
-                            BitmapFactory.decodeFile(originalImagePath) ?: return@withContext null
+                        val originalBitmap = previewCompositeSnapshot
+                            ?: BitmapFactory.decodeFile(originalImagePath)
+                            ?: return@withContext null
 
                         val finalBitmap = renderFinalBitmap(
                             originalBitmap = originalBitmap,
@@ -2210,7 +2250,9 @@ class CreameResultActivity : BaseActivity<ActivityCreameResultBinding>() {
                         } catch (_: Exception) {
                         }
                         try {
-                            originalBitmap.recycle()
+                            if (!originalBitmap.isRecycled) {
+                                originalBitmap.recycle()
+                            }
                         } catch (_: Exception) {
                         }
 
@@ -2230,6 +2272,11 @@ class CreameResultActivity : BaseActivity<ActivityCreameResultBinding>() {
                 } catch (e: Exception) {
                     LogUtil.e(TAG, "saveCurrentImage error: ${e.message}")
                     null
+                } finally {
+                    try {
+                        previewCompositeSnapshot?.takeIf { !it.isRecycled }?.recycle()
+                    } catch (_: Exception) {
+                    }
                 }
             }
             hideLoading()
@@ -2244,6 +2291,25 @@ class CreameResultActivity : BaseActivity<ActivityCreameResultBinding>() {
             } else {
                 Toast.makeText(this@CreameResultActivity, "保存失败", Toast.LENGTH_SHORT).show()
             }
+        }
+    }
+
+    private fun capturePreviewCompositeBitmap(): Bitmap? {
+        val targetView = binding.flPreviewWatermark
+        val width = targetView.width
+        val height = targetView.height
+        if (width <= 0 || height <= 0) {
+            LogUtil.d(TAG, "capturePreviewCompositeBitmap skip invalid size=${width}x${height}")
+            return null
+        }
+        return try {
+            Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888).also { bitmap ->
+                val canvas = android.graphics.Canvas(bitmap)
+                targetView.draw(canvas)
+            }
+        } catch (e: Exception) {
+            LogUtil.e(TAG, "capturePreviewCompositeBitmap exception=${e.message}")
+            null
         }
     }
 

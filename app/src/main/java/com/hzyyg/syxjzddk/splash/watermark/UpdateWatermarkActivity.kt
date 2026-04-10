@@ -24,6 +24,7 @@ import com.hzyyg.syxjzddk.R
 import com.hzyyg.syxjzddk.databinding.ActivityWatermarkBinding
 import com.hzyyg.syxjzddk.entry.WeatherInfo
 import com.hzyyg.syxjzddk.entry.waterEntry.SimpleMarkRntry
+import com.hzyyg.syxjzddk.pop.WarmTipPopup
 import com.hzyyg.syxjzddk.pop.WatermarkTimePickerPopup
 import com.hzyyg.syxjzddk.splash.location.ChooseLocationActivity
 import com.hzyyg.syxjzddk.splash.setting.ElevationActivity
@@ -157,8 +158,7 @@ class UpdateWatermarkActivity : BaseActivity<ActivityWatermarkBinding>() {
     private fun markDirty(reason: String) {
         hasUnsavedChanges = true
         LogUtil.d(TAG, "markDirty reason=$reason mode=$currentWatermarkMode")
-        // 改动即保存：不再依赖右上角手动保存
-        commitChanges("auto_$reason")
+        updateSaveButtonState()
     }
 
     private fun commitChanges(trigger: String) {
@@ -187,6 +187,7 @@ class UpdateWatermarkActivity : BaseActivity<ActivityWatermarkBinding>() {
             LogUtil.e(TAG, "commitChanges notifyWatermarkConfigChanged exception=${e.message}")
         }
         hasUnsavedChanges = false
+        updateSaveButtonState()
     }
 
     private fun buildLocationSignature(info: LocationHelper.LocationInfo): String {
@@ -436,6 +437,7 @@ class UpdateWatermarkActivity : BaseActivity<ActivityWatermarkBinding>() {
         AdManager.showHalfScreenAd("ad_watermark_edit_half", this)
 
         LogUtil.d(TAG, "initView")
+        setupSaveButton()
         // 读取从水印列表弹窗传递过来的当前水印样式
         currentWatermarkMode = intent.getIntExtra(EXTRA_WATERMARK_MODE, 1)
         useCustomTime =
@@ -763,13 +765,17 @@ class UpdateWatermarkActivity : BaseActivity<ActivityWatermarkBinding>() {
         LogUtil.d(TAG, "setListeners")
 
         binding.ivBack.setOnClickListener {
-            LogUtil.d(TAG, "click ivBack finish WatermarkActivity dirty=$hasUnsavedChanges")
-            finish()
+            LogUtil.d(TAG, "click ivBack dirty=$hasUnsavedChanges")
+            attemptExit()
         }
 
         binding.tvsave.setOnClickListener {
-            // 保存按钮已下线，保留空实现避免误触发旧流程
-            LogUtil.d(TAG, "click tvsave ignored because save button is deprecated")
+            if (!hasUnsavedChanges) {
+                LogUtil.d(TAG, "click tvsave ignored dirty=false")
+                return@setOnClickListener
+            }
+            commitChanges("manual_save")
+            "已保存".toast()
         }
 
         binding.tvTabContent.setOnClickListener {
@@ -1652,16 +1658,59 @@ class UpdateWatermarkActivity : BaseActivity<ActivityWatermarkBinding>() {
 
     override fun onBackPressed() {
         LogUtil.d(TAG, "onBackPressed dirty=$hasUnsavedChanges")
-        super.onBackPressed()
+        attemptExit()
     }
 
     override fun onPause() {
-        try {
-            commitChanges("onPause")
-        } catch (e: Exception) {
-            LogUtil.e(TAG, "onPause commitChanges exception=${e.message}")
-        }
         super.onPause()
+    }
+
+    private fun setupSaveButton() {
+        binding.tvsave.apply {
+            visible()
+            text = "保存"
+            setTextColor(ContextCompat.getColor(context, android.R.color.white))
+            background = ContextCompat.getDrawable(context, R.drawable.shape_blue_100)
+            minWidth = 0
+            minHeight = 0
+            setPadding(
+                ToolUtils.dpToPx(18),
+                ToolUtils.dpToPx(4),
+                ToolUtils.dpToPx(18),
+                ToolUtils.dpToPx(4)
+            )
+            setCompoundDrawablesRelativeWithIntrinsicBounds(0, 0, 0, 0)
+        }
+        updateSaveButtonState()
+    }
+
+    private fun updateSaveButtonState() {
+        binding.tvsave.alpha = if (hasUnsavedChanges) 1f else 0.45f
+        binding.tvsave.isEnabled = hasUnsavedChanges
+    }
+
+    private fun attemptExit() {
+        if (!hasUnsavedChanges) {
+            finish()
+            return
+        }
+        XPopup.Builder(this)
+            .dismissOnTouchOutside(false)
+            .isDestroyOnDismiss(true)
+            .asCustom(
+                WarmTipPopup(
+                    context = this,
+                    title = "温馨提示",
+                    message = "当前修改尚未保存，返回后不会生效，确认返回？",
+                    cancelText = "确认返回",
+                    confirmText = "继续编辑",
+                    cancelTextColor = ContextCompat.getColor(this, R.color.color_333333),
+                    confirmTextColor = ContextCompat.getColor(this, R.color.color_FFC13B),
+                    onCancel = { finish() },
+                    onConfirm = {}
+                )
+            )
+            .show()
     }
 
 }

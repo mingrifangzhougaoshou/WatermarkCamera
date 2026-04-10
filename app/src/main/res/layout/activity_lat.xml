@@ -190,7 +190,7 @@
                 android:layout_height="20dp"
                 android:layout_alignParentEnd="true"
                 android:layout_centerVertical="true"
-                android:src="@drawable/icon_image_select"
+                android:src="@drawable/tab2_icon_yellowyes"
                 android:visibility="gone" />
         </RelativeLayout>
 
@@ -219,7 +219,7 @@
                 android:layout_height="20dp"
                 android:layout_alignParentEnd="true"
                 android:layout_centerVertical="true"
-                android:src="@drawable/icon_image_select"
+                android:src="@drawable/tab2_icon_yellowyes"
                 android:visibility="gone" />
         </RelativeLayout>
 
@@ -248,7 +248,7 @@
                 android:layout_height="20dp"
                 android:layout_alignParentEnd="true"
                 android:layout_centerVertical="true"
-                android:src="@drawable/icon_image_select"
+                android:src="@drawable/tab2_icon_yellowyes"
                 android:visibility="gone" />
         </RelativeLayout>
 

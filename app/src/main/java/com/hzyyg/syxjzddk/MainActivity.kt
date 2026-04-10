@@ -62,6 +62,8 @@ import androidx.core.app.ActivityCompat
 import androidx.core.content.ContextCompat
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
+import androidx.core.view.WindowInsetsControllerCompat
+import androidx.exifinterface.media.ExifInterface
 import androidx.lifecycle.lifecycleScope
 import com.amap.api.location.AMapLocationClient
 import com.amap.api.maps.MapsInitializer
@@ -124,6 +126,7 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import java.io.ByteArrayInputStream
 import java.io.File
 import java.io.FileInputStream
 import java.io.FileOutputStream
@@ -150,7 +153,7 @@ class MainActivity : BaseActivity<ActivtyMainBinding>() {
         private const val SHUTTER_CLICK_DEBOUNCE_MS = 200L
         // TEST FLAG: 功能联调期间临时关闭拍摄会员拦截（保留原有会员逻辑，改回 false 即恢复）
         private const val BYPASS_SHUTTER_VIP_FOR_TEST = true
-        private const val ENABLE_REALTIME_VIDEO_WATERMARK = false
+        private const val ENABLE_REALTIME_VIDEO_WATERMARK = true
         private const val VIDEO_RECORD_HD_LONG_EDGE = 1920
         private const val VIDEO_EXPORT_WATERMARK_SUPERSAMPLE = 3f
         private const val VIDEO_EXPORT_OVERLAY_BITMAP_SCALE = 1f
@@ -191,6 +194,8 @@ class MainActivity : BaseActivity<ActivtyMainBinding>() {
 
     // Snapshot preview ratio at capture time so saved photos match the selected ratio.
     private var lastCapturePreviewRatio: EnumUtils.PreviewRatio = EnumUtils.PreviewRatio.RATIO_3_4
+    @Volatile
+    private var pendingCapturedPreviewBitmap: Bitmap? = null
 
     // Snapshot preview ratio at video record start so offline watermarking matches the preview ratio.
     private var lastVideoRecordPreviewRatio: EnumUtils.PreviewRatio = EnumUtils.PreviewRatio.RATIO_3_4
@@ -261,6 +266,7 @@ class MainActivity : BaseActivity<ActivtyMainBinding>() {
     private var orientationListener: OrientationEventListener? = null
     private var deviceOrientationDegrees: Int = 0
     private var lastCaptureRotation: Int = 0
+    private var lastCaptureJpegOrientation: Int = 0
 
     // 水印位置微调参数：正 X 向右，正 Y 向下；按方向分别调整
     private val watermarkMarginDp = 15f
@@ -817,12 +823,6 @@ class MainActivity : BaseActivity<ActivtyMainBinding>() {
             }
             rlMini.setOnClickListener {
                 LogUtil.d(TAG, "click rlMini show mini watermark popup")
-                val isLogoEnabled = MMKVUtils.getBoolean(DataUtils.RIGHT_LOGO, false)
-                if (!isLogoEnabled) {
-                    "请先在设置中开启右下角logo水印".toast()
-                    LogUtil.d(TAG, "click rlMini but RIGHT_LOGO is disabled")
-                    return@setOnClickListener
-                }
                 XPopup.Builder(this@MainActivity)
                     .isDestroyOnDismiss(true)
                     .asCustom(
@@ -1113,42 +1113,40 @@ class MainActivity : BaseActivity<ActivtyMainBinding>() {
                 .asCustom(popup)
                 .show()
         }
-        // 仅让图标本身响应点击，避免容器热区过大误触到定位区域
+        // 边拍边拼 4:3 下排版样式区域会与定位入口发生重叠，重叠区域统一转发给定位入口。
         binding.ivMoban.setOnClickListener(null)
         var redirectMobanTouchToLocation = false
-        binding.ivMobanIcon.setOnTouchListener { _, event ->
+        val mobanTouchRedirectListener = View.OnTouchListener { _, event ->
             val locationEntryRect = getLocationEntryTouchRectForOverlayRedirect()
-            val touchInLocationEntry = locationEntryRect?.contains(event.rawX.toInt(), event.rawY.toInt()) == true
+            val touchInLocationEntry =
+                locationEntryRect?.contains(event.rawX.toInt(), event.rawY.toInt()) == true
             when (event.actionMasked) {
                 MotionEvent.ACTION_DOWN -> {
                     redirectMobanTouchToLocation = touchInLocationEntry
-                    if (redirectMobanTouchToLocation) {
-                        return@setOnTouchListener true
-                    }
+                    redirectMobanTouchToLocation
                 }
                 MotionEvent.ACTION_MOVE -> {
-                    if (redirectMobanTouchToLocation) {
-                        return@setOnTouchListener true
-                    }
+                    redirectMobanTouchToLocation
                 }
                 MotionEvent.ACTION_UP -> {
                     if (redirectMobanTouchToLocation) {
                         redirectMobanTouchToLocation = false
-                        if (touchInLocationEntry) {
-                            binding.llLocationEntry.performClick()
-                        }
-                        return@setOnTouchListener true
+                        binding.tvLocationEntryLabel.performClick()
+                        true
+                    } else {
+                        false
                     }
                 }
                 MotionEvent.ACTION_CANCEL -> {
-                    if (redirectMobanTouchToLocation) {
-                        redirectMobanTouchToLocation = false
-                        return@setOnTouchListener true
-                    }
+                    val handled = redirectMobanTouchToLocation
+                    redirectMobanTouchToLocation = false
+                    handled
                 }
+                else -> false
             }
-            false
         }
+        binding.ivMoban.setOnTouchListener(mobanTouchRedirectListener)
+        binding.ivMobanIcon.setOnTouchListener(mobanTouchRedirectListener)
         binding.ivMobanIcon.setOnClickListener {
             showStitchLayoutPopup()
         }
@@ -1302,6 +1300,41 @@ class MainActivity : BaseActivity<ActivtyMainBinding>() {
             LogUtil.e(TAG, "capturePreviewBitmapForBlur exception=${e.message}")
             null
         }
+    }
+
+    private fun captureCurrentPreviewBitmapExact(): Bitmap? {
+        val view = binding.textureView
+        val targetW = binding.cameraPreviewContainer.width.takeIf { it > 0 }
+            ?: view.width.takeIf { it > 0 }
+            ?: return null
+        val targetH = binding.cameraPreviewContainer.height.takeIf { it > 0 }
+            ?: view.height.takeIf { it > 0 }
+            ?: return null
+        return try {
+            view.getBitmap(targetW, targetH)
+        } catch (e: Exception) {
+            LogUtil.e(TAG, "captureCurrentPreviewBitmapExact exception=${e.message}")
+            null
+        }
+    }
+
+    @Synchronized
+    private fun replacePendingCapturedPreviewBitmap(bitmap: Bitmap?) {
+        if (pendingCapturedPreviewBitmap === bitmap) {
+            return
+        }
+        try {
+            pendingCapturedPreviewBitmap?.takeIf { it != bitmap && !it.isRecycled }?.recycle()
+        } catch (_: Exception) {
+        }
+        pendingCapturedPreviewBitmap = bitmap
+    }
+
+    @Synchronized
+    private fun consumePendingCapturedPreviewBitmap(): Bitmap? {
+        val bitmap = pendingCapturedPreviewBitmap
+        pendingCapturedPreviewBitmap = null
+        return bitmap
     }
 
     private fun stackBlurInPlace(bitmap: Bitmap, radius: Int) {
@@ -2712,6 +2745,22 @@ class MainActivity : BaseActivity<ActivtyMainBinding>() {
         return getNavigationBarHeightFromRes()
     }
 
+    private fun syncNavigationBarColor(bottomColor: Int) {
+        val insets = ViewCompat.getRootWindowInsets(binding.root)
+        val navBottom = insets?.getInsets(WindowInsetsCompat.Type.navigationBars())?.bottom ?: 0
+        val hasVirtualNavBar = navBottom > 0 || isLikelyUsingSoftwareNavigationKeys()
+        val targetNavColor = if (hasVirtualNavBar) {
+            android.graphics.Color.WHITE
+        } else if (bottomColor == android.graphics.Color.TRANSPARENT) {
+            android.graphics.Color.BLACK
+        } else {
+            bottomColor
+        }
+        window.navigationBarColor = targetNavColor
+        WindowInsetsControllerCompat(window, window.decorView).isAppearanceLightNavigationBars =
+            targetNavColor == android.graphics.Color.WHITE
+    }
+
     private fun isLikelyUsingSoftwareNavigationKeys(): Boolean {
         val hasMenuKey = ViewConfiguration.get(this).hasPermanentMenuKey()
         val hasBackKey = KeyCharacterMap.deviceHasKey(KeyEvent.KEYCODE_BACK)
@@ -3535,6 +3584,107 @@ class MainActivity : BaseActivity<ActivtyMainBinding>() {
                 }
             }
         }.start()
+    }
+
+    private fun scaleBitmapToPreviewSize(bitmap: Bitmap, targetWidth: Int, targetHeight: Int): Bitmap {
+        val dstW = targetWidth.coerceAtLeast(0)
+        val dstH = targetHeight.coerceAtLeast(0)
+        if (dstW <= 0 || dstH <= 0) {
+            return bitmap
+        }
+        if (bitmap.width == dstW && bitmap.height == dstH) {
+            return bitmap
+        }
+        return try {
+            LogUtil.d(
+                TAG,
+                "scaleBitmapToPreviewSize src=${bitmap.width}x${bitmap.height} dst=${dstW}x${dstH}"
+            )
+            Bitmap.createScaledBitmap(bitmap, dstW, dstH, true)
+        } catch (e: Exception) {
+            LogUtil.e(TAG, "scaleBitmapToPreviewSize exception=${e.message}")
+            bitmap
+        }
+    }
+
+    private fun normalizeCapturedBitmapOrientation(bitmap: Bitmap, sourceBytes: ByteArray): Bitmap {
+        val orientation = runCatching {
+            ExifInterface(ByteArrayInputStream(sourceBytes)).getAttributeInt(
+                ExifInterface.TAG_ORIENTATION,
+                ExifInterface.ORIENTATION_NORMAL
+            )
+        }.getOrDefault(ExifInterface.ORIENTATION_NORMAL)
+
+        if (orientation == ExifInterface.ORIENTATION_NORMAL ||
+            orientation == ExifInterface.ORIENTATION_UNDEFINED
+        ) {
+            return bitmap
+        }
+
+        return try {
+            val matrix = Matrix().apply {
+                when (orientation) {
+                    ExifInterface.ORIENTATION_ROTATE_90 -> postRotate(90f)
+                    ExifInterface.ORIENTATION_ROTATE_180 -> postRotate(180f)
+                    ExifInterface.ORIENTATION_ROTATE_270 -> postRotate(270f)
+                    ExifInterface.ORIENTATION_FLIP_HORIZONTAL -> preScale(-1f, 1f)
+                    ExifInterface.ORIENTATION_FLIP_VERTICAL -> preScale(1f, -1f)
+                    ExifInterface.ORIENTATION_TRANSPOSE -> {
+                        postRotate(90f)
+                        preScale(-1f, 1f)
+                    }
+                    ExifInterface.ORIENTATION_TRANSVERSE -> {
+                        postRotate(270f)
+                        preScale(-1f, 1f)
+                    }
+                }
+            }
+            LogUtil.d(
+                TAG,
+                "normalizeCapturedBitmapOrientation src=${bitmap.width}x${bitmap.height} orientation=$orientation"
+            )
+            Bitmap.createBitmap(bitmap, 0, 0, bitmap.width, bitmap.height, matrix, true)
+        } catch (e: Exception) {
+            LogUtil.e(TAG, "normalizeCapturedBitmapOrientation exception=${e.message}")
+            bitmap
+        }
+    }
+
+    private fun rotateBitmapToMatchPreviewIfNeeded(
+        bitmap: Bitmap,
+        degrees: Int,
+        previewWidth: Int,
+        previewHeight: Int
+    ): Bitmap {
+        val normalized = ((degrees % 360) + 360) % 360
+        val targetPreviewWidth = previewWidth.coerceAtLeast(0)
+        val targetPreviewHeight = previewHeight.coerceAtLeast(0)
+        val previewIsPortrait = targetPreviewHeight > targetPreviewWidth
+        val bitmapIsPortrait = bitmap.height > bitmap.width
+        val shouldRotateToMatchPreview =
+            previewIsPortrait != bitmapIsPortrait && (normalized == 90 || normalized == 270)
+        if (!shouldRotateToMatchPreview) {
+            return bitmap
+        }
+        return try {
+            val matrix = Matrix().apply {
+                postRotate(normalized.toFloat())
+            }
+            LogUtil.d(
+                TAG,
+                "rotateBitmapToMatchPreviewIfNeeded src=${bitmap.width}x${bitmap.height} " +
+                    "degrees=$normalized preview=${targetPreviewWidth}x${targetPreviewHeight}"
+            )
+            Bitmap.createBitmap(bitmap, 0, 0, bitmap.width, bitmap.height, matrix, true)
+        } catch (e: Exception) {
+            LogUtil.e(TAG, "rotateBitmapToMatchPreviewIfNeeded exception=${e.message}")
+            bitmap
+        }
+    }
+
+    private fun getStillCaptureJpegOrientation(displayRotation: Int): Int {
+        val baseOrientation = orientations.get(displayRotation)
+        return ((baseOrientation + sensorOrientation + 270) % 360)
     }
 
     /**
@@ -4881,6 +5031,10 @@ class MainActivity : BaseActivity<ActivtyMainBinding>() {
                 LogUtil.d(TAG, "takePicture play shutter sound")
             }
 
+            if (lastCaptureMode != EnumUtils.ShootMode.STITCH) {
+                replacePendingCapturedPreviewBitmap(captureCurrentPreviewBitmapExact())
+            }
+
             runOnUiThread { playShutterFlash() }
             val captureRequestBuilder = cameraDevice?.createCaptureRequest(
                 CameraDevice.TEMPLATE_STILL_CAPTURE
@@ -4892,9 +5046,11 @@ class MainActivity : BaseActivity<ActivtyMainBinding>() {
             val rotation = windowManager.defaultDisplay.rotation
             lastCapturePreviewRatio = currentPreviewRatio
             lastCaptureRotation = deviceOrientationDegrees
+            val jpegOrientation = getStillCaptureJpegOrientation(rotation)
+            lastCaptureJpegOrientation = jpegOrientation
             captureRequestBuilder?.set(
                 CaptureRequest.JPEG_ORIENTATION,
-                orientations.get(rotation)
+                jpegOrientation
             )
             captureRequestBuilder?.set(
                 CaptureRequest.CONTROL_AF_MODE,
@@ -4969,27 +5125,53 @@ class MainActivity : BaseActivity<ActivtyMainBinding>() {
         val captureExtra = currentWatermarkExtraStr
         val captureRotation = lastCaptureRotation
         val capturePreviewRatio = lastCapturePreviewRatio
+        val captureJpegOrientation = lastCaptureJpegOrientation
+        val capturePreviewWidth =
+            binding.cameraPreviewContainer.width.takeIf { it > 0 }
+                ?: binding.textureView.width.takeIf { it > 0 }
+                ?: 0
+        val capturePreviewHeight =
+            binding.cameraPreviewContainer.height.takeIf { it > 0 }
+                ?: binding.textureView.height.takeIf { it > 0 }
+                ?: 0
         Thread {
             try {
                 val buffer = image.planes[0].buffer
                 val bytes = ByteArray(buffer.remaining())
                 buffer.get(bytes)
 
-                val decodedBitmap =
-                    android.graphics.BitmapFactory.decodeByteArray(bytes, 0, bytes.size)
-                        ?: throw IllegalStateException("decode bitmap null")
-
-                val targetAspect = getTargetAspectRatio(lastCapturePreviewRatio)
-                val originalBitmap = cropBitmapCenterToAspect(decodedBitmap, targetAspect)
-                if (originalBitmap != decodedBitmap) {
-                    try {
-                        decodedBitmap.recycle()
-                    } catch (_: Exception) {
+                val originalBitmap =
+                    if (!burstModeEnabled && lastCaptureMode != EnumUtils.ShootMode.STITCH) {
+                        consumePendingCapturedPreviewBitmap()
+                    } else {
+                        null
+                    } ?: run {
+                        val decodedBitmap =
+                            android.graphics.BitmapFactory.decodeByteArray(bytes, 0, bytes.size)
+                                ?: throw IllegalStateException("decode bitmap null")
+                        val normalizedBitmap = normalizeCapturedBitmapOrientation(decodedBitmap, bytes)
+                        if (normalizedBitmap != decodedBitmap) {
+                            try {
+                                decodedBitmap.recycle()
+                            } catch (_: Exception) {
+                            }
+                        }
+                        val targetAspect = getTargetAspectRatio(capturePreviewRatio)
+                        val croppedBitmap = cropBitmapCenterToAspect(normalizedBitmap, targetAspect)
+                        if (croppedBitmap != normalizedBitmap) {
+                            try {
+                                normalizedBitmap.recycle()
+                            } catch (_: Exception) {
+                            }
+                        }
+                        croppedBitmap
                     }
-                }
                 LogUtil.d(
                     TAG,
-                    "saveImage bitmap width=${originalBitmap.width} height=${originalBitmap.height} ratio=$lastCapturePreviewRatio targetAspect=$targetAspect mode=$lastCaptureMode burst=$burstModeEnabled"
+                    "saveImage bitmap width=${originalBitmap.width} height=${originalBitmap.height} " +
+                        "ratio=$capturePreviewRatio targetAspect=${getTargetAspectRatio(capturePreviewRatio)} " +
+                        "previewTarget=${capturePreviewWidth}x${capturePreviewHeight} " +
+                        "jpegOrientation=$captureJpegOrientation mode=$lastCaptureMode burst=$burstModeEnabled"
                 )
 
                 // 非连拍：跳转预览页，用户点击保存时再写入相册
@@ -7612,20 +7794,55 @@ class MainActivity : BaseActivity<ActivtyMainBinding>() {
      * 根据设置初始化右下角mini水印
      */
     private data class MiniWatermarkSignature(
-        val iconRes: Int
+        val iconRes: Int,
+        val placeholder: Boolean
     )
 
     private fun initMiniWatermarkFromSettings() {
-        val isLogoEnabled = MMKVUtils.getBoolean(DataUtils.RIGHT_LOGO, true)
-        LogUtil.d(TAG, "initMiniWatermarkFromSettings isLogoEnabled=$isLogoEnabled")
+        val isLogoEnabled = MMKVUtils.getBoolean(DataUtils.RIGHT_LOGO, false)
+        val hasSelectedMiniStyle = MMKVUtils.getBoolean(DataUtils.MINI_STYLE_SELECTED, false)
+        LogUtil.d(
+            TAG,
+            "initMiniWatermarkFromSettings isLogoEnabled=$isLogoEnabled hasSelectedMiniStyle=$hasSelectedMiniStyle"
+        )
         val container = binding.rlMini
         container.clipChildren = false
         container.clipToPadding = false
 
-        if (!isLogoEnabled) {
-            container.visibility = View.GONE
-            container.removeAllViews()
-            container.tag = null
+        if (!isLogoEnabled || !hasSelectedMiniStyle) {
+            val placeholderRes = R.drawable.tab2_icon_mini
+            val signature = MiniWatermarkSignature(
+                iconRes = placeholderRes,
+                placeholder = true
+            )
+            val existingSignature = container.tag as? MiniWatermarkSignature
+            val placeholderView =
+                if (existingSignature == signature && container.childCount > 0) {
+                    container.getChildAt(0) as? ImageView
+                } else {
+                    container.removeAllViews()
+                    ImageView(this).apply {
+                        layoutParams = FrameLayout.LayoutParams(
+                            ViewGroup.LayoutParams.WRAP_CONTENT,
+                            ViewGroup.LayoutParams.WRAP_CONTENT
+                        )
+                        scaleType = ImageView.ScaleType.FIT_CENTER
+                        adjustViewBounds = true
+                        setImageResource(placeholderRes)
+                        background = null
+                    }.also { imageView ->
+                        container.addView(imageView)
+                        container.tag = signature
+                    }
+                }
+            placeholderView?.setImageResource(placeholderRes)
+            container.visibility = View.VISIBLE
+            container.background = null
+            container.alpha = 1f
+            container.scaleX = 1f
+            container.scaleY = 1f
+            applyMiniPositionOffset()
+            scheduleSyncFixedUiPositionsByFourThreeAnchor()
             return
         }
 
@@ -7639,7 +7856,10 @@ class MainActivity : BaseActivity<ActivtyMainBinding>() {
         }
         LogUtil.d(TAG, "initMiniWatermarkFromSettings styleIndex=$styleIndex iconRes=$iconRes")
 
-        val signature = MiniWatermarkSignature(iconRes)
+        val signature = MiniWatermarkSignature(
+            iconRes = iconRes,
+            placeholder = false
+        )
         val existingSignature = container.tag as? MiniWatermarkSignature
         val existingRoot = if (container.childCount > 0) container.getChildAt(0) else null
         val existingValid =
@@ -7987,17 +8207,7 @@ class MainActivity : BaseActivity<ActivtyMainBinding>() {
 
     private fun getLocationEntryTouchRectForOverlayRedirect(): Rect? {
         val rect = Rect()
-        val visible = binding.llLocationEntry.getGlobalVisibleRect(rect)
-        if (!visible) return null
-        // 边拍边拼在 1:1 与 4:3 下，定位入口上半区易被排版图标触摸层覆盖，
-        // 将命中区域整体上移，修正“触发偏下”问题（仅影响触摸，不改视觉位置）。
-        if (currentPreviewRatio == EnumUtils.PreviewRatio.RATIO_3_4 ||
-            currentPreviewRatio == EnumUtils.PreviewRatio.RATIO_1_1
-        ) {
-            rect.top -= dpToPx(36)
-            rect.bottom -= dpToPx(18)
-        }
-        return rect
+        return if (binding.llLocationEntry.getGlobalVisibleRect(rect)) rect else null
     }
 
     private fun alignViewCenterXWithZoom(view: View, tag: String) {
@@ -8019,8 +8229,13 @@ class MainActivity : BaseActivity<ActivtyMainBinding>() {
     }
 
     private fun alignMiniLogoCenterXWithZoom() {
-        val miniRoot = binding.rlMini.getChildAt(0) as? ViewGroup ?: return
-        val miniLogoView = miniRoot.getChildAt(0) ?: return
+        val miniChild = binding.rlMini.getChildAt(0) ?: return
+        val miniLogoView =
+            if (miniChild is ViewGroup) {
+                miniChild.getChildAt(0) ?: return
+            } else {
+                miniChild
+            }
         val zoomPos = readViewPositionInRoot(binding.flZoomContainer) ?: return
         val logoPos = readViewPositionInRoot(miniLogoView) ?: return
         if (binding.flZoomContainer.width <= 0 || miniLogoView.width <= 0) return
@@ -8425,6 +8640,7 @@ class MainActivity : BaseActivity<ActivtyMainBinding>() {
         binding.cameraPreviewContainer.requestLayout()
 
         binding.bottomPanel.setBackgroundColor(bottomColor)
+        syncNavigationBarColor(bottomColor)
         updatePhotoActionsIconsByRatio()
         updateStitchStatus()
 

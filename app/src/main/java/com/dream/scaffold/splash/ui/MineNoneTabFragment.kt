@@ -401,6 +401,8 @@ class MineNoneTabFragment : BaseFragment<ActivityMineNoneBinding>() {
         val current = MMKVUtils.getString(DataUtils.PHOTO_RESOLUTION, DEFAULT_PHOTO_RESOLUTION)
             ?: DEFAULT_PHOTO_RESOLUTION
         binding.tvPhotoResolution.text = "$current >"
+        binding.switchLogoWatermark.isChecked =
+            MMKVUtils.getBoolean(DataUtils.RIGHT_LOGO, false)
         if (isReviewModeUi) {
             applyReviewModeUiIfNeeded()
             return

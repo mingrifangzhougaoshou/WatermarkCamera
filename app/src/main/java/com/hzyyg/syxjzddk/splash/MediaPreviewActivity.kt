@@ -157,7 +157,7 @@ class MediaPreviewActivity : BaseActivity<ActivityMediaPreviewBinding>() {
                 WarmTipPopup(
                     context = this,
                     title = "温馨提示",
-                    message = "温馨提示\n您当前的视频未保存，返回后该视频将不会保存，请确认是否返回？",
+                    message = "您当前的视频未保存，返回后该视频将不会保存，请确认是否返回？",
                     cancelText = "确定",
                     confirmText = "取消",
                     cancelTextColor = ContextCompat.getColor(this, R.color.color_333333),

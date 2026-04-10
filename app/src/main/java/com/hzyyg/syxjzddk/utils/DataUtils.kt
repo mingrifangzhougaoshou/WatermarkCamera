@@ -57,6 +57,8 @@ object DataUtils {
      */
     // 当前mini样式索引：1-4
     var MINI_STYLE_INDEX = "mini_style_index"
+    // 是否已明确选择过mini样式
+    var MINI_STYLE_SELECTED = "mini_style_selected"
     // mini水印缩放进度：0-100
     var MINI_SIZE_PROGRESS = "mini_size_progress"
     // mini水印透明度进度：0-100
