@@ -65,6 +65,7 @@ class CreameResultActivity : BaseActivity<ActivityCreameResultBinding>() {
 
     companion object {
         private const val TAG = "CreameResultActivity"
+        private const val MINI_ANTIFAKE_OFFSET_MAX_DP = 300
         const val EXTRA_IMAGE_PATH = "extra_image_path"
         const val EXTRA_WATERMARK_MODE = "extra_watermark_mode"
         const val EXTRA_WATERMARK_VISIBLE = "extra_watermark_visible"
@@ -2428,6 +2429,7 @@ class CreameResultActivity : BaseActivity<ActivityCreameResultBinding>() {
         }
 
         applyMiniAntiFakeConfig(rootView)
+        applyMiniAntiFakeOffset(rootView)
         applyMiniSizeAndAlpha(container)
         applyMiniPositionOffset(container)
         container.visibility = View.VISIBLE
@@ -2442,6 +2444,8 @@ class CreameResultActivity : BaseActivity<ActivityCreameResultBinding>() {
             )
             orientation = LinearLayout.VERTICAL
             gravity = Gravity.END
+            clipChildren = false
+            clipToPadding = false
             background = null
         }
 
@@ -2469,6 +2473,8 @@ class CreameResultActivity : BaseActivity<ActivityCreameResultBinding>() {
             }
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
+            clipChildren = false
+            clipToPadding = false
             background = null
         }
 
@@ -2535,6 +2541,30 @@ class CreameResultActivity : BaseActivity<ActivityCreameResultBinding>() {
         tvCode?.text = code
     }
 
+    private fun applyMiniAntiFakeOffset(view: View) {
+        val llFw = view.findViewById<LinearLayout?>(R.id.ll_fw) ?: return
+        val rawOffsetX = MMKVUtils.getInt(DataUtils.MINI_ANTIFAKE_OFFSET_X, 0)
+        val rawOffsetY = MMKVUtils.getInt(DataUtils.MINI_ANTIFAKE_OFFSET_Y, 0)
+        val leftDistance = (-rawOffsetX).coerceIn(0, MINI_ANTIFAKE_OFFSET_MAX_DP)
+        val upDistance = rawOffsetY.coerceIn(0, MINI_ANTIFAKE_OFFSET_MAX_DP)
+        val normalizedOffsetX = -leftDistance
+        val normalizedOffsetY = upDistance
+        if (normalizedOffsetX != rawOffsetX || normalizedOffsetY != rawOffsetY) {
+            MMKVUtils.put(DataUtils.MINI_ANTIFAKE_OFFSET_X, normalizedOffsetX)
+            MMKVUtils.put(DataUtils.MINI_ANTIFAKE_OFFSET_Y, normalizedOffsetY)
+        }
+        val density = resources.displayMetrics.density
+        val translationX = normalizedOffsetX * density
+        val translationY = -normalizedOffsetY * density
+        llFw.translationX = translationX
+        llFw.translationY = translationY
+        LogUtil.d(
+            TAG,
+            "applyMiniAntiFakeOffset offsetDp=($normalizedOffsetX,$normalizedOffsetY) " +
+                "translation=($translationX,$translationY)"
+        )
+    }
+
     private fun generateRandomMiniAntiFakeCode(): String {
         val result = MiniAntiFakeCodeHelper.generate()
         LogUtil.d(TAG, "generateRandomMiniAntiFakeCode result=$result")
@@ -2591,6 +2621,7 @@ class CreameResultActivity : BaseActivity<ActivityCreameResultBinding>() {
         val content = buildMiniWatermarkRoot(iconRes)
         root.addView(content)
         applyMiniAntiFakeConfig(content)
+        applyMiniAntiFakeOffset(content)
 
         // 离屏生成时需要手动测量/布局，避免 ToolUtils 对 wrap_content 的容器做 EXACTLY 测量导致尺寸异常
         val maxWidth = resources.displayMetrics.widthPixels

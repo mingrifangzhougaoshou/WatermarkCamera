@@ -159,13 +159,24 @@ class MainActivity : BaseActivity<ActivtyMainBinding>() {
         private const val VIDEO_WATERMARK_MPEG4_Q_VALUE = "1"
         private const val VIDEO_WATERMARK_H264_CRF_VALUE = "18"
         private const val VIDEO_WATERMARK_H264_PRESET = "veryfast"
-        private const val MINI_RATIO_1_1_EXTRA_LIFT_DP = 8
+        private const val RATIO_9_16_ZOOM_UI_LIFT_DP = 80
+        private const val RATIO_9_16_LOCATION_UI_LIFT_DP = 120
+        private const val RATIO_9_16_MINI_UI_LIFT_DP = 115
+        private const val RATIO_3_4_AND_1_1_ZOOM_UI_LIFT_DP = 100
+        private const val RATIO_3_4_AND_1_1_LOCATION_UI_LIFT_DP = 20
+        private const val MOBAN_ICON_EXTRA_SHIFT_RIGHT_DP = 20
+        private const val MINI_ANTIFAKE_OFFSET_MAX_DP = 300
     }
 
     private data class VideoWatermarkExportSpec(
         val normalizedX: Float,
         val normalizedY: Float,
         val widthRatio: Float
+    )
+
+    private data class FixedUiAnchor(
+        val x: Float,
+        val y: Float
     )
 
     /**
@@ -239,6 +250,13 @@ class MainActivity : BaseActivity<ActivtyMainBinding>() {
     private var zoomButtonStartRawY: Float = 0f
     private var zoomButtonStartTranslationY: Float = 0f
     private var zoomSliderTravelDistance: Float = 0f
+    private var zoomContainerAnchor4x3: FixedUiAnchor? = null
+    private var stitchLayoutAnchor4x3: FixedUiAnchor? = null
+    private var locationEntryAnchor4x3: FixedUiAnchor? = null
+    private var miniWatermarkAnchor4x3: FixedUiAnchor? = null
+    private var locationEntryBaseTranslationX: Float? = null
+    private var locationEntryBaseTranslationY: Float? = null
+    private var miniLogoBaseCenterOffsetPx: Float? = null
 
     private var orientationListener: OrientationEventListener? = null
     private var deviceOrientationDegrees: Int = 0
@@ -526,6 +544,13 @@ class MainActivity : BaseActivity<ActivtyMainBinding>() {
         originalBottomPanelMarginBottom =
             (binding.bottomPanel.layoutParams as? ViewGroup.MarginLayoutParams)?.bottomMargin ?: 0
         applyBottomPanelInset()
+        // 比例切换后允许辅助控件超出预览容器显示，避免被父容器裁剪导致“看不见”
+        binding.flPreviewContainer.clipChildren = false
+        binding.flPreviewContainer.clipToPadding = false
+        binding.cameraPreviewContainer.clipChildren = false
+        binding.cameraPreviewContainer.clipToPadding = false
+        binding.flWatermark.clipChildren = false
+        binding.flWatermark.clipToPadding = false
         // 设置API Key
         val extInfo = AdManager.queryExtInfo("amap_key").orEmpty().trim()
         val cachedKey = MMKVUtils.getString("amap_key").orEmpty().trim()
@@ -741,22 +766,42 @@ class MainActivity : BaseActivity<ActivtyMainBinding>() {
                 LogUtil.d(TAG, "click ivFlash currentFlashMode=$currentFlashMode")
                 toggleFlash()
             }
-            ivLocationEntry.setOnClickListener {
+            val openLocationEntry: () -> Unit = {
                 LogUtil.d(TAG, "click ivLocationEntry")
                 if (AdManager.isReviewMode()) {
                     startActivityExt<ChooseLocationActivity>()
-                    return@setOnClickListener
-                }
-                val isVip = VipHelper.isValidVip() || VipHelper.isPerpetualVip()
-                LogUtil.d(TAG, "click ivLocationEntry reviewMode=false isVip=$isVip")
-                if (isVip) {
-                    startActivityExt<ChooseLocationActivity>()
                 } else {
-                    val intent = Intent(this@MainActivity, VipShowActivity::class.java).apply {
-                        putExtra("vip_from", 0)
+                    val isVip = VipHelper.isValidVip() || VipHelper.isPerpetualVip()
+                    LogUtil.d(TAG, "click ivLocationEntry reviewMode=false isVip=$isVip")
+                    if (isVip) {
+                        startActivityExt<ChooseLocationActivity>()
+                    } else {
+                        val intent = Intent(this@MainActivity, VipShowActivity::class.java).apply {
+                            putExtra("vip_from", 0)
+                        }
+                        vipLocationLauncher.launch(intent)
                     }
-                    vipLocationLauncher.launch(intent)
                 }
+            }
+            llLocationEntry.apply {
+                isClickable = true
+                isFocusable = true
+                isEnabled = true
+                bringToFront()
+                setOnClickListener { openLocationEntry() }
+                setOnTouchListener(null)
+            }
+            ivLocationEntry.apply {
+                isClickable = true
+                isFocusable = true
+                isEnabled = true
+                setOnClickListener { openLocationEntry() }
+            }
+            tvLocationEntryLabel.apply {
+                isClickable = true
+                isFocusable = true
+                isEnabled = true
+                setOnClickListener { openLocationEntry() }
             }
             itemFlashOff.setOnClickListener {
                 applyFlashMode(EnumUtils.FlashMode.OFF, fromUser = true)
@@ -1028,7 +1073,7 @@ class MainActivity : BaseActivity<ActivtyMainBinding>() {
                 updateModeUi()
             }
         }
-        binding.ivMoban.setOnClickListener {
+        val showStitchLayoutPopup: () -> Unit = {
             LogUtil.d(
                 TAG,
                 "click ivMoban currentPattern=$currentStitchLayoutPattern stitchMaxCount=$stitchMaxCount"
@@ -1067,6 +1112,45 @@ class MainActivity : BaseActivity<ActivtyMainBinding>() {
                 .dismissOnTouchOutside(true)
                 .asCustom(popup)
                 .show()
+        }
+        // 仅让图标本身响应点击，避免容器热区过大误触到定位区域
+        binding.ivMoban.setOnClickListener(null)
+        var redirectMobanTouchToLocation = false
+        binding.ivMobanIcon.setOnTouchListener { _, event ->
+            val locationEntryRect = getLocationEntryTouchRectForOverlayRedirect()
+            val touchInLocationEntry = locationEntryRect?.contains(event.rawX.toInt(), event.rawY.toInt()) == true
+            when (event.actionMasked) {
+                MotionEvent.ACTION_DOWN -> {
+                    redirectMobanTouchToLocation = touchInLocationEntry
+                    if (redirectMobanTouchToLocation) {
+                        return@setOnTouchListener true
+                    }
+                }
+                MotionEvent.ACTION_MOVE -> {
+                    if (redirectMobanTouchToLocation) {
+                        return@setOnTouchListener true
+                    }
+                }
+                MotionEvent.ACTION_UP -> {
+                    if (redirectMobanTouchToLocation) {
+                        redirectMobanTouchToLocation = false
+                        if (touchInLocationEntry) {
+                            binding.llLocationEntry.performClick()
+                        }
+                        return@setOnTouchListener true
+                    }
+                }
+                MotionEvent.ACTION_CANCEL -> {
+                    if (redirectMobanTouchToLocation) {
+                        redirectMobanTouchToLocation = false
+                        return@setOnTouchListener true
+                    }
+                }
+            }
+            false
+        }
+        binding.ivMobanIcon.setOnClickListener {
+            showStitchLayoutPopup()
         }
         binding.tvStitchExit.setOnClickListener {
             LogUtil.d(TAG, "click tvStitchExit")
@@ -4100,12 +4184,23 @@ class MainActivity : BaseActivity<ActivtyMainBinding>() {
         }
 
         updateRatioSwitchIconUi()
+        binding.llLocationEntry.bringToFront()
+        binding.llLocationEntry.isEnabled = true
+        binding.llLocationEntry.isClickable = true
+        binding.llLocationEntry.isFocusable = true
+        binding.ivLocationEntry.isEnabled = true
+        binding.ivLocationEntry.isClickable = true
+        binding.ivLocationEntry.isFocusable = true
+        binding.tvLocationEntryLabel.isEnabled = true
+        binding.tvLocationEntryLabel.isClickable = true
+        binding.tvLocationEntryLabel.isFocusable = true
 
         // 视频模式与拍照模式一致，均支持比例切换（录制中由点击事件拦截）
         binding.tvRatio11.visibility = View.VISIBLE
 
         updateShutterState()
         updateStitchStatus()
+        scheduleSyncFixedUiPositionsByFourThreeAnchor()
     }
 
     /**
@@ -7524,6 +7619,8 @@ class MainActivity : BaseActivity<ActivtyMainBinding>() {
         val isLogoEnabled = MMKVUtils.getBoolean(DataUtils.RIGHT_LOGO, true)
         LogUtil.d(TAG, "initMiniWatermarkFromSettings isLogoEnabled=$isLogoEnabled")
         val container = binding.rlMini
+        container.clipChildren = false
+        container.clipToPadding = false
 
         if (!isLogoEnabled) {
             container.visibility = View.GONE
@@ -7562,6 +7659,8 @@ class MainActivity : BaseActivity<ActivtyMainBinding>() {
                 )
                 orientation = LinearLayout.VERTICAL
                 gravity = Gravity.END
+                clipChildren = false
+                clipToPadding = false
                 background = null
             }
 
@@ -7586,6 +7685,8 @@ class MainActivity : BaseActivity<ActivtyMainBinding>() {
                 }
                 orientation = LinearLayout.HORIZONTAL
                 gravity = Gravity.CENTER_VERTICAL
+                clipChildren = false
+                clipToPadding = false
                 background = null
             }
 
@@ -7625,10 +7726,12 @@ class MainActivity : BaseActivity<ActivtyMainBinding>() {
         }
 
         applyMiniAntiFakeConfig(rootView)
+        applyMiniAntiFakeOffset(rootView)
         container.visibility = View.VISIBLE
         container.background = null
         applyMiniSizeAndAlpha(container)
         applyMiniPositionOffset()
+        scheduleSyncFixedUiPositionsByFourThreeAnchor()
     }
 
     private fun generateRandomMiniAntiFakeCode(): String {
@@ -7675,6 +7778,30 @@ class MainActivity : BaseActivity<ActivtyMainBinding>() {
         tvCode?.text = code
     }
 
+    private fun applyMiniAntiFakeOffset(view: View) {
+        val llFw = view.findViewById<LinearLayout?>(R.id.ll_fw) ?: return
+        val rawOffsetX = MMKVUtils.getInt(DataUtils.MINI_ANTIFAKE_OFFSET_X, 0)
+        val rawOffsetY = MMKVUtils.getInt(DataUtils.MINI_ANTIFAKE_OFFSET_Y, 0)
+        val leftDistance = (-rawOffsetX).coerceIn(0, MINI_ANTIFAKE_OFFSET_MAX_DP)
+        val upDistance = rawOffsetY.coerceIn(0, MINI_ANTIFAKE_OFFSET_MAX_DP)
+        val normalizedOffsetX = -leftDistance
+        val normalizedOffsetY = upDistance
+        if (normalizedOffsetX != rawOffsetX || normalizedOffsetY != rawOffsetY) {
+            MMKVUtils.put(DataUtils.MINI_ANTIFAKE_OFFSET_X, normalizedOffsetX)
+            MMKVUtils.put(DataUtils.MINI_ANTIFAKE_OFFSET_Y, normalizedOffsetY)
+        }
+        val density = resources.displayMetrics.density
+        val translationX = normalizedOffsetX * density
+        val translationY = -normalizedOffsetY * density
+        llFw.translationX = translationX
+        llFw.translationY = translationY
+        LogUtil.d(
+            TAG,
+            "applyMiniAntiFakeOffset offsetDp=($normalizedOffsetX,$normalizedOffsetY) " +
+                "translation=($translationX,$translationY)"
+        )
+    }
+
     /**
      * 应用mini水印的缩放和透明度
      */
@@ -7701,19 +7828,258 @@ class MainActivity : BaseActivity<ActivtyMainBinding>() {
      */
     private fun applyMiniPositionOffset() {
         val offsetY = MMKVUtils.getInt(DataUtils.MINI_OFFSET_Y, DataUtils.MINI_OFFSET_Y_DEFAULT_DP)
-        val offsetX = MMKVUtils.getInt(DataUtils.MINI_OFFSET_X, 0)
         val ratioExtraLiftDp =
-            if (currentPreviewRatio == EnumUtils.PreviewRatio.RATIO_1_1) MINI_RATIO_1_1_EXTRA_LIFT_DP else 0
+            if (currentPreviewRatio == EnumUtils.PreviewRatio.RATIO_9_16) RATIO_9_16_MINI_UI_LIFT_DP else 0
         val density = resources.displayMetrics.density
-        val translationX = offsetX * density
         val translationY = (offsetY + ratioExtraLiftDp) * density
-        binding.rlMini.translationX = translationX
+        // X 方向由 alignMiniLogoCenterXWithZoom() 统一计算，避免先重置后回拉造成闪动
         binding.rlMini.translationY = -translationY
         LogUtil.d(
             TAG,
-            "applyMiniPositionOffset offsetX=$offsetX offsetY=$offsetY ratioExtraLiftDp=$ratioExtraLiftDp " +
-                "translationX=$translationX translationY=${-translationY}"
+            "applyMiniPositionOffset offsetY=$offsetY ratioExtraLiftDp=$ratioExtraLiftDp " +
+                "translationY=${-translationY}"
         )
+        alignMiniLogoCenterXWithZoom()
+    }
+
+    private fun readViewPositionInRoot(view: View): FixedUiAnchor? {
+        val rootView = binding.root
+        if (!rootView.isLaidOut || rootView.width <= 0 || rootView.height <= 0) return null
+        if (view.visibility != View.VISIBLE || !view.isLaidOut || view.width <= 0 || view.height <= 0) return null
+        val viewLocation = IntArray(2)
+        val rootLocation = IntArray(2)
+        view.getLocationInWindow(viewLocation)
+        rootView.getLocationInWindow(rootLocation)
+        return FixedUiAnchor(
+            x = (viewLocation[0] - rootLocation[0]).toFloat(),
+            y = (viewLocation[1] - rootLocation[1]).toFloat()
+        )
+    }
+
+    private fun keepViewAtFourThreeAnchor(
+        view: View,
+        anchor: FixedUiAnchor?,
+        tag: String
+    ): FixedUiAnchor? {
+        val currentPos = readViewPositionInRoot(view) ?: return anchor
+        var targetAnchor = anchor
+        if (targetAnchor != null) {
+            val dx = targetAnchor.x - currentPos.x
+            val dy = targetAnchor.y - currentPos.y
+            if (abs(dx) > 0.5f || abs(dy) > 0.5f) {
+                view.translationX += dx
+                view.translationY += dy
+                LogUtil.d(
+                    TAG,
+                    "keepViewAtFourThreeAnchor adjust tag=$tag ratio=$currentPreviewRatio dx=$dx dy=$dy " +
+                        "translation=(${view.translationX},${view.translationY})"
+                )
+            }
+        } else if (currentPreviewRatio == EnumUtils.PreviewRatio.RATIO_3_4) {
+            targetAnchor = currentPos
+        }
+        clampViewInsideRoot(view, tag)
+
+        if (currentPreviewRatio == EnumUtils.PreviewRatio.RATIO_3_4) {
+            val refreshedPos = readViewPositionInRoot(view) ?: return targetAnchor
+            if (
+                targetAnchor == null ||
+                abs(targetAnchor.x - refreshedPos.x) > 0.5f ||
+                abs(targetAnchor.y - refreshedPos.y) > 0.5f
+            ) {
+                LogUtil.d(
+                    TAG,
+                    "keepViewAtFourThreeAnchor capture tag=$tag anchor=(${refreshedPos.x},${refreshedPos.y})"
+                )
+            }
+            targetAnchor = refreshedPos
+        }
+        return targetAnchor
+    }
+
+    private fun clampViewInsideRoot(view: View, tag: String) {
+        val rootView = binding.root
+        val pos = readViewPositionInRoot(view) ?: return
+        val rootW = rootView.width.toFloat()
+        val rootH = rootView.height.toFloat()
+        if (rootW <= 0f || rootH <= 0f) return
+
+        val margin = dpToPx(4).toFloat()
+        val minX = margin
+        val minY = margin
+        val maxX = (rootW - view.width - margin).coerceAtLeast(minX)
+        val maxY = (rootH - view.height - margin).coerceAtLeast(minY)
+        val clampedX = pos.x.coerceIn(minX, maxX)
+        val clampedY = pos.y.coerceIn(minY, maxY)
+        val dx = clampedX - pos.x
+        val dy = clampedY - pos.y
+        if (abs(dx) > 0.5f || abs(dy) > 0.5f) {
+            view.translationX += dx
+            view.translationY += dy
+            LogUtil.d(
+                TAG,
+                "clampViewInsideRoot adjust tag=$tag ratio=$currentPreviewRatio dx=$dx dy=$dy " +
+                    "translation=(${view.translationX},${view.translationY})"
+            )
+        }
+    }
+
+    private fun applyViewVerticalOffsetRelativeToAnchor(
+        view: View,
+        anchor: FixedUiAnchor?,
+        liftDp: Int,
+        tag: String
+    ) {
+        val baseAnchor = anchor ?: return
+        val currentPos = readViewPositionInRoot(view) ?: return
+        val targetY = baseAnchor.y - dpToPx(liftDp).toFloat()
+        val dy = targetY - currentPos.y
+        if (abs(dy) > 0.5f) {
+            view.translationY += dy
+            LogUtil.d(
+                TAG,
+                "applyViewVerticalOffsetRelativeToAnchor tag=$tag ratio=$currentPreviewRatio liftDp=$liftDp dy=$dy " +
+                    "translationY=${view.translationY}"
+            )
+        }
+        clampViewInsideRoot(view, tag)
+    }
+
+    private fun applyRatioSpecificFixedUiOffsets() {
+        val isRatio9x16 = currentPreviewRatio == EnumUtils.PreviewRatio.RATIO_9_16
+        val zoomLiftDp = if (isRatio9x16) {
+            RATIO_9_16_ZOOM_UI_LIFT_DP
+        } else {
+            RATIO_3_4_AND_1_1_ZOOM_UI_LIFT_DP
+        }
+
+        applyViewVerticalOffsetRelativeToAnchor(
+            view = binding.flZoomContainer,
+            anchor = zoomContainerAnchor4x3,
+            liftDp = zoomLiftDp,
+            tag = "zoom"
+        )
+        applyLocationEntryRatioOffset(isRatio9x16)
+        alignViewCenterXWithZoom(binding.llLocationEntry, "location")
+        alignMiniLogoCenterXWithZoom()
+        alignMobanIconCenterXWithZoom()
+    }
+
+    private fun applyLocationEntryRatioOffset(isRatio9x16: Boolean) {
+        if (locationEntryBaseTranslationX == null) {
+            locationEntryBaseTranslationX = binding.llLocationEntry.translationX
+        }
+        if (locationEntryBaseTranslationY == null) {
+            locationEntryBaseTranslationY = binding.llLocationEntry.translationY
+        }
+        val baseX = locationEntryBaseTranslationX ?: 0f
+        val baseY = locationEntryBaseTranslationY ?: 0f
+        val extraLiftPx =
+            if (isRatio9x16) {
+                dpToPx(RATIO_9_16_LOCATION_UI_LIFT_DP).toFloat()
+            } else {
+                dpToPx(RATIO_3_4_AND_1_1_LOCATION_UI_LIFT_DP).toFloat()
+            }
+        binding.llLocationEntry.translationX = baseX
+        binding.llLocationEntry.translationY = baseY - extraLiftPx
+        clampViewInsideRoot(binding.llLocationEntry, "location")
+    }
+
+    private fun getLocationEntryTouchRectForOverlayRedirect(): Rect? {
+        val rect = Rect()
+        val visible = binding.llLocationEntry.getGlobalVisibleRect(rect)
+        if (!visible) return null
+        // 边拍边拼在 1:1 与 4:3 下，定位入口上半区易被排版图标触摸层覆盖，
+        // 将命中区域整体上移，修正“触发偏下”问题（仅影响触摸，不改视觉位置）。
+        if (currentPreviewRatio == EnumUtils.PreviewRatio.RATIO_3_4 ||
+            currentPreviewRatio == EnumUtils.PreviewRatio.RATIO_1_1
+        ) {
+            rect.top -= dpToPx(36)
+            rect.bottom -= dpToPx(18)
+        }
+        return rect
+    }
+
+    private fun alignViewCenterXWithZoom(view: View, tag: String) {
+        val zoomPos = readViewPositionInRoot(binding.flZoomContainer) ?: return
+        val viewPos = readViewPositionInRoot(view) ?: return
+        if (binding.flZoomContainer.width <= 0 || view.width <= 0) return
+        val zoomCenterX = zoomPos.x + binding.flZoomContainer.width / 2f
+        val viewCenterX = viewPos.x + view.width / 2f
+        val dx = zoomCenterX - viewCenterX
+        if (abs(dx) > 0.5f) {
+            view.translationX += dx
+            LogUtil.d(
+                TAG,
+                "alignViewCenterXWithZoom adjust tag=$tag ratio=$currentPreviewRatio dx=$dx " +
+                    "translationX=${view.translationX}"
+            )
+        }
+        clampViewInsideRoot(view, tag)
+    }
+
+    private fun alignMiniLogoCenterXWithZoom() {
+        val miniRoot = binding.rlMini.getChildAt(0) as? ViewGroup ?: return
+        val miniLogoView = miniRoot.getChildAt(0) ?: return
+        val zoomPos = readViewPositionInRoot(binding.flZoomContainer) ?: return
+        val logoPos = readViewPositionInRoot(miniLogoView) ?: return
+        if (binding.flZoomContainer.width <= 0 || miniLogoView.width <= 0) return
+        val zoomCenterX = zoomPos.x + binding.flZoomContainer.width / 2f
+        val miniOffsetXPx =
+            MMKVUtils.getInt(DataUtils.MINI_OFFSET_X, 0) * resources.displayMetrics.density
+        val logoCenterX = logoPos.x + miniLogoView.width / 2f
+        // 首次进入以当前默认位置作为基线，后续叠加用户左右偏移，避免初次被强制拉到中线
+        if (miniLogoBaseCenterOffsetPx == null) {
+            miniLogoBaseCenterOffsetPx = logoCenterX - zoomCenterX - miniOffsetXPx
+        }
+        val baseOffset = miniLogoBaseCenterOffsetPx ?: 0f
+        val targetLogoCenterX = zoomCenterX + baseOffset + miniOffsetXPx
+        val dx = targetLogoCenterX - logoCenterX
+        if (abs(dx) > 0.5f) {
+            binding.rlMini.translationX += dx
+            LogUtil.d(
+                TAG,
+                "alignMiniLogoCenterXWithZoom adjust ratio=$currentPreviewRatio baseOffset=$baseOffset " +
+                    "miniOffsetXPx=$miniOffsetXPx dx=$dx translationX=${binding.rlMini.translationX}"
+            )
+        }
+        clampViewInsideRoot(binding.rlMini, "mini")
+    }
+
+    private fun alignMobanIconCenterXWithZoom() {
+        val zoomPos = readViewPositionInRoot(binding.flZoomContainer) ?: return
+        val iconPos = readViewPositionInRoot(binding.ivMobanIcon) ?: return
+        if (binding.flZoomContainer.width <= 0 || binding.ivMobanIcon.width <= 0) return
+        val zoomCenterX =
+            zoomPos.x + binding.flZoomContainer.width / 2f + dpToPx(MOBAN_ICON_EXTRA_SHIFT_RIGHT_DP).toFloat()
+        val iconCenterX = iconPos.x + binding.ivMobanIcon.width / 2f
+        val dx = zoomCenterX - iconCenterX
+        if (abs(dx) > 0.5f) {
+            binding.ivMoban.translationX += dx
+            LogUtil.d(
+                TAG,
+                "alignMobanIconCenterXWithZoom adjust ratio=$currentPreviewRatio dx=$dx " +
+                    "translationX=${binding.ivMoban.translationX}"
+            )
+        }
+        clampViewInsideRoot(binding.ivMoban, "moban")
+    }
+
+    private fun syncFixedUiPositionsByFourThreeAnchor() {
+        zoomContainerAnchor4x3 =
+            keepViewAtFourThreeAnchor(binding.flZoomContainer, zoomContainerAnchor4x3, "zoom")
+        stitchLayoutAnchor4x3 =
+            keepViewAtFourThreeAnchor(binding.ivMoban, stitchLayoutAnchor4x3, "moban")
+        // 定位与 mini 不再走锚点回拉，避免 1:1/4:3 下被拉出可视区域
+        locationEntryAnchor4x3 = null
+        miniWatermarkAnchor4x3 = null
+        applyRatioSpecificFixedUiOffsets()
+    }
+
+    private fun scheduleSyncFixedUiPositionsByFourThreeAnchor() {
+        binding.root.post {
+            syncFixedUiPositionsByFourThreeAnchor()
+        }
     }
 
     override fun onPause() {
@@ -8076,6 +8442,7 @@ class MainActivity : BaseActivity<ActivtyMainBinding>() {
         }
         updateZoomModeUiByRatio()
         applyMiniPositionOffset()
+        scheduleSyncFixedUiPositionsByFourThreeAnchor()
 
         // 切换预览比例后，重新按照当前设备方向刷新大水印的初始位置
         binding.llWatermarkContent.post {

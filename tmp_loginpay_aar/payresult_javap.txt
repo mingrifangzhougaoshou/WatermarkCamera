@@ -1,0 +1,16 @@
+﻿Compiled from "BasePayment.kt"
+public abstract class oooO0OOOoo.interfaces.pay.PayResult {
+  private oooO0OOOoo.interfaces.pay.PayResult();
+    Code:
+       0: aload_0
+       1: invokespecial #8                  // Method java/lang/Object."<init>":()V
+       4: return
+
+  public abstract oooO0OOOoo.interfaces.pay.PaymentType getPayType();
+
+  public oooO0OOOoo.interfaces.pay.PayResult(kotlin.jvm.internal.DefaultConstructorMarker);
+    Code:
+       0: aload_0
+       1: invokespecial #15                 // Method "<init>":()V
+       4: return
+}

@@ -12,6 +12,10 @@ object VipSaleCountdownHelper {
     private const val TAG = "VipSaleCountdown"
     private const val SMALL_DURATION_AS_MINUTES_THRESHOLD = 60L
     private val DIGIT_REGEX = Regex("""\d+""")
+    private val HOUR_PART_REGEX = Regex("""(\d+)\s*(小时|小時|hour|hours|hr|hrs|h)""", RegexOption.IGNORE_CASE)
+    private val MINUTE_PART_REGEX = Regex("""(\d+)\s*(分钟|分鐘|min|minute|minutes)""", RegexOption.IGNORE_CASE)
+    private val SECOND_PART_REGEX = Regex("""(\d+)\s*(秒|sec|second|seconds)""", RegexOption.IGNORE_CASE)
+    private val MILLIS_PART_REGEX = Regex("""(\d+)\s*(毫秒|ms|msec|millisecond|milliseconds)""", RegexOption.IGNORE_CASE)
 
     fun canUseSaleCountdown(): Boolean {
         return true
@@ -57,7 +61,7 @@ object VipSaleCountdownHelper {
         }
         val idKey = scopedKey(SpContent.VIP_SALE_COUNTDOWN_ID) ?: return ""
         val persisted = MMKVUtils.getString(idKey).orEmpty().trim()
-        val id = persisted.ifBlank { DataUtils.Flag.countDownId }
+        val id = persisted
         if (id.isNotBlank() && id != DataUtils.Flag.countDownId) {
             DataUtils.Flag.countDownId = id
         }
@@ -169,6 +173,14 @@ object VipSaleCountdownHelper {
     fun resolveBackendCountdownDurationMs(rawValue: Any?): Long {
         val rawText = rawValue?.toString()?.trim().orEmpty()
         val lowerRawText = rawText.lowercase()
+        val compositeDurationMs = parseCompositeDurationMs(rawText)
+        if (compositeDurationMs != null) {
+            LogUtil.d(
+                TAG,
+                "resolveBackendCountdownDurationMs rawValue=$rawValue mode=composite durationMs=$compositeDurationMs"
+            )
+            return compositeDurationMs
+        }
         val raw = when (rawValue) {
             null -> 0L
             is Number -> rawValue.toLong()
@@ -223,6 +235,56 @@ object VipSaleCountdownHelper {
             "resolveBackendCountdownDurationMs rawValue=$rawValue parsedRaw=$raw mode=duration durationMs=$durationMs"
         )
         return durationMs
+    }
+
+    private fun parseCompositeDurationMs(rawText: String): Long? {
+        if (rawText.isBlank()) return null
+        var totalMs = 0L
+        var hasStructuredPart = false
+
+        HOUR_PART_REGEX.findAll(rawText).forEach { match ->
+            val value = match.groupValues.getOrNull(1)?.toLongOrNull() ?: 0L
+            if (value > 0L) {
+                totalMs += value * 3_600_000L
+                hasStructuredPart = true
+            }
+        }
+        MINUTE_PART_REGEX.findAll(rawText).forEach { match ->
+            val value = match.groupValues.getOrNull(1)?.toLongOrNull() ?: 0L
+            if (value > 0L) {
+                totalMs += value * 60_000L
+                hasStructuredPart = true
+            }
+        }
+        SECOND_PART_REGEX.findAll(rawText).forEach { match ->
+            val value = match.groupValues.getOrNull(1)?.toLongOrNull() ?: 0L
+            if (value > 0L) {
+                totalMs += value * 1_000L
+                hasStructuredPart = true
+            }
+        }
+        MILLIS_PART_REGEX.findAll(rawText).forEach { match ->
+            val value = match.groupValues.getOrNull(1)?.toLongOrNull() ?: 0L
+            if (value > 0L) {
+                totalMs += value
+                hasStructuredPart = true
+            }
+        }
+        if (hasStructuredPart) {
+            return totalMs.coerceAtLeast(0L)
+        }
+
+        // compatibility: HH:MM:SS / MM:SS
+        if (rawText.contains(":")) {
+            val parts = rawText.split(":").map { it.trim() }
+            val numbers = parts.map { it.toLongOrNull() ?: return null }
+            return when (numbers.size) {
+                3 -> numbers[0] * 3_600_000L + numbers[1] * 60_000L + numbers[2] * 1_000L
+                2 -> numbers[0] * 60_000L + numbers[1] * 1_000L
+                else -> null
+            }?.coerceAtLeast(0L)
+        }
+        return null
     }
 
     fun resetGuestCountdownSession(service: CountdownService? = null) {

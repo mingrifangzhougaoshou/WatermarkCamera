@@ -1,0 +1,145 @@
+﻿Compiled from "BasePayment.kt"
+public final class oooO0OOOoo.interfaces.pay.PayResult$Failed extends oooO0OOOoo.interfaces.pay.PayResult {
+  private final oooO0OOOoo.interfaces.pay.PaymentType payType;
+
+  private final java.lang.String message;
+
+  public oooO0OOOoo.interfaces.pay.PayResult$Failed(oooO0OOOoo.interfaces.pay.PaymentType, java.lang.String);
+    Code:
+       0: aload_1
+       1: ldc           #9                  // String payType
+       3: invokestatic  #15                 // Method kotlin/jvm/internal/Intrinsics.checkNotNullParameter:(Ljava/lang/Object;Ljava/lang/String;)V
+       6: aload_2
+       7: ldc           #17                 // String message
+       9: invokestatic  #15                 // Method kotlin/jvm/internal/Intrinsics.checkNotNullParameter:(Ljava/lang/Object;Ljava/lang/String;)V
+      12: aload_0
+      13: aconst_null
+      14: invokespecial #20                 // Method oooO0OOOoo/interfaces/pay/PayResult."<init>":(Lkotlin/jvm/internal/DefaultConstructorMarker;)V
+      17: aload_0
+      18: aload_1
+      19: putfield      #23                 // Field payType:LoooO0OOOoo/interfaces/pay/PaymentType;
+      22: aload_0
+      23: aload_2
+      24: putfield      #26                 // Field message:Ljava/lang/String;
+      27: return
+
+  public oooO0OOOoo.interfaces.pay.PaymentType getPayType();
+    Code:
+       0: aload_0
+       1: getfield      #23                 // Field payType:LoooO0OOOoo/interfaces/pay/PaymentType;
+       4: areturn
+
+  public final java.lang.String getMessage();
+    Code:
+       0: aload_0
+       1: getfield      #26                 // Field message:Ljava/lang/String;
+       4: areturn
+
+  public final oooO0OOOoo.interfaces.pay.PaymentType component1();
+    Code:
+       0: aload_0
+       1: getfield      #23                 // Field payType:LoooO0OOOoo/interfaces/pay/PaymentType;
+       4: areturn
+
+  public final java.lang.String component2();
+    Code:
+       0: aload_0
+       1: getfield      #26                 // Field message:Ljava/lang/String;
+       4: areturn
+
+  public final oooO0OOOoo.interfaces.pay.PayResult$Failed copy(oooO0OOOoo.interfaces.pay.PaymentType, java.lang.String);
+    Code:
+       0: aload_1
+       1: ldc           #9                  // String payType
+       3: invokestatic  #15                 // Method kotlin/jvm/internal/Intrinsics.checkNotNullParameter:(Ljava/lang/Object;Ljava/lang/String;)V
+       6: aload_2
+       7: ldc           #17                 // String message
+       9: invokestatic  #15                 // Method kotlin/jvm/internal/Intrinsics.checkNotNullParameter:(Ljava/lang/Object;Ljava/lang/String;)V
+      12: new           #2                  // class oooO0OOOoo/interfaces/pay/PayResult$Failed
+      15: dup
+      16: aload_1
+      17: aload_2
+      18: invokespecial #38                 // Method "<init>":(LoooO0OOOoo/interfaces/pay/PaymentType;Ljava/lang/String;)V
+      21: areturn
+
+  public static oooO0OOOoo.interfaces.pay.PayResult$Failed copy$default(oooO0OOOoo.interfaces.pay.PayResult$Failed, oooO0OOOoo.interfaces.pay.PaymentType, java.lang.String, int, java.lang.Object);
+    Code:
+       0: iload_3
+       1: iconst_1
+       2: iand
+       3: ifeq          11
+       6: aload_0
+       7: getfield      #23                 // Field payType:LoooO0OOOoo/interfaces/pay/PaymentType;
+      10: astore_1
+      11: iload_3
+      12: iconst_2
+      13: iand
+      14: ifeq          22
+      17: aload_0
+      18: getfield      #26                 // Field message:Ljava/lang/String;
+      21: astore_2
+      22: aload_0
+      23: aload_1
+      24: aload_2
+      25: invokevirtual #42                 // Method copy:(LoooO0OOOoo/interfaces/pay/PaymentType;Ljava/lang/String;)LoooO0OOOoo/interfaces/pay/PayResult$Failed;
+      28: areturn
+
+  public java.lang.String toString();
+    Code:
+       0: aload_0
+       1: getfield      #23                 // Field payType:LoooO0OOOoo/interfaces/pay/PaymentType;
+       4: aload_0
+       5: getfield      #26                 // Field message:Ljava/lang/String;
+       8: invokedynamic #55,  0             // InvokeDynamic #0:makeConcatWithConstants:(LoooO0OOOoo/interfaces/pay/PaymentType;Ljava/lang/String;)Ljava/lang/String;
+      13: areturn
+
+  public int hashCode();
+    Code:
+       0: aload_0
+       1: getfield      #23                 // Field payType:LoooO0OOOoo/interfaces/pay/PaymentType;
+       4: invokevirtual #61                 // Method oooO0OOOoo/interfaces/pay/PaymentType.hashCode:()I
+       7: istore_1
+       8: iload_1
+       9: bipush        31
+      11: imul
+      12: aload_0
+      13: getfield      #26                 // Field message:Ljava/lang/String;
+      16: invokevirtual #64                 // Method java/lang/String.hashCode:()I
+      19: iadd
+      20: istore_1
+      21: iload_1
+      22: ireturn
+
+  public boolean equals(java.lang.Object);
+    Code:
+       0: aload_0
+       1: aload_1
+       2: if_acmpne     7
+       5: iconst_1
+       6: ireturn
+       7: aload_1
+       8: instanceof    #2                  // class oooO0OOOoo/interfaces/pay/PayResult$Failed
+      11: ifne          16
+      14: iconst_0
+      15: ireturn
+      16: aload_1
+      17: checkcast     #2                  // class oooO0OOOoo/interfaces/pay/PayResult$Failed
+      20: astore_2
+      21: aload_0
+      22: getfield      #23                 // Field payType:LoooO0OOOoo/interfaces/pay/PaymentType;
+      25: aload_2
+      26: getfield      #23                 // Field payType:LoooO0OOOoo/interfaces/pay/PaymentType;
+      29: if_acmpeq     34
+      32: iconst_0
+      33: ireturn
+      34: aload_0
+      35: getfield      #26                 // Field message:Ljava/lang/String;
+      38: aload_2
+      39: getfield      #26                 // Field message:Ljava/lang/String;
+      42: invokestatic  #73                 // Method kotlin/jvm/internal/Intrinsics.areEqual:(Ljava/lang/Object;Ljava/lang/Object;)Z
+      45: ifne          50
+      48: iconst_0
+      49: ireturn
+      50: iconst_1
+      51: ireturn
+}

@@ -33,6 +33,7 @@ import com.hzyyg.syxjzddk.utils.VipSaleCountdownHelper
 import com.manager.AccountManager
 import com.manager.LoginResult
 import com.dream.common.manager.PreferenceManager
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -104,7 +105,7 @@ class VipShowActivity : BaseActivity<ActivityVipShowBinding>() {
     }
 
     private fun initListenerAfterConnect(service: CountdownService) {
-        mId = DataUtils.Flag.countDownId
+        mId = VipSaleCountdownHelper.getCountdownId()
         service.countdownLiveData.observe(this) {
             val countDownState = it[mId]
             when (countDownState) {
@@ -201,23 +202,17 @@ class VipShowActivity : BaseActivity<ActivityVipShowBinding>() {
                 id = good.id,
                 price = good.realPrice,
                 reducedSwitch = reducedSwitch,
-
+                //不要传type
                 name = payNameValue,
                 isOneTimePayment = oneTimePayment
             ) { result ->
                 LogUtil.e("测试: 支付结果: $result")
                 when (result) {
-                is PayResult.Success -> {
+                    is PayResult.Success -> {
                         lifecycleScope.launch {
                             refreshMemberStateAfterPay()
                             "支付成功".toast()
-                            if (fromStart == 1) {
-                                startActivityExt<HomeActivity>()
-                                finish()
-                            } else {
-                                setResult(RESULT_OK)
-                                finish()
-                            }
+                            handleVipPaySuccessExit()
                         }
                     }
 
@@ -226,14 +221,57 @@ class VipShowActivity : BaseActivity<ActivityVipShowBinding>() {
                             "VipShowActivity",
                             "pay failed type=$type goodsId=${good.id} price=${good.realPrice} goodsType=$payTypeValue goodsName=$payNameValue oneTimePayment=$oneTimePayment message=${result.message}"
                         )
-                        (result.message.takeIf { it.isNotBlank() } ?: "支付失败").toast()
+                        lifecycleScope.launch {
+                            val recovered = recoverVipStateAfterNonSuccess(result.message, "failed")
+                            if (!recovered) {
+                                (result.message.takeIf { it.isNotBlank() } ?: "支付失败").toast()
+                            }
+                        }
                     }
 
                     is PayResult.Cancel -> {
-                        "支付取消".toast()
+                        lifecycleScope.launch {
+                            val recovered = recoverVipStateAfterNonSuccess("支付取消", "cancel")
+                            if (!recovered) {
+                                "支付取消".toast()
+                            }
+                        }
                     }
                 }
             }
+        }
+    }
+
+    private suspend fun recoverVipStateAfterNonSuccess(
+        rawMessage: String,
+        source: String
+    ): Boolean {
+        repeat(3) { attempt ->
+            refreshMemberStateAfterPay()
+            val isVip = VipHelper.isValidVip() || VipHelper.isPerpetualVip()
+            LogUtil.d(
+                "VipShowActivity",
+                "recoverVipStateAfterNonSuccess source=$source attempt=$attempt isVip=$isVip message=$rawMessage"
+            )
+            if (isVip) {
+                "支付成功".toast()
+                handleVipPaySuccessExit()
+                return true
+            }
+            if (attempt < 2) {
+                delay(900L)
+            }
+        }
+        return false
+    }
+
+    private fun handleVipPaySuccessExit() {
+        if (fromStart == 1) {
+            startActivityExt<HomeActivity>()
+            finish()
+        } else {
+            setResult(RESULT_OK)
+            finish()
         }
     }
 
@@ -266,9 +304,9 @@ class VipShowActivity : BaseActivity<ActivityVipShowBinding>() {
         val groupId = good.groupId.orEmpty().trim()
         val name = good.name.orEmpty().trim()
         return memberType == "0" ||
-            renewalType == "0" ||
-            groupId == "0" ||
-            name.contains("永久")
+                renewalType == "0" ||
+                groupId == "0" ||
+                name.contains("永久")
     }
 
     private fun payAfterLogin(type: PaymentType, good: GoodsItem) {
@@ -340,9 +378,12 @@ class VipShowActivity : BaseActivity<ActivityVipShowBinding>() {
                     )
 
                     tvName3.text = foreverInfo.name
-                    val foreverUseOriginal = shouldUseOriginalPrice(goodsIndex = 2, info = foreverInfo)
-                    tvForeverOriginal.text = createStrikethroughText("¥${foreverInfo.originalPrice}")
-                    tvForeverOriginal.visibility = if (foreverUseOriginal) View.GONE else View.VISIBLE
+                    val foreverUseOriginal =
+                        shouldUseOriginalPrice(goodsIndex = 2, info = foreverInfo)
+                    tvForeverOriginal.text =
+                        createStrikethroughText("¥${foreverInfo.originalPrice}")
+                    tvForeverOriginal.visibility =
+                        if (foreverUseOriginal) View.GONE else View.VISIBLE
                     val foreverRealPrice = resolveDisplayPrice(foreverInfo, 2)
                     tvForeverReal.text = formatPriceValue(foreverRealPrice)
                     tvForeverTips.text = buildVipTipText(
@@ -356,7 +397,11 @@ class VipShowActivity : BaseActivity<ActivityVipShowBinding>() {
         }
     }
 
-    private fun buildVipTipText(bottomCopy: String?, fallbackPrefix: String, fallbackValue: Double): String {
+    private fun buildVipTipText(
+        bottomCopy: String?,
+        fallbackPrefix: String,
+        fallbackValue: Double
+    ): String {
         val trimmed = bottomCopy?.trim().orEmpty()
         if (trimmed.isNotEmpty()) {
             return trimmed
@@ -389,7 +434,8 @@ class VipShowActivity : BaseActivity<ActivityVipShowBinding>() {
     }
 
     private fun shouldUseOriginalPrice(goodsIndex: Int, info: GoodsItem): Boolean {
-        return goodsIndex == 2 && hasCountdown(info) && VipSaleCountdownHelper.isSaleExpired()
+        if (goodsIndex != 2 || !hasCountdown(info)) return false
+        return !VipSaleCountdownHelper.canUseSaleCountdown() || VipSaleCountdownHelper.isSaleExpired()
     }
 
     private fun hasCountdown(info: GoodsItem): Boolean {
@@ -601,7 +647,8 @@ class VipShowActivity : BaseActivity<ActivityVipShowBinding>() {
             return
         }
         if (service != null) {
-            when (val state = VipSaleCountdownHelper.ensureCountdownTaskActive(service, countdownDurationMs)) {
+            when (val state =
+                VipSaleCountdownHelper.ensureCountdownTaskActive(service, countdownDurationMs)) {
                 is CountdownState.RUNNING -> {
                     mId = VipSaleCountdownHelper.getCountdownId()
                     activeCountdownDurationMs = state.remainingTime

@@ -21,6 +21,7 @@ import com.hzyyg.syxjzddk.databinding.FragmentBlankBinding
 import com.hzyyg.syxjzddk.splash.FormatConversionActivity
 import com.hzyyg.syxjzddk.splash.PhotoCompressionActivity
 import com.hzyyg.syxjzddk.splash.SelectImageActivity
+import com.hzyyg.syxjzddk.utils.VipHelper
 
 class BlankFragment : BaseFragment<FragmentBlankBinding>() {
 
@@ -123,6 +124,12 @@ class BlankFragment : BaseFragment<FragmentBlankBinding>() {
 
     private fun loadInfoStreamAd() {
         val act = activity ?: return
+        if (VipHelper.isMemberUser()) {
+            infoStreamLoaded = false
+            binding.flInfoStreamContainer.removeAllViews()
+            binding.flInfoStreamContainer.visibility = View.GONE
+            return
+        }
         binding.flInfoStreamContainer.visibility = View.GONE
         infoStreamLoaded = AdManager.showInforStreamAd(
             "ad_home_info_stream",

@@ -38,6 +38,14 @@ class SplashActivity : BaseActivity<ActivitySplashBinding>() {
     override fun outNavigationBars(): View? = binding.root
 
     override fun initView() {
+        window.statusBarColor = android.graphics.Color.TRANSPARENT
+        @Suppress("DEPRECATION")
+        run {
+            window.decorView.systemUiVisibility =
+                window.decorView.systemUiVisibility or
+                    View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN or
+                    View.SYSTEM_UI_FLAG_LAYOUT_STABLE
+        }
         binding.progressBar.max = totalSteps.toInt()
         //todo 把null换成你主页Activity(一般是启动页后的第一个activity)
         UninstallRetainManager.registerHomeIntentResolver(intent) { ctx ->

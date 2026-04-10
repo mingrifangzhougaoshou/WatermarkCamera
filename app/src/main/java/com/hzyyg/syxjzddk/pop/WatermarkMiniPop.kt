@@ -30,7 +30,7 @@ class WatermarkMiniPop(
     companion object {
         private const val TAG = "WatermarkMiniPop"
         private const val MINI_OFFSET_MIN = 0
-        private const val MINI_OFFSET_MAX = 100
+        private const val MINI_OFFSET_MAX = 300
         private const val MINI_POSITION_STEP = 10
         private const val MAX_RECENT_MINI_COUNT = 10
     }
@@ -444,16 +444,16 @@ class WatermarkMiniPop(
         }
 
         btnLeft?.setOnClickListener {
-            adjustMiniOffset(leftDelta = MINI_POSITION_STEP, upDelta = 0)
+            adjustMiniAntiFakeOffset(leftDelta = MINI_POSITION_STEP, upDelta = 0)
         }
         btnRight?.setOnClickListener {
-            adjustMiniOffset(leftDelta = -MINI_POSITION_STEP, upDelta = 0)
+            adjustMiniAntiFakeOffset(leftDelta = -MINI_POSITION_STEP, upDelta = 0)
         }
         btnUp?.setOnClickListener {
-            adjustMiniOffset(leftDelta = 0, upDelta = MINI_POSITION_STEP)
+            adjustMiniAntiFakeOffset(leftDelta = 0, upDelta = MINI_POSITION_STEP)
         }
         btnDown?.setOnClickListener {
-            adjustMiniOffset(leftDelta = 0, upDelta = -MINI_POSITION_STEP)
+            adjustMiniAntiFakeOffset(leftDelta = 0, upDelta = -MINI_POSITION_STEP)
         }
     }
 
@@ -584,23 +584,26 @@ class WatermarkMiniPop(
 
         tvReset?.setOnClickListener {
             clampAndSaveOffset(0, DataUtils.MINI_OFFSET_Y_DEFAULT_DP)
+            MMKVUtils.put(DataUtils.MINI_ANTIFAKE_OFFSET_X, 0)
+            MMKVUtils.put(DataUtils.MINI_ANTIFAKE_OFFSET_Y, 0)
+            LogUtil.d(TAG, "click tvPosReset reset mini offset and anti-fake offset")
             updateDisplay()
             onConfigChanged?.invoke()
         }
     }
 
-    private fun adjustMiniOffset(leftDelta: Int, upDelta: Int) {
-        val currentX = MMKVUtils.getInt(DataUtils.MINI_OFFSET_X, 0)
-        val currentY = MMKVUtils.getInt(DataUtils.MINI_OFFSET_Y, DataUtils.MINI_OFFSET_Y_DEFAULT_DP)
+    private fun adjustMiniAntiFakeOffset(leftDelta: Int, upDelta: Int) {
+        val currentX = MMKVUtils.getInt(DataUtils.MINI_ANTIFAKE_OFFSET_X, 0)
+        val currentY = MMKVUtils.getInt(DataUtils.MINI_ANTIFAKE_OFFSET_Y, 0)
         val currentLeft = (-currentX).coerceIn(MINI_OFFSET_MIN, MINI_OFFSET_MAX)
         val currentUp = currentY.coerceIn(MINI_OFFSET_MIN, MINI_OFFSET_MAX)
         val nextLeft = (currentLeft + leftDelta).coerceIn(MINI_OFFSET_MIN, MINI_OFFSET_MAX)
         val nextUp = (currentUp + upDelta).coerceIn(MINI_OFFSET_MIN, MINI_OFFSET_MAX)
-        MMKVUtils.put(DataUtils.MINI_OFFSET_X, -nextLeft)
-        MMKVUtils.put(DataUtils.MINI_OFFSET_Y, nextUp)
+        MMKVUtils.put(DataUtils.MINI_ANTIFAKE_OFFSET_X, -nextLeft)
+        MMKVUtils.put(DataUtils.MINI_ANTIFAKE_OFFSET_Y, nextUp)
         LogUtil.d(
             TAG,
-            "adjustMiniOffset leftDelta=$leftDelta upDelta=$upDelta left=$nextLeft up=$nextUp"
+            "adjustMiniAntiFakeOffset leftDelta=$leftDelta upDelta=$upDelta left=$nextLeft up=$nextUp"
         )
         onConfigChanged?.invoke()
     }

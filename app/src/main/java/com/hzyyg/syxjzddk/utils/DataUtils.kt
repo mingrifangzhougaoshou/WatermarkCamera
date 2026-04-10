@@ -67,6 +67,10 @@ object DataUtils {
     var MINI_ANTIFAKE_TITLE = "mini_antifake_title"
     // 防伪码数字
     var MINI_ANTIFAKE_CODE = "mini_antifake_code"
+    // 防伪码水平方向偏移，单位dp，左移为负
+    var MINI_ANTIFAKE_OFFSET_X = "mini_antifake_offset_x"
+    // 防伪码竖直方向偏移，单位dp，上移为正
+    var MINI_ANTIFAKE_OFFSET_Y = "mini_antifake_offset_y"
     // 竖直方向偏移，单位dp，可正可负
     var MINI_OFFSET_Y = "mini_offset_y"
     // 水平方向偏移，单位dp，可正可负
