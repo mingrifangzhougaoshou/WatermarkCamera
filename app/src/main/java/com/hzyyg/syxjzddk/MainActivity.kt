@@ -421,6 +421,7 @@ class MainActivity : BaseActivity<ActivtyMainBinding>() {
     private var currentWatermarkLocationStr: String = "暂无定位"
     private var currentWatermarkExtraStr: String = ""
     private var originalBottomPanelMarginBottom: Int = 0
+    private var currentBottomPanelColor: Int = android.graphics.Color.WHITE
 
     /**
      * 记录当前应用的拍照分辨率，用于比对更新
@@ -2947,6 +2948,7 @@ class MainActivity : BaseActivity<ActivtyMainBinding>() {
                     binding.bottomPanel.layoutParams = lp
                 }
             }
+            syncNavigationBarColor(currentBottomPanelColor)
             insets
         }
         binding.root.requestApplyInsets()
@@ -2966,13 +2968,19 @@ class MainActivity : BaseActivity<ActivtyMainBinding>() {
     private fun syncNavigationBarColor(bottomColor: Int) {
         val insets = ViewCompat.getRootWindowInsets(binding.root)
         val navBottom = insets?.getInsets(WindowInsetsCompat.Type.navigationBars())?.bottom ?: 0
+        val navBottomIgnoringVisibility =
+            insets?.getInsetsIgnoringVisibility(WindowInsetsCompat.Type.navigationBars())?.bottom ?: 0
         val hasVirtualNavBar = navBottom > 0 || isLikelyUsingSoftwareNavigationKeys()
+            || navBottomIgnoringVisibility > 0
         val targetNavColor = if (hasVirtualNavBar) {
             android.graphics.Color.WHITE
         } else if (bottomColor == android.graphics.Color.TRANSPARENT) {
             android.graphics.Color.BLACK
         } else {
             bottomColor
+        }
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+            window.isNavigationBarContrastEnforced = false
         }
         window.navigationBarColor = targetNavColor
         WindowInsetsControllerCompat(window, window.decorView).isAppearanceLightNavigationBars =
@@ -8907,6 +8915,7 @@ class MainActivity : BaseActivity<ActivtyMainBinding>() {
         binding.cameraPreviewContainer.layoutParams = params
         binding.cameraPreviewContainer.requestLayout()
 
+        currentBottomPanelColor = bottomColor
         binding.bottomPanel.setBackgroundColor(bottomColor)
         syncNavigationBarColor(bottomColor)
         updatePhotoActionsIconsByRatio()
