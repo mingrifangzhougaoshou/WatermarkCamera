@@ -838,15 +838,14 @@ class MineActivity : BaseActivity<ActivityMineBinding>() {
     }
 
     private fun buildVipExpireText(): String {
+        if (VipHelper.isPerpetualVip()) {
+            return "终身会员"
+        }
         val rawExpireTime = AccountManager.vipMexpireTime().orEmpty().trim()
         if (rawExpireTime.isNotEmpty()) {
             return "到期日：${formatVipExpireDate(rawExpireTime)}"
         }
-        return if (VipHelper.isPerpetualVip()) {
-            "到期日：永久会员"
-        } else {
-            "到期日：--"
-        }
+        return "到期日：--"
     }
 
     private fun formatVipExpireDate(rawValue: String): String {

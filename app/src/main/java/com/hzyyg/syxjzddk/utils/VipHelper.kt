@@ -79,6 +79,9 @@ object VipHelper {
      * 获取会员有效期
      */
     fun getVipValidTime(): String {
+        if (isPerpetualVip()) {
+            return "永久会员"
+        }
         val validTime = AccountManager.vipMexpireTime()
         val cc = validTime?.split(" ")?.first() ?: validTime
         LogUtil.e("测试: ${validTime?.split(" ")}")
