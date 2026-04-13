@@ -104,91 +104,9 @@
                     android:orientation="horizontal">
 
                     <FrameLayout
-                        android:id="@+id/ll_year"
-                        android:layout_width="0dp"
-                        android:layout_height="106dp"
-                        android:layout_weight="1"
-                        android:background="@drawable/bg_vip_plan_card_normal">
-
-                        <LinearLayout
-                            android:layout_width="match_parent"
-                            android:layout_height="match_parent"
-                            android:gravity="center_horizontal"
-                            android:orientation="vertical"
-                            android:paddingStart="4dp"
-                            android:paddingTop="10dp"
-                            android:paddingEnd="4dp"
-                            android:paddingBottom="4dp">
-
-                            <TextView
-                                android:id="@+id/tv_name2"
-                                android:layout_width="wrap_content"
-                                android:layout_height="wrap_content"
-                                android:layout_marginTop="@dimen/dp_5"
-                                android:text="年度会员"
-                                android:textColor="#303030"
-                                android:textSize="14sp"
-                                android:textStyle="bold" />
-
-                            <TextView
-                                android:id="@+id/tv_year_original"
-                                android:layout_width="wrap_content"
-                                android:layout_height="wrap_content"
-                                android:layout_marginTop="4dp"
-                                android:text="原价99.9元"
-                                android:textColor="#B0B0B0"
-                                android:textSize="10sp" />
-
-                            <LinearLayout
-                                android:layout_width="wrap_content"
-                                android:layout_height="wrap_content"
-                                android:layout_marginTop="2dp"
-                                android:gravity="bottom"
-                                android:orientation="horizontal">
-
-                                <TextView
-                                    android:layout_width="wrap_content"
-                                    android:layout_height="wrap_content"
-                                    android:layout_marginBottom="4dp"
-                                    android:text="¥"
-                                    android:textColor="#2B2B2B"
-                                    android:textSize="13sp"
-                                    android:textStyle="bold" />
-
-                                <TextView
-                                    android:id="@+id/tv_year_real"
-                                    android:layout_width="wrap_content"
-                                    android:layout_height="wrap_content"
-                                    android:text="9.9"
-                                    android:textColor="#2B2B2B"
-                                    android:textSize="22sp"
-                                    android:textStyle="bold" />
-
-                                <TextView
-                                    android:layout_width="wrap_content"
-                                    android:layout_height="wrap_content"
-                                    android:layout_marginStart="1dp"
-                                    android:layout_marginBottom="3dp"
-                                    android:text="元"
-                                    android:textColor="#5B5B5B"
-                                    android:textSize="11sp" />
-                            </LinearLayout>
-
-                            <TextView
-                                android:id="@+id/tv_year_tips"
-                                android:layout_width="wrap_content"
-                                android:layout_height="wrap_content"
-                                android:text="¥0.4/天"
-                                android:textColor="#B6B6B6"
-                                android:textSize="10sp" />
-                        </LinearLayout>
-                    </FrameLayout>
-
-                    <FrameLayout
                         android:id="@+id/ll_month"
                         android:layout_width="0dp"
                         android:layout_height="106dp"
-                        android:layout_marginStart="12dp"
                         android:layout_weight="1"
                         android:background="@drawable/bg_vip_plan_card_normal">
 
@@ -258,6 +176,88 @@
 
                             <TextView
                                 android:id="@+id/tv_month_tips"
+                                android:layout_width="wrap_content"
+                                android:layout_height="wrap_content"
+                                android:text="¥0.4/天"
+                                android:textColor="#B6B6B6"
+                                android:textSize="10sp" />
+                        </LinearLayout>
+                    </FrameLayout>
+
+                    <FrameLayout
+                        android:id="@+id/ll_year"
+                        android:layout_width="0dp"
+                        android:layout_height="106dp"
+                        android:layout_marginStart="12dp"
+                        android:layout_weight="1"
+                        android:background="@drawable/bg_vip_plan_card_normal">
+
+                        <LinearLayout
+                            android:layout_width="match_parent"
+                            android:layout_height="match_parent"
+                            android:gravity="center_horizontal"
+                            android:orientation="vertical"
+                            android:paddingStart="4dp"
+                            android:paddingTop="10dp"
+                            android:paddingEnd="4dp"
+                            android:paddingBottom="4dp">
+
+                            <TextView
+                                android:id="@+id/tv_name2"
+                                android:layout_width="wrap_content"
+                                android:layout_height="wrap_content"
+                                android:layout_marginTop="@dimen/dp_5"
+                                android:text="年度会员"
+                                android:textColor="#303030"
+                                android:textSize="14sp"
+                                android:textStyle="bold" />
+
+                            <TextView
+                                android:id="@+id/tv_year_original"
+                                android:layout_width="wrap_content"
+                                android:layout_height="wrap_content"
+                                android:layout_marginTop="4dp"
+                                android:text="原价99.9元"
+                                android:textColor="#B0B0B0"
+                                android:textSize="10sp" />
+
+                            <LinearLayout
+                                android:layout_width="wrap_content"
+                                android:layout_height="wrap_content"
+                                android:layout_marginTop="2dp"
+                                android:gravity="bottom"
+                                android:orientation="horizontal">
+
+                                <TextView
+                                    android:layout_width="wrap_content"
+                                    android:layout_height="wrap_content"
+                                    android:layout_marginBottom="4dp"
+                                    android:text="¥"
+                                    android:textColor="#2B2B2B"
+                                    android:textSize="13sp"
+                                    android:textStyle="bold" />
+
+                                <TextView
+                                    android:id="@+id/tv_year_real"
+                                    android:layout_width="wrap_content"
+                                    android:layout_height="wrap_content"
+                                    android:text="9.9"
+                                    android:textColor="#2B2B2B"
+                                    android:textSize="22sp"
+                                    android:textStyle="bold" />
+
+                                <TextView
+                                    android:layout_width="wrap_content"
+                                    android:layout_height="wrap_content"
+                                    android:layout_marginStart="1dp"
+                                    android:layout_marginBottom="3dp"
+                                    android:text="元"
+                                    android:textColor="#5B5B5B"
+                                    android:textSize="11sp" />
+                            </LinearLayout>
+
+                            <TextView
+                                android:id="@+id/tv_year_tips"
                                 android:layout_width="wrap_content"
                                 android:layout_height="wrap_content"
                                 android:text="¥0.4/天"

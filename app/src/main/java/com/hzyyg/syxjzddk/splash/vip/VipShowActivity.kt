@@ -60,6 +60,9 @@ class VipShowActivity : BaseActivity<ActivityVipShowBinding>() {
     private var activeCountdownDurationMs: Long = 0L
     private var originalHeaderPaddingTop: Int = 0
     private var originalScrollPaddingBottom: Int = 0
+    private var pendingVipPayRecovery = false
+    private var isRecoveringVipPayState = false
+    private var hasShownPendingPayToast = false
 
     override fun initView() {
         originalHeaderPaddingTop = binding.headMain.paddingTop
@@ -102,6 +105,19 @@ class VipShowActivity : BaseActivity<ActivityVipShowBinding>() {
             }
         }
 
+    }
+
+    override fun onResume() {
+        super.onResume()
+        if (pendingVipPayRecovery && !isRecoveringVipPayState) {
+            lifecycleScope.launch {
+                tryRecoverVipStateAfterExternalPay(
+                    rawMessage = "",
+                    source = "onResume",
+                    showFailureToast = false
+                )
+            }
+        }
     }
 
     private fun initListenerAfterConnect(service: CountdownService) {
@@ -185,6 +201,11 @@ class VipShowActivity : BaseActivity<ActivityVipShowBinding>() {
             val payNameValue = resolvePayGoodsName(good)
             val priceValue = parsePriceDouble(good.realPrice)
             val oneTimePayment = shouldUseOneTimePayment(good)
+            // 通道兼容：会员商品在微信/支付宝都禁用 one-time 标记，避免服务端误判失败。
+            val payOneTime = when (type) {
+                PaymentType.ALIPAY, PaymentType.WECHAT -> false
+                else -> oneTimePayment
+            }
             if (good.id <= 0L || priceValue <= 0.0) {
                 LogUtil.e(
                     "VipShowActivity",
@@ -193,23 +214,28 @@ class VipShowActivity : BaseActivity<ActivityVipShowBinding>() {
                 "支付商品信息异常，请稍后重试".toast()
                 return@launch
             }
-            LogUtil.d(
-                "VipShowActivity",
-                "start real pay type=$type goodsId=${good.id} price=${good.realPrice} reducedSwitch=$reducedSwitch goodsType=$payTypeValue goodsName=$payNameValue oneTimePayment=$oneTimePayment memberType=${good.memberType} renewalType=${good.renewalType} groupId=${good.groupId} androidGoodId=${good.androidGoodId}"
-            )
-            AccountManager.pay(
-                payType = type,
-                id = good.id,
-                price = good.realPrice,
-                reducedSwitch = reducedSwitch,
-                //不要传type
-                name = payNameValue,
-                isOneTimePayment = oneTimePayment
-            ) { result ->
+                LogUtil.d(
+                    "VipShowActivity",
+                    "start real pay type=$type goodsId=${good.id} price=${good.realPrice} reducedSwitch=$reducedSwitch goodsType=$payTypeValue " +
+                        "goodsName=$payNameValue oneTimePayment=$oneTimePayment payOneTime=$payOneTime " +
+                        "memberType=${good.memberType} renewalType=${good.renewalType} groupId=${good.groupId} androidGoodId=${good.androidGoodId}"
+                )
+            pendingVipPayRecovery = true
+                AccountManager.pay(
+                    payType = type,
+                    id = good.id,
+                    price = good.realPrice,
+                    reducedSwitch = reducedSwitch,
+                    //不要传type
+                    name = payNameValue,
+                    isOneTimePayment = payOneTime
+                ) { result ->
                 LogUtil.e("测试: 支付结果: $result")
                 when (result) {
                     is PayResult.Success -> {
                         lifecycleScope.launch {
+                            pendingVipPayRecovery = false
+                            isRecoveringVipPayState = false
                             refreshMemberStateAfterPay()
                             "支付成功".toast()
                             handleVipPaySuccessExit()
@@ -219,22 +245,26 @@ class VipShowActivity : BaseActivity<ActivityVipShowBinding>() {
                     is PayResult.Failed -> {
                         LogUtil.e(
                             "VipShowActivity",
-                            "pay failed type=$type goodsId=${good.id} price=${good.realPrice} goodsType=$payTypeValue goodsName=$payNameValue oneTimePayment=$oneTimePayment message=${result.message}"
+                            "pay failed type=$type goodsId=${good.id} price=${good.realPrice} reducedSwitch=$reducedSwitch " +
+                                "goodsType=$payTypeValue memberType=${good.memberType} renewalType=${good.renewalType} groupId=${good.groupId} " +
+                                "goodsName=$payNameValue oneTimePayment=$oneTimePayment payOneTime=$payOneTime message=${result.message}"
                         )
                         lifecycleScope.launch {
-                            val recovered = recoverVipStateAfterNonSuccess(result.message, "failed")
-                            if (!recovered) {
-                                (result.message.takeIf { it.isNotBlank() } ?: "支付失败").toast()
-                            }
+                            tryRecoverVipStateAfterExternalPay(
+                                rawMessage = result.message,
+                                source = "failed",
+                                showFailureToast = false
+                            )
                         }
                     }
 
                     is PayResult.Cancel -> {
                         lifecycleScope.launch {
-                            val recovered = recoverVipStateAfterNonSuccess("支付取消", "cancel")
-                            if (!recovered) {
-                                "支付取消".toast()
-                            }
+                            tryRecoverVipStateAfterExternalPay(
+                                rawMessage = "支付取消",
+                                source = "cancel",
+                                showFailureToast = false
+                            )
                         }
                     }
                 }
@@ -242,11 +272,46 @@ class VipShowActivity : BaseActivity<ActivityVipShowBinding>() {
         }
     }
 
+    private suspend fun tryRecoverVipStateAfterExternalPay(
+        rawMessage: String,
+        source: String,
+        showFailureToast: Boolean
+    ): Boolean {
+        if (isRecoveringVipPayState) {
+            LogUtil.d(
+                "VipShowActivity",
+                "tryRecoverVipStateAfterExternalPay skip source=$source because recovering"
+            )
+            return false
+        }
+        isRecoveringVipPayState = true
+        return try {
+            val recovered = recoverVipStateAfterNonSuccess(rawMessage, source)
+            if (recovered) {
+                pendingVipPayRecovery = false
+                hasShownPendingPayToast = false
+                true
+            } else {
+                if (showFailureToast) {
+                    (rawMessage.takeIf { it.isNotBlank() } ?: "支付失败").toast()
+                    pendingVipPayRecovery = false
+                    hasShownPendingPayToast = false
+                } else if (!hasShownPendingPayToast) {
+                    hasShownPendingPayToast = true
+                    "正在确认支付结果，请稍候".toast()
+                }
+                false
+            }
+        } finally {
+            isRecoveringVipPayState = false
+        }
+    }
+
     private suspend fun recoverVipStateAfterNonSuccess(
         rawMessage: String,
         source: String
     ): Boolean {
-        repeat(3) { attempt ->
+        repeat(20) { attempt ->
             refreshMemberStateAfterPay()
             val isVip = VipHelper.isValidVip() || VipHelper.isPerpetualVip()
             LogUtil.d(
@@ -258,8 +323,8 @@ class VipShowActivity : BaseActivity<ActivityVipShowBinding>() {
                 handleVipPaySuccessExit()
                 return true
             }
-            if (attempt < 2) {
-                delay(900L)
+            if (attempt < 19) {
+                delay(1500L)
             }
         }
         return false
@@ -302,11 +367,9 @@ class VipShowActivity : BaseActivity<ActivityVipShowBinding>() {
         val memberType = good.memberType.orEmpty().trim()
         val renewalType = good.renewalType.orEmpty().trim()
         val groupId = good.groupId.orEmpty().trim()
-        val name = good.name.orEmpty().trim()
         return memberType == "0" ||
                 renewalType == "0" ||
-                groupId == "0" ||
-                name.contains("永久")
+                groupId == "0"
     }
 
     private fun payAfterLogin(type: PaymentType, good: GoodsItem) {
@@ -691,6 +754,13 @@ class VipShowActivity : BaseActivity<ActivityVipShowBinding>() {
     private suspend fun refreshMemberStateAfterPay() {
         runCatching {
             val latestUserInfo = withContext(Dispatchers.IO) {
+                // 先触发一次会员商品接口，促使账号 SDK 内部状态与服务端保持同步。
+                runCatching { AccountManager.vipGoodsInfo() }.onFailure {
+                    LogUtil.e(
+                        "VipShowActivity",
+                        "refreshMemberStateAfterPay vipGoodsInfo sync failed message=${it.message}"
+                    )
+                }
                 ApiManager.userInfo()
             }
             if (latestUserInfo != null) {

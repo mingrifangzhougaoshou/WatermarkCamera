@@ -1047,9 +1047,7 @@ class MainActivity : BaseActivity<ActivtyMainBinding>() {
         }
         binding.llVideoFlip.setOnClickListener {
             LogUtil.d(TAG, "click llVideoFlip isFrontCamera=$isFrontCamera isVideoRecording=$isVideoRecording")
-            if (isVideoRecording) {
-                handleVideoFlipDuringRecording()
-            } else {
+            if (!isVideoRecording) {
                 switchCamera()
             }
         }
@@ -4519,6 +4517,8 @@ class MainActivity : BaseActivity<ActivtyMainBinding>() {
 
         binding.llPhotoActions.visibility = if (showPhotoMenu) View.VISIBLE else View.INVISIBLE
         binding.llVideoActions.visibility = if (showVideoMenu) View.VISIBLE else View.INVISIBLE
+        binding.llVideoFlip.visibility =
+            if (showVideoMenu) View.INVISIBLE else View.VISIBLE
         val showStitchUi = hasCameraPermission && currentMode == EnumUtils.ShootMode.STITCH
         binding.llStitchStatus.visibility = if (showStitchUi) View.VISIBLE else View.INVISIBLE
         binding.ivMoban.visibility = if (showStitchUi) View.VISIBLE else View.GONE
@@ -5351,7 +5351,7 @@ class MainActivity : BaseActivity<ActivtyMainBinding>() {
      */
     private fun saveImage(image: Image?) {
         if (image == null) return
-        val burstModeEnabled = MMKVUtils.getBoolean(DataUtils.BURST_MODE, false)
+        val burstModeEnabled = MMKVUtils.getBoolean(DataUtils.BURST_MODE, true)
         val captureWatermarkMode = currentWatermarkMode
         val captureWatermarkVisible = binding.flWatermark.visibility == View.VISIBLE
         val captureTime = currentWatermarkTimeStr
@@ -9007,16 +9007,12 @@ class MainActivity : BaseActivity<ActivtyMainBinding>() {
         } else {
             ContextCompat.getColor(this, R.color.color_333333)
         }
-        val flipRes = if (overlayBottom) R.drawable.icon_pz_white_fz else R.drawable.icon_pz_fz
-
-        binding.ivVideoFlip.setImageResource(flipRes)
         binding.tvVideoFlipLabel.setTextColor(textColor)
         binding.tvVideoPauseLabel.setTextColor(textColor)
-        binding.llVideoFlip.bringToFront()
 
         LogUtil.d(
             TAG,
-            "updateVideoActionsUiByRatio ratio=$currentPreviewRatio overlayBottom=$overlayBottom flipRes=$flipRes textColor=$textColor"
+            "updateVideoActionsUiByRatio ratio=$currentPreviewRatio overlayBottom=$overlayBottom textColor=$textColor"
         )
     }
 

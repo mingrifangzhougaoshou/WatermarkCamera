@@ -77,7 +77,7 @@ class MineNoneTabFragment : BaseFragment<ActivityMineNoneBinding>() {
         LogUtil.d(TAG, "initView versionName=$versionName")
 
         // 读取本地配置初始化开关状态（相机设置）
-        val burstMode = MMKVUtils.getBoolean(DataUtils.BURST_MODE, false)
+        val burstMode = MMKVUtils.getBoolean(DataUtils.BURST_MODE, true)
         val saveOriginal = MMKVUtils.getBoolean(DataUtils.PRESERVE_BASE_IMAGE, false)
         val logoWatermark = MMKVUtils.getBoolean(DataUtils.RIGHT_LOGO, false)
         val shutterSound = MMKVUtils.getBoolean(DataUtils.PHOTO_SOUND, false)
