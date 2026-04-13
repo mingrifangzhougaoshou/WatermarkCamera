@@ -223,7 +223,7 @@ class MediaPreviewActivity : BaseActivity<ActivityMediaPreviewBinding>() {
 
     private fun updateHeader() {
         val total = mediaList.size
-        binding.tvIndex.text = if (total == 0) "0/0" else "${currentIndex + 1}/$total"
+
         updateActionButtons()
     }
 

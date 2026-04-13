@@ -27,6 +27,7 @@ import com.hzyyg.syxjzddk.utils.LoginInitGuard
 class App : BaseApplication() {
     companion object {
         private const val LOCAL_AMAP_KEY_FALLBACK = "321afd9dbebcc8f0b4253409a993a5eb"
+
         // 关闭“应用回到前台时再次弹开屏广告”，避免进入首页时被二次拉起 Splash。
         private const val ENABLE_FOREGROUND_SPLASH = false
     }
@@ -64,8 +65,8 @@ class App : BaseApplication() {
                     AdManager.queryKeyState(AdConstant.BG_SPLASH_AD)
                 ) {
                     //跳转全屏广告
-                    startActivityTaskExt<SplashActivity>{
-                        putString("type","Foreground")
+                    startActivityTaskExt<SplashActivity> {
+                        putString("type", "Foreground")
                     }
                 }
             },

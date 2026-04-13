@@ -598,15 +598,13 @@ class WatermarkMiniPop(
     private fun adjustMiniAntiFakeOffset(leftDelta: Int, upDelta: Int) {
         val currentX = MMKVUtils.getInt(DataUtils.MINI_ANTIFAKE_OFFSET_X, 0)
         val currentY = MMKVUtils.getInt(DataUtils.MINI_ANTIFAKE_OFFSET_Y, 0)
-        val currentLeft = (-currentX).coerceIn(MINI_OFFSET_MIN, MINI_OFFSET_MAX)
-        val currentUp = currentY.coerceIn(MINI_OFFSET_MIN, MINI_OFFSET_MAX)
-        val nextLeft = (currentLeft + leftDelta).coerceIn(MINI_OFFSET_MIN, MINI_OFFSET_MAX)
-        val nextUp = (currentUp + upDelta).coerceIn(MINI_OFFSET_MIN, MINI_OFFSET_MAX)
-        MMKVUtils.put(DataUtils.MINI_ANTIFAKE_OFFSET_X, -nextLeft)
-        MMKVUtils.put(DataUtils.MINI_ANTIFAKE_OFFSET_Y, nextUp)
+        val nextX = (currentX - leftDelta).coerceIn(-MINI_OFFSET_MAX, MINI_OFFSET_MAX)
+        val nextY = (currentY + upDelta).coerceIn(-MINI_OFFSET_MAX, MINI_OFFSET_MAX)
+        MMKVUtils.put(DataUtils.MINI_ANTIFAKE_OFFSET_X, nextX)
+        MMKVUtils.put(DataUtils.MINI_ANTIFAKE_OFFSET_Y, nextY)
         LogUtil.d(
             TAG,
-            "adjustMiniAntiFakeOffset leftDelta=$leftDelta upDelta=$upDelta left=$nextLeft up=$nextUp"
+            "adjustMiniAntiFakeOffset leftDelta=$leftDelta upDelta=$upDelta nextX=$nextX nextY=$nextY"
         )
         onConfigChanged?.invoke()
     }

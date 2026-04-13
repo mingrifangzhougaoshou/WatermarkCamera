@@ -2182,8 +2182,6 @@ class CreameResultActivity : BaseActivity<ActivityCreameResultBinding>() {
         val containerWidth = binding.flPreviewWatermark.width.takeIf { it > 0 }
             ?: resources.displayMetrics.widthPixels
         val miniContainerWidthSnapshot = binding.root.width.takeIf { it > 0 } ?: containerWidth
-
-        val saveOriginalAlso = MMKVUtils.getBoolean(DataUtils.PRESERVE_BASE_IMAGE, false)
         val currentModeSnapshot = currentWatermarkMode
         val watermarkVisibleSnapshot = isWatermarkVisible
         val scaleSnapshot = currentWatermarkScaleForExport
@@ -2205,23 +2203,31 @@ class CreameResultActivity : BaseActivity<ActivityCreameResultBinding>() {
             showLoading()
             val result = withContext(Dispatchers.IO) {
                 try {
-                    // 先保存原图（可选）
-                    if (saveOriginalAlso && watermarkVisibleSnapshot) {
+                    val shouldSaveOriginal =
+                        MMKVUtils.getBoolean(DataUtils.PRESERVE_BASE_IMAGE, false)
+                    val originalSavedPath = if (shouldSaveOriginal) {
                         ToolUtils.saveImageToGallery(this@CreameResultActivity, originalImagePath)
+                    } else {
+                        null
                     }
 
                     val shouldRenderMain =
                         watermarkVisibleSnapshot && watermarkView != null && previewCompositeSnapshot == null
                     val shouldRenderMini = logoEnabledSnapshot && previewCompositeSnapshot == null
+                    val shouldRenderFinal = previewCompositeSnapshot != null || shouldRenderMain || shouldRenderMini
                     LogUtil.d(
                         TAG,
                         "saveCurrentImage shouldRenderMain=$shouldRenderMain shouldRenderMini=$shouldRenderMini " +
-                                "hasPreviewComposite=${previewCompositeSnapshot != null}"
+                                "hasPreviewComposite=${previewCompositeSnapshot != null} shouldSaveOriginal=$shouldSaveOriginal"
                     )
 
-                    // 保存最终图：主水印和 mini 都关闭时直接保存原图；否则渲染后保存
-                    val finalSaved = if (previewCompositeSnapshot == null && !shouldRenderMain && !shouldRenderMini) {
-                        ToolUtils.saveImageToGallery(this@CreameResultActivity, originalImagePath)
+                    // 最终图始终代表“当前预览下要保存的结果图”
+                    val finalSaved = if (!shouldRenderFinal) {
+                        if (shouldSaveOriginal) {
+                            originalSavedPath
+                        } else {
+                            ToolUtils.saveImageToGallery(this@CreameResultActivity, originalImagePath)
+                        }
                     } else {
                         val originalBitmap = previewCompositeSnapshot
                             ?: BitmapFactory.decodeFile(originalImagePath)
@@ -2611,10 +2617,8 @@ class CreameResultActivity : BaseActivity<ActivityCreameResultBinding>() {
         val llFw = view.findViewById<LinearLayout?>(R.id.ll_fw) ?: return
         val rawOffsetX = MMKVUtils.getInt(DataUtils.MINI_ANTIFAKE_OFFSET_X, 0)
         val rawOffsetY = MMKVUtils.getInt(DataUtils.MINI_ANTIFAKE_OFFSET_Y, 0)
-        val leftDistance = (-rawOffsetX).coerceIn(0, MINI_ANTIFAKE_OFFSET_MAX_DP)
-        val upDistance = rawOffsetY.coerceIn(0, MINI_ANTIFAKE_OFFSET_MAX_DP)
-        val normalizedOffsetX = -leftDistance
-        val normalizedOffsetY = upDistance
+        val normalizedOffsetX = rawOffsetX.coerceIn(-MINI_ANTIFAKE_OFFSET_MAX_DP, MINI_ANTIFAKE_OFFSET_MAX_DP)
+        val normalizedOffsetY = rawOffsetY.coerceIn(-MINI_ANTIFAKE_OFFSET_MAX_DP, MINI_ANTIFAKE_OFFSET_MAX_DP)
         if (normalizedOffsetX != rawOffsetX || normalizedOffsetY != rawOffsetY) {
             MMKVUtils.put(DataUtils.MINI_ANTIFAKE_OFFSET_X, normalizedOffsetX)
             MMKVUtils.put(DataUtils.MINI_ANTIFAKE_OFFSET_Y, normalizedOffsetY)
@@ -2649,7 +2653,43 @@ class CreameResultActivity : BaseActivity<ActivityCreameResultBinding>() {
             logTag = "${TAG}_MiniScale"
         )
         val alpha = (alphaProgress.coerceIn(0, 100)) / 100f
-        view.alpha = alpha
+        applyMiniRenderAlpha(view, alpha)
+    }
+
+    private fun applyMiniRenderAlpha(view: View, alpha: Float) {
+        val targetAlpha = alpha.coerceIn(0f, 1f)
+        val imageAlpha = (255f * targetAlpha).toInt().coerceIn(0, 255)
+        view.alpha = 1f
+
+        val logoView = findFirstImageView(view)
+        logoView?.imageAlpha = imageAlpha
+
+        val titleView = view.findViewById<TextView?>(R.id.tv_fw_title)
+        val codeView = view.findViewById<TextView?>(R.id.tv_fw_code)
+        val textAlphaColor = android.graphics.Color.argb(imageAlpha, 255, 255, 255)
+        val shadowAlphaColor = android.graphics.Color.argb(imageAlpha, 0, 0, 0)
+        titleView?.alpha = 1f
+        codeView?.alpha = 1f
+        titleView?.setTextColor(textAlphaColor)
+        codeView?.setTextColor(textAlphaColor)
+        titleView?.setShadowLayer(2f, 0f, 0f, shadowAlphaColor)
+        codeView?.setShadowLayer(2f, 0f, 0f, shadowAlphaColor)
+    }
+
+    private fun findFirstImageView(view: View?): ImageView? {
+        when (view) {
+            null -> return null
+            is ImageView -> return view
+            is ViewGroup -> {
+                for (index in 0 until view.childCount) {
+                    val found = findFirstImageView(view.getChildAt(index))
+                    if (found != null) {
+                        return found
+                    }
+                }
+            }
+        }
+        return null
     }
 
     private fun applyMiniPositionOffset(container: View) {
@@ -2727,3 +2767,4 @@ class CreameResultActivity : BaseActivity<ActivityCreameResultBinding>() {
         MMKVUtils.put(SpContent.RECENT_WATERMARKS, GsonTools.toJson(recentList))
     }
 }
+

@@ -927,6 +927,7 @@
             android:layout_marginEnd="24dp"
             android:layout_marginBottom="12dp"
             android:gravity="center_vertical"
+            android:layoutDirection="ltr"
             android:orientation="horizontal"
             android:visibility="invisible"
             app:layout_constraintBottom_toTopOf="@id/llModeTabs"
