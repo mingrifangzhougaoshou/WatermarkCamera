@@ -1,4 +1,4 @@
-package com.dream.scaffold.splash.ui
+package com.hzyyg.syxjzddk.splash.ui
 
 import android.view.View
 import android.widget.Toast
@@ -479,7 +479,9 @@ class MineTabFragment : BaseFragment<ActivityMineBinding>() {
             else -> DEFAULT_LOGIN_NAME
         }
         binding.tvUserId.visibility = View.VISIBLE
-        binding.tvUserId.text = "ID:${userInfo.id}"
+        binding.tvUserId.text = "ID:${obtainUserId()}"
+
+
         if (!isPhoneLogin && avatarUrl.isNotEmpty()) {
             GlideUtils.loadCircleImage(requireContext(), avatarUrl, binding.ivAvatar)
             applyAvatarDisplay(useDefaultAvatar = false)
@@ -503,7 +505,8 @@ class MineTabFragment : BaseFragment<ActivityMineBinding>() {
     }
 
     private fun initUserWithNotLogin() {
-        binding.tvUserId.visibility = View.INVISIBLE
+        binding.tvUserId.visibility = View.VISIBLE
+        binding.tvUserId.text = "ID:${obtainUserId()}"
         binding.ivAvatar.setImageResource(R.drawable.default_avatar)
         applyAvatarDisplay(useDefaultAvatar = true)
         binding.tvLogin.text = "点击登录"

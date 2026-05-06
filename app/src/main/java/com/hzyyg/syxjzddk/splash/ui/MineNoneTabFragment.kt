@@ -1,4 +1,4 @@
-package com.dream.scaffold.splash.ui
+package com.hzyyg.syxjzddk.splash.ui
 
 import android.view.View
 import android.view.ViewGroup
@@ -748,8 +748,9 @@ class MineNoneTabFragment : BaseFragment<ActivityMineNoneBinding>() {
             dp(8)
         )
         binding.tvLogin.text = "水印相机自动打卡"
-        binding.tvLoginDesc.text = "ID:56869526"
-        binding.tvUserId.visibility = View.GONE
+        binding.tvLoginDesc.text = "ID:${obtainUserId()}"
+        binding.tvUserId.visibility = View.VISIBLE
+        binding.tvUserId.text = "ID:${obtainUserId()}"
         binding.shimm.visibility = View.GONE
         binding.clVipBanner.visibility = View.GONE
         binding.rlSale.visibility = View.GONE

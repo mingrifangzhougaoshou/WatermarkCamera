@@ -7,7 +7,7 @@ import androidx.core.view.WindowInsetsControllerCompat
 import com.dream.baselib.base.BaseActivity
 import com.dream.baselib.utils.LogUtil
 import com.dream.common.adn.AdManager
-import com.dream.scaffold.splash.ui.BlankFragment
+import com.hzyyg.syxjzddk.splash.ui.BlankFragment
 import com.hzyyg.syxjzddk.R
 import com.hzyyg.syxjzddk.databinding.ActivityHomeBinding
 

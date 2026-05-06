@@ -182,6 +182,8 @@ class MainActivity : BaseActivity<ActivtyMainBinding>() {
         val y: Float
     )
 
+
+//    override fun outSystemBars(): ViewGroup? =binding.rootContainer
     private data class FinalVideoInput(
         val inputPath: String,
         val sourceSegmentPaths: List<String>
@@ -530,9 +532,7 @@ class MainActivity : BaseActivity<ActivtyMainBinding>() {
         handleLaunchModeFromIntent()
     }
 
-    override fun outNavigationBars(): View? {
-        return null
-    }
+
 
     private fun handleLaunchModeFromIntent() {
         val launchMode = intent.getStringExtra(EXTRA_LAUNCH_MODE)?.lowercase() ?: return

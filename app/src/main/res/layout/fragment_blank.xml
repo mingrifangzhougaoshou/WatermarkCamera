@@ -7,7 +7,7 @@
     android:background="#F8F8F8"
     android:clipChildren="false"
     android:clipToPadding="false"
-    tools:context="com.dream.scaffold.splash.ui.BlankFragment">
+    tools:context=".splash.ui.BlankFragment">
 
     <androidx.core.widget.NestedScrollView
         android:id="@+id/homeScroll"

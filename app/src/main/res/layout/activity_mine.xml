@@ -103,7 +103,6 @@
                     android:layout_height="wrap_content"
                     android:layout_alignTop="@id/ll_login"
                     android:layout_alignParentEnd="true"
-                    android:text="ID:56869526"
                     android:textColor="#B5BCB6"
                     android:textSize="12sp" />
 

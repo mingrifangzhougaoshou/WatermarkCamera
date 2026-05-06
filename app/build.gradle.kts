@@ -3,6 +3,7 @@ import java.text.SimpleDateFormat
 import java.util.Date
 import groovy.json.JsonSlurper
 import java.util.Properties
+
 plugins {
     alias(libs.plugins.android.application)
     alias(libs.plugins.kotlin.android)
@@ -13,7 +14,9 @@ plugins {
 
 // 根项目下定义全局时间戳（避免每个变体重复生成）
 val buildTime by extra { SimpleDateFormat("yyyyMMdd_HHmm").format(Date()) }
+
 data class ChannelTriple(val appName: String?, val versionName: String?, val versionCode: Int?)
+
 fun Any?.asChannelTriple(): ChannelTriple {
     val map = this as? Map<*, *> ?: return ChannelTriple(null, null, null)
     val n = (map["appName"] as? String)
@@ -25,6 +28,7 @@ fun Any?.asChannelTriple(): ChannelTriple {
     }
     return ChannelTriple(n, vn, vc)
 }
+
 val channelJson by extra {
     val f = file("channel-config.json")
     if (f.exists()) JsonSlurper().parse(f) as Map<String, Any?> else emptyMap()
@@ -88,7 +92,7 @@ android {
         manifestPlaceholders["AD_SPARK"] = ""
         /**************************************** end **********************************************************/
         resValue("string", "app_name", defaultAppName)
-        resValue("string","email",email())
+        resValue("string", "email", email())
         signingConfigs {
             println("signingConfigs")
             create("releaseConfig") {
@@ -106,7 +110,6 @@ android {
                     keyPassword = signingMap["signingKeyPassword"]
                 }
             }
-
         }
         ndk {
             abiFilters += "arm64-v8a"
@@ -119,8 +122,10 @@ android {
             isJniDebuggable = false
             isShrinkResources = true
             isDebuggable = false
-            proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"),
-                "proguard-rules.pro")
+            proguardFiles(
+                getDefaultProguardFile("proguard-android-optimize.txt"),
+                "proguard-rules.pro"
+            )
             signingConfig = if (!windows()) {
                 signingConfigs.getByName("releaseRemote")
             } else {
@@ -395,16 +400,10 @@ dependencies {
     implementation("com.dream:commonlib:2.1.0")
     implementation("com.adlib:gromore:3.0.2")
     implementation("com.dream:login-pay:1.0.20")
-
     implementation("com.arthenica:mobile-ffmpeg-min:4.4.LTS")
-
     implementation("com.makeramen:roundedimageview:2.3.0")
     implementation("io.supercharge:shimmerlayout:2.1.0")
-
-    implementation ("com.amap.api:3dmap-location-search:latest.integration")
+    implementation("com.amap.api:3dmap-location-search:latest.integration")
     implementation("com.sena:advanced_popup:1.0.6")
-
 //    ksp("androidx.room:room-compiler:2.7.2")//根据需要解开注释
 }
-
-

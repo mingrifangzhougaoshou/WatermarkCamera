@@ -1,4 +1,4 @@
-package com.dream.scaffold.splash.ui
+package com.hzyyg.syxjzddk.splash.ui
 
 import android.content.Intent
 import android.graphics.Color

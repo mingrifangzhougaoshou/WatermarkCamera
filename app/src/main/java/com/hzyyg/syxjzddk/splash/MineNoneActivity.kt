@@ -825,8 +825,9 @@ class MineNoneActivity : BaseActivity<ActivityMineNoneBinding>() {
             dp(8)
         )
         binding.tvLogin.text = "水印相机自动打卡"
-        binding.tvLoginDesc.text = "ID:56869526"
-        binding.tvUserId.visibility = View.GONE
+        binding.tvLoginDesc.text = "ID:${obtainUserId()}"
+        binding.tvUserId.visibility= View.VISIBLE
+        binding.tvUserId.text = "ID:${obtainUserId()}"
         binding.shimm.visibility = View.GONE
         binding.clVipBanner.visibility = View.GONE
         binding.rlSale.visibility = View.GONE
@@ -847,7 +848,6 @@ class MineNoneActivity : BaseActivity<ActivityMineNoneBinding>() {
     private fun dp(value: Int): Int {
         return (value * resources.displayMetrics.density + 0.5f).toInt()
     }
-
 
     override fun onDestroy() {
         super.onDestroy()
