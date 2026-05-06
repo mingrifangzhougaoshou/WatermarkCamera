@@ -780,5 +780,3 @@ class MineNoneTabFragment : BaseFragment<ActivityMineNoneBinding>() {
         }
     }
 }
-
-

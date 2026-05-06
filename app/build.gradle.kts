@@ -138,13 +138,11 @@ android {
             isMinifyEnabled = false
             isDebuggable = true
             isJniDebuggable = true
-            signingConfig = if (!windows()) {
-                signingConfigs.getByName("releaseRemote")
-            } else {
-                signingConfigs.getByName("releaseConfig")
-            }
+            signingConfig = signingConfigs.getByName("releaseConfig")
             resValue("bool", "is_debug", "true")
         }
+
+
     }
     room {
         schemaDirectory("$projectDir/schemas")
