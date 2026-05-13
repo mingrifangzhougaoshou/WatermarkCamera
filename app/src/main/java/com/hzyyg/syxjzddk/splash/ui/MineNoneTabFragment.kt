@@ -747,7 +747,7 @@ class MineNoneTabFragment : BaseFragment<ActivityMineNoneBinding>() {
             binding.llLogin.paddingRight,
             dp(8)
         )
-        binding.tvLogin.text = "水印相机自动打卡"
+        binding.tvLogin.text = getString(R.string.app_name)
         binding.tvLoginDesc.text = "ID:${obtainUserId()}"
         binding.tvUserId.visibility = View.VISIBLE
         binding.tvUserId.text = "ID:${obtainUserId()}"
